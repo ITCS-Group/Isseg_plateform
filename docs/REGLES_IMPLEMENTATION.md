@@ -1,0 +1,376 @@
+# Règles d'implémentation issues du Diagnostic institutionnel
+
+**Source de référence** : *Diagnostic institutionnel — Rapport d'analyse des
+pratiques actuelles, des structures et des processus des services de l'ISSEG*,
+version 1.0 du 14/12/2026, réf. 014/MESRSI/CAB/OPMP-PPP/2024 (consortium ITCS
+Group – Palabres Consulting – YEMEC International). Statut du document : « Pour
+validation ».
+
+Ce fichier traduit les constats du diagnostic en **règles opposables à tout
+chantier** sur ce dépôt (backend, frontend, worker, services, infra). Les
+références « § x.y » renvoient aux sections du diagnostic.
+
+**Portée** : en cas de conflit entre ce fichier et une décision ponctuelle d'un
+fichier `.claude/agent-*.md`, ce fichier prévaut. Il ne prévaut pas sur
+`agent-responsive-design.md` pour les points purement responsive. Il ne crée
+aucun périmètre contractuel nouveau : un besoin cité par le diagnostic n'est pas
+automatiquement inclus au périmètre (§ 0.5) — il doit être arbitré avant d'être
+développé.
+
+---
+
+## 0. Confidentialité du diagnostic
+
+- Le PDF du diagnostic est **confidentiel** (diffusion à un tiers soumise à
+  autorisation). Le dépôt GitHub étant **public**, le PDF est conservé
+  localement dans `docs/` et **exclu de git** (`docs/*.pdf` dans `.gitignore`).
+  Ne jamais le committer, ni le joindre à une PR, une issue ou un ticket public.
+- Ne pas recopier dans le dépôt (code, commentaires, fixtures, seed, captures)
+  les éléments nominatifs ou sensibles du diagnostic. Ce fichier n'en reprend que
+  les règles techniques et métier.
+
+---
+
+## 1. Ordre de priorité des chantiers (§ 9)
+
+Tout nouveau chantier doit être rattaché explicitement à un niveau de priorité.
+On n'ouvre pas un chantier P2 tant qu'un chantier P0 ou P1 du même domaine est
+bloqué faute de travail, sauf arbitrage explicite consigné dans la PR.
+
+| Priorité | Axe | Traduction dans le dépôt |
+|---|---|---|
+| **P0** | Infrastructure, hébergement, sauvegardes | Déploiement indépendant de l'hébergeur, sauvegardes et restauration documentées, sécurité minimale (voir § 4 et § 5) |
+| **P0** | Référentiels communs et gouvernance des données | Une source de vérité par objet maître (voir § 3) |
+| **P0** | Processus critiques validés | Pas d'automatisation d'un processus non validé par son propriétaire métier (voir § 2) |
+| **P1** | Notes / scolarité / parcours étudiant | Circuit complet de validation des notes, réclamations, documents académiques |
+| **P1** | Finance / courrier / notifications | Chaîne de dépense, registre électronique du courrier, notifications transverses |
+| **P1** | Utilisateurs / droits / audit | RBAC, journal d'audit, politiques d'accès (déjà en place, à maintenir) |
+| **P1** | Support IT / maintenance | Tickets, statuts, indicateurs (Support IT livré ; la maintenance des bâtiments reste à faire) |
+| **P2** | Bibliothèque, éditions, qualité, recherche, laboratoires | Extensions à prioriser selon le rapport valeur / effort |
+| **P2** | Poste médical | **Interdit de développer** sans étude dédiée de confidentialité et de périmètre (voir § 6.6) |
+
+---
+
+## 2. Règles de conception des processus
+
+1. **Ne pas automatiser une règle non validée** (§ 10, § 11). Une PR qui modélise
+   un workflow métier cite sa source : compte rendu d'entretien, règlement ou
+   modèle officiel validé. Si la règle n'est pas encore confirmée, la valeur va
+   en **configuration** (`configuration.ts` ou base), pas en dur, et le point
+   ouvert est ajouté à `STATUT_MODULES.md`.
+2. **Préserver les points de contrôle existants** (§ 5.1). Sont obligatoires
+   dans la cible :
+   - séparation des rôles et niveaux de validation pour les notes et les
+     opérations financières ;
+   - période de réclamation avant la clôture des résultats académiques ;
+   - contrôle de complétude des pièces financières et administratives ;
+   - validation réglementaire des programmes et des éléments d'assurance qualité ;
+   - confidentialité renforcée des données médicales ;
+   - historique des décisions, versions et modifications.
+3. **Reprendre les modèles existants** (§ 4.3) : rapports de notes, formulaires,
+   pièces types. Ils deviennent des formulaires structurés au lieu d'être
+   réinventés.
+4. **Un rejet est toujours motivé** : toute transition vers un état de rejet ou
+   de révision exige un motif non vide, stocké et audité.
+5. **Ne pas dupliquer une application existante** (§ 8.2, § 8.3). Avant de
+   développer une fonctionnalité recoupant l'application mobile de scolarité
+   existante ou un outil ministériel (Parcoursup, plateforme ANAQ), vérifier dans
+   `STATUT_MODULES.md` que l'audit de cet outil a été fait et arbitré.
+
+---
+
+## 3. Données et référentiels
+
+1. **Un objet maître = un service propriétaire = une source de vérité** (§ 2.3,
+   § 6.2). Pour chaque modèle Prisma « maître » (Étudiant, Personnel, Programme
+   / Filière / Classe, Département, Document officiel), le commentaire de tête
+   du modèle indique : service propriétaire, qui peut créer, qui peut modifier.
+2. **Unicité et identifiants** : contraintes `@unique` sur les identifiants
+   métiers (matricule ISSEG, INE quand présent, numéro de courrier, numéro de
+   document officiel). Pas de second identifiant concurrent pour un même objet.
+3. **Pas de reprise de données sans règles** (§ 6.2) : aucun script d'import ou
+   de migration de données réelles sans règles de qualité écrites, propriétaire
+   identifié et rapport de réconciliation (lignes importées, rejetées, doublons).
+   Les imports sont idempotents et rejouables.
+4. **Parcoursup** (§ 3.3, § 4.4.1) : plateforme **gérée par le ministère**, dont
+   les exports sont jugés incomplets. Aucune intégration par API n'est supposée.
+   L'import se fait **par fichier d'export**, avec validation par la Scolarité
+   avant création du dossier. La correspondance INE ↔ matricule est vérifiée,
+   jamais déduite.
+5. **Historisation** : toute modification d'une donnée académique ou financière
+   validée conserve l'ancienne valeur (table d'historique ou entrée `AuditLog`
+   portant l'avant et l'après).
+6. **Pas de numérisation massive en V1** (§ 8.2) : les modules d'archives
+   prévoient un traitement par lots priorisés, pas un chargement global.
+
+---
+
+## 4. Contraintes techniques et réseau (§ 3.4, § 6.3, § 8.1)
+
+Elles complètent la section « Contraintes réseau » de `.claude/CLAUDE.md`, qui
+reste applicable.
+
+1. **Hébergement non tranché** (local, cloud ou hybride, § 10) : aucun code ne
+   dépend d'un fournisseur précis. Toute configuration passe par variables
+   d'environnement. Docker reste la référence de déploiement.
+2. **Coupures d'électricité et de réseau** : une opération qui modifie des
+   données est atomique (transaction Prisma) ou rejouable sans doublon (clé
+   d'idempotence). Une coupure en cours de requête ne doit jamais laisser un
+   workflow dans un état intermédiaire incohérent.
+3. **Faible bande passante et parc limité** : pages légères, pagination
+   systématique, pas de média lourd chargé par défaut, aucune ressource sur CDN
+   tiers obligatoire. Les écrans restent utilisables sur des postes anciens et
+   sur mobile.
+4. **Sauvegardes** : tout nouveau stockage persistant (base, fichiers, documents
+   numérisés) est couvert par la procédure de sauvegarde et de restauration
+   documentée dans `.claude/agent-devops.md`. Un stockage sans sauvegarde
+   documentée ne passe pas en revue.
+5. **Logiciels et dépendances** : uniquement des dépendances maintenues et sous
+   licence compatible. Pas de dépendance abandonnée ajoutée au monorepo.
+
+---
+
+## 5. Sécurité et traçabilité (§ 3.5, § 7)
+
+1. **Security by design** : tout endpoint est protégé par le JWT et le RBAC par
+   défaut. `@Public()` est réservé à l'authentification et aux endpoints de
+   santé, et sa justification figure dans la PR.
+2. **Moindre privilège** : un rôle n'obtient que les permissions de son service.
+   Aucun rôle « fourre-tout » n'est créé pour simplifier un écran.
+3. **Journal d'audit** : toute mutation métier (création, modification,
+   validation, rejet, suppression logique) écrit une entrée `AuditLog` avec
+   l'auteur, l'horodatage, l'action et l'objet concerné. Les consultations de
+   données sensibles (notes non publiées, données financières, futur dossier
+   médical) sont aussi journalisées.
+4. **Aucun secret par défaut en production** : l'application refuse de démarrer
+   en production si un secret (JWT, base, SMTP…) est absent ou garde sa valeur
+   d'exemple.
+5. **Canaux informels** : la plateforme remplace WhatsApp et le téléphone pour
+   les échanges métier (§ 3.6). Aucune fonctionnalité n'envoie de données
+   personnelles vers une messagerie tierce non institutionnelle.
+
+---
+
+## 6. Règles par domaine
+
+### 6.1 Notes et résultats — P1 (§ 4.3, § 5)
+- Le circuit respecte **tous** les niveaux existants : saisie enseignant →
+  section → comité de programme → conseil de département → commission
+  pédagogique (DGA Études) → Grand Conseil (publication). Aucun niveau ne peut
+  être sauté ni fusionné sans décision écrite de l'ISSEG.
+- Chaque passage d'étape est une approbation explicite, avec horodatage et
+  identité de l'approbateur, et une entrée dans le journal d'audit.
+- Après publication, une **période de réclamation bornée** (durée
+  configurable) est ouverte. Les réclamations, décisions et corrections sont
+  historisées. Les résultats ne sont clôturés qu'à la fin de cette période.
+- La publication enregistre une **preuve de communication à l'étudiant** (date
+  de mise à disposition et, si possible, de consultation).
+- Une note validée à une étape n'est modifiable que par un workflow de
+  correction formel, jamais par une mise à jour directe.
+- **État au 18/12/2026** : saisie et lecture des notes livrées ; circuit de
+  validation multi-étapes, période de réclamation et preuve de communication
+  **non implémentés**.
+
+### 6.2 Scolarité et parcours étudiant — P1 (§ 4.4.1)
+- La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
+  rattachement pédagogique (classe ou niveau), historique académique et
+  documents produits.
+- L'écart entre inscription validée et présence réelle en section est un cas
+  métier prévu (statut ou rapprochement), pas une anomalie silencieuse.
+- Les documents académiques (attestations, relevés, diplômes) portent un numéro
+  unique, une trace de délivrance auditée et une copie archivée.
+
+### 6.3 Finance et marchés — P1 (§ 4.1)
+- Chaîne de dépense : la **DAF** constitue le dossier → le **Contrôle
+  Financier** vérifie et valide ou rejette → la **Direction** signe →
+  l'**Agence Comptable** prépare le paiement → **Trésor / banque**. Chaque
+  acteur a un rôle RBAC distinct : aucun utilisateur ne peut à la fois
+  constituer et valider un même dossier.
+- **Liste des pièces requises par type de dépense**, paramétrable. Un dossier
+  incomplet ne peut pas avancer d'étape.
+- Statut du dossier visible en temps réel par les acteurs de la chaîne, avec
+  relances et rejet motivé.
+- Les opérations de paiement ne sont **jamais rejouées automatiquement** (pas
+  de retry).
+- Passation des marchés : cycle planification → passation → exécution →
+  contrôle → liquidation, avec alertes d'échéance.
+- **État au 18/12/2026** : dossiers `apps/api/src/finance/*` vides, aucun code.
+
+### 6.4 Secrétariat Central — courrier et actes — P1 (§ 4.2)
+- Registre électronique des arrivées et départs, avec **numérotation contrôlée
+  générée par le système** (séquence unique, jamais saisie à la main), statut,
+  destinataires, **preuve de transmission** et archivage.
+- **État au 18/12/2026** : non implémenté.
+
+### 6.5 Notifications et messagerie — P1 (§ 3.6)
+- **Un seul mécanisme transverse** de notifications, d'accusés de prise de
+  connaissance et de suivi des actions, réutilisé par tous les modules. Pas de
+  système de notification propre à un service.
+- Les envois (e-mail, SMS) passent par la file BullMQ du worker, avec retry
+  limité et délai d'expiration explicite.
+- **État au 18/12/2026** : messagerie interne livrée (`apps/api/src/messagerie`) ;
+  notifications transverses non implémentées.
+
+### 6.6 Poste médical — P2 sous condition (§ 4.7.3, § 8.3)
+- **Aucun développement** avant une étude dédiée de confidentialité validée
+  (règles d'accès, de conservation et de cloisonnement).
+- Une fois l'étude validée : module cloisonné, accès limité au personnel
+  médical autorisé (même `ADMIN` et `SUPER_ADMIN` n'y ont pas accès par
+  défaut), consultations journalisées, données hors des exports et statistiques
+  nominatives.
+
+### 6.7 Assurance qualité (SIAC) — P2 (§ 4.6.1)
+- Logique de **dépôt natif des preuves** par les services producteurs dans un
+  répertoire partagé, réutilisé par la SIAC, au lieu d'une recherche puis d'une
+  numérisation a posteriori.
+- L'intégration avec la plateforme ANAQ est à étudier ; ne pas la supposer.
+
+### 6.8 Bibliothèque, recherche, laboratoires, éditions — P2 (§ 4.4.2, § 4.6)
+- **Intégration légère** : consultation, suivi, indicateurs. Pas d'architecture
+  dédiée qui alourdirait le socle commun.
+- Recherche et masters : traçabilité du cycle de vie des mémoires (sujet,
+  encadrant, jury, validations) et prévention des doublons de sujets.
+- Laboratoires : commencer par le suivi des TP, des consommations et des
+  équipements.
+
+### 6.9 Support IT et maintenance des bâtiments — P1 (§ 4.5, § 4.7.2)
+- Tout signalement devient un ticket avec statut, responsable, horodatage de
+  clôture et indicateurs.
+- La maintenance des bâtiments (signalement → constat → devis → validation DAF
+  → exécution → clôture) doit tenir compte du fait que ce service **n'a ni poste
+  ni accès Internet sur place** : saisie possible depuis un mobile ou par un
+  service relais.
+
+### 6.10 Services non couverts ou peu documentés (§ 0.3, § 8.3)
+- DRH, communication, sécurité, accueil, hygiène : **aucun module** tant que
+  leurs processus n'ont pas été documentés et validés. Les rôles RBAC
+  correspondants peuvent exister, sans route métier.
+- **Portail Parent** : absent du diagnostic (aucun entretien ni besoin
+  exprimé). Le code existant (`apps/api/src/parent/`) est conservé, mais toute
+  extension doit d'abord être arbitrée comme ajout au périmètre (§ 0.5).
+- **Moodle / LMS** : le diagnostic constate l'usage de Google Workspace par le
+  CIP et demande de prioriser le LMS selon la capacité réseau (§ 7). La
+  synchronisation Moodle reste une piste, à ne pas étendre avant cet arbitrage.
+
+---
+
+## 7. Points à confirmer avant de figer la conception (§ 8.3)
+
+Tant qu'un de ces points n'est pas tranché, le code concerné reste
+paramétrable et le point est suivi dans `STATUT_MODULES.md` :
+
+- état, localisation, capacité et propriété du serveur existant ;
+- fonctionnalités, données et situation contractuelle de l'application de
+  scolarité existante ;
+- modèles officiels (pièces financières, rapports de notes, plans de cours,
+  registres, certificats) ;
+- règles définitives du circuit de validation des notes et droits de
+  modification après validation ;
+- référentiels ANAQ et critères de suivi des standards ;
+- règles d'accès et de conservation des données médicales ;
+- processus de la DRH, de la communication, de la sécurité et de l'accueil.
+
+---
+
+## 8. Formation et adoption (§ 3.7, § 7)
+
+- Écrans conçus pour des utilisateurs peu familiers de l'outil : libellés en
+  français, actions principales évidentes, messages d'erreur explicites et
+  actionnables.
+- Toute fonctionnalité livrée à des utilisateurs est accompagnée d'une courte
+  documentation d'usage par profil (dans `docs/`), qui sert de base à la
+  formation et aux utilisateurs relais.
+- Documentation d'exploitation (installation, sauvegarde, restauration,
+  rotation des secrets) maintenue dans le dépôt pour permettre le transfert de
+  compétences à l'équipe IT de l'ISSEG.
+
+---
+
+## 9. Liste de contrôle à reprendre dans chaque PR
+
+- [ ] Priorité du chantier indiquée (P0, P1 ou P2) et cohérente avec le § 1.
+- [ ] Règle métier sourcée ; à défaut, rendue paramétrable et inscrite comme
+      point ouvert.
+- [ ] Points de contrôle du § 2.2 préservés (séparation des rôles, validation,
+      historique).
+- [ ] Mutations journalisées dans `AuditLog` ; rejets motivés.
+- [ ] Endpoints protégés par le RBAC, avec le moindre privilège.
+- [ ] Listes paginées, réponses légères, opérations atomiques ou idempotentes.
+- [ ] Aucune dépendance à un hébergeur ou à une API externe non confirmée.
+- [ ] Aucune donnée réelle importée sans règles de qualité ni rapport de
+      réconciliation.
+- [ ] Aucun document confidentiel (dont le PDF du diagnostic) ajouté au dépôt.
+- [ ] `STATUT_MODULES.md` mis à jour si l'état d'un module change.
+
+---
+
+## 10. État de conformité du code au 18/12/2026
+
+Comparaison du diagnostic avec la branche `main` au commit `d8740c2`. **À
+mettre à jour à chaque PR qui change l'état d'une ligne** (même règle que
+`STATUT_MODULES.md`).
+
+**Lecture d'ensemble** : le socle de sécurité (rôles, connexion, journal
+d'audit) et le Support IT sont conformes. Les chaînes classées **P1 par le
+diagnostic — notes et finance — ne sont pas implémentées**, alors que des
+modules P2 (bibliothèque) sont livrés : l'ordre de réalisation devra être
+réaligné sur le § 1.
+
+### 10.1 Processus critiques (Tableau 12 du diagnostic)
+
+| Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
+|---|---|---|---|
+| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : aucune étape, aucun verrou, l'enseignant peut modifier une note à tout moment. Ni réclamation ni publication | ❌ Non fait |
+| Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
+| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Rien côté Scolarité (`DocumentAcademique` = thèses et mémoires de la bibliothèque) ; seule une attestation provisoire Support IT existe | ❌ Non fait |
+| Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |
+| Marchés publics (P1) | Cycle complet avec alertes | Ni modèle ni code | ❌ Non fait |
+| Courrier / actes (P1) | Registre électronique, numérotation automatique, preuve de transmission | Ni modèle ni code | ❌ Non fait |
+| Preuves qualité — SIAC (P2) | Dépôt des preuves par les services, lien ANAQ | Ni modèle ni code | ❌ Non fait (P2) |
+| Support informatique (P1) | Tickets et statistiques | Requêtes, interventions, techniciens, parc de postes, formations, synthèse mensuelle, 8 écrans `/it` | ✅ Conforme |
+| Maintenance des bâtiments (P1) | Signalement → constat → devis → validation DAF → clôture, utilisable sans poste sur place | Ni modèle ni code | ❌ Non fait |
+| Suivi médical (P2) | Interdit sans étude de confidentialité | Aucun module | ✅ Conforme (abstention voulue) |
+
+Hors priorités P0/P1 mais déjà réalisés : bibliothèque (P2, backend complet,
+aucun écran), messagerie interne. Portail Parent (hors diagnostic) : modèles
+seulement, dossiers de code vides.
+
+### 10.2 Points de contrôle à préserver (§ 5.1)
+
+| Point de contrôle | Verdict |
+|---|---|
+| Séparation des rôles et niveaux de validation (notes, finance) | ❌ Aucune des deux chaînes n'existe |
+| Période de réclamation avant clôture des résultats | ❌ |
+| Contrôle de complétude des pièces | ❌ Texte libre |
+| Validation réglementaire des programmes | ⚠️ Validation des cours, pas des programmes |
+| Confidentialité des données médicales | ✅ Pas de module |
+| Historique des décisions et modifications | ✅ `AuditLog` dans 18 services, historique des notes et des dossiers. Exception : le workflow d'inscription n'écrit pas dans `AuditLog` |
+
+### 10.3 Exigences transversales
+
+| Exigence | Verdict |
+|---|---|
+| RBAC, authentification, verrouillage après échecs | ✅ |
+| Journalisation des opérations sensibles | ✅ pour les mutations, ❌ pour les **consultations** de données sensibles |
+| Notifications transverses (§ 3.6 du diagnostic) | ❌ Le worker ne traite que la synchronisation Moodle |
+| Résistance aux coupures | ✅ Transactions, `OutboxEvent` et `ProcessedJob` |
+| Sauvegardes et restauration (P0) | ❌ Aucune procédure (`scripts/` et `agent-devops.md` vides) |
+| Indépendance vis-à-vis de l'hébergeur | ✅ Docker, configuration par variables d'environnement |
+| Aucun secret par défaut en production | ❌ Valeurs `CHANGE_ME_*` acceptées |
+| Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` sans aucune route de gestion ; `Personnel` minimal et contenant le salaire |
+| Ne pas présumer le LMS (§ 7 du diagnostic) | ⚠️ Service Moodle déjà développé ; jeton d'accès expiré le 24/09/2026 |
+| Écrans pour tous les profils | ⚠️ Admin, enseignant et IT seulement ; rien pour la Scolarité, la Bibliothèque, les étudiants ni la Finance |
+
+### 10.4 Ordre de reprise recommandé
+
+1. **P0** : procédure de sauvegarde et de restauration ; refus des secrets par
+   défaut ; routes de gestion des référentiels (département, filière, classe,
+   étudiant avec INE unique).
+2. **P1 notes** : circuit de validation à 6 niveaux, verrouillage après
+   validation, publication et période de réclamation.
+3. **P1 scolarité** : création des dossiers, import des exports Parcoursup,
+   liste des pièces requises, documents officiels numérotés.
+4. **P1 finance, courrier, notifications** : chaîne de dépense, registre
+   électronique du courrier, notifications transverses via le worker.
+5. Avant chacun de ces chantiers, faire confirmer par l'ISSEG les points
+   ouverts du § 7 (circuit définitif des notes, modèles officiels).
