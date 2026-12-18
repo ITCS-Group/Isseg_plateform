@@ -1,0 +1,46 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { apiFetch, ApiError } from "@/lib/api";
+
+export type ResourceStatus = "loading" | "ready" | "error";
+
+/**
+ * Chargement d'une ressource unique (fiche détail, statistiques) avec états
+ * explicites chargement / prêt / erreur et relance manuelle — pendant non
+ * paginé de usePaginatedFetch, limité à l'espace Bibliothèque.
+ */
+export function useResource<T>(path: string, token: string | null, enabled = true) {
+  const [data, setData] = useState<T | null>(null);
+  const [status, setStatus] = useState<ResourceStatus>("loading");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    if (!token || !enabled) return;
+    setStatus("loading");
+    setError("");
+    try {
+      const result = await apiFetch<T>(path, { token });
+      setData(result);
+      setStatus("ready");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur réseau — vérifiez votre connexion.");
+      setStatus("error");
+    }
+  }, [path, token, enabled]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return { data, status, error, reload: load };
+}
+
+/** Message d'erreur lisible pour une mutation (POST/PATCH/DELETE). */
+export function mutationErrorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 403) return `Action non autorisée : ${e.message}`;
+    return e.message;
+  }
+  return "Erreur réseau — vérifiez votre connexion puis réessayez.";
+}
