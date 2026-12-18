@@ -2,6 +2,19 @@
 
 Ce fichier fournit des repères à Claude Code (claude.ai/code) pour travailler sur le code de ce dépôt.
 
+> **Règles opposables — à lire avant tout chantier** : `docs/REGLES_IMPLEMENTATION.md`
+> traduit le *Diagnostic institutionnel* v1.0 (14/12/2026) en règles
+> d'implémentation : priorités P0/P1/P2, points de contrôle à préserver,
+> gouvernance des données, sécurité, règles par domaine et liste de contrôle de
+> PR. En cas de conflit avec un fichier `.claude/agent-*.md`, il prévaut. Le PDF
+> du diagnostic est **confidentiel** : il reste en local dans `docs/` (ignoré par
+> git) et ne doit jamais être committé, ce dépôt étant public.
+>
+> **Sources d'instructions faisant foi** : ce fichier, `docs/REGLES_IMPLEMENTATION.md`
+> et `.claude/agent-*.md`. Le dossier local non versionné `..claudecode/`
+> (instructions d'août 2026) est **obsolète** : rôles, chemins et workflows
+> contredits par le code et le diagnostic — ne pas s'y fier.
+
 ## Aperçu du projet
 
 Plateforme intégrée de gestion et d'administration pour l'**Institut Supérieur des Sciences de l'Éducation de Guinée (ISSEG)** à Conakry. La plateforme couvre l'inscription des étudiants, la pédagogie, les notes, les diplômes, l'intégration LMS/Moodle, la bibliothèque, la finance/RH, et l'administration système.
@@ -253,7 +266,11 @@ Toutes les notes soumises par les enseignants doivent passer par cette chaîne d
 
 ### Intégration Parcoursup (Inscription)
 
-La plateforme s'intègre avec le système national d'inscription français :
+Parcoursup est ici la plateforme d'orientation et d'inscription **gérée par le
+ministère guinéen** (MESRSI), pas le système français. D'après le diagnostic
+(§ 3.3), ses exports sont jugés incomplets et une validation physique par la
+Scolarité reste nécessaire : **aucune API n'est supposée disponible**, l'import
+se fait par fichier d'export validé (voir `docs/REGLES_IMPLEMENTATION.md` § 3.4).
 
 - **INE (Identifiant National Étudiant)** : les étudiants venant de Parcoursup ont un numéro INE
 - **Matricule ISSEG** : les étudiants inscrits localement reçoivent un matricule ISSEG
@@ -273,7 +290,7 @@ Retourne : `{ isRegular: boolean, reason?: string, lastPaymentDate?: Date }`
 Les opérations de synchronisation lourdes doivent être déléguées à `services/moodle-service` pour ne pas bloquer l'API principale.
 
 ### Scolarité ↔ Parcoursup
-- Import des données d'inscription via l'intégration API Parcoursup
+- Import des données d'inscription par fichier d'export Parcoursup (pas d'API supposée), validé par la Scolarité
 - Correspondance INE ↔ matricule ISSEG
 - Gestion du double système d'identifiants pour le suivi des étudiants
 
@@ -293,9 +310,11 @@ Pour travailler sur un module spécifique, se référer à ces fichiers de conte
 - Scolarité & Inscription : `.claude/agent-scolarite.md`
 - Pédagogie, Notes & LMS : `.claude/agent-pedagogie.md`
 - Bibliothèque & Numérisation : `.claude/agent-bibliotheque.md`
-- Départements & Validation : `.claude/agent-departements.md`
-- Innovation & Publications : `.claude/agent-innovation.md`
-- DevOps & Infrastructure : `.claude/agent-devops.md`
+- Départements & Validation : `.claude/agent-departements.md` *(fichier absent du dépôt au 18/12/2026)*
+- Innovation & Publications : `.claude/agent-innovation.md` *(fichier absent du dépôt au 18/12/2026)*
+- DevOps & Infrastructure : `.claude/agent-devops.md` *(fichier vide au 18/12/2026)*
+- Finance, Secrétariat Central (courrier), notifications transverses : aucun
+  fichier de contexte — se référer à `docs/REGLES_IMPLEMENTATION.md` § 6.3 à 6.5
 - **Design responsive (apps/web) : `.claude/agent-responsive-design.md`** —
   transversal, ne remplace aucun des fichiers ci-dessus. **Obligatoire pour tout
   travail touchant `apps/web` ou `packages/ui`, quel que soit le domaine** :

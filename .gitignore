@@ -55,3 +55,7 @@ packages/ui/src/index.js
 services/moodle-service/src/app.module.js
 services/moodle-service/src/main.js
 apps/web/tailwind.config.js
+
+# Documents contractuels confidentiels (dépôt public) — conserver localement,
+# ne jamais committer. Voir docs/REGLES_IMPLEMENTATION.md § 0.
+docs/*.pdf
