@@ -59,3 +59,5 @@ apps/web/tailwind.config.js
 # Documents contractuels confidentiels (dépôt public) — conserver localement,
 # ne jamais committer. Voir docs/REGLES_IMPLEMENTATION.md § 0.
 docs/*.pdf
+
+/backups/
