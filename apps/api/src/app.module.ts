@@ -10,6 +10,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
 import { BibliothequeModule } from './bibliotheque/bibliotheque.module';
 import { AuditModule } from './common/audit/audit.module';
 import configuration from './config/configuration';
+import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { IdentityModule } from './identity/identity.module';
 import { MessageModule } from './messagerie/message.module';
@@ -26,6 +27,9 @@ import { SupportItModule } from './support-it/support-it.module';
       isGlobal: true,
       load: [configuration],
       envFilePath: '.env',
+      // Refus de démarrer en production avec des secrets absents ou d'exemple
+      // (REGLES_IMPLEMENTATION § 5.4) — voir config/env.validation.ts
+      validate: validateEnv,
     }),
 
     // ── Rate limiting : 100 requêtes / minute / IP ─────────────────────────
