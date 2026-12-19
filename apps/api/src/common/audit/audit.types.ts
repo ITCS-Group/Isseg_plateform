@@ -40,6 +40,11 @@ export type AuditEntity =
   | 'NoteEtudiant'
   // Scolarité
   | 'Abandon'
+  // Référentiels académiques
+  | 'Departement'
+  | 'Filiere'
+  | 'Classe'
+  | 'AnneeUniversitaire'
   // Support informatique
   | 'Requete'
   | 'Poste'

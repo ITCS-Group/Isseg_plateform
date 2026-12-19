@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AcademicModule } from './academic/academic.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
@@ -41,6 +42,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Domaine : Identité (Users, Roles, Permissions) ─────────────────────
     IdentityModule,
+
+    // ── Référentiels académiques (départements, filières, classes, années) ──
+    AcademicModule,
 
     // ── Domaine : Scolarité — workflow d'inscription ───────────────────────
     RegistrationModule,
