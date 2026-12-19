@@ -45,7 +45,9 @@ export type AuditEntity =
   | 'Poste'
   | 'CoursSupportIT'
   | 'InscriptionCoursSupportIT'
-  | 'Intervention';
+  | 'Intervention'
+  // Notifications
+  | 'Notification';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

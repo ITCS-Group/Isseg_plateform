@@ -109,6 +109,7 @@ model Utilisateur {
   inscriptionsCoursSupportIT InscriptionCoursSupportIT[]
   messagesEnvoyes           MessageInterne[]            @relation("MessageExpediteur")
   messagesRecus             MessageInterne[]            @relation("MessageDestinataires")
+  notifications             Notification[]
 }
 
 model Role {
@@ -1004,4 +1005,53 @@ model MessageInterne {
   destinataires Utilisateur[] @relation("MessageDestinataires")
 
   @@index([expediteurId])
+}
+
+// ----------------------------------------------------
+// 11. NOTIFICATIONS (composant transverse)
+// ----------------------------------------------------
+
+/// Domaine métier à l'origine d'une notification. Sert au filtrage et à
+/// l'affichage côté portail ; ajouter une catégorie impose une migration, ce
+/// qui est voulu : la liste reste courte et maîtrisée.
+enum CategorieNotification {
+  VALIDATION_NOTES
+  INSCRIPTION
+  FINANCE
+  COURRIER
+  SUPPORT_IT
+  SYSTEME
+}
+
+/// Notification destinée à un utilisateur. Mécanisme transverse unique
+/// (REGLES_IMPLEMENTATION § 6.5) : les modules métier la créent via
+/// NotificationsService.notifier(), jamais par une route HTTP.
+model Notification {
+  id             String                @id @default(uuid())
+  /// Utilisateur qui reçoit la notification. Seul lui peut la lire.
+  destinataireId String
+  categorie      CategorieNotification
+  titre          String
+  message        String
+  /// Chemin relatif dans l'application web (ex. « /pedagogie/notes/123 »).
+  /// Jamais une URL absolue : la validation est faite par le service.
+  lien           String?
+  /// Type de l'objet métier concerné (même vocabulaire que AuditLog.entity).
+  /// Sans clé étrangère, pour la même raison que dans AuditLog.
+  entity         String?
+  /// Identifiant de l'objet métier concerné.
+  entityId       String?
+  /// Vrai quand le destinataire doit accuser explicitement la prise de
+  /// connaissance (ex. étape d'un circuit de validation), au-delà de la lecture.
+  requiertAccuse Boolean               @default(false)
+  /// Date de première lecture ; nulle tant que la notification est non lue.
+  lueLe          DateTime?
+  /// Date de l'accusé de prise de connaissance ; nulle tant qu'il n'est pas donné.
+  accuseLe       DateTime?
+  createdAt      DateTime              @default(now())
+
+  destinataire Utilisateur @relation(fields: [destinataireId], references: [id], onDelete: Cascade)
+
+  /// Sert la liste « mes notifications » (filtre non lues, tri par date) et le compteur.
+  @@index([destinataireId, lueLe, createdAt])
 }

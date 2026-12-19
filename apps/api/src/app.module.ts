@@ -12,6 +12,7 @@ import configuration from './config/configuration';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { IdentityModule } from './identity/identity.module';
 import { MessageModule } from './messagerie/message.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
@@ -62,6 +63,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Transverse : Messagerie interne ──────────────────────────────────────
     MessageModule,
+
+    // ── Transverse : Notifications (créées par les modules métier) ───────────
+    NotificationsModule,
   ],
   controllers: [],
   providers: [
