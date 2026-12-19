@@ -1,24 +1,36 @@
+# Les motifs sans « ** » ne visent que la racine du contexte : un simple
+# « node_modules » laissait passer apps/*/node_modules, packages/*/node_modules,
+# etc. Les images sont construites par « COPY . . » puis « pnpm install » :
+# rien de local ne doit y entrer.
+
 # Dépendances
-node_modules
-npm-debug.log
-yarn-error.log
-pnpm-debug.log
+**/node_modules
+**/npm-debug.log
+**/yarn-error.log
+**/pnpm-debug.log
 
 # Distribution / Build
-dist
-build
-.next
-.turbo
+**/dist
+**/build
+**/.next
+**/.turbo
 
 # Tests
-coverage
+**/coverage
 *.test.ts
 *.spec.ts
 
 # Environnement
-.env
-.env.local
-.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Outillage local (jamais dans une image) : configuration et worktrees des
+# agents Claude Code (copies complètes du dépôt avec du code non commité),
+# anciennes instructions locales, sauvegardes de la base (scripts/backup-db.sh)
+.claude
+..claudecode
+backups
 
 # Git
 .git
