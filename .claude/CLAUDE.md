@@ -312,7 +312,7 @@ Pour travailler sur un module spécifique, se référer à ces fichiers de conte
 - Bibliothèque & Numérisation : `.claude/agent-bibliotheque.md`
 - Départements & Validation : `.claude/agent-departements.md` *(fichier absent du dépôt au 18/12/2026)*
 - Innovation & Publications : `.claude/agent-innovation.md` *(fichier absent du dépôt au 18/12/2026)*
-- DevOps & Infrastructure : `.claude/agent-devops.md` *(fichier vide au 18/12/2026)*
+- DevOps & Infrastructure : `.claude/agent-devops.md` (sauvegarde, restauration, test de restauration)
 - Finance, Secrétariat Central (courrier), notifications transverses : aucun
   fichier de contexte — se référer à `docs/REGLES_IMPLEMENTATION.md` § 6.3 à 6.5
 - **Design responsive (apps/web) : `.claude/agent-responsive-design.md`** —

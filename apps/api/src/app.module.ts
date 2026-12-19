@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AcademicModule } from './academic/academic.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
@@ -9,9 +10,11 @@ import { RolesGuard } from './auth/guards/roles.guard';
 import { BibliothequeModule } from './bibliotheque/bibliotheque.module';
 import { AuditModule } from './common/audit/audit.module';
 import configuration from './config/configuration';
+import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { IdentityModule } from './identity/identity.module';
 import { MessageModule } from './messagerie/message.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
@@ -25,6 +28,9 @@ import { SupportItModule } from './support-it/support-it.module';
       isGlobal: true,
       load: [configuration],
       envFilePath: '.env',
+      // Refus de démarrer en production avec des secrets absents ou d'exemple
+      // (REGLES_IMPLEMENTATION § 5.4) — voir config/env.validation.ts
+      validate: validateEnv,
     }),
 
     // ── Rate limiting : 100 requêtes / minute / IP ─────────────────────────
@@ -41,6 +47,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Domaine : Identité (Users, Roles, Permissions) ─────────────────────
     IdentityModule,
+
+    // ── Référentiels académiques (départements, filières, classes, années) ──
+    AcademicModule,
 
     // ── Domaine : Scolarité — workflow d'inscription ───────────────────────
     RegistrationModule,
@@ -62,6 +71,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Transverse : Messagerie interne ──────────────────────────────────────
     MessageModule,
+
+    // ── Transverse : Notifications (créées par les modules métier) ───────────
+    NotificationsModule,
   ],
   controllers: [],
   providers: [

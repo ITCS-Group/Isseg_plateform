@@ -50,12 +50,19 @@ export type AuditEntity =
   // Statut de régularité d'un étudiant (donnée financière, consultation
   // seulement) ; entityId = matricule ISSEG consulté.
   | 'RegulariteEtudiant'
+  // Référentiels académiques
+  | 'Departement'
+  | 'Filiere'
+  | 'Classe'
+  | 'AnneeUniversitaire'
   // Support informatique
   | 'Requete'
   | 'Poste'
   | 'CoursSupportIT'
   | 'InscriptionCoursSupportIT'
-  | 'Intervention';
+  | 'Intervention'
+  // Notifications
+  | 'Notification';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {
