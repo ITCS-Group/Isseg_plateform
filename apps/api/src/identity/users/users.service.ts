@@ -93,25 +93,18 @@ export class UsersService {
   async create(dto: CreateUserDto, actorId: string): Promise<UserResponseDto> {
     await this.assertEmailFree(dto.email);
 
-    const hash = await bcrypt.hash(dto.motDePasse, BCRYPT_ROUNDS);
+    const hash = await this.hashPassword(dto.motDePasse);
 
     // Création et audit dans la même transaction : un compte créé sans trace
     // serait un angle mort, la création de compte étant l'opération la plus
     // sensible du module.
     const user = await this.prisma.$transaction(async (tx) => {
-      const cree = await tx.utilisateur.create({
-        data: {
-          nom: dto.nom,
-          prenom: dto.prenom,
-          email: dto.email,
-          motDePasseHash: hash,
-          ...(dto.roleIds?.length && {
-            roles: {
-              create: dto.roleIds.map((roleId) => ({ roleId })),
-            },
-          }),
-        },
-        select: USER_SELECT,
+      const cree = await this.createAccountInTransaction(tx, {
+        nom: dto.nom,
+        prenom: dto.prenom,
+        email: dto.email,
+        motDePasseHash: hash,
+        roleIds: dto.roleIds,
       });
 
       await this.audit.record(tx, {
@@ -219,7 +212,7 @@ export class UsersService {
   ): Promise<void> {
     await this.findRowOrThrow(id);
 
-    const hash = await bcrypt.hash(dto.nouveauMotDePasse, BCRYPT_ROUNDS);
+    const hash = await this.hashPassword(dto.nouveauMotDePasse);
 
     // Nouveau hash, révocation des sessions et audit dans la MÊME transaction :
     // un changement de mot de passe doit faire tomber les sessions ouvertes,
@@ -327,6 +320,61 @@ export class UsersService {
     return this.findOne(userId);
   }
 
+  // ── Briques réutilisables par d'autres modules ────────────────────────────
+  //
+  // Exposées pour que la création d'un compte rattaché à un objet métier (ex.
+  // l'étudiant, créé par la Scolarité) suive exactement les mêmes règles de
+  // hachage et d'unicité que la création directe d'un utilisateur, sans les
+  // dupliquer.
+
+  /** Hache un mot de passe avec le coût bcrypt commun à toute l'application. */
+  async hashPassword(motDePasse: string): Promise<string> {
+    return bcrypt.hash(motDePasse, BCRYPT_ROUNDS);
+  }
+
+  /** 409 si l'adresse e-mail est déjà portée par un autre compte. */
+  async assertEmailFree(email: string, excludeId?: string): Promise<void> {
+    const existing = await this.prisma.utilisateur.findUnique({ where: { email } });
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(`L'adresse e-mail "${email}" est déjà utilisée`);
+    }
+  }
+
+  /**
+   * Crée la ligne `Utilisateur` (et ses rôles) dans la transaction fournie par
+   * l'appelant. N'écrit PAS d'audit : chaque appelant journalise l'opération
+   * métier qu'il réalise, dans la même transaction.
+   *
+   * `estActif` absent : valeur par défaut du schéma (compte actif).
+   */
+  async createAccountInTransaction(
+    tx: Prisma.TransactionClient,
+    input: {
+      nom: string;
+      prenom: string;
+      email: string;
+      motDePasseHash: string;
+      estActif?: boolean;
+      roleIds?: string[];
+    },
+  ): Promise<UserRow> {
+    return tx.utilisateur.create({
+      data: {
+        nom: input.nom,
+        prenom: input.prenom,
+        email: input.email,
+        motDePasseHash: input.motDePasseHash,
+        ...(input.estActif !== undefined && { estActif: input.estActif }),
+        ...(input.roleIds?.length && {
+          roles: {
+            create: input.roleIds.map((roleId) => ({ roleId })),
+          },
+        }),
+      },
+      select: USER_SELECT,
+    });
+  }
+
   // ── Helpers privés ────────────────────────────────────────────────────────
 
   private async findRowOrThrow(id: string): Promise<UserRow> {
@@ -337,13 +385,6 @@ export class UsersService {
 
     if (!user) throw new NotFoundException(`Utilisateur introuvable (id: ${id})`);
     return user;
-  }
-
-  private async assertEmailFree(email: string, excludeId?: string): Promise<void> {
-    const existing = await this.prisma.utilisateur.findUnique({ where: { email } });
-    if (existing && existing.id !== excludeId) {
-      throw new ConflictException(`L'adresse e-mail "${email}" est déjà utilisée`);
-    }
   }
 
   private async assertRoleExists(roleId: string): Promise<{ nomRole: string }> {

@@ -17,6 +17,7 @@ import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
+import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
 import { RegistrationModule } from './scolarite/registration/registration.module';
 import { SupportItModule } from './support-it/support-it.module';
@@ -50,6 +51,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Référentiels académiques (départements, filières, classes, années) ──
     AcademicModule,
+
+    // ── Domaine : Scolarité — référentiel étudiant (INE, création) ─────────
+    EtudiantModule,
 
     // ── Domaine : Scolarité — workflow d'inscription ───────────────────────
     RegistrationModule,
