@@ -158,7 +158,19 @@ Response:
 
 ### 3.1 Règles de Prêt
 
-| Catégorie Emprunteur | Durée Prêt | Nombre Max Simultané | Renouvellement |
+> **Statut des valeurs** : seule la règle « prêt à domicile réservé aux
+> enseignants, consultation sur place pour les étudiants » est sourcée
+> (entretien Groupe 4, 05/08/2026) ; elle est appliquée par la configuration
+> `BIBLIOTHEQUE_EMPRUNT_DOMICILE_TYPES_AUTORISES`, de sorte que les lignes
+> « Étudiant » du tableau ne s'appliquent pas au lancement. Les durées, plafonds et renouvellements
+> ci-dessous, ainsi que les pénalités du § 3.5, ne figurent dans aucun
+> entretien : ce sont des **valeurs de travail à confirmer avec la
+> Bibliothèque** (aujourd'hui codées en dur dans
+> `apps/api/src/bibliotheque/common/loan-rules.constants.ts`, à passer en
+> configuration selon `docs/REGLES_IMPLEMENTATION.md` § 2.1), à ne pas présenter comme des
+> règles de l'ISSEG.
+
+| Catégorie Emprunteur | Durée Prêt (à confirmer) | Nombre Max Simultané (à confirmer) | Renouvellement (à confirmer) |
 |----------------------|------------|----------------------|----------------|
 | Étudiant L1-L2 | 14 jours | 3 ouvrages | 1 fois (si aucune réservation) |
 | Étudiant L3-M2 | 21 jours | 5 ouvrages | 1 fois |
@@ -251,7 +263,9 @@ enum StatutEmprunt {
 
 ### 3.5 Gestion des Retards
 
-**Système de pénalités automatique** :
+**Système de pénalités automatique** (paliers et montants = valeurs de travail
+**non sourcées**, à confirmer avec la Bibliothèque avant toute mise en
+production — voir l'encadré du § 3.1) :
 - **1-7 jours de retard** : Avertissement par email/SMS
 - **8-14 jours** : 500 GNF/jour de retard
 - **15-30 jours** : 1 000 GNF/jour + blocage compte (interdiction nouveaux prêts)
