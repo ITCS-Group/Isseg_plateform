@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { StatutPaiement, StatutTransaction } from '@prisma/client';
+import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { RegularityStatusResponseDto } from './dto/regularity-status.response.dto';
 
@@ -17,7 +18,45 @@ import { RegularityStatusResponseDto } from './dto/regularity-status.response.dt
 export class RegularityService {
   private readonly logger = new Logger(RegularityService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /**
+   * Consultation du statut de régularité par un utilisateur (route HTTP).
+   *
+   * Le statut révèle des informations financières (frais non soldés, montant
+   * restant, date du dernier paiement) : chaque consultation est journalisée
+   * (règle § 5.3 de `docs/REGLES_IMPLEMENTATION.md`), une entrée `READ` par
+   * requête, avec le matricule consulté comme `entityId`.
+   *
+   * L'audit est écrit hors transaction (simple lecture) avec `this.prisma`,
+   * APRÈS le calcul et AVANT de rendre le résultat. Si l'écriture échoue,
+   * l'exception remonte : la consultation est refusée plutôt que non tracée.
+   * Un matricule inconnu (404) ne révèle aucune donnée financière et n'est
+   * donc pas journalisé.
+   *
+   * Les appels internes au monolithe (ex. Bibliothèque avant un prêt) passent
+   * par `checkRegularity` sans journal de consultation : ce sont des contrôles
+   * automatiques dont le résultat n'est pas montré tel quel, et la mutation
+   * qu'ils conditionnent est elle-même auditée.
+   */
+  async consultRegularity(
+    matricule: string,
+    actorId: string,
+  ): Promise<RegularityStatusResponseDto> {
+    const statut = await this.checkRegularity(matricule);
+
+    await this.audit.recordConsultation(this.prisma, {
+      entity: 'RegulariteEtudiant',
+      entityId: matricule,
+      actorId,
+      details: { isRegular: statut.isRegular },
+    });
+
+    return statut;
+  }
 
   async checkRegularity(matricule: string): Promise<RegularityStatusResponseDto> {
     const etudiant = await this.prisma.etudiant.findUnique({

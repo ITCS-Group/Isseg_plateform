@@ -52,13 +52,16 @@ describe('NoteEtudiantController — GET /notes-etudiant/:id (findOne)', () => {
     expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT']);
   });
 
-  it('transmet l’id exactement tel que reçu au service', async () => {
+  // Contrat modifié par P0-06 : la consultation d'une note est journalisée, le
+  // service doit donc savoir QUI consulte. L'acteur authentifié est transmis
+  // en second argument, sur le modèle de remove().
+  it('transmet l’id exactement tel que reçu ET l’acteur authentifié au service', async () => {
     const serviceMock = { findOne: jest.fn().mockResolvedValue({}) };
     const controller = new NoteEtudiantController(serviceMock as unknown as NoteEtudiantService);
 
-    await controller.findOne('note-1');
+    await controller.findOne('note-1', 'acteur-1');
 
-    expect(serviceMock.findOne).toHaveBeenCalledWith('note-1');
+    expect(serviceMock.findOne).toHaveBeenCalledWith('note-1', 'acteur-1');
   });
 });
 

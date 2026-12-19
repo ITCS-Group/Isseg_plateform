@@ -511,6 +511,101 @@ describe('NoteEtudiantService — findAll', () => {
     expect(prisma.noteEtudiant.count).toHaveBeenCalledWith({ where: expectedWhere });
     expect(result.meta).toEqual({ total: 3, page: 1, limit: 2, totalPages: 2 });
   });
+
+  // ── Journal de consultation (P0-06) ─────────────────────────────────────────
+  describe('journal de consultation', () => {
+    const auditData = () => prisma.auditLog.create.mock.calls[0][0].data;
+
+    it('liste filtrée par épreuve : UNE entrée READ (pas une par ligne), entityId = épreuve', async () => {
+      prisma.noteEtudiant.findMany.mockResolvedValue([
+        makeCreatedRow({ id: 'n1' }),
+        makeCreatedRow({ id: 'n2' }),
+      ]);
+      prisma.noteEtudiant.count.mockResolvedValue(2);
+
+      await service.findAll({ ...PAGE_DEFAUT, epreuveId: EPREUVE_ID }, ADMIN_USER);
+
+      expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect((audit.record as jest.Mock).mock.calls[0][0]).toBe(prisma);
+      expect(auditData()).toMatchObject({
+        action: 'READ',
+        entity: 'NoteEtudiant',
+        entityId: EPREUVE_ID,
+        utilisateurId: ADMIN_USER.id,
+      });
+      expect(auditData().details).toEqual({
+        perimetre: 'epreuve',
+        filtres: {
+          epreuveId: EPREUVE_ID,
+          inscriptionId: null,
+          enseignantId: null,
+          enseignantImpose: false,
+          page: 1,
+          limit: 20,
+        },
+        nombreLignes: 2,
+      });
+    });
+
+    it('liste filtrée par inscription seule : entityId = inscription', async () => {
+      prisma.noteEtudiant.findMany.mockResolvedValue([]);
+
+      await service.findAll({ ...PAGE_DEFAUT, inscriptionId: INSCRIPTION_ID }, ADMIN_USER);
+
+      expect(auditData().entityId).toBe(INSCRIPTION_ID);
+      expect(auditData().details).toMatchObject({ perimetre: 'inscription', nombreLignes: 0 });
+    });
+
+    it('liste sans filtre : entityId = \'*\'', async () => {
+      prisma.noteEtudiant.findMany.mockResolvedValue([makeCreatedRow()]);
+
+      await service.findAll({ ...PAGE_DEFAUT }, ADMIN_USER);
+
+      expect(auditData().entityId).toBe('*');
+      expect(auditData().details).toMatchObject({ perimetre: null, nombreLignes: 1 });
+    });
+
+    it('ENSEIGNANT : périmètre = son propre enseignantId imposé', async () => {
+      prisma.enseignant.findFirst.mockResolvedValue({ id: 'ens-self' });
+      prisma.noteEtudiant.findMany.mockResolvedValue([]);
+
+      await service.findAll({ ...PAGE_DEFAUT, enseignantId: 'ens-autre' }, TEACHER_USER);
+
+      expect(auditData()).toMatchObject({ entityId: 'ens-self', utilisateurId: TEACHER_USER.id });
+      expect(auditData().details).toMatchObject({
+        perimetre: 'enseignant',
+        filtres: expect.objectContaining({ enseignantId: 'ens-self', enseignantImpose: true }),
+      });
+    });
+
+    it('ENSEIGNANT sans fiche : la consultation (vide) est tout de même journalisée', async () => {
+      prisma.enseignant.findFirst.mockResolvedValue(null);
+
+      await service.findAll({ ...PAGE_DEFAUT }, TEACHER_USER);
+
+      expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(auditData()).toMatchObject({ entityId: '*' });
+      expect(auditData().details).toMatchObject({ nombreLignes: 0 });
+    });
+
+    it('ni valeur de note ni identité d\'étudiant dans le journal', async () => {
+      prisma.noteEtudiant.findMany.mockResolvedValue([makeCreatedRow()]);
+
+      const result = await service.findAll({ ...PAGE_DEFAUT }, ADMIN_USER);
+
+      const serialise = JSON.stringify(auditData());
+      expect(serialise).not.toContain(result.data[0].etudiantNom);
+      expect(serialise).not.toContain(String(result.data[0].etudiantMatricule));
+    });
+
+    it('échec d\'écriture de l\'audit : la consultation échoue au lieu de renvoyer les notes', async () => {
+      prisma.noteEtudiant.findMany.mockResolvedValue([makeCreatedRow()]);
+      prisma.auditLog.create.mockRejectedValue(new Error('boom audit'));
+
+      await expect(service.findAll({ ...PAGE_DEFAUT }, ADMIN_USER)).rejects.toThrow('boom audit');
+    });
+  });
 });
 
 describe('NoteEtudiantService — findOne', () => {
@@ -545,7 +640,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('1 — récupération réussie : DTO complet enrichi retourné', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    const result = await service.findOne(NOTE_ID);
+    const result = await service.findOne(NOTE_ID, ADMIN_USER.id);
 
     expect(result).toEqual(makeDto({ id: NOTE_ID }));
   });
@@ -553,7 +648,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('2 — note inexistante → NotFoundException, aucune autre action', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('absent')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('absent', ADMIN_USER.id)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
     expect(prisma.noteEtudiant.delete).not.toHaveBeenCalled();
   });
@@ -561,7 +656,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('3 — l’UUID reçu est transmis tel quel à Prisma', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID);
+    await service.findOne(NOTE_ID, ADMIN_USER.id);
 
     expect(prisma.noteEtudiant.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: NOTE_ID } }),
@@ -571,7 +666,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('4 — requête Prisma structurellement conforme (where + select enrichi)', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID);
+    await service.findOne(NOTE_ID, ADMIN_USER.id);
 
     expect(prisma.noteEtudiant.findUnique).toHaveBeenCalledWith({
       where: { id: NOTE_ID },
@@ -610,7 +705,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('5 — Decimal converti en number dans le DTO retourné', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID, noteBrute: 8 }));
 
-    const result = await service.findOne(NOTE_ID);
+    const result = await service.findOne(NOTE_ID, ADMIN_USER.id);
 
     expect(result.noteBrute).toBe(8);
     expect(typeof result.noteBrute).toBe('number');
@@ -619,10 +714,52 @@ describe('NoteEtudiantService — findOne', () => {
   it('6 — aucune opération d’écriture déclenchée', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID);
+    await service.findOne(NOTE_ID, ADMIN_USER.id);
 
     expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
     expect(prisma.noteEtudiant.delete).not.toHaveBeenCalled();
+  });
+
+  // ── Journal de consultation (P0-06) ─────────────────────────────────────────
+
+  it('7 — consultation journalisée : UNE entrée READ, entityId = id de la note, hors transaction', async () => {
+    prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
+
+    await service.findOne(NOTE_ID, ADMIN_USER.id);
+
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect((audit.record as jest.Mock).mock.calls[0][0]).toBe(prisma);
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({
+      action: 'READ',
+      entity: 'NoteEtudiant',
+      entityId: NOTE_ID,
+      utilisateurId: ADMIN_USER.id,
+    });
+  });
+
+  it('8 — ni la valeur de la note ni l’identité de l’étudiant dans le journal', async () => {
+    prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
+
+    const result = await service.findOne(NOTE_ID, ADMIN_USER.id);
+
+    const serialise = JSON.stringify(prisma.auditLog.create.mock.calls[0][0].data);
+    expect(serialise).not.toContain(result.etudiantNom);
+    expect(serialise).not.toContain(String(result.etudiantMatricule));
+  });
+
+  it('9 — échec d’écriture de l’audit : la consultation échoue', async () => {
+    prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
+    prisma.auditLog.create.mockRejectedValue(new Error('boom audit'));
+
+    await expect(service.findOne(NOTE_ID, ADMIN_USER.id)).rejects.toThrow('boom audit');
+  });
+
+  it('10 — note inexistante : aucun audit de consultation', async () => {
+    prisma.noteEtudiant.findUnique.mockResolvedValue(null);
+
+    await expect(service.findOne('absent', ADMIN_USER.id)).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });
 

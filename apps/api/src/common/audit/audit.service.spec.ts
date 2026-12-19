@@ -202,4 +202,51 @@ describe('AuditService', () => {
 
     expect(client.auditLog.create).not.toHaveBeenCalled();
   });
+
+  // ── Journal de consultation (P0-06) ────────────────────────────────────────
+
+  describe('recordConsultation', () => {
+    it('écrit une entrée READ avec la cible, l\'acteur et les détails', async () => {
+      await service.recordConsultation(client, {
+        entity: 'NoteEtudiant',
+        entityId: 'epreuve-1',
+        actorId: 'acteur-1',
+        details: { perimetre: 'epreuve', nombreLignes: 3 },
+      });
+
+      expect(client.auditLog.create).toHaveBeenCalledTimes(1);
+      const data = dataDuDernierAppel(client);
+      expect(data.action).toBe(AuditAction.READ);
+      expect(data.entity).toBe('NoteEtudiant');
+      expect(data.entityId).toBe('epreuve-1');
+      expect(data.utilisateurId).toBe('acteur-1');
+      expect(data.details).toEqual({ perimetre: 'epreuve', nombreLignes: 3 });
+    });
+
+    it('les clés sensibles restent masquées dans les détails d\'une consultation', async () => {
+      await service.recordConsultation(client, {
+        entity: 'RegulariteEtudiant',
+        entityId: 'ISSEG-2026-0001',
+        actorId: 'acteur-1',
+        details: { filtres: { token: 'abc', page: 1 }, password: 'secret' },
+      });
+
+      const details = dataDuDernierAppel(client).details;
+      expect(details).toEqual({ filtres: { token: '[REDACTED]', page: 1 }, password: '[REDACTED]' });
+      expect(JSON.stringify(details)).not.toContain('abc');
+      expect(JSON.stringify(details)).not.toContain('secret');
+    });
+
+    it('un échec d\'écriture remonte à l\'appelant (consultation refusée)', async () => {
+      client.auditLog.create.mockRejectedValue(new Error('base indisponible'));
+
+      await expect(
+        service.recordConsultation(client, {
+          entity: 'NoteEtudiant',
+          entityId: 'note-1',
+          actorId: 'acteur-1',
+        }),
+      ).rejects.toThrow('base indisponible');
+    });
+  });
 });

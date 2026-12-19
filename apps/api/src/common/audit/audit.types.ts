@@ -13,8 +13,14 @@ export type AuditWriteClient = PrismaService | Prisma.TransactionClient;
 /**
  * Actions métier génériques. Volontairement disjointes des actions
  * d'authentification de `AuditAction`, qui restent écrites par AuthService.
+ *
+ * `READ` ne sert QUE pour la consultation de données sensibles (notes non
+ * publiées, données financières, futur dossier médical — règle § 5.3 de
+ * `docs/REGLES_IMPLEMENTATION.md`), jamais pour des lectures ordinaires :
+ * journaliser toutes les lectures noierait les consultations qui comptent et
+ * alourdirait chaque requête. Passer par `AuditService.recordConsultation`.
  */
-export type AuditActionMetier = 'CREATE' | 'UPDATE' | 'DELETE';
+export type AuditActionMetier = 'CREATE' | 'UPDATE' | 'DELETE' | 'READ';
 
 /**
  * Entités auditables.
@@ -40,6 +46,10 @@ export type AuditEntity =
   | 'NoteEtudiant'
   // Scolarité
   | 'Abandon'
+  | 'DossierInscription'
+  // Statut de régularité d'un étudiant (donnée financière, consultation
+  // seulement) ; entityId = matricule ISSEG consulté.
+  | 'RegulariteEtudiant'
   // Support informatique
   | 'Requete'
   | 'Poste'
@@ -64,3 +74,17 @@ export interface AuditEntry {
   ipAddress?: string | null;
   userAgent?: string | null;
 }
+
+/**
+ * Une consultation de données sensibles : l'action est toujours `READ`.
+ *
+ * Une seule entrée par requête, jamais une par ligne renvoyée. Pour une
+ * lecture de détail, `entityId` est l'identifiant consulté ; pour une liste,
+ * l'identifiant du périmètre filtré (épreuve, inscription…), sinon
+ * `CONSULTATION_SANS_PERIMETRE`. Les filtres et le nombre de lignes renvoyées
+ * vont dans `details`.
+ */
+export type AuditConsultationEntry = Omit<AuditEntry, 'action'>;
+
+/** `entityId` d'une consultation de liste sans périmètre filtré. */
+export const CONSULTATION_SANS_PERIMETRE = '*';

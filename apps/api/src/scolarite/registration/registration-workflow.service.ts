@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, StatutDossier } from '@prisma/client';
+import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { TYPE_ABONNE_RULES, typeAbonneFromNiveau } from '../../bibliotheque/common/loan-rules.constants';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
@@ -26,9 +27,10 @@ const DOSSIER_INCLUDE = {
  * Service de transition d'état du DossierInscription (workflow B1.1).
  *
  * Chaque transition réussie s'exécute dans UNE transaction atomique et produit
- * exactement 1 RegistrationHistory + 1 OutboxEvent. En cas d'échec (transition
- * interdite, conflit de version, erreur DB), toute la transaction est annulée :
- * 0 mutation, 0 history, 0 outbox.
+ * exactement 1 RegistrationHistory + 1 OutboxEvent + 1 AuditLog. En cas d'échec
+ * (transition interdite, conflit de version, erreur DB, échec d'écriture de
+ * l'audit), toute la transaction est annulée : 0 mutation, 0 history, 0 outbox,
+ * 0 audit.
  *
  * Aucune règle RBAC ici : `actorId` est fourni par l'appelant authentifié et
  * ne doit jamais être NULL (= changedBy).
@@ -37,7 +39,10 @@ const DOSSIER_INCLUDE = {
 export class RegistrationWorkflowService {
   private readonly logger = new Logger(RegistrationWorkflowService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   // ── Use-cases publics ───────────────────────────────────────────────────────
 
@@ -224,6 +229,22 @@ export class RegistrationWorkflowService {
             aggregateId: dossierId,
             eventType,
             payload: payload as unknown as Prisma.InputJsonValue,
+          },
+        });
+
+        // 8. AuditLog : exactement 1 entrée, via `tx` pour rester atomique avec
+        //    la transition. Uniquement le changement d'état et le motif de
+        //    rejet : aucune donnée personnelle de l'étudiant (ni identité, ni
+        //    matricule), RegistrationHistory et l'outbox portant déjà le détail.
+        await this.audit.record(tx, {
+          action: 'UPDATE',
+          entity: 'DossierInscription',
+          entityId: dossierId,
+          actorId,
+          details: {
+            de: from,
+            vers: target,
+            ...(target === StatutDossier.REJETE ? { motifRejet: options.motifRejet } : {}),
           },
         });
 

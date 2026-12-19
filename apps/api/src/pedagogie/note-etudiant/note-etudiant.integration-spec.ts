@@ -93,9 +93,8 @@ const PAGE_DEFAUT = { page: 1, limit: 20 };
 
 /**
  * ADMIN réel (ligne Utilisateur existante), requis pour les appels update()
- * car NoteEtudiantHistory.modifieParId porte une FK vers Utilisateur.
- * Le simple objet ADMIN ci-dessus suffit pour create/findAll/findOne (aucune
- * FK vers Utilisateur sur ces chemins).
+ * car NoteEtudiantHistory.modifieParId porte une FK vers Utilisateur, et pour
+ * create/findAll/findOne, qui écrivent un AuditLog (mutation ou consultation).
  */
 async function makeAdminUtilisateur() {
   const user = await prisma.utilisateur.create({
@@ -320,13 +319,13 @@ describe('Intégration — NoteEtudiantService (isseg_test)', () => {
         { epreuveId: epreuve.id, inscriptionId: inscription.id, noteBrute: 13 },
         ADMIN,);
 
-      const result = await service.findOne(created.id);
+      const result = await service.findOne(created.id, ADMIN.id);
 
       expect(result).toMatchObject({ id: created.id, epreuveId: epreuve.id, inscriptionId: inscription.id });
     });
 
     it('note inexistante : 404', async () => {
-      await expect(service.findOne('00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(
+      await expect(service.findOne('00000000-0000-4000-8000-000000000000', ADMIN.id)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { PrismaClient, StatutPaiement, StatutTransaction } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { AuditService } from '../../common/audit/audit.service';
 import { RegularityService } from './regularity.service';
 
 let seq = 0;
@@ -76,7 +77,7 @@ async function makeEtudiantAvecInscription(fraisOpts?: FraisOpts | null) {
 
 beforeAll(() => {
   prisma = createTestPrisma();
-  service = new RegularityService(prisma as never);
+  service = new RegularityService(prisma as never, new AuditService());
 });
 
 afterAll(async () => {
