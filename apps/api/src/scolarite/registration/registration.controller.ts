@@ -19,7 +19,10 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { DossierInscriptionCreationService } from './dossier-inscription-creation.service';
 import { DossierInscriptionQueryService } from './dossier-inscription-query.service';
+import { CreateDossierInscriptionDto } from './dto/create-dossier-inscription.dto';
+import { DossierInscriptionCreatedResponseDto } from './dto/dossier-inscription-created.response.dto';
 import { DossierInscriptionStatsResponseDto } from './dto/dossier-inscription-stats.response.dto';
 import { PaginatedDossiersInscriptionResponseDto } from './dto/dossier-inscription.response.dto';
 import { QueryDossierInscriptionDto } from './dto/query-dossier-inscription.dto';
@@ -52,7 +55,30 @@ export class RegistrationController {
   constructor(
     private readonly workflow: RegistrationWorkflowService,
     private readonly queryService: DossierInscriptionQueryService,
+    private readonly creationService: DossierInscriptionCreationService,
   ) {}
+
+  // ── POST /api/v1/dossiers-inscription ──────────────────────────────────────
+  @Post()
+  @ApiOperation({
+    summary: "Créer un dossier d'inscription (état BROUILLON)",
+    description:
+      "Un seul dossier par étudiant et par année universitaire. Le dossier est ensuite soumis " +
+      'par POST /dossiers-inscription/:id/submit avec `expectedVersion` = 1.',
+  })
+  @ApiBody({ type: CreateDossierInscriptionDto })
+  @ApiResponse({ status: 201, type: DossierInscriptionCreatedResponseDto })
+  @ApiResponse({ status: 404, description: 'Étudiant, année universitaire ou classe introuvable' })
+  @ApiResponse({
+    status: 409,
+    description: 'Un dossier existe déjà pour cet étudiant et cette année universitaire',
+  })
+  create(
+    @Body() dto: CreateDossierInscriptionDto,
+    @CurrentUser('id') actorId: string,
+  ): Promise<DossierInscriptionCreatedResponseDto> {
+    return this.creationService.create(dto, actorId);
+  }
 
   // ── GET /api/v1/dossiers-inscription ───────────────────────────────────────
   @Get()

@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { DossierInscriptionCreationService } from './dossier-inscription-creation.service';
 import { DossierInscriptionQueryService } from './dossier-inscription-query.service';
 import { RegistrationController } from './registration.controller';
 import { RegistrationWorkflowService } from './registration-workflow.service';
 
 /**
- * Module du workflow d'inscription (B1.1) + lecture (listing/stats).
+ * Module du workflow d'inscription (B1.1) + lecture (listing/stats) + création
+ * d'un dossier à l'état BROUILLON (P0-05).
  *
  * Expose le service de transition, le service de lecture, et son contrôleur
  * HTTP mince. Les guards (JWT, Roles) et le ValidationPipe sont globaux
@@ -13,7 +15,11 @@ import { RegistrationWorkflowService } from './registration-workflow.service';
  */
 @Module({
   controllers: [RegistrationController],
-  providers: [RegistrationWorkflowService, DossierInscriptionQueryService],
+  providers: [
+    RegistrationWorkflowService,
+    DossierInscriptionQueryService,
+    DossierInscriptionCreationService,
+  ],
   exports: [RegistrationWorkflowService],
 })
 export class RegistrationModule {}

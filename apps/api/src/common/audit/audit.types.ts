@@ -45,6 +45,7 @@ export type AuditEntity =
   | 'Epreuve'
   | 'NoteEtudiant'
   // Scolarité
+  | 'Etudiant'
   | 'Abandon'
   | 'DossierInscription'
   // Statut de régularité d'un étudiant (donnée financière, consultation

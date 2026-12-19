@@ -280,10 +280,23 @@ model Filiere {
   classes     Classe[]
 }
 
+/// Référentiel étudiant (objet maître, REGLES_IMPLEMENTATION § 3 règle 1).
+/// - Service propriétaire : Scolarité (seule source de vérité de l'étudiant).
+/// - Création : rôles SCOLARITE et ADMIN (`POST /etudiants`), avec le compte
+///   `Utilisateur` associé (rôle ETUDIANT, inactif à la création).
+/// - Modification : rôles SCOLARITE et ADMIN, téléphone et INE seulement
+///   (`PATCH /etudiants/:id`), chaque changement journalisé avec l'avant et
+///   l'après. Le matricule n'est jamais saisi : il est attribué par le workflow
+///   d'inscription lors du passage à INSCRIT.
 model Etudiant {
   id              String   @id @default(uuid())
   userId          String   @unique
   matriculeUnique String?  @unique
+  /// Identifiant National Étudiant fourni par Parcoursup (plateforme gérée par
+  /// le ministère guinéen). Optionnel : absent pour un étudiant hors
+  /// Parcoursup. Unique quand il est présent. Jamais déduit du matricule ISSEG
+  /// (ni l'inverse) : la correspondance est vérifiée par la Scolarité.
+  ine             String?  @unique
   dateNaissance   DateTime
   telephone       String?
 
