@@ -284,7 +284,10 @@ Le module Bibliothèque doit appeler l'API Scolarité pour vérifier la régular
 ```
 GET /api/v1/etudiants/:matricule/statut-regularite
 ```
-Retourne : `{ isRegular: boolean, reason?: string, lastPaymentDate?: Date }`
+Retourne : `{ isRegular: boolean, reason?: string, lastPaymentDate?: Date }` pour
+`SCOLARITE` et `ADMIN` uniquement ; tout autre rôle autorisé (ex. `BIBLIOTHECAIRE`)
+ne reçoit que `{ isRegular: boolean }`, sans motif ni détail du dossier
+(spécification Scolarité & Bibliothèque, § 5).
 
 ### Pédagogie ↔ Moodle Service
 Les opérations de synchronisation lourdes doivent être déléguées à `services/moodle-service` pour ne pas bloquer l'API principale.
