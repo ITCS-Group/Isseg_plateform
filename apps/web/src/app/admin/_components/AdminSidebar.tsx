@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   BarChart3,
   Settings,
+  Network,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -37,6 +38,13 @@ const NAV_ITEMS: NavEntry[] = [
   { key: "library", label: "Bibliothèque", icon: Library },
   { key: "it", label: "Support IT", icon: LifeBuoy },
   { key: "reports", label: "Rapports", icon: BarChart3 },
+  {
+    key: "referentiels",
+    label: "Référentiels",
+    icon: Network,
+    href: "/admin/referentiels",
+    matchPrefix: true,
+  },
   { key: "settings", label: "Paramètres", icon: Settings, href: "/admin/parametres", matchPrefix: true },
 ];
 
