@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { IdentityManagement } from "../_components/IdentityManagement";
 import { ComingSoonState } from "../_components/ComingSoonState";
 
@@ -33,8 +34,20 @@ export default function AdminParametresPage() {
       </div>
 
       {tab === "annee" && (
-        <div className="p-6 pt-4">
-          <ComingSoonState message="Le modèle AnneeUniversitaire existe côté base de données, mais aucun endpoint ne l'expose encore, et le calendrier des étapes clés (inscriptions, examens, délibérations) n'est pas modélisé. Nécessite un chantier backend dédié." />
+        <div className="space-y-4 p-6 pt-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-navy/10 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="min-w-0 text-sm text-navy/70">
+              Les années universitaires (création, dates, activation de l&rsquo;année en cours) se gèrent dans
+              les référentiels académiques.
+            </p>
+            <Link
+              href="/admin/referentiels/annees-universitaires"
+              className="inline-flex flex-shrink-0 items-center justify-center rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy/90"
+            >
+              Gérer les années universitaires
+            </Link>
+          </div>
+          <ComingSoonState message="Le calendrier des étapes clés de l'année (inscriptions, examens, délibérations) n'est pas encore modélisé côté backend. Nécessite un chantier dédié." />
         </div>
       )}
 
