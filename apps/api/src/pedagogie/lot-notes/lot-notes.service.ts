@@ -1,0 +1,356 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, SessionNotes, StatutValidation } from '@prisma/client';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
+import { AuditService } from '../../common/audit/audit.service';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { ETAPE_INITIALE_CIRCUIT_NOTES } from './circuit-notes';
+import { CreateLotNotesDto } from './dto/create-lot-notes.dto';
+import { ListLotNotesQueryDto } from './dto/list-lot-notes-query.dto';
+import {
+  LotNotesDetailResponseDto,
+  LotNotesResponseDto,
+  PaginatedLotNotesResponseDto,
+} from './dto/lot-notes.response.dto';
+
+/**
+ * Rôles dispensés de la vérification « enseignant titulaire du cours » à la
+ * création d'un lot. Plus restreint que pour la saisie des notes (où
+ * DGA_ETUDES est aussi dispensé) : DGA_ETUDES décide à l'étape Commission
+ * Pédagogique, il ne crée pas les lots qu'il aura à valider (séparation des
+ * rôles, REGLES_IMPLEMENTATION § 2 règle 2).
+ */
+const CREATION_OWNERSHIP_EXEMPT_ROLES = ['ADMIN'];
+
+/**
+ * Rôles qui voient tous les lots. Un ENSEIGNANT sans aucun de ces rôles ne
+ * voit que les lots de ses propres cours. Le CHEF_DEPARTEMENT n'est pas
+ * restreint à son département (même choix que pour la lecture des notes) :
+ * à revoir avec les rôles par étape (D-02).
+ */
+const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'DIRECTEUR_GENERAL'];
+
+const LOT_NOTES_SELECT = {
+  id: true,
+  coursClasseId: true,
+  anneeId: true,
+  session: true,
+  etapeCourante: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+  coursClasse: {
+    select: {
+      cours: { select: { codeCours: true, titre: true } },
+      classe: { select: { codeClasse: true, libelle: true } },
+    },
+  },
+  anneeUniversitaire: { select: { libelle: true } },
+} satisfies Prisma.LotNotesSelect;
+
+const LOT_NOTES_DETAIL_SELECT = {
+  ...LOT_NOTES_SELECT,
+  decisions: {
+    orderBy: { decidedAt: 'asc' },
+    select: {
+      id: true,
+      etape: true,
+      decision: true,
+      etapeResultante: true,
+      approbateurId: true,
+      motif: true,
+      decidedAt: true,
+      approbateur: { select: { nom: true, prenom: true } },
+    },
+  },
+} satisfies Prisma.LotNotesSelect;
+
+type LotNotesRow = Prisma.LotNotesGetPayload<{ select: typeof LOT_NOTES_SELECT }>;
+type LotNotesDetailRow = Prisma.LotNotesGetPayload<{ select: typeof LOT_NOTES_DETAIL_SELECT }>;
+
+type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
+
+/**
+ * Périmètre de lecture de l'appelant :
+ * - `tous` : rôle de lecture globale ;
+ * - `enseignant` : ENSEIGNANT restreint aux lots de ses cours ;
+ * - `aucun` : ENSEIGNANT sans fiche `Enseignant` liée à son compte.
+ */
+type PerimetreLecture =
+  | { type: 'tous' }
+  | { type: 'enseignant'; enseignantId: string }
+  | { type: 'aucun' };
+
+/**
+ * Lots de notes du circuit de validation (N-01) : création à l'étape
+ * SAISIE_ENSEIGNANT et lecture.
+ *
+ * Aucune transition n'est exposée ici : les décisions (approbation, rejet,
+ * renvoi) relèvent de N-03 et attendent la confirmation du circuit et des
+ * rôles par étape (D-02). La saisie des notes (`NoteEtudiantService`) n'est
+ * pas modifiée.
+ *
+ * Les lectures ne sont pas journalisées comme consultations sensibles : un lot
+ * ne contient aucune valeur de note ni donnée d'étudiant, seulement son état
+ * dans le circuit.
+ */
+@Injectable()
+export class LotNotesService {
+  private readonly logger = new Logger(LotNotesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ── Création ──────────────────────────────────────────────────────────────
+
+  async create(dto: CreateLotNotesDto, currentUser: Appelant): Promise<LotNotesResponseDto> {
+    const session = dto.session ?? SessionNotes.NORMALE;
+
+    try {
+      const lot = await this.prisma.$transaction(async (tx) => {
+        // Chaîne de propriété en une requête : CoursClasse → CoursScenarise →
+        // Enseignant → Personnel. Relations obligatoires : si le cours-classe
+        // existe, la chaîne entière existe.
+        const coursClasse = await tx.coursClasse.findUnique({
+          where: { id: dto.coursClasseId },
+          select: {
+            id: true,
+            cours: {
+              select: {
+                statutValidation: true,
+                enseignant: { select: { personnel: { select: { userId: true } } } },
+              },
+            },
+          },
+        });
+        if (!coursClasse) {
+          throw new NotFoundException(`CoursClasse introuvable (id: ${dto.coursClasseId})`);
+        }
+
+        const isExempt = currentUser.roles.some((role) =>
+          CREATION_OWNERSHIP_EXEMPT_ROLES.includes(role),
+        );
+        if (!isExempt && coursClasse.cours.enseignant.personnel.userId !== currentUser.id) {
+          throw new ForbiddenException("Vous n'êtes pas l'enseignant titulaire de ce cours.");
+        }
+
+        const annee = await tx.anneeUniversitaire.findUnique({
+          where: { id: dto.anneeId },
+          select: { id: true },
+        });
+        if (!annee) {
+          throw new NotFoundException(`Année universitaire introuvable (id: ${dto.anneeId})`);
+        }
+
+        // Même condition que pour la saisie d'une note : un cours non approuvé
+        // ne peut pas recevoir de notes, il n'a donc pas de lot à valider.
+        if (coursClasse.cours.statutValidation !== StatutValidation.APPROUVE) {
+          throw new ConflictException(
+            'Le cours doit être approuvé avant de pouvoir constituer un lot de notes.',
+          );
+        }
+
+        // Un seul lot par (cours-classe, année, session). Le contrôle donne un
+        // message précis ; la contrainte unique reste la garantie en cas de
+        // requêtes simultanées (P2002, traduit plus bas).
+        const existant = await tx.lotNotes.findUnique({
+          where: {
+            coursClasseId_anneeId_session: {
+              coursClasseId: dto.coursClasseId,
+              anneeId: dto.anneeId,
+              session,
+            },
+          },
+          select: { id: true },
+        });
+        if (existant) throw this.conflitLotExistant(existant.id);
+
+        const cree = await tx.lotNotes.create({
+          data: {
+            coursClasseId: dto.coursClasseId,
+            anneeId: dto.anneeId,
+            session,
+            etapeCourante: ETAPE_INITIALE_CIRCUIT_NOTES,
+          },
+          select: LOT_NOTES_SELECT,
+        });
+
+        await this.audit.record(tx, {
+          action: 'CREATE',
+          entity: 'LotNotes',
+          entityId: cree.id,
+          actorId: currentUser.id,
+          details: {
+            coursClasseId: cree.coursClasseId,
+            anneeId: cree.anneeId,
+            session: cree.session,
+            etapeCourante: cree.etapeCourante,
+          },
+        });
+
+        return cree;
+      });
+
+      this.logger.log(
+        `LotNotes créé : ${lot.id} (coursClasseId: ${lot.coursClasseId}, anneeId: ${lot.anneeId}, ` +
+          `session: ${lot.session}) par ${currentUser.id}`,
+      );
+      return this.toDto(lot);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw this.conflitLotExistant();
+      }
+      throw error;
+    }
+  }
+
+  // ── Lecture ───────────────────────────────────────────────────────────────
+
+  async findAll(
+    query: ListLotNotesQueryDto,
+    user: Appelant,
+  ): Promise<PaginatedLotNotesResponseDto> {
+    const perimetre = await this.resolvePerimetre(user);
+    if (perimetre.type === 'aucun') {
+      return { data: [], meta: this.buildMeta(0, query) };
+    }
+
+    const coursClasseWhere: Prisma.CoursClasseWhereInput = {
+      ...(perimetre.type === 'enseignant'
+        ? { cours: { enseignantId: perimetre.enseignantId } }
+        : {}),
+      ...(query.departementId
+        ? { classe: { filiere: { departementId: query.departementId } } }
+        : {}),
+    };
+
+    const where: Prisma.LotNotesWhereInput = {
+      etapeCourante: query.etape,
+      coursClasseId: query.coursClasseId,
+      anneeId: query.anneeId,
+      session: query.session,
+      ...(Object.keys(coursClasseWhere).length > 0 ? { coursClasse: coursClasseWhere } : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.lotNotes.findMany({
+        where,
+        select: LOT_NOTES_SELECT,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.lotNotes.count({ where }),
+    ]);
+
+    return { data: rows.map((row) => this.toDto(row)), meta: this.buildMeta(total, query) };
+  }
+
+  /**
+   * Détail d'un lot avec l'historique de ses décisions. Pour un ENSEIGNANT, le
+   * lot d'un collègue répond 404 (son existence n'est pas révélée).
+   */
+  async findOne(id: string, user: Appelant): Promise<LotNotesDetailResponseDto> {
+    const perimetre = await this.resolvePerimetre(user);
+    if (perimetre.type === 'aucun') throw this.lotIntrouvable(id);
+
+    const row = await this.prisma.lotNotes.findFirst({
+      where: {
+        id,
+        ...(perimetre.type === 'enseignant'
+          ? { coursClasse: { cours: { enseignantId: perimetre.enseignantId } } }
+          : {}),
+      },
+      select: LOT_NOTES_DETAIL_SELECT,
+    });
+    if (!row) throw this.lotIntrouvable(id);
+
+    return this.toDetailDto(row);
+  }
+
+  // ── Helpers privés ────────────────────────────────────────────────────────
+
+  /**
+   * Restreint de force la lecture aux lots des cours de l'appelant quand il est
+   * ENSEIGNANT sans rôle de lecture globale (même règle que la lecture des
+   * notes, cf. NoteEtudiantService).
+   */
+  private async resolvePerimetre(user: Appelant): Promise<PerimetreLecture> {
+    if (user.roles.some((role) => UNSCOPED_ROLES.includes(role))) {
+      return { type: 'tous' };
+    }
+    if (!user.roles.includes('ENSEIGNANT')) {
+      // Inatteignable derrière @Roles() : tout rôle autorisé autre
+      // qu'ENSEIGNANT figure dans UNSCOPED_ROLES. Refus par défaut.
+      return { type: 'aucun' };
+    }
+    const enseignant = await this.prisma.enseignant.findFirst({
+      where: { personnel: { userId: user.id } },
+      select: { id: true },
+    });
+    return enseignant ? { type: 'enseignant', enseignantId: enseignant.id } : { type: 'aucun' };
+  }
+
+  private buildMeta(total: number, query: ListLotNotesQueryDto): PaginationMetaDto {
+    return {
+      total,
+      page: query.page,
+      limit: query.limit,
+      totalPages: Math.max(1, Math.ceil(total / query.limit)),
+    };
+  }
+
+  private conflitLotExistant(lotId?: string): ConflictException {
+    return new ConflictException(
+      'Un lot de notes existe déjà pour ce cours-classe, cette année universitaire et cette session' +
+        (lotId ? ` (id: ${lotId})` : ''),
+    );
+  }
+
+  private lotIntrouvable(id: string): NotFoundException {
+    return new NotFoundException(`Lot de notes introuvable (id: ${id})`);
+  }
+
+  private toDto(row: LotNotesRow): LotNotesResponseDto {
+    return {
+      id: row.id,
+      coursClasseId: row.coursClasseId,
+      anneeId: row.anneeId,
+      session: row.session,
+      etapeCourante: row.etapeCourante,
+      version: row.version,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      coursCode: row.coursClasse.cours.codeCours,
+      coursTitre: row.coursClasse.cours.titre,
+      classeCode: row.coursClasse.classe.codeClasse,
+      classeLibelle: row.coursClasse.classe.libelle,
+      anneeLibelle: row.anneeUniversitaire.libelle,
+    };
+  }
+
+  private toDetailDto(row: LotNotesDetailRow): LotNotesDetailResponseDto {
+    return {
+      ...this.toDto(row),
+      decisions: row.decisions.map((d) => ({
+        id: d.id,
+        etape: d.etape,
+        decision: d.decision,
+        etapeResultante: d.etapeResultante,
+        approbateurId: d.approbateurId,
+        approbateurNom: d.approbateur.nom,
+        approbateurPrenom: d.approbateur.prenom,
+        motif: d.motif,
+        decidedAt: d.decidedAt,
+      })),
+    };
+  }
+}

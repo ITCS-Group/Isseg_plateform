@@ -1,0 +1,89 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { DecisionCircuitNotes, EtapeCircuitNotes, SessionNotes } from '@prisma/client';
+import { PaginationMetaDto } from '../../../common/dto/pagination.dto';
+
+export class LotNotesResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ format: 'uuid', description: 'UUID du CoursClasse du lot' })
+  coursClasseId: string;
+
+  @ApiProperty({ format: 'uuid', description: 'UUID de l’année universitaire du lot' })
+  anneeId: string;
+
+  @ApiProperty({ enum: SessionNotes })
+  session: SessionNotes;
+
+  @ApiProperty({ enum: EtapeCircuitNotes, description: 'Étape courante du circuit de validation' })
+  etapeCourante: EtapeCircuitNotes;
+
+  @ApiProperty({ description: 'Version du lot (verrou optimiste des futures transitions)' })
+  version: number;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiProperty()
+  updatedAt: Date;
+
+  @ApiProperty({ description: 'Code du cours (CoursScenarise.codeCours)', example: 'SEDU-L3-S1-101' })
+  coursCode: string;
+
+  @ApiProperty({ description: 'Intitulé du cours (CoursScenarise.titre)' })
+  coursTitre: string;
+
+  @ApiProperty({ description: 'Code de la classe (Classe.codeClasse)' })
+  classeCode: string;
+
+  @ApiProperty({ description: 'Libellé de la classe (Classe.libelle)' })
+  classeLibelle: string;
+
+  @ApiProperty({ description: 'Libellé de l’année universitaire', example: '2026-2027' })
+  anneeLibelle: string;
+}
+
+export class DecisionLotNotesResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ enum: EtapeCircuitNotes, description: 'Étape à laquelle la décision a été prise' })
+  etape: EtapeCircuitNotes;
+
+  @ApiProperty({ enum: DecisionCircuitNotes })
+  decision: DecisionCircuitNotes;
+
+  @ApiProperty({ enum: EtapeCircuitNotes, description: 'Étape du lot après la décision' })
+  etapeResultante: EtapeCircuitNotes;
+
+  @ApiProperty({ format: 'uuid', description: 'UUID de l’utilisateur qui a pris la décision' })
+  approbateurId: string;
+
+  @ApiProperty()
+  approbateurNom: string;
+
+  @ApiProperty()
+  approbateurPrenom: string;
+
+  @ApiProperty({ nullable: true, type: String, description: 'Motif (obligatoire si rejet ou renvoi)' })
+  motif: string | null;
+
+  @ApiProperty()
+  decidedAt: Date;
+}
+
+export class LotNotesDetailResponseDto extends LotNotesResponseDto {
+  @ApiProperty({
+    type: [DecisionLotNotesResponseDto],
+    description: 'Historique des décisions, de la plus ancienne à la plus récente',
+  })
+  decisions: DecisionLotNotesResponseDto[];
+}
+
+export class PaginatedLotNotesResponseDto {
+  @ApiProperty({ type: [LotNotesResponseDto] })
+  data: LotNotesResponseDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  meta: PaginationMetaDto;
+}

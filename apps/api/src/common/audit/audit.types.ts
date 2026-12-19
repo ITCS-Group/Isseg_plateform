@@ -44,6 +44,7 @@ export type AuditEntity =
   | 'CoursClasse'
   | 'Epreuve'
   | 'NoteEtudiant'
+  | 'LotNotes'
   // Scolarité
   | 'Etudiant'
   | 'Abandon'
