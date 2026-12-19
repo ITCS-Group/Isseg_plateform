@@ -9,6 +9,7 @@ import { Prisma, StatutValidation } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
+import { CONSULTATION_SANS_PERIMETRE } from '../../common/audit/audit.types';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { CreateNoteEtudiantDto } from './dto/create-note-etudiant.dto';
 import { ListNoteEtudiantQueryDto } from './dto/list-note-etudiant-query.dto';
@@ -118,6 +119,15 @@ export class NoteEtudiantService {
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
+  //
+  // Les notes sont une donnée sensible : aucune notion de publication n'existe
+  // encore, toute note est donc considérée comme non publiée et chaque
+  // consultation (liste ou détail) est journalisée — une entrée `READ` par
+  // requête, jamais une par ligne (règle § 5.3 de REGLES_IMPLEMENTATION.md).
+  // L'audit est écrit hors transaction avec `this.prisma`, après la lecture et
+  // avant de rendre les données : s'il échoue, l'exception remonte et la
+  // consultation est refusée plutôt que non tracée. Aucune note ni identité
+  // d'étudiant n'est recopiée dans `details`.
 
   async findAll(
     query: ListNoteEtudiantQueryDto,
@@ -126,6 +136,7 @@ export class NoteEtudiantService {
     const scope = await this.resolveForcedEnseignantId(user);
     if (scope.forced && scope.enseignantId === null) {
       // ENSEIGNANT sans fiche Enseignant liée à son compte : aucune note à afficher.
+      await this.auditConsultationListe(query, user.id, { enseignantId: null, forced: true }, 0);
       return { data: [], meta: this.buildMeta(0, query) };
     }
     const enseignantId = scope.forced ? scope.enseignantId : query.enseignantId;
@@ -147,7 +158,53 @@ export class NoteEtudiantService {
       this.prisma.noteEtudiant.count({ where }),
     ]);
 
+    await this.auditConsultationListe(
+      query,
+      user.id,
+      { enseignantId: enseignantId ?? null, forced: scope.forced },
+      rows.length,
+    );
+
     return { data: rows.map(this.toDto), meta: this.buildMeta(total, query) };
+  }
+
+  /**
+   * Journalise une consultation de liste de notes.
+   *
+   * `entityId` = le périmètre filtré le plus précis (épreuve, puis inscription,
+   * puis enseignant), sinon `'*'` ; `details.perimetre` indique lequel, pour
+   * que l'identifiant reste interprétable.
+   */
+  private async auditConsultationListe(
+    query: ListNoteEtudiantQueryDto,
+    actorId: string,
+    scope: { enseignantId: string | null; forced: boolean },
+    nombreLignes: number,
+  ): Promise<void> {
+    const perimetres: Array<[string, string | null | undefined]> = [
+      ['epreuve', query.epreuveId],
+      ['inscription', query.inscriptionId],
+      ['enseignant', scope.enseignantId],
+    ];
+    const perimetre = perimetres.find(([, id]) => !!id);
+
+    await this.audit.recordConsultation(this.prisma, {
+      entity: 'NoteEtudiant',
+      entityId: perimetre?.[1] ?? CONSULTATION_SANS_PERIMETRE,
+      actorId,
+      details: {
+        perimetre: perimetre?.[0] ?? null,
+        filtres: {
+          epreuveId: query.epreuveId ?? null,
+          inscriptionId: query.inscriptionId ?? null,
+          enseignantId: scope.enseignantId,
+          enseignantImpose: scope.forced,
+          page: query.page,
+          limit: query.limit,
+        },
+        nombreLignes,
+      },
+    });
   }
 
   private buildMeta(total: number, query: ListNoteEtudiantQueryDto): PaginationMetaDto {
@@ -182,8 +239,16 @@ export class NoteEtudiantService {
     return { forced: true, enseignantId: enseignant?.id ?? null };
   }
 
-  async findOne(id: string): Promise<NoteEtudiantResponseDto> {
-    return this.toDto(await this.findRowOrThrow(id));
+  async findOne(id: string, actorId: string): Promise<NoteEtudiantResponseDto> {
+    const row = await this.findRowOrThrow(id);
+
+    await this.audit.recordConsultation(this.prisma, {
+      entity: 'NoteEtudiant',
+      entityId: id,
+      actorId,
+    });
+
+    return this.toDto(row);
   }
 
   // ── Création ──────────────────────────────────────────────────────────────

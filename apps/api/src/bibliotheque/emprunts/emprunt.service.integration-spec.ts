@@ -22,7 +22,7 @@ function makeService(typesAutorises: string[] = ['ENSEIGNANT']) {
   const config = new ConfigService({ bibliotheque: { empruntDomicileTypesAutorises: typesAutorises } });
   return new EmpruntService(
     prisma as never,
-    new RegularityService(prisma as never),
+    new RegularityService(prisma as never, new AuditService()),
     config,
     new AuditService(),
   );

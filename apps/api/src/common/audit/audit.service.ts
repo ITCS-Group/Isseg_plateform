@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditAction, Prisma } from '@prisma/client';
-import type { AuditEntry, AuditWriteClient } from './audit.types';
+import type { AuditConsultationEntry, AuditEntry, AuditWriteClient } from './audit.types';
 
 /**
  * Clés dont la valeur ne doit JAMAIS atteindre la table AuditLog.
@@ -53,6 +53,25 @@ export class AuditService {
         `Audit sans acteur : ${entry.action} ${entry.entity} ${entry.entityId}`,
       );
     }
+  }
+
+  /**
+   * Journalise une consultation de données sensibles (action `READ`).
+   *
+   * Réservé aux lectures listées par la règle § 5.3 de
+   * `docs/REGLES_IMPLEMENTATION.md` (notes non publiées, données financières,
+   * futur dossier médical) : jamais pour une lecture ordinaire.
+   *
+   * Une lecture n'ouvre pas de transaction : l'appelant passe `this.prisma`.
+   * L'écriture a lieu APRÈS la lecture et AVANT de rendre les données. Si elle
+   * échoue, l'exception remonte et la requête échoue : une consultation refusée
+   * vaut mieux qu'une consultation non tracée (même principe que `record`).
+   */
+  async recordConsultation(
+    client: AuditWriteClient,
+    entry: AuditConsultationEntry,
+  ): Promise<void> {
+    await this.record(client, { ...entry, action: 'READ' });
   }
 
   /**

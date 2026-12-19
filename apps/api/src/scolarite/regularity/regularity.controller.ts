@@ -1,5 +1,6 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RegularityService } from './regularity.service';
 import { RegularityStatusResponseDto } from './dto/regularity-status.response.dto';
@@ -29,7 +30,9 @@ export class RegularityController {
   @ApiResponse({ status: 404, description: 'Étudiant introuvable' })
   getRegularityStatus(
     @Param('matricule') matricule: string,
+    @CurrentUser('id') actorId: string,
   ): Promise<RegularityStatusResponseDto> {
-    return this.regularityService.checkRegularity(matricule);
+    // Consultation journalisée (donnée financière), cf. consultRegularity.
+    return this.regularityService.consultRegularity(matricule, actorId);
   }
 }

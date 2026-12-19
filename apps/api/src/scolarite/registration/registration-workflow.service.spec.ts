@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { StatutDossier } from '@prisma/client';
+import { AuditService } from '../../common/audit/audit.service';
 import { RegistrationWorkflowService } from './registration-workflow.service';
 
 // ── Mock Prisma (client interactif) ──────────────────────────────────────────
@@ -13,6 +14,7 @@ interface TxMock {
   abonne: { upsert: jest.Mock };
   registrationHistory: { create: jest.Mock };
   outboxEvent: { create: jest.Mock };
+  auditLog: { create: jest.Mock };
   $queryRaw: jest.Mock;
 }
 
@@ -35,6 +37,7 @@ function makeDossier(overrides: Record<string, unknown> = {}) {
 
 describe('RegistrationWorkflowService', () => {
   let service: RegistrationWorkflowService;
+  let audit: AuditService;
   let tx: TxMock;
   let prisma: { $transaction: jest.Mock };
 
@@ -45,6 +48,7 @@ describe('RegistrationWorkflowService', () => {
       abonne: { upsert: jest.fn() },
       registrationHistory: { create: jest.fn() },
       outboxEvent: { create: jest.fn() },
+      auditLog: { create: jest.fn() },
       $queryRaw: jest.fn(),
     };
     // Défauts "happy path"
@@ -53,10 +57,13 @@ describe('RegistrationWorkflowService', () => {
     tx.abonne.upsert.mockResolvedValue({});
     tx.registrationHistory.create.mockResolvedValue({});
     tx.outboxEvent.create.mockResolvedValue({});
+    tx.auditLog.create.mockResolvedValue({});
     tx.$queryRaw.mockResolvedValue([{ seq: '1' }]);
 
     prisma = { $transaction: jest.fn((cb: (t: TxMock) => unknown) => cb(tx)) };
-    service = new RegistrationWorkflowService(prisma as never);
+    audit = new AuditService();
+    jest.spyOn(audit, 'record');
+    service = new RegistrationWorkflowService(prisma as never, audit);
   });
 
   // Helpers d'accès aux arguments capturés
@@ -72,6 +79,8 @@ describe('RegistrationWorkflowService', () => {
     expect(tx.registrationHistory.create).not.toHaveBeenCalled();
     expect(tx.outboxEvent.create).not.toHaveBeenCalled();
     expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   }
 
   // ── Erreurs ─────────────────────────────────────────────────────────────────
@@ -157,6 +166,7 @@ describe('RegistrationWorkflowService', () => {
       expect(tx.etudiant.update).not.toHaveBeenCalled();
       expect(tx.registrationHistory.create).not.toHaveBeenCalled();
       expect(tx.outboxEvent.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 
@@ -417,6 +427,101 @@ describe('RegistrationWorkflowService', () => {
       ).rejects.toThrow('boom');
 
       expect(tx.outboxEvent.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Audit métier (P0-06) ───────────────────────────────────────────────────
+  describe('audit métier', () => {
+    const auditData = () => tx.auditLog.create.mock.calls[0][0].data;
+
+    it('une transition écrit 1 AuditLog UPDATE { de, vers } via le client de la transaction', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.BROUILLON, version: 3 }),
+      );
+
+      await service.submit('dossier-1', ACTOR, { expectedVersion: 3 });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(audit.record).toHaveBeenCalledTimes(1);
+      // Le client passé à l'audit est `tx`, pas `this.prisma` (atomicité).
+      expect((audit.record as jest.Mock).mock.calls[0][0]).toBe(tx);
+      expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(auditData()).toMatchObject({
+        action: 'UPDATE',
+        entity: 'DossierInscription',
+        entityId: 'dossier-1',
+        utilisateurId: ACTOR,
+      });
+      expect(auditData().details).toEqual({
+        de: StatutDossier.BROUILLON,
+        vers: StatutDossier.SOUMIS,
+      });
+    });
+
+    it('un rejet journalise le motif', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.EN_TRAITEMENT, version: 4 }),
+      );
+
+      await service.reject('dossier-1', ACTOR, { expectedVersion: 4, motifRejet: 'Pièces manquantes' });
+
+      expect(auditData().details).toEqual({
+        de: StatutDossier.EN_TRAITEMENT,
+        vers: StatutDossier.REJETE,
+        motifRejet: 'Pièces manquantes',
+      });
+    });
+
+    it('INSCRIT : aucune donnée personnelle de l\'étudiant dans details (ni matricule)', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.EN_TRAITEMENT, version: 4 }),
+      );
+
+      const res = await service.register('dossier-1', ACTOR, { expectedVersion: 4 });
+
+      expect(res.matricule).toBe('ISSEG-2026-0001');
+      expect(auditData().details).toEqual({
+        de: StatutDossier.EN_TRAITEMENT,
+        vers: StatutDossier.INSCRIT,
+      });
+      const serialise = JSON.stringify(auditData());
+      expect(serialise).not.toContain('ISSEG-2026-0001');
+      expect(serialise).not.toContain('etu-1');
+    });
+
+    it('une transition qui échoue (422) n\'écrit aucun audit', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.BROUILLON }),
+      );
+
+      await expect(service.register('d', ACTOR, { expectedVersion: 1 })).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('un échec d\'écriture en amont (outbox) n\'écrit aucun audit', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.SOUMIS, version: 1 }),
+      );
+      tx.outboxEvent.create.mockRejectedValue(new Error('boom outbox'));
+
+      await expect(
+        service.startProcessing('dossier-1', ACTOR, { expectedVersion: 1 }),
+      ).rejects.toThrow('boom');
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('un échec d\'écriture de l\'audit fait échouer la transition (rollback)', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.SOUMIS, version: 1 }),
+      );
+      tx.auditLog.create.mockRejectedValue(new Error('boom audit'));
+
+      await expect(
+        service.startProcessing('dossier-1', ACTOR, { expectedVersion: 1 }),
+      ).rejects.toThrow('boom audit');
     });
   });
 });

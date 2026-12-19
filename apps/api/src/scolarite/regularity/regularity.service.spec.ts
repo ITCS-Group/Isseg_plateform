@@ -1,9 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { StatutPaiement } from '@prisma/client';
+import { AuditService } from '../../common/audit/audit.service';
 import { RegularityService } from './regularity.service';
 
 interface PrismaMock {
   etudiant: { findUnique: jest.Mock };
+  auditLog: { create: jest.Mock };
 }
 
 const MATRICULE = 'ISSEG-2024-0123';
@@ -33,8 +35,19 @@ describe('RegularityService — checkRegularity', () => {
   let prisma: PrismaMock;
 
   beforeEach(() => {
-    prisma = { etudiant: { findUnique: jest.fn() } };
-    service = new RegularityService(prisma as never);
+    prisma = {
+      etudiant: { findUnique: jest.fn() },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    service = new RegularityService(prisma as never, new AuditService());
+  });
+
+  it('checkRegularity (appel interne, ex. Bibliothèque) n\'écrit aucun journal de consultation', async () => {
+    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
+
+    await service.checkRegularity(MATRICULE);
+
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('1 — étudiant introuvable → NotFoundException', async () => {
@@ -159,5 +172,83 @@ describe('RegularityService — checkRegularity', () => {
     );
     const call = prisma.etudiant.findUnique.mock.calls[0][0];
     expect(call.include.inscriptions.where).toEqual({ estActive: true });
+  });
+});
+
+// ── Journal de consultation (P0-06) ──────────────────────────────────────────
+describe('RegularityService — consultRegularity', () => {
+  const ACTOR = 'user-bibliothecaire-1';
+  let service: RegularityService;
+  let audit: AuditService;
+  let prisma: PrismaMock;
+
+  beforeEach(() => {
+    prisma = {
+      etudiant: { findUnique: jest.fn() },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    audit = new AuditService();
+    jest.spyOn(audit, 'recordConsultation');
+    service = new RegularityService(prisma as never, audit);
+  });
+
+  const auditData = () => prisma.auditLog.create.mock.calls[0][0].data;
+
+  it('écrit UNE entrée READ, entityId = matricule consulté, via this.prisma', async () => {
+    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
+
+    const result = await service.consultRegularity(MATRICULE, ACTOR);
+
+    expect(result.isRegular).toBe(true);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    expect((audit.recordConsultation as jest.Mock).mock.calls[0][0]).toBe(prisma);
+    expect(auditData()).toMatchObject({
+      action: 'READ',
+      entity: 'RegulariteEtudiant',
+      entityId: MATRICULE,
+      utilisateurId: ACTOR,
+      details: { isRegular: true },
+    });
+  });
+
+  it('le montant restant dû n\'est pas recopié dans le journal', async () => {
+    prisma.etudiant.findUnique.mockResolvedValue(
+      makeEtudiant({
+        inscriptions: [
+          {
+            id: 'insc-1',
+            estActive: true,
+            frais: {
+              montantTotal: 1_000_000,
+              montantPaye: 400_000,
+              statutPaiement: StatutPaiement.PARTIEL,
+              transactions: [],
+            },
+          },
+        ],
+      }),
+    );
+
+    const result = await service.consultRegularity(MATRICULE, ACTOR);
+
+    expect(result.reason).toContain('600000');
+    expect(auditData().details).toEqual({ isRegular: false });
+    expect(JSON.stringify(auditData())).not.toContain('600000');
+  });
+
+  it('un échec d\'écriture de l\'audit fait échouer la consultation', async () => {
+    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
+    prisma.auditLog.create.mockRejectedValue(new Error('boom audit'));
+
+    await expect(service.consultRegularity(MATRICULE, ACTOR)).rejects.toThrow('boom audit');
+  });
+
+  it('matricule inconnu (404) : aucune donnée révélée, aucun audit', async () => {
+    prisma.etudiant.findUnique.mockResolvedValue(null);
+
+    await expect(service.consultRegularity(MATRICULE, ACTOR)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });

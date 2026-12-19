@@ -81,8 +81,11 @@ export class NoteEtudiantController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: NoteEtudiantResponseDto })
   @ApiResponse({ status: 404, description: 'Note introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<NoteEtudiantResponseDto> {
-    return this.noteEtudiantService.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+  ): Promise<NoteEtudiantResponseDto> {
+    return this.noteEtudiantService.findOne(id, actorId);
   }
 
   // ── PATCH /api/v1/notes-etudiant/:id ─────────────────────────────────────
