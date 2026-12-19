@@ -1,9 +1,22 @@
 import { Controller, Get, Param } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiExtraModels,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+  getSchemaPath,
+} from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RegularityService } from './regularity.service';
-import { RegularityStatusResponseDto } from './dto/regularity-status.response.dto';
+import {
+  RegularityStatusMinimalResponseDto,
+  RegularityStatusResponseDto,
+} from './dto/regularity-status.response.dto';
 
 /**
  * Producteur du contrat inter-modules "statut de régularité" (cf. CLAUDE.md
@@ -15,6 +28,7 @@ import { RegularityStatusResponseDto } from './dto/regularity-status.response.dt
 @ApiTags('Régularité')
 @ApiBearerAuth('JWT')
 @Roles('ADMIN', 'SCOLARITE', 'BIBLIOTHECAIRE')
+@ApiExtraModels(RegularityStatusResponseDto, RegularityStatusMinimalResponseDto)
 @Controller({ path: 'etudiants', version: '1' })
 export class RegularityController {
   constructor(private readonly regularityService: RegularityService) {}
@@ -26,13 +40,24 @@ export class RegularityController {
     summary: "Vérifier la régularité (frais de scolarité) d'un étudiant",
   })
   @ApiParam({ name: 'matricule', description: 'Matricule ISSEG de l’étudiant' })
-  @ApiResponse({ status: 200, type: RegularityStatusResponseDto })
+  @ApiOkResponse({
+    description:
+      'ADMIN et SCOLARITE : réponse complète (motif, date du dernier paiement). ' +
+      'Autres rôles autorisés (BIBLIOTHECAIRE) : `{ isRegular }` uniquement.',
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(RegularityStatusResponseDto) },
+        { $ref: getSchemaPath(RegularityStatusMinimalResponseDto) },
+      ],
+    },
+  })
   @ApiResponse({ status: 404, description: 'Étudiant introuvable' })
   getRegularityStatus(
     @Param('matricule') matricule: string,
-    @CurrentUser('id') actorId: string,
-  ): Promise<RegularityStatusResponseDto> {
-    // Consultation journalisée (donnée financière), cf. consultRegularity.
-    return this.regularityService.consultRegularity(matricule, actorId);
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<RegularityStatusResponseDto | RegularityStatusMinimalResponseDto> {
+    // Consultation journalisée (donnée financière) et réponse réduite selon
+    // le rôle, cf. consultRegularity.
+    return this.regularityService.consultRegularity(matricule, user);
   }
 }

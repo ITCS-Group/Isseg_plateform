@@ -1,8 +1,19 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { StatutPaiement, StatutTransaction } from '@prisma/client';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { RegularityStatusResponseDto } from './dto/regularity-status.response.dto';
+import {
+  RegularityStatusMinimalResponseDto,
+  RegularityStatusResponseDto,
+} from './dto/regularity-status.response.dto';
+
+/**
+ * Rôles qui reçoivent la réponse complète (motif, date du dernier paiement).
+ * Tout autre rôle autorisé sur la route (aujourd'hui BIBLIOTHECAIRE) ne reçoit
+ * que `{ isRegular }` — spécification Scolarité & Bibliothèque, § 5.
+ */
+const ROLES_REPONSE_COMPLETE = ['ADMIN', 'SCOLARITE'];
 
 /**
  * Vérification de régularité étudiant — règle CLAUDE.md § Student Regularity :
@@ -37,6 +48,12 @@ export class RegularityService {
    * Un matricule inconnu (404) ne révèle aucune donnée financière et n'est
    * donc pas journalisé.
    *
+   * La réponse dépend des rôles de l'utilisateur : ADMIN et SCOLARITE
+   * reçoivent le statut complet ; tout autre rôle autorisé ne reçoit que
+   * `{ isRegular }`, objet construit explicitement (pas de suppression de
+   * clés) pour qu'aucun champ ajouté plus tard ne fuite par défaut. Le
+   * journal ne contient jamais le motif, quel que soit le rôle.
+   *
    * Les appels internes au monolithe (ex. Bibliothèque avant un prêt) passent
    * par `checkRegularity` sans journal de consultation : ce sont des contrôles
    * automatiques dont le résultat n'est pas montré tel quel, et la mutation
@@ -44,18 +61,24 @@ export class RegularityService {
    */
   async consultRegularity(
     matricule: string,
-    actorId: string,
-  ): Promise<RegularityStatusResponseDto> {
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<RegularityStatusResponseDto | RegularityStatusMinimalResponseDto> {
     const statut = await this.checkRegularity(matricule);
 
     await this.audit.recordConsultation(this.prisma, {
       entity: 'RegulariteEtudiant',
       entityId: matricule,
-      actorId,
+      actorId: user.id,
       details: { isRegular: statut.isRegular },
     });
 
-    return statut;
+    const reponseComplete = user.roles.some((role) => ROLES_REPONSE_COMPLETE.includes(role));
+    if (reponseComplete) {
+      return statut;
+    }
+
+    const reponseMinimale: RegularityStatusMinimalResponseDto = { isRegular: statut.isRegular };
+    return reponseMinimale;
   }
 
   async checkRegularity(matricule: string): Promise<RegularityStatusResponseDto> {
