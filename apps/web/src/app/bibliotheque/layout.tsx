@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, FileText, LayoutDashboard, Repeat, Users } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
+import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useBibliothequeGuard } from "./_lib/useBibliothequeGuard";
 import { hasBibliothequeCapability } from "./_lib/permissions";
 
@@ -121,7 +122,12 @@ export default function BibliothequeLayout({ children }: { children: ReactNode }
         onMobileClose={() => setMobileNavOpen(false)}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader userName={userName} userRole={userRole} onMenuClick={() => setMobileNavOpen(true)} />
+        <AppHeader
+          userName={userName}
+          userRole={userRole}
+          onMenuClick={() => setMobileNavOpen(true)}
+          notifications={<HeaderNotifications />}
+        />
         <main className="min-w-0 flex-1 overflow-y-auto bg-page p-4 md:p-6">{children}</main>
       </div>
     </div>
