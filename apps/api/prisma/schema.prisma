@@ -114,6 +114,8 @@ model Utilisateur {
   messagesEnvoyes           MessageInterne[]            @relation("MessageExpediteur")
   messagesRecus             MessageInterne[]            @relation("MessageDestinataires")
   notifications             Notification[]
+
+  decisionsLotsNotes DecisionLotNotes[] @relation("DecisionLotNotesApprobateur")
 }
 
 model Role {
@@ -264,6 +266,7 @@ model AnneeUniversitaire {
   fraisScolarite      FraisScolarite[]
   dossiersInscription DossierInscription[]
   abandons            Abandon[]
+  lotsNotes           LotNotes[]
 }
 
 model Filiere {
@@ -532,7 +535,8 @@ model CoursClasse {
   cours  CoursScenarise @relation(fields: [coursId], references: [id])
   classe Classe         @relation(fields: [classeId], references: [id])
 
-  epreuves Epreuve[]
+  epreuves  Epreuve[]
+  lotsNotes LotNotes[]
 
   @@unique([coursId, classeId])
 }
@@ -618,6 +622,118 @@ model Evaluation {
 
   cours      CoursScenarise @relation(fields: [coursId], references: [id])
   correcteur Enseignant     @relation(fields: [correcteurId], references: [id])
+}
+
+// ----------------------------------------------------
+// 5 bis. CIRCUIT DE VALIDATION DES NOTES (N-01)
+// ----------------------------------------------------
+
+/// Étapes du circuit de validation des notes, dans l'ordre, d'après le
+/// diagnostic institutionnel (REGLES_IMPLEMENTATION § 6.1) : saisie enseignant
+/// → section (centralisation, réclamations) → comité de programme → conseil de
+/// département → commission pédagogique (DGA Études) → Grand Conseil
+/// (validation finale), plus l'état final PUBLIE.
+///
+/// À CONFIRMER (décision D-02) : la liste définitive des étapes et les rôles
+/// habilités à décider à chacune d'elles ne sont pas encore validés par
+/// l'ISSEG. Aucun rôle n'est rattaché à une étape dans ce modèle ; l'ordre est
+/// décrit par `apps/api/src/pedagogie/lot-notes/circuit-notes.ts`. Modifier la
+/// liste après D-02 impose une migration de cet enum.
+enum EtapeCircuitNotes {
+  SAISIE_ENSEIGNANT
+  SECTION
+  COMITE_PROGRAMME
+  CONSEIL_DEPARTEMENT
+  COMMISSION_PEDAGOGIQUE
+  GRAND_CONSEIL
+  PUBLIE
+}
+
+/// Décision prise sur un lot de notes à une étape du circuit.
+/// - APPROUVE : le lot passe à l'étape suivante.
+/// - REJETE et RENVOYE : le lot redescend dans le circuit ; un motif est
+///   obligatoire (REGLES_IMPLEMENTATION § 2 règle 4, contrainte CHECK en base).
+/// La portée exacte du rejet (retour à la saisie enseignant) et du renvoi
+/// (retour à l'étape précédente) reste à confirmer (D-02) : les transitions
+/// sont hors du périmètre de N-01 (chantier N-03).
+enum DecisionCircuitNotes {
+  APPROUVE
+  REJETE
+  RENVOYE
+}
+
+/// Session d'examen à laquelle se rapporte un lot de notes. Les notes d'une
+/// épreuve de type RATTRAPAGE relèvent de la session RATTRAPAGE, toutes les
+/// autres (CC, TP, EXAMEN) de la session NORMALE.
+enum SessionNotes {
+  NORMALE
+  RATTRAPAGE
+}
+
+/// Lot de notes soumis au circuit de validation : l'ensemble des notes d'un
+/// cours-classe pour une année universitaire et une session.
+///
+/// Granularité : `CoursClasse` ne porte pas d'année (une même association
+/// cours ↔ classe sert d'une année à l'autre) et `Epreuve` non plus ; l'année
+/// d'une note vient de son `Inscription`. Le lot est donc identifié par
+/// (cours-classe, année, session), et non par épreuve : le circuit valide le
+/// rapport de notes d'un cours, qui regroupe CC, TP et examen.
+///
+/// Les notes d'un lot ne sont pas reliées par une clé étrangère : elles se
+/// déduisent sans ambiguïté de la clé unique du lot (épreuves du cours-classe,
+/// inscriptions de l'année, type d'épreuve correspondant à la session). La
+/// saisie des notes reste donc inchangée ; le verrouillage (N-02) s'appuiera
+/// sur cette correspondance.
+///
+/// - Service propriétaire : Pédagogie.
+/// - Création : l'enseignant titulaire du cours (ou ADMIN), à l'étape
+///   SAISIE_ENSEIGNANT.
+/// - Modification : uniquement par les transitions du circuit (N-03), qui
+///   écriront une `DecisionLotNotes` et incrémenteront `version`.
+model LotNotes {
+  id            String            @id @default(uuid())
+  coursClasseId String
+  anneeId       String
+  session       SessionNotes      @default(NORMALE)
+  etapeCourante EtapeCircuitNotes @default(SAISIE_ENSEIGNANT)
+  /// Verrou optimiste, comme `DossierInscription.version` : chaque transition
+  /// le compare puis l'incrémente, pour refuser deux décisions concurrentes.
+  version       Int               @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  coursClasse        CoursClasse        @relation(fields: [coursClasseId], references: [id])
+  anneeUniversitaire AnneeUniversitaire @relation(fields: [anneeId], references: [id])
+  decisions          DecisionLotNotes[]
+
+  @@unique([coursClasseId, anneeId, session])
+  @@index([etapeCourante])
+  @@index([anneeId, etapeCourante])
+}
+
+/// Historique des décisions prises sur un lot de notes (approbateur, date,
+/// motif). Une ligne par décision, jamais modifiée ni supprimée : la
+/// suppression d'un lot qui a un historique est refusée par la clé étrangère.
+model DecisionLotNotes {
+  id              String               @id @default(uuid())
+  lotId           String
+  /// Étape à laquelle la décision a été prise.
+  etape           EtapeCircuitNotes
+  decision        DecisionCircuitNotes
+  /// Étape du lot après la décision, pour lire l'historique sans le rejouer.
+  etapeResultante EtapeCircuitNotes
+  approbateurId   String
+  /// Obligatoire (non vide) pour REJETE et RENVOYE : contrainte CHECK
+  /// `DecisionLotNotes_motif_obligatoire_check` ajoutée dans la migration.
+  motif           String?
+  decidedAt       DateTime             @default(now())
+
+  lot         LotNotes    @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  approbateur Utilisateur @relation("DecisionLotNotesApprobateur", fields: [approbateurId], references: [id])
+
+  @@index([lotId, decidedAt])
+  @@index([approbateurId])
 }
 
 // ----------------------------------------------------

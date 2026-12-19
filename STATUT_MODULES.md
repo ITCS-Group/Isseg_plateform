@@ -22,7 +22,6 @@ attendu, pas un bug.
 | `SUPER_ADMIN` | `super_admin@isseg.local` | (aucun — traité comme identique à `ADMIN` pour l'instant, même absence de permission ; à différencier plus tard si un besoin métier concret apparaît) | N/A |
 | `COMPTABLE` | `comptable@isseg.local` | Finance/RH | Non implémenté (aucun code) |
 | `RH` | `rh@isseg.local` | Finance/RH | Non implémenté (aucun code) |
-| `DIRECTEUR_GENERAL` | `directeur_general@isseg.local` | Grand Conseil (validation finale des notes) | Non implémenté — dépend de l'arbitrage non tranché sur la propriété du workflow de validation à 5 étapes (cf. audits précédents) |
 | `DIRECTEUR_INNOVATION` | `directeur_innovation@isseg.local` | Innovation Numérique | Non implémenté (agent `agent-innovation-numerique.md` non committé, non arbitré) |
 | `RESPONSABLE_PUBLICATIONS` | `responsable_publications@isseg.local` | Innovation Numérique (Éditions) | Non implémenté |
 | `PARENT` | `parent@isseg.local` | Portail Parent | Non implémenté |
@@ -39,6 +38,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie (lecture seule) | Backend livré (lecture), aucun écran dédié |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) | Backend livré, aucun écran dédié |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture seule) | Backend livré en lecture seulement (N-01) : `GET /lots-notes`, `GET /lots-notes/:id`. Aucune décision possible : les transitions du circuit (N-03) attendent la confirmation des étapes et des rôles par étape (D-02). Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
@@ -81,6 +81,25 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
 | Tableau "Inscriptions récentes" | Listing des dossiers d'inscription les plus récents | `GET /dossiers-inscription` (listing paginé) | Même cause racine que l'"Effectif total" — aucun GET de listing n'existe sur ce controller |
 
 **Déjà branché réellement** : StatCard "Prêts bibliothèque" ← `GET /bibliotheque/stats/dashboard` (`empruntsEnCours`/`empruntsEnRetard`) ; StatCard "Tickets IT ouverts" + Tableau "Tickets IT récents" ← module Support IT désormais livré (`GET /requetes?statut=OUVERTE` pour le comptage/listing, `GET /support-it/stats/synthese-mensuelle` pour la ventilation par sous-service) — aucun écran frontend ne les consomme encore.
+
+## Points ouverts — circuit de validation des notes
+
+- **Modèle posé (N-01), transitions absentes** : `LotNotes` (un lot par
+  cours-classe, année universitaire et session) et `DecisionLotNotes`
+  (historique : étape, décision, approbateur, date, motif). Routes
+  `POST /lots-notes` (enseignant titulaire ou ADMIN), `GET /lots-notes`,
+  `GET /lots-notes/:id`. Les lots sont créés à `SAISIE_ENSEIGNANT` et n'en
+  bougent pas tant que N-03 n'est pas livré.
+- **D-02 à trancher par l'ISSEG** : liste définitive des étapes (l'enum
+  `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic + `PUBLIE`), rôles
+  habilités à chaque étape (aucun n'est rattaché pour l'instant ; la Section et
+  le Comité de Programme n'ont pas de rôle dans le RBAC), portée exacte d'un
+  rejet et d'un renvoi, périmètre départemental du `CHEF_DEPARTEMENT` (il voit
+  aujourd'hui tous les lots). Modifier la liste des étapes impose une
+  migration de l'enum.
+- **Hors périmètre de N-01** : verrouillage des notes d'un lot engagé dans le
+  circuit (N-02 — la saisie reste aujourd'hui modifiable à tout moment),
+  calcul des moyennes (D-03).
 
 ## Points techniques à surveiller
 
