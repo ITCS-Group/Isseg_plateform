@@ -354,7 +354,7 @@ seulement, dossiers de code vides.
 | Journalisation des opérations sensibles | ✅ pour les mutations, ❌ pour les **consultations** de données sensibles |
 | Notifications transverses (§ 3.6 du diagnostic) | ❌ Le worker ne traite que la synchronisation Moodle |
 | Résistance aux coupures | ✅ Transactions, `OutboxEvent` et `ProcessedJob` |
-| Sauvegardes et restauration (P0) | ❌ Aucune procédure (`scripts/` et `agent-devops.md` vides) |
+| Sauvegardes et restauration (P0) | ⚠️ Scripts et procédure livrés (`scripts/backup-db.sh`, `restore-db.sh`, `verify-backup.sh`, `.claude/agent-devops.md`) ; premier test réel sur le serveur cible et copie hors site restant à faire |
 | Indépendance vis-à-vis de l'hébergeur | ✅ Docker, configuration par variables d'environnement |
 | Aucun secret par défaut en production | ❌ Valeurs `CHANGE_ME_*` acceptées |
 | Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` sans aucune route de gestion ; `Personnel` minimal et contenant le salaire |
