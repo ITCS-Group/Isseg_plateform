@@ -77,15 +77,11 @@ POST /api/v1/pedagogie/notes/saisir
 
 **Rôle**: CHEF_DEPARTEMENT
 **Actions**:
-- Validation au niveau du département (ex: Sciences de l'Éducation)
+- Validation au niveau du département
 - Vue d'ensemble sur tous les programmes du département
 - Décisions sur les cas particuliers (rattrapages, dispenses)
 
-**Départements ISSEG**:
-1. Sciences de l'Éducation (SEDU)
-2. Didactique (DID)
-3. Sciences du Langage (SDL)
-4. Sciences Sociales (SSOC)
+**Départements ISSEG** : voir § 5.1 (cinq départements, entretien Groupe 3).
 
 **Règles métier**:
 - Le chef de département peut demander des corrections
@@ -451,20 +447,26 @@ Response:
 
 ## 5. Gestion des Départements et Sections
 
-### 5.1 Les 4 Départements de l'ISSEG
+### 5.1 Les départements de l'ISSEG
 
-| Code | Nom Complet | Responsabilités |
-|------|-------------|-----------------|
-| SEDU | Sciences de l'Éducation | Pédagogie, psychologie, administration scolaire |
-| DID  | Didactique | Méthodologies d'enseignement, formation des enseignants |
-| SDL  | Sciences du Langage | Linguistique, français, langues étrangères |
-| SSOC | Sciences Sociales | Sociologie de l'éducation, anthropologie |
+Cinq départements, d'après l'entretien Groupe 3 (chefs de département,
+05/08/2026) :
+
+1. PCL Langue et Communication
+2. PCL Sciences fondamentales et des APES
+3. PCL Sciences humaines et sociales / IES
+4. Formation, Éducation et Administration de l'Éducation
+5. PEN/CRMF/IEE/FEP
+
+L'arborescence filières / sections reste à valider avec l'ISSEG. L'ancienne
+liste à quatre départements (SEDU, DID, SDL, SSOC) n'avait aucune source ; ces
+codes ne subsistent que comme filières de test dans le seed.
 
 ### 5.2 Sections par Département
 
 Chaque département a plusieurs **sections** (équipes pédagogiques par niveau ou spécialité).
 
-Exemple pour Sciences de l'Éducation :
+Exemple illustratif (découpage par niveau à valider) :
 - Section Licence 1
 - Section Licence 2
 - Section Licence 3

@@ -118,14 +118,20 @@ ENSEIGNANT → SECTION → COMITÉ PROGRAMME → CONSEIL DÉPARTEMENT → COMMIS
    - Signature des procès-verbaux
    - **Notes immutables après cette étape** (amendement formel requis pour toute correction)
 
-### Les 4 Départements Académiques
+### Les départements académiques
 
-| Code | Département | Domaines d'enseignement |
-|------|-------------|------------------------|
-| **SEDU** | Sciences de l'Éducation | Pédagogie, psychologie de l'éducation, administration scolaire |
-| **DID** | Didactique | Méthodologies d'enseignement, formation des enseignants, didactiques disciplinaires |
-| **SDL** | Sciences du Langage | Linguistique appliquée, français langue étrangère, langues nationales |
-| **SSOC** | Sciences Sociales | Sociologie de l'éducation, anthropologie, sciences politiques |
+Cinq départements, d'après l'entretien Groupe 3 (chefs de département,
+05/08/2026) :
+
+- PCL Langue et Communication ;
+- PCL Sciences fondamentales et des APES ;
+- PCL Sciences humaines et sociales / IES ;
+- Formation, Éducation et Administration de l'Éducation ;
+- PEN/CRMF/IEE/FEP.
+
+L'arborescence filières / sections sous chaque département reste à valider
+avec l'ISSEG. Les filières SEDU, DID, SDL et SSOC du seed sont des données de
+test.
 
 Chaque département :
 - Est dirigé par un **Chef de Département** (rôle CHEF_DEPARTEMENT)
@@ -159,7 +165,7 @@ La plateforme ISSEG s'intègre avec le système national **Parcoursup** pour la 
 ### Module Innovation & Publications
 
 #### Publications Universitaires
-- Attribution de numéros **ISBN** pour les publications institutionnelles
+- Attribution de numéros **ISBN** par le service des Éditions universitaires lui-même, à la validation (pas d'API externe)
 - Comité de validation des publications
 - Gestion du catalogue des publications de l'ISSEG
 - Suivi des droits d'auteur et de la diffusion
@@ -197,7 +203,11 @@ La plateforme ISSEG s'intègre avec le système national **Parcoursup** pour la 
 
 #### Règles de Prêt
 
-| Catégorie | Durée | Maximum simultané | Renouvellement |
+Seule règle confirmée (entretien Groupe 4, 05/08/2026) : le prêt à domicile est
+réservé aux enseignants, les étudiants consultent sur place. Les valeurs
+ci-dessous sont des **valeurs de travail à confirmer avec la Bibliothèque**.
+
+| Catégorie | Durée (à confirmer) | Maximum simultané (à confirmer) | Renouvellement (à confirmer) |
 |-----------|-------|-------------------|----------------|
 | Étudiant L1-L2 | 14 jours | 3 ouvrages | 1 fois |
 | Étudiant L3-M2 | 21 jours | 5 ouvrages | 1 fois |

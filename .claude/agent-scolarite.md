@@ -76,7 +76,7 @@ Pour les étudiants hors système Parcoursup :
 
 - Création manuelle du dossier par le service scolarité
 - Attribution automatique d'un **matricule ISSEG** unique
-- Validation des pièces justificatives (bac, relevés, photo, CNI)
+- Validation des pièces justificatives (liste au § 2.2)
 - État du dossier: `BROUILLON` → `EN_ATTENTE_VALIDATION` → `VALIDE` → `INSCRIT`
 
 ---
@@ -98,31 +98,43 @@ enum StatutDossier {
 
 ### 2.2 Pièces Justificatives Requises
 
-| Pièce | Obligatoire | Format | Taille Max |
-|-------|-------------|--------|------------|
-| Copie CNI/Passeport | ✅ | PDF/JPEG | 2 MB |
-| Relevé de notes Bac | ✅ | PDF | 2 MB |
-| Photo d'identité | ✅ | JPEG/PNG | 500 KB |
-| Certificat de scolarité | ❌ | PDF | 2 MB |
-| Attestation de réussite | ❌ | PDF | 2 MB |
+Source : notes d'information de la Scolarité n° 24/016 et n° 24/017 du
+12/10/2024 (pièces physiques, contrôlées lors de la validation au guichet). À
+confirmer pour 2026-2027 et à garder paramétrables (voir
+`docs/REGLES_IMPLEMENTATION.md` § 6.2). Cette liste remplace l'ancien tableau
+(CNI, relevé de notes du bac, certificat de scolarité…), qui n'avait pas de
+source.
+
+| Inscription en L1 (note n° 24/017) | Réinscription L2, L3, L4 (note n° 24/016) |
+|---|---|
+| Reçu ou attestation Parcoursup | Reçu Parcoursup |
+| Copie légalisée de l'extrait d'acte de naissance | Badge de l'année en cours |
+| Copie légalisée du diplôme et de l'attestation de réussite au baccalauréat | Deux photos d'identité |
+| Quatre photos d'identité prises à l'ISSEG | |
+| Une enveloppe A4 | |
 
 ### 2.3 Workflow de Validation
 
+Les frais d'inscription et de réinscription sont payés **exclusivement sur
+parcoursupguinee.org**, avant le passage à l'ISSEG (mêmes notes ; entretien
+Groupe 4, Scolarité, 05/08/2026). L'ISSEG n'encaisse pas ces frais : il
+vérifie le reçu généré par la plateforme.
+
 ```
-Étudiant soumet dossier
+Étudiant paie sur parcoursupguinee.org (reçu généré par la plateforme)
     ↓
-Service Scolarité examine
+Étudiant se présente à la Scolarité avec ses pièces
+    ↓
+Service Scolarité examine (validation physique, dont le reçu Parcoursup)
     ↓
 ┌─── Pièces complètes? ───┐
 │ NON → Demande de complément │
 │ OUI → Validation            │
 └─────────────────────────────┘
     ↓
-Notification à l'étudiant
-    ↓
-Paiement des frais d'inscription
-    ↓
 STATUT = INSCRIT
+    ↓
+Notification à l'étudiant
 ```
 
 ---

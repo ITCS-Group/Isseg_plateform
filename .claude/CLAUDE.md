@@ -23,9 +23,18 @@ Plateforme intégrée de gestion et d'administration pour l'**Institut Supérieu
 - **Scolarité** : Inscription (intégration Parcoursup), gestion documentaire, abandons/reprises, traitement des diplômes
 - **Pédagogie** : Workflow de validation des notes (chaîne de validation à 5 étapes), gestion des cours, intégration LMS
 - **Bibliothèque** : Gestion du catalogue, emprunts (avec vérification de régularité), numérisation des thèses/mémoires
-- **Départements** : 4 départements (Sciences de l'Éducation, Didactique, Sciences du Langage, Sciences Sociales)
-- **Innovation Numérique** : Publications universitaires (ISBN), centre d'innovation pédagogique, support informatique
-- **Finance/RH** : Frais de scolarité, paiements en ligne, gestion du personnel
+- **Départements** : cinq départements (entretien Groupe 3, chefs de département,
+  05/08/2026) — PCL Langue et Communication ; PCL Sciences fondamentales et des
+  APES ; PCL Sciences humaines et sociales / IES ; Formation, Éducation et
+  Administration de l'Éducation ; PEN/CRMF/IEE/FEP. L'arborescence filières /
+  sections sous chaque département reste à valider avec l'ISSEG. L'ancienne liste
+  « 4 départements (Sciences de l'Éducation, Didactique, Sciences du Langage,
+  Sciences Sociales) » n'était appuyée par aucune source et ne doit plus être
+  reprise ; les filières SEDU, DID, SDL et SSOC créées par le seed
+  (`apps/api/prisma/seed.ts`) en reprennent les noms : ce sont des données de
+  test, pas le référentiel réel.
+- **Innovation Numérique** : Publications universitaires (ISBN attribué par le service des Éditions universitaires), centre d'innovation pédagogique, support informatique
+- **Finance/RH** : Frais de scolarité, paiements en ligne, gestion du personnel (hors frais d'inscription et de réinscription, payés exclusivement sur parcoursupguinee.org — voir « Intégration Parcoursup »)
 
 ## Architecture monorepo (pnpm + Turborepo)
 
@@ -264,6 +273,13 @@ Toutes les notes soumises par les enseignants doivent passer par cette chaîne d
 
 **Important** : chaque étape nécessite une approbation explicite et génère une trace d'audit. Les notes ne peuvent pas être modifiées une fois validées à une étape donnée sans passer par un workflow de correction formel.
 
+**Précisions de l'entretien Groupe 3 (chefs de département, 05/08/2026)** : avant
+la section, l'enseignant saisit les notes puis les **présente aux étudiants**
+(validation ou absence de réaction dans un délai, à tracer) ; le chef de section
+ne modifie aucune note avant cette présentation. Les rôles chef de section et secrétaire de département
+n'existent pas encore dans le RBAC. Détail dans `docs/REGLES_IMPLEMENTATION.md`
+§ 6.1.
+
 ### Intégration Parcoursup (Inscription)
 
 Parcoursup est ici la plateforme d'orientation et d'inscription **gérée par le
@@ -276,6 +292,12 @@ se fait par fichier d'export validé (voir `docs/REGLES_IMPLEMENTATION.md` § 3.
 - **Matricule ISSEG** : les étudiants inscrits localement reçoivent un matricule ISSEG
 - **Double suivi** : le système doit gérer les deux types d'identifiants et les faire correspondre correctement
 - **Synchronisation des données** : les données d'inscription sont importées depuis Parcoursup pour les étudiants concernés
+- **Frais d'inscription et de réinscription** : payés **exclusivement sur la
+  plateforme parcoursupguinee.org** (notes d'information de la Scolarité
+  n° 24/016 et n° 24/017 du 12/10/2024 ; entretien Groupe 4, Scolarité,
+  05/08/2026). L'ISSEG n'encaisse pas ces frais : la Scolarité vérifie le reçu
+  généré par la plateforme lors de la validation physique du dossier. Aucun
+  module de paiement de l'inscription n'est donc à développer côté ISSEG.
 
 ## Points d'intégration clés
 
@@ -300,7 +322,10 @@ Les opérations de synchronisation lourdes doivent être déléguées à `servic
 - Trace d'audit requise pour toutes les actions de validation
 
 ### Innovation ↔ Services externes
-- API ISBN pour les publications universitaires
+- ISBN des publications universitaires : **pas d'API externe**. Le numéro est
+  attribué par le service des Éditions universitaires lui-même, au moment de la
+  validation de la publication (entretien Groupe 5a, 06/08/2026) — à modéliser
+  comme une saisie tracée de ce service, pas comme un appel sortant
 - Intégration plateforme LMS (actuellement Google Workspace, migration vers Moodle prévue)
 - Intégration système de billetterie pour le support informatique
 
@@ -362,19 +387,28 @@ Les étudiants doivent être "réguliers" (frais payés, aucun blocage administr
 
 ### Emprunts en bibliothèque
 
-Les limites d'emprunt varient selon la catégorie d'emprunteur — il n'existe pas de règle unique. Source :
-`agent-bibliotheque.md` §3.1 (entretien avec les parties prenantes), confirmée comme
-version faisant autorité lors de l'audit de planification Bibliothèque (2026-08-19) —
-ce tableau prévaut sur toute formulation simplifiée antérieure du type "3 emprunts / 14 jours".
+**Seule règle sourcée** : le prêt à domicile est réservé aux enseignants, les
+étudiants consultent sur place (entretien Groupe 4, 05/08/2026 — voir le dernier
+point ci-dessous).
 
-| Catégorie d'emprunteur | Durée d'emprunt | Emprunts simultanés max | Renouvellement |
+Le tableau suivant (repris de `agent-bibliotheque.md` § 3.1) ne contient que des
+**valeurs de travail à confirmer avec la Bibliothèque** : aucune durée, aucun
+plafond, aucun renouvellement ni aucune pénalité de retard ne figure dans les
+entretiens. Elles ne doivent pas être présentées comme des règles de l'ISSEG.
+Elles sont aujourd'hui codées en dur dans
+`apps/api/src/bibliotheque/common/loan-rules.constants.ts` ; selon
+`docs/REGLES_IMPLEMENTATION.md` § 2.1, elles relèvent de la configuration.
+
+| Catégorie d'emprunteur | Durée d'emprunt (à confirmer) | Emprunts simultanés max (à confirmer) | Renouvellement (à confirmer) |
 |---|---|---|---|
 | Étudiant L1-L2 | 14 jours | 3 ouvrages | 1x (si aucune réservation en attente) |
 | Étudiant L3-M2 | 21 jours | 5 ouvrages | 1x |
 | Enseignant | 30 jours | 10 ouvrages | 2x |
 | Personnel Admin | 14 jours | 3 ouvrages | 1x |
 
-- Les retards déclenchent des notifications automatiques et des blocages de compte
+- Les retards déclenchent des notifications automatiques et des blocages de
+  compte (principe de travail ; seuils et éventuelles pénalités à confirmer avec
+  la Bibliothèque)
 - **Les emprunts à domicile (`POST /emprunts`) sont réservés aux `ENSEIGNANT` au
   lancement** — les étudiants sont limités à la consultation du catalogue sur
   place (`GET /ouvrages`) et aux réservations (`POST /reservations`), selon

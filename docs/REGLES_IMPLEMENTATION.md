@@ -158,6 +158,16 @@ reste applicable.
   section → comité de programme → conseil de département → commission
   pédagogique (DGA Études) → Grand Conseil (publication). Aucun niveau ne peut
   être sauté ni fusionné sans décision écrite de l'ISSEG.
+- **Présentation des notes aux étudiants** (entretien Groupe 3, chefs de
+  département, 05/08/2026, unanime) : après la saisie et avant l'étape
+  section, l'enseignant présente les notes aux étudiants. Leur validation, ou
+  l'absence de réaction dans un délai configurable, est tracée. Le chef de
+  section ne modifie aucune note avant cette présentation. La commission
+  pédagogique est présidée par la DGA Études et réunit les chefs de
+  département.
+- **Rôles manquants** : chef de section et secrétaire de département,
+  nécessaires au circuit selon le même entretien, n'existent pas dans le RBAC.
+  Leur création relève de la décision D-02 (`STATUT_MODULES.md`).
 - Chaque passage d'étape est une approbation explicite, avec horodatage et
   identité de l'approbateur, et une entrée dans le journal d'audit.
 - Après publication, une **période de réclamation bornée** (durée
@@ -179,8 +189,23 @@ reste applicable.
 - La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
   rattachement pédagogique (classe ou niveau), historique académique et
   documents produits.
+- **Frais d'inscription et de réinscription** : payés exclusivement sur
+  parcoursupguinee.org (notes d'information de la Scolarité n° 24/016 et
+  n° 24/017 du 12/10/2024 ; entretien Groupe 4, Scolarité, 05/08/2026).
+  L'ISSEG n'encaisse rien : la Scolarité vérifie le reçu Parcoursup lors de la
+  validation physique. Aucun paiement d'inscription n'est à développer.
+- **Pièces requises (base du chantier S-03)**, à confirmer pour 2026-2027 et à
+  garder paramétrables :
+  - inscription en L1 (note n° 24/017) : reçu ou attestation Parcoursup, copie
+    légalisée de l'extrait d'acte de naissance, copie légalisée du diplôme et
+    de l'attestation de réussite au baccalauréat, quatre photos d'identité
+    prises à l'ISSEG, une enveloppe A4 ;
+  - réinscription en L2, L3, L4 (note n° 24/016) : badge de l'année en cours,
+    deux photos d'identité, reçu Parcoursup.
 - L'écart entre inscription validée et présence réelle en section est un cas
-  métier prévu (statut ou rapprochement), pas une anomalie silencieuse.
+  métier prévu (statut ou rapprochement), pas une anomalie silencieuse. Pour
+  le chantier S-04 : la **fiche d'installation** et l'écart d'effectifs sont
+  établis par le **chef de section** (entretien Groupe 3, 05/08/2026).
 - Les documents académiques (attestations, relevés, diplômes) portent un numéro
   unique, une trace de délivrance auditée et une copie archivée.
 
@@ -270,6 +295,18 @@ paramétrable et le point est suivi dans `STATUT_MODULES.md` :
   registres, certificats) ;
 - règles définitives du circuit de validation des notes et droits de
   modification après validation ;
+- **décideur de la reprise après abandon** : les sources se contredisent —
+  directeur général selon l'entretien Groupe 4 (05/08/2026) ; DGA Études, au
+  terme d'un circuit Secrétariat Central → chef de section → chef de
+  département → DGA Études, selon l'entretien Groupe 2 (Secrétariat Central,
+  21/10/2026). Le code laisse aujourd'hui décider la Scolarité ;
+- **liste des départements et arborescence filières / sections** : cinq
+  départements cités par l'entretien Groupe 3 (voir `.claude/CLAUDE.md`,
+  « Modules principaux »), rattachement des filières et sections à valider ;
+  les filières du seed sont fictives ;
+- durées, plafonds, renouvellements et pénalités des prêts de la
+  Bibliothèque (seule la restriction du prêt à domicile aux enseignants est
+  sourcée) ;
 - référentiels ANAQ et critères de suivi des standards ;
 - règles d'accès et de conservation des données médicales ;
 - processus de la DRH, de la communication, de la sécurité et de l'accueil.
