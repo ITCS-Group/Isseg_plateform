@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, MessageSquare, Bell } from "lucide-react";
+import { Search, MessageSquare } from "lucide-react";
+import { HeaderNotifications } from "@/components/HeaderNotifications";
 
 interface AdminHeaderProps {
   userName: string;
@@ -25,11 +26,10 @@ export function AdminHeader({ userName, userRole }: AdminHeaderProps) {
 
       <div className="flex items-center gap-2">
         {/*
-          Icônes messages/notifications : chrome visuel du Figma conservé (icône +
-          pastille), mais SANS compteur chiffré — aucun module Messagerie ou
-          Notifications n'existe côté backend, un chiffre serait une donnée
-          fabriquée présentée comme réelle. À réintroduire uniquement si un vrai
-          endpoint existe un jour.
+          Icône messages : chrome visuel du Figma conservé (icône + pastille),
+          sans compteur chiffré — non branchée sur la messagerie à ce jour.
+          Les notifications, elles, passent par le centre transverse branché
+          sur l'API (HeaderNotifications).
         */}
         <button
           type="button"
@@ -40,14 +40,7 @@ export function AdminHeader({ userName, userRole }: AdminHeaderProps) {
           <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-gold" />
         </button>
 
-        <button
-          type="button"
-          className="relative flex h-9 w-9 items-center justify-center rounded-xl text-navy/50 transition-colors hover:bg-page"
-          aria-label="Notifications"
-        >
-          <Bell size={18} strokeWidth={1.75} />
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-status-red" />
-        </button>
+        <HeaderNotifications />
 
         <div className="mx-2 h-6 w-px bg-navy/10" />
 

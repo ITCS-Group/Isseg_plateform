@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Menu, Search } from "lucide-react";
 
 export interface AppHeaderProps {
@@ -7,9 +8,15 @@ export interface AppHeaderProps {
   userRole: string;
   /** Affiche le bouton hamburger (masqué à md+) — fournir avec AppSidebar mobileOpen/onMobileClose. */
   onMenuClick?: () => void;
+  /**
+   * Emplacement facultatif affiché avant l'identité de l'utilisateur, prévu
+   * pour le centre de notifications (`NotificationCenter`). Absent = rien
+   * n'est rendu, pour ne pas changer les appelants existants.
+   */
+  notifications?: ReactNode;
 }
 
-export function AppHeader({ userName, userRole, onMenuClick }: AppHeaderProps) {
+export function AppHeader({ userName, userRole, onMenuClick, notifications }: AppHeaderProps) {
   const initials = userName
     .split(" ")
     .map((part) => part[0])
@@ -37,6 +44,7 @@ export function AppHeader({ userName, userRole, onMenuClick }: AppHeaderProps) {
       </div>
 
       <div className="flex min-w-0 items-center gap-3">
+        {notifications}
         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
           {initials}
         </div>

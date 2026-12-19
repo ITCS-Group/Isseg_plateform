@@ -6,6 +6,7 @@ import { AppSidebar, AppHeader, type AppSidebarItem } from "@isseg/ui";
 import { apiFetch, ApiError } from "@/lib/api";
 import type { Paginated } from "@/lib/pagination";
 import { useProtectedRoute } from "@/lib/useProtectedRoute";
+import { HeaderNotifications } from "@/components/HeaderNotifications";
 
 interface CoursClasse {
   id: string;
@@ -134,6 +135,7 @@ export default function TeacherDashboardPage() {
           userName={`${user.prenom} ${user.nom}`}
           userRole={user.roles.join(", ")}
           onMenuClick={() => setMobileNavOpen(true)}
+          notifications={<HeaderNotifications />}
         />
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6">

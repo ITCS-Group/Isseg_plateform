@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AppHeader } from "@isseg/ui";
+import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useProtectedRoute } from "@/lib/useProtectedRoute";
 import { ItSidebar } from "./_components/ItSidebar";
 
@@ -26,7 +27,11 @@ export default function ItLayout({ children }: { children: ReactNode }) {
         onLogout={logout}
       />
       <div className="flex flex-1 flex-col">
-        <AppHeader userName={`${user.prenom} ${user.nom}`} userRole={user.roles.join(", ")} />
+        <AppHeader
+          userName={`${user.prenom} ${user.nom}`}
+          userRole={user.roles.join(", ")}
+          notifications={<HeaderNotifications />}
+        />
         <main className="flex-1 overflow-y-auto bg-page">{children}</main>
       </div>
     </div>
