@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { LoanRulesModule } from '../../bibliotheque/common/loan-rules.module';
 import { DossierInscriptionCreationService } from './dossier-inscription-creation.service';
 import { DossierInscriptionQueryService } from './dossier-inscription-query.service';
 import { RegistrationController } from './registration.controller';
@@ -14,6 +15,8 @@ import { RegistrationWorkflowService } from './registration-workflow.service';
  * (@Global).
  */
 @Module({
+  // Règles de prêt : nécessaires à l'auto-abonnement Bibliothèque à l'inscription.
+  imports: [LoanRulesModule],
   controllers: [RegistrationController],
   providers: [
     RegistrationWorkflowService,

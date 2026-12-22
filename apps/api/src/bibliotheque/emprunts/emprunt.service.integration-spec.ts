@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaClient, StatutEmprunt, StatutOuvrage, StatutPaiement, TypeAbonne } from '@prisma/client';
+import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { RegularityService } from '../../scolarite/regularity/regularity.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -25,6 +26,7 @@ function makeService(typesAutorises: string[] = ['ENSEIGNANT']) {
     new RegularityService(prisma as never, new AuditService()),
     config,
     new AuditService(),
+    makeLoanRulesService(),
   );
 }
 

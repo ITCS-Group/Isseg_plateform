@@ -1192,7 +1192,57 @@ model Notification {
 }
 
 // ----------------------------------------------------
-// STOCKAGE DE FICHIERS (chantier B-04)
+// 12. LOCAUX (référentiel transverse)
+// ----------------------------------------------------
+
+/// Nature d'un local. Ajouter une valeur impose une migration, ce qui est
+/// voulu : la liste reste courte et partagée par tous les modules.
+enum TypeLocal {
+  SALLE_COURS
+  AMPHITHEATRE
+  LABORATOIRE
+  BUREAU
+  SALLE_INFORMATIQUE
+  BIBLIOTHEQUE
+  SANITAIRE
+  AUTRE
+}
+
+/// Référentiel des locaux (objet maître, REGLES_IMPLEMENTATION § 3 règle 1 ;
+/// chantier B-08). Partagé par la maintenance des bâtiments (registre des
+/// interventions par local), les laboratoires et les salles de cours.
+/// - Service propriétaire : administration (services généraux).
+/// - Création : rôle ADMIN uniquement (`POST /locaux`).
+/// - Modification : rôle ADMIN uniquement (`PATCH /locaux/:id`), chaque
+///   changement journalisé avec l'avant et l'après.
+/// - Lecture : tout utilisateur authentifié (donnée non sensible).
+/// - Jamais supprimé physiquement : un local qui n'existe plus est désactivé
+///   (`actif = false`) pour ne pas casser l'historique des interventions.
+model Local {
+  id         String    @id @default(uuid())
+  /// Code unique du local (ex. code de salle « B1-S101 »), en majuscules.
+  code       String    @unique
+  /// Bâtiment qui abrite le local (libellé libre, ex. « Bâtiment A »).
+  batiment   String
+  libelle    String
+  type       TypeLocal
+  /// Nombre de places ; nul quand il est sans objet ou inconnu. Jamais négatif
+  /// (contrainte CHECK posée par la migration).
+  capacite   Int?
+  /// Vrai quand le local est en travaux et donc indisponible temporairement.
+  enChantier Boolean   @default(false)
+  /// Faux quand le local n'existe plus ou n'est plus utilisé (désactivation).
+  actif      Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([batiment])
+  @@index([type])
+}
+
+// ----------------------------------------------------
+// 13. STOCKAGE DE FICHIERS (chantier B-04)
 // ----------------------------------------------------
 
 /// Fichier déposé sur la plateforme (scan de courrier, pièce d'inscription,

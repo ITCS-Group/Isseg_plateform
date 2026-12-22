@@ -6,7 +6,7 @@ import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { RegularityService } from '../../scolarite/regularity/regularity.service';
-import { TYPE_ABONNE_RULES } from '../common/loan-rules.constants';
+import { LoanRulesService } from '../common/loan-rules.service';
 import { CreateEmpruntDto } from './dto/create-emprunt.dto';
 import { EmpruntResponseDto, PaginatedEmpruntResponseDto } from './dto/emprunt.response.dto';
 import { ListEmpruntQueryDto } from './dto/list-emprunt-query.dto';
@@ -47,6 +47,7 @@ export class EmpruntService {
     private readonly regularityService: RegularityService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly loanRules: LoanRulesService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -132,9 +133,12 @@ export class EmpruntService {
       }
     }
 
-    const limiteEmprunts = abonne.limiteEmprunts ?? TYPE_ABONNE_RULES[abonne.typeAbonne].limiteEmprunts;
-    const dureePretJours = abonne.dureePretJours ?? TYPE_ABONNE_RULES[abonne.typeAbonne].dureePretJours;
-    const renouvellementsMax = TYPE_ABONNE_RULES[abonne.typeAbonne].renouvellementsMax;
+    // Quota et durée : valeurs propres à l'abonné si renseignées, sinon règle
+    // de son type (configuration, valeurs de travail à confirmer).
+    const rule = this.loanRules.ruleFor(abonne.typeAbonne);
+    const limiteEmprunts = abonne.limiteEmprunts ?? rule.limiteEmprunts;
+    const dureePretJours = abonne.dureePretJours ?? rule.dureePretJours;
+    const renouvellementsMax = rule.renouvellementsMax;
 
     const empruntsEnCours = await this.prisma.emprunt.count({
       where: { emprunteurId: dto.emprunteurId, statut: { in: ACTIVE_STATUTS } },

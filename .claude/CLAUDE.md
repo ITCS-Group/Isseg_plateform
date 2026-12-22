@@ -119,13 +119,39 @@ DATABASE_URL="postgresql://abdoul:azerty@localhost:5432/isseg?schema=public" ADM
 
 **Important** : la connexion à la base de données nécessite la variable d'environnement `DATABASE_URL`. Les identifiants par défaut sont `abdoul:azerty@localhost:5432/isseg`.
 
-**Rôles seedés & comptes de test** : le seed crée aussi les 4 rôles applicatifs déjà
-référencés par les guards `@Roles()` dans le code — `SCOLARITE`, `ENSEIGNANT`,
-`CHEF_DEPARTEMENT`, `DGA_ETUDES` — avec des permissions minimales
-(`MANAGE_DOSSIER_INSCRIPTION`, `READ_PEDAGOGIE`, `MANAGE_PEDAGOGIE`), plus un compte de
-test par rôle : `{role}@isseg.local` (ex. `scolarite@isseg.local`), mot de passe temporaire
-partagé `ChangeMe123!` — à faire tourner avant tout usage réel, ne jamais s'appuyer dessus
-en dehors des environnements de dev/test. Le seed est idempotent (sûr à relancer).
+**Rôles seedés & comptes de test** (`apps/api/prisma/seed.ts`, idempotent, sûr à relancer) :
+
+- `ADMIN`, porté par le compte `ADMIN_EMAIL` ;
+- rôles avec permissions minimales (`TEST_ROLES`) : `SCOLARITE`, `ENSEIGNANT`,
+  `CHEF_DEPARTEMENT`, `DGA_ETUDES`, `BIBLIOTHECAIRE`, `RESPONSABLE_NUMERISATION`,
+  `RESPONSABLE_BIBLIOTHEQUE`, `ETUDIANT`, `RESPONSABLE_IT`, `TECHNICIEN` ;
+- rôles sans permission (`AUTH_ONLY_ROLES`, aucun module derrière) : `SUPER_ADMIN`,
+  `COMPTABLE`, `RH`, `DIRECTEUR_GENERAL`, `DIRECTEUR_INNOVATION`,
+  `RESPONSABLE_PUBLICATIONS`, `PARENT` ;
+- rôles issus des entretiens, sans permission jusqu'à leurs modules
+  (`ROLES_ENTRETIENS`, chantier B-01) : `CHEF_SECTION`, `SECRETAIRE_DEPARTEMENT`,
+  `SECRETARIAT_CENTRAL`, `DAF`, `CONTROLEUR_FINANCIER`, `AGENT_COMPTABLE`,
+  `RESPONSABLE_MARCHES`, `CHARGE_TRAVAUX`.
+
+Un compte de test par rôle (hors `ADMIN`) : `{role}@{SEED_TEST_EMAIL_DOMAIN}` (défaut
+`isseg.local`, ex. `scolarite@isseg.local`), plus des données de démonstration pédagogie.
+Les filières `SEDU`, `DID`, `SDL`, `SSOC` sont des **données de test**. Variables
+facultatives (détail dans `.env.example`) :
+
+- `SEED_COMPTES_TEST=false` : aucun compte de test ni donnée de démonstration ;
+- `SEED_TEST_PASSWORD` : mot de passe partagé des comptes de test. ⚠️ Sans valeur, c'est
+  le mot de passe **public** `ChangeMe123!` (il figure dans ce dépôt public) : à faire
+  tourner avant tout usage réel, jamais sur un environnement exposé. Avec
+  `NODE_ENV=production`, la variable est **obligatoire** et cette valeur par défaut est
+  refusée (sauf `SEED_COMPTES_TEST=false`) ;
+- `SEED_TX_TIMEOUT_MS` (défaut 180000) et `SEED_TX_MAX_WAIT_MS` (défaut 30000) : délais
+  appliqués à chaque transaction du seed, à augmenter sur une base distante lente ;
+- `SEED_REFERENTIEL_ANAQ=true` : crée les 14 programmes habilités par l'ANAQ
+  (notification de 2022) comme filières, codes **provisoires** `ANAQ-L01`…`L08` et
+  `ANAQ-M01`…`M06`, sans département.
+
+Sur une base distante derrière un pooler (ex. Supabase), ajouter `connection_limit=1`
+aux paramètres de `DATABASE_URL` avant de lancer le seed.
 
 ### Build & qualité
 
@@ -398,9 +424,12 @@ Le tableau suivant (repris de `agent-bibliotheque.md` § 3.1) ne contient que de
 **valeurs de travail à confirmer avec la Bibliothèque** : aucune durée, aucun
 plafond, aucun renouvellement ni aucune pénalité de retard ne figure dans les
 entretiens. Elles ne doivent pas être présentées comme des règles de l'ISSEG.
-Elles sont aujourd'hui codées en dur dans
-`apps/api/src/bibliotheque/common/loan-rules.constants.ts` ; selon
-`docs/REGLES_IMPLEMENTATION.md` § 2.1, elles relèvent de la configuration.
+Conformément à `docs/REGLES_IMPLEMENTATION.md` § 2.1, elles relèvent de la
+configuration : ce sont les valeurs par défaut de
+`apps/api/src/bibliotheque/common/loan-rules.config.ts`, surchargeables sans
+modification de code par les variables
+`BIBLIOTHEQUE_PRET_<TYPE_ABONNE>_DUREE_JOURS|EMPRUNTS_MAX|RENOUVELLEMENTS_MAX`
+(voir `.env.example`), validées au démarrage par `config/env.validation.ts`.
 
 | Catégorie d'emprunteur | Durée d'emprunt (à confirmer) | Emprunts simultanés max (à confirmer) | Renouvellement (à confirmer) |
 |---|---|---|---|

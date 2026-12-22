@@ -57,6 +57,8 @@ export type AuditEntity =
   | 'Filiere'
   | 'Classe'
   | 'AnneeUniversitaire'
+  // Référentiel des locaux (bâtiments, salles)
+  | 'Local'
   // Support informatique
   | 'Requete'
   | 'Poste'

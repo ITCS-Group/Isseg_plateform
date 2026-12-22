@@ -165,9 +165,10 @@ Response:
 > « Étudiant » du tableau ne s'appliquent pas au lancement. Les durées, plafonds et renouvellements
 > ci-dessous, ainsi que les pénalités du § 3.5, ne figurent dans aucun
 > entretien : ce sont des **valeurs de travail à confirmer avec la
-> Bibliothèque** (aujourd'hui codées en dur dans
-> `apps/api/src/bibliotheque/common/loan-rules.constants.ts`, à passer en
-> configuration selon `docs/REGLES_IMPLEMENTATION.md` § 2.1), à ne pas présenter comme des
+> Bibliothèque** (valeurs par défaut de
+> `apps/api/src/bibliotheque/common/loan-rules.config.ts`, surchargeables par
+> les variables `BIBLIOTHEQUE_PRET_*` selon `docs/REGLES_IMPLEMENTATION.md`
+> § 2.1 — voir `.env.example`), à ne pas présenter comme des
 > règles de l'ISSEG.
 
 | Catégorie Emprunteur | Durée Prêt (à confirmer) | Nombre Max Simultané (à confirmer) | Renouvellement (à confirmer) |

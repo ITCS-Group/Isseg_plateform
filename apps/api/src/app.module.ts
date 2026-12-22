@@ -13,6 +13,7 @@ import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { IdentityModule } from './identity/identity.module';
+import { LocauxModule } from './locaux/locaux.module';
 import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
@@ -52,6 +53,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Référentiels académiques (départements, filières, classes, années) ──
     AcademicModule,
+
+    // ── Référentiel des locaux (bâtiments, salles) ─────────────────────────
+    LocauxModule,
 
     // ── Domaine : Scolarité — référentiel étudiant (INE, création) ─────────
     EtudiantModule,

@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StatutEmprunt, StatutOuvrage, TypeAbonne } from '@prisma/client';
+import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { EmpruntService } from './emprunt.service';
 
@@ -95,7 +96,13 @@ describe('EmpruntService', () => {
     config = makeConfigService();
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new EmpruntService(prisma as never, regularityService as never, config as never, audit);
+    service = new EmpruntService(
+      prisma as never,
+      regularityService as never,
+      config as never,
+      audit,
+      makeLoanRulesService(),
+    );
   });
 
   describe('create', () => {
@@ -229,6 +236,90 @@ describe('EmpruntService', () => {
         (24 * 60 * 60 * 1000);
       expect(diffJours).toBeCloseTo(30, 5); // ABONNE par défaut = ENSEIGNANT (30j)
       void result;
+    });
+
+    it('renouvellementsRestants = renouvellements de la règle par défaut (ENSEIGNANT → 2)', async () => {
+      await service.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
+      expect(prisma.emprunt.create.mock.calls[0][0].data.renouvellementsRestants).toBe(2);
+    });
+  });
+
+  // ── Règles de prêt surchargées par la configuration (BIBLIOTHEQUE_PRET_*) ──
+  describe('create — règles de prêt configurées', () => {
+    /** Abonné sans quota ni durée propres : la règle de son type s'applique. */
+    const ABONNE_SANS_VALEURS_PROPRES = { ...ABONNE, limiteEmprunts: null, dureePretJours: null };
+
+    function serviceAvecRegles(env: Record<string, string>) {
+      return new EmpruntService(
+        prisma as never,
+        regularityService as never,
+        config as never,
+        audit,
+        makeLoanRulesService(env),
+      );
+    }
+
+    const joursEntre = (data: { dateEmprunt: Date; dateRetourPrevue: Date }) =>
+      (data.dateRetourPrevue.getTime() - data.dateEmprunt.getTime()) / (24 * 60 * 60 * 1000);
+
+    beforeEach(() => {
+      prisma.abonne.findUnique.mockResolvedValue(ABONNE_SANS_VALEURS_PROPRES);
+    });
+
+    it('sans surcharge : durée, quota et renouvellements par défaut (30 j, 10, 2)', async () => {
+      const svc = serviceAvecRegles({});
+      await svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
+      const data = prisma.emprunt.create.mock.calls[0][0].data;
+      expect(joursEntre(data)).toBeCloseTo(30, 5);
+      expect(data.renouvellementsRestants).toBe(2);
+
+      prisma.emprunt.count.mockResolvedValue(10);
+      await expect(svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('durée surchargée : dateRetourPrevue = dateEmprunt + durée configurée', async () => {
+      const svc = serviceAvecRegles({ BIBLIOTHEQUE_PRET_ENSEIGNANT_DUREE_JOURS: '7' });
+      await svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
+      expect(joursEntre(prisma.emprunt.create.mock.calls[0][0].data)).toBeCloseTo(7, 5);
+    });
+
+    it('quota surchargé : refus dès que le plafond configuré est atteint', async () => {
+      const svc = serviceAvecRegles({ BIBLIOTHEQUE_PRET_ENSEIGNANT_EMPRUNTS_MAX: '4' });
+
+      prisma.emprunt.count.mockResolvedValue(3);
+      await expect(svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId)).resolves.toBeDefined();
+
+      prisma.emprunt.count.mockResolvedValue(4);
+      await expect(svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId)).rejects.toThrow(
+        "Quota d'emprunts atteint (4/4).",
+      );
+    });
+
+    it.each([
+      ['0', 0],
+      ['5', 5],
+    ])('renouvellements surchargés à %s : renouvellementsRestants initialisé à %i', async (valeur, attendu) => {
+      const svc = serviceAvecRegles({ BIBLIOTHEQUE_PRET_ENSEIGNANT_RENOUVELLEMENTS_MAX: valeur });
+      await svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
+      expect(prisma.emprunt.create.mock.calls[0][0].data.renouvellementsRestants).toBe(attendu);
+    });
+
+    it('le quota et la durée propres à l’abonné priment sur la configuration', async () => {
+      prisma.abonne.findUnique.mockResolvedValue({ ...ABONNE, limiteEmprunts: 2, dureePretJours: 10 });
+      const svc = serviceAvecRegles({
+        BIBLIOTHEQUE_PRET_ENSEIGNANT_DUREE_JOURS: '60',
+        BIBLIOTHEQUE_PRET_ENSEIGNANT_EMPRUNTS_MAX: '50',
+      });
+
+      await svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
+      expect(joursEntre(prisma.emprunt.create.mock.calls[0][0].data)).toBeCloseTo(10, 5);
+
+      prisma.emprunt.count.mockResolvedValue(2);
+      await expect(svc.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
     });
   });
 
