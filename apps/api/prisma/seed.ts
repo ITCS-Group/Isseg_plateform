@@ -1,12 +1,99 @@
 import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
-const prisma = new PrismaClient();
+// ── Exécution sur une base distante lente (ex. Supabase depuis la Guinée) ──
+// - Délais des transactions interactives : SEED_TX_TIMEOUT_MS (défaut
+//   180000) et SEED_TX_MAX_WAIT_MS (défaut 30000), appliqués à CHAQUE
+//   $transaction ci-dessous (voir readSeedConfig).
+// - Quand DATABASE_URL vise un pooler (PgBouncer, Supavisor…), limiter le
+//   client Prisma à une seule connexion en ajoutant `connection_limit=1` aux
+//   paramètres de l'URL (ex. `...?schema=isseg&connection_limit=1`) : le seed
+//   est séquentiel, un pool plus large n'apporte rien et épuise les
+//   connexions du pooler.
 
-// ⚠️ Mot de passe temporaire PARTAGÉ par tous les comptes de test créés
-// ci-dessous. À faire tourner avant tout usage réel — ne jamais laisser
-// ces comptes actifs avec ce mot de passe sur un environnement exposé.
-const TEST_PASSWORD = 'ChangeMe123!';
+// ⚠️ Mot de passe temporaire PUBLIC (il figure dans ce dépôt public) partagé
+// par tous les comptes de test quand SEED_TEST_PASSWORD n'est pas défini.
+// Refusé en production (voir readSeedConfig). À faire tourner avant tout
+// usage réel — ne jamais laisser ces comptes actifs avec ce mot de passe sur
+// un environnement exposé.
+export const DEFAULT_TEST_PASSWORD = 'ChangeMe123!';
+export const DEFAULT_TEST_EMAIL_DOMAIN = 'isseg.local';
+export const DEFAULT_TX_TIMEOUT_MS = 180_000;
+export const DEFAULT_TX_MAX_WAIT_MS = 30_000;
+
+export interface SeedConfig {
+  /** Options passées à chaque `$transaction` interactive du seed. */
+  txOptions: { timeout: number; maxWait: number };
+  /** Comptes de test (un par rôle + données de démonstration). */
+  comptesTest:
+    | { enabled: true; emailDomain: string; password: string }
+    | { enabled: false; emailDomain: string };
+  /** Référentiel des programmes habilités par l'ANAQ (optionnel). */
+  referentielAnaq: boolean;
+}
+
+function readPositiveInt(env: NodeJS.ProcessEnv, name: string, defaultValue: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return defaultValue;
+  if (!/^\d+$/.test(raw) || Number(raw) <= 0) {
+    throw new Error(`${name} doit être un entier strictement positif (millisecondes), reçu : "${raw}"`);
+  }
+  return Number(raw);
+}
+
+function readBoolean(env: NodeJS.ProcessEnv, name: string, defaultValue: boolean): boolean {
+  const raw = env[name]?.trim().toLowerCase();
+  if (!raw) return defaultValue;
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  throw new Error(`${name} doit valoir "true" ou "false", reçu : "${env[name]}"`);
+}
+
+/**
+ * Lit et valide la configuration du seed depuis l'environnement. Fonction
+ * pure (aucun accès base), testée dans src/seed.spec.ts.
+ */
+export function readSeedConfig(env: NodeJS.ProcessEnv = process.env): SeedConfig {
+  const txOptions = {
+    timeout: readPositiveInt(env, 'SEED_TX_TIMEOUT_MS', DEFAULT_TX_TIMEOUT_MS),
+    maxWait: readPositiveInt(env, 'SEED_TX_MAX_WAIT_MS', DEFAULT_TX_MAX_WAIT_MS),
+  };
+
+  const emailDomain = (env.SEED_TEST_EMAIL_DOMAIN?.trim() || DEFAULT_TEST_EMAIL_DOMAIN).toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(emailDomain)) {
+    throw new Error(`SEED_TEST_EMAIL_DOMAIN n'est pas un nom de domaine valide : "${emailDomain}"`);
+  }
+
+  const referentielAnaq = readBoolean(env, 'SEED_REFERENTIEL_ANAQ', false);
+
+  if (!readBoolean(env, 'SEED_COMPTES_TEST', true)) {
+    return { txOptions, comptesTest: { enabled: false, emailDomain }, referentielAnaq };
+  }
+
+  const isProduction = env.NODE_ENV === 'production';
+  const providedPassword = env.SEED_TEST_PASSWORD;
+  if (isProduction && (!providedPassword || providedPassword === DEFAULT_TEST_PASSWORD)) {
+    throw new Error(
+      'NODE_ENV=production : SEED_TEST_PASSWORD est obligatoire et doit différer du mot de passe ' +
+        'de test public par défaut (ou désactiver les comptes de test avec SEED_COMPTES_TEST=false).',
+    );
+  }
+
+  return {
+    txOptions,
+    comptesTest: {
+      enabled: true,
+      emailDomain,
+      password: providedPassword || DEFAULT_TEST_PASSWORD,
+    },
+    referentielAnaq,
+  };
+}
+
+/** E-mail du compte de test d'un rôle : `{role en minuscules}@{domaine}`. */
+export function testEmail(localPart: string, emailDomain: string): string {
+  return `${localPart.toLowerCase()}@${emailDomain}`;
+}
 
 // Rôles applicatifs à créer, basés sur les guards @Roles() réellement
 // présents dans le code (registration.controller.ts, cours-classe/epreuve/
@@ -68,6 +155,72 @@ export const AUTH_ONLY_ROLES = [
   { nomRole: 'PARENT', nom: 'Parent', prenom: 'Test' },
 ];
 
+// Rôles issus des entretiens de recueil des besoins (chantier B-01 du plan
+// backend) : section académique, secrétariats, finance, marchés, maintenance.
+// Même traitement que AUTH_ONLY_ROLES : rôle + compte de test, AUCUNE
+// permission pour l'instant — elles arriveront avec leurs modules (N-03,
+// C-01, F-02, F-06, MB-01…), au moindre privilège (REGLES § 5.2).
+export const ROLES_ENTRETIENS = [
+  { nomRole: 'CHEF_SECTION', nom: 'Chef Section', prenom: 'Test' },
+  { nomRole: 'SECRETAIRE_DEPARTEMENT', nom: 'Secrétaire Département', prenom: 'Test' },
+  { nomRole: 'SECRETARIAT_CENTRAL', nom: 'Secrétariat Central', prenom: 'Test' },
+  { nomRole: 'DAF', nom: 'DAF', prenom: 'Test' },
+  { nomRole: 'CONTROLEUR_FINANCIER', nom: 'Contrôleur Financier', prenom: 'Test' },
+  { nomRole: 'AGENT_COMPTABLE', nom: 'Agent Comptable', prenom: 'Test' },
+  { nomRole: 'RESPONSABLE_MARCHES', nom: 'Responsable Marchés', prenom: 'Test' },
+  { nomRole: 'CHARGE_TRAVAUX', nom: 'Chargé Travaux', prenom: 'Test' },
+];
+
+// Filières de TEST (données de test, pas le référentiel officiel) : elles
+// reprennent les noms des 4 départements et servent aux données de
+// démonstration (classe SEDU-L3-A). Le référentiel réel est FILIERES_ANAQ.
+export const FILIERES_TEST = [
+  { code: 'SEDU', nom: "Sciences de l'Éducation" },
+  { code: 'DID', nom: 'Didactique' },
+  { code: 'SDL', nom: 'Sciences du Langage' },
+  { code: 'SSOC', nom: 'Sciences Sociales' },
+];
+
+// Programmes habilités par l'ANAQ (notification de 2022), créés seulement
+// avec SEED_REFERENTIEL_ANAQ=true. ⚠️ Codes PROVISOIRES (ANAQ-L01…L08 pour
+// les licences professionnelles, ANAQ-M01…M06 pour les masters
+// professionnels) : aucun code officiel n'est connu à ce jour, à remplacer
+// une fois la codification validée. Aucun rattachement à un département :
+// l'arborescence département → section → filière reste à valider (B-03).
+const DESCRIPTION_LICENCE_ANAQ =
+  "Licence professionnelle habilitée par l'ANAQ (notification de 2022) — code provisoire";
+const DESCRIPTION_MASTER_ANAQ =
+  "Master professionnel habilité par l'ANAQ (notification de 2022) — code provisoire";
+
+export const FILIERES_ANAQ: Array<{ code: string; nom: string; description: string }> = [
+  { code: 'ANAQ-L01', nom: 'Biologie-Géologie-Chimie', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L02', nom: 'Physique-Chimie-Technologie', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L03', nom: 'Mathématiques-Physique', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L04', nom: 'Histoire-Géographie-EC', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L05', nom: 'Langue française', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L06', nom: 'Philosophie-Économie', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L07', nom: 'Langue anglaise', description: DESCRIPTION_LICENCE_ANAQ },
+  { code: 'ANAQ-L08', nom: "Sciences de l'Éducation", description: DESCRIPTION_LICENCE_ANAQ },
+  {
+    code: 'ANAQ-M01',
+    nom: "Formation de formateurs dans le milieu de l'enseignement",
+    description: DESCRIPTION_MASTER_ANAQ,
+  },
+  { code: 'ANAQ-M02', nom: "Administration de l'Éducation", description: DESCRIPTION_MASTER_ANAQ },
+  { code: 'ANAQ-M03', nom: 'Enseignement de la langue anglaise', description: DESCRIPTION_MASTER_ANAQ },
+  {
+    code: 'ANAQ-M04',
+    nom: 'Éducation en environnement et au développement durable (concentration géomatique)',
+    description: DESCRIPTION_MASTER_ANAQ,
+  },
+  {
+    code: 'ANAQ-M05',
+    nom: "Animateurs pédagogiques de l'enseignement secondaire",
+    description: DESCRIPTION_MASTER_ANAQ,
+  },
+  { code: 'ANAQ-M06', nom: "Professeurs d'écoles normales (PEN)", description: DESCRIPTION_MASTER_ANAQ },
+];
+
 export const TEST_PERMISSIONS: Array<{
   nomPermission: string;
   description: string;
@@ -118,14 +271,30 @@ export const TEST_PERMISSIONS: Array<{
   },
 ];
 
-async function main() {
+/**
+ * Point d'entrée du seed. Le client et l'environnement sont injectables pour
+ * que src/seed.spec.ts puisse vérifier le comportement avec un faux client,
+ * sans aucune base.
+ */
+export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = process.env) {
   console.log('🌱 Starting seed...');
 
+  // Lit et valide toute la configuration AVANT la première écriture en base
+  // (un mot de passe de test manquant en production arrête le seed ici).
+  const config = readSeedConfig(env);
+  const { txOptions, comptesTest } = config;
+  console.log(
+    `⚙️  Transactions : timeout ${txOptions.timeout} ms, maxWait ${txOptions.maxWait} ms — ` +
+      (comptesTest.enabled
+        ? `comptes de test activés (@${comptesTest.emailDomain})`
+        : 'comptes de test désactivés'),
+  );
+
   // Charger les variables d'environnement depuis le .env
-  const adminEmail = process.env.ADMIN_EMAIL;
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  const adminNom = process.env.ADMIN_NOM;
-  const adminPrenom = process.env.ADMIN_PRENOM;
+  const adminEmail = env.ADMIN_EMAIL;
+  const adminPassword = env.ADMIN_PASSWORD;
+  const adminNom = env.ADMIN_NOM;
+  const adminPrenom = env.ADMIN_PRENOM;
 
   // Validation des variables d'environnement
   if (!adminEmail || !adminPassword || !adminNom || !adminPrenom) {
@@ -199,11 +368,12 @@ async function main() {
     } else {
       console.log(`ℹ️  Role ADMIN already assigned to user ${adminUser.email}`);
     }
-  });
+  }, txOptions);
 
   // ── Rôles applicatifs, permissions et comptes de test ──────────────────
-  // timeout étendu : ce bloc fait ~20 allers-retours séquentiels, au-delà
-  // du défaut Prisma (5000ms) avec la latence réseau vers Neon.
+  // Délais configurables (txOptions) : ce bloc fait plusieurs dizaines
+  // d'allers-retours séquentiels, bien au-delà du défaut Prisma (5000 ms)
+  // avec la latence réseau vers une base distante.
   await prisma.$transaction(
     async (tx) => {
     // 1. Créer ou récupérer les rôles (idempotent, même pattern que ADMIN)
@@ -250,12 +420,16 @@ async function main() {
       }
     }
 
-    // 3. Créer un compte de test par rôle (email {role}@isseg.local, mot de
-    //    passe temporaire partagé — voir TEST_PASSWORD en tête de fichier)
-    const testPasswordHash = await bcrypt.hash(TEST_PASSWORD, 10);
+    // 3. Créer un compte de test par rôle (email {role}@{SEED_TEST_EMAIL_DOMAIN},
+    //    mot de passe partagé — voir readSeedConfig), sauf SEED_COMPTES_TEST=false
+    if (!comptesTest.enabled) {
+      console.log('ℹ️  SEED_COMPTES_TEST=false : aucun compte de test créé');
+      return;
+    }
+    const testPasswordHash = await bcrypt.hash(comptesTest.password, 10);
 
     for (const r of TEST_ROLES) {
-      const email = `${r.nomRole.toLowerCase()}@isseg.local`;
+      const email = testEmail(r.nomRole, comptesTest.emailDomain);
 
       let testUser = await tx.utilisateur.findUnique({ where: { email } });
 
@@ -297,17 +471,20 @@ async function main() {
       }
     }
     },
-    { timeout: 20_000 },
+    txOptions,
   );
 
-  // ── Rôles "auth-only" (7) — sans module métier, sans permission ────────
+  // ── Rôles sans permission (AUTH_ONLY_ROLES + ROLES_ENTRETIENS) ─────────
   // Pas de $transaction ici : chaque étape est indépendamment idempotente
-  // (upsert / find-then-create), pas besoin d'atomicité entre 11 rôles
-  // indépendants, et ça évite le risque de timeout déjà rencontré sur Neon
-  // avec un grand nombre d'allers-retours dans une seule transaction.
-  const authOnlyPasswordHash = await bcrypt.hash(TEST_PASSWORD, 10);
+  // (upsert / find-then-create), pas besoin d'atomicité entre des rôles
+  // indépendants, et ça évite le risque de timeout déjà rencontré sur une
+  // base distante avec un grand nombre d'allers-retours dans une seule
+  // transaction.
+  const authOnlyPasswordHash = comptesTest.enabled
+    ? await bcrypt.hash(comptesTest.password, 10)
+    : null;
 
-  for (const r of AUTH_ONLY_ROLES) {
+  for (const r of [...AUTH_ONLY_ROLES, ...ROLES_ENTRETIENS]) {
     const role = await prisma.role.upsert({
       where: { nomRole: r.nomRole },
       update: {},
@@ -315,7 +492,9 @@ async function main() {
     });
     console.log(`✅ Role ${r.nomRole}: ${role.id}`);
 
-    const email = `${r.nomRole.toLowerCase()}@isseg.local`;
+    if (!comptesTest.enabled || !authOnlyPasswordHash) continue;
+
+    const email = testEmail(r.nomRole, comptesTest.emailDomain);
     let authOnlyUser = await prisma.utilisateur.findUnique({ where: { email } });
 
     if (authOnlyUser) {
@@ -352,21 +531,31 @@ async function main() {
     }
   }
 
-  // Seed des filières de référence (idempotent via upsert sur `code`)
-  const filieres = [
-    { code: 'SEDU', nom: "Sciences de l'Éducation" },
-    { code: 'DID', nom: 'Didactique' },
-    { code: 'SDL', nom: 'Sciences du Langage' },
-    { code: 'SSOC', nom: 'Sciences Sociales' },
-  ];
-
-  for (const f of filieres) {
+  // Filières de test — données de test (voir FILIERES_TEST), idempotent via
+  // upsert sur `code`
+  for (const f of FILIERES_TEST) {
     const filiere = await prisma.filiere.upsert({
       where: { code: f.code },
       update: { nom: f.nom },
       create: { code: f.code, nom: f.nom },
     });
-    console.log(`✅ Filière ${filiere.code}: ${filiere.nom}`);
+    console.log(`✅ Filière (test) ${filiere.code}: ${filiere.nom}`);
+  }
+
+  // Référentiel ANAQ optionnel (SEED_REFERENTIEL_ANAQ=true). L'update ne
+  // touche pas `departementId` : un rattachement fait ensuite à la main
+  // survit à une relance du seed.
+  if (config.referentielAnaq) {
+    for (const f of FILIERES_ANAQ) {
+      const filiere = await prisma.filiere.upsert({
+        where: { code: f.code },
+        update: { nom: f.nom, description: f.description },
+        create: { code: f.code, nom: f.nom, description: f.description },
+      });
+      console.log(`✅ Filière ANAQ ${filiere.code}: ${filiere.nom}`);
+    }
+  } else {
+    console.log('ℹ️  SEED_REFERENTIEL_ANAQ non activé : programmes ANAQ non créés');
   }
 
   // Seed des sections Bibliothèque de référence (idempotent via upsert sur
@@ -394,6 +583,14 @@ async function main() {
   // Sans ces données, le dashboard enseignant affichera une liste vide une
   // fois branché sur l'API réelle — impossible de distinguer "ça marche
   // mais il n'y a rien à afficher" de "ça ne marche pas".
+  // Ces données créent des comptes étudiants de démonstration : elles
+  // suivent donc SEED_COMPTES_TEST (ignorées quand il vaut false).
+  if (!comptesTest.enabled) {
+    console.log('ℹ️  SEED_COMPTES_TEST=false : données de démonstration pédagogie ignorées');
+    console.log('🎉 Seed completed successfully!');
+    return;
+  }
+
   const filiereSedu = await prisma.filiere.findUniqueOrThrow({ where: { code: 'SEDU' } });
 
   const anneeDemo = await prisma.anneeUniversitaire.upsert({
@@ -420,13 +617,14 @@ async function main() {
   });
   console.log(`✅ Classe démo: ${classeDemo.codeClasse}`);
 
+  const enseignantEmail = testEmail('ENSEIGNANT', comptesTest.emailDomain);
   const enseignantTestUser = await prisma.utilisateur.findUnique({
-    where: { email: 'enseignant@isseg.local' },
+    where: { email: enseignantEmail },
   });
 
   if (!enseignantTestUser) {
     console.log(
-      'ℹ️  Compte enseignant@isseg.local introuvable — étape de démo pédagogie ignorée (relancer le seed en entier).',
+      `ℹ️  Compte ${enseignantEmail} introuvable — étape de démo pédagogie ignorée (relancer le seed en entier).`,
     );
   } else {
     const personnelDemo = await prisma.personnel.upsert({
@@ -440,7 +638,7 @@ async function main() {
         salaire: 0,
       },
     });
-    console.log(`✅ Personnel démo lié à enseignant@isseg.local: ${personnelDemo.matricule}`);
+    console.log(`✅ Personnel démo lié à ${enseignantEmail}: ${personnelDemo.matricule}`);
 
     const enseignantDemo = await prisma.enseignant.upsert({
       where: { personnelId: personnelDemo.id },
@@ -451,7 +649,7 @@ async function main() {
         grade: 'Maître-Assistant',
       },
     });
-    console.log(`✅ Enseignant démo (lié à enseignant@isseg.local): ${enseignantDemo.id}`);
+    console.log(`✅ Enseignant démo (lié à ${enseignantEmail}): ${enseignantDemo.id}`);
 
     const coursDemo = await prisma.coursScenarise.upsert({
       where: { codeCours: 'SEDU-L3-S1-101' },
@@ -488,11 +686,11 @@ async function main() {
 
     // 3 étudiants de démonstration, notés sur cette épreuve
     const etudiantsDemo = [
-      { email: 'etudiant.demo1@isseg.local', nom: 'Démo', prenom: 'Un', matricule: 'ISSEG-DEMO-0001', note: 14.5 },
-      { email: 'etudiant.demo2@isseg.local', nom: 'Démo', prenom: 'Deux', matricule: 'ISSEG-DEMO-0002', note: 11 },
-      { email: 'etudiant.demo3@isseg.local', nom: 'Démo', prenom: 'Trois', matricule: 'ISSEG-DEMO-0003', note: 17 },
-    ];
-    const demoStudentPasswordHash = await bcrypt.hash(TEST_PASSWORD, 10);
+      { localPart: 'etudiant.demo1', nom: 'Démo', prenom: 'Un', matricule: 'ISSEG-DEMO-0001', note: 14.5 },
+      { localPart: 'etudiant.demo2', nom: 'Démo', prenom: 'Deux', matricule: 'ISSEG-DEMO-0002', note: 11 },
+      { localPart: 'etudiant.demo3', nom: 'Démo', prenom: 'Trois', matricule: 'ISSEG-DEMO-0003', note: 17 },
+    ].map(({ localPart, ...e }) => ({ ...e, email: testEmail(localPart, comptesTest.emailDomain) }));
+    const demoStudentPasswordHash = await bcrypt.hash(comptesTest.password, 10);
 
     for (const e of etudiantsDemo) {
       let etudiantUser = await prisma.utilisateur.findUnique({ where: { email: e.email } });
@@ -554,9 +752,11 @@ async function main() {
 // Garde d'exécution : ne lance le seed que si ce fichier est exécuté
 // directement (`pnpm seed`) — évite de déclencher main() (qui exige
 // ADMIN_EMAIL/ADMIN_PASSWORD et écrit en base) quand seed.spec.ts importe
-// TEST_ROLES/AUTH_ONLY_ROLES/TEST_PERMISSIONS pour un test unitaire pur.
+// les constantes et readSeedConfig pour un test unitaire pur. Le client
+// Prisma n'est instancié qu'ici, jamais à l'import.
 if (require.main === module) {
-  main()
+  const prisma = new PrismaClient();
+  main(prisma)
     .catch((e) => {
       console.error('❌ Seed failed:', e);
       process.exit(1);
