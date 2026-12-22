@@ -1,0 +1,19 @@
+// Configuration du build de production (nest build la choisit automatiquement).
+// Les tests sont exclus : certains importent hors de src/ (test/, prisma/seed),
+// ce qui faisait remonter la racine de compilation et produisait dist/src/main.js
+// au lieu de dist/main.js, le fichier lancé par "pnpm start" et par l'image Docker.
+// rootDir fait échouer le build si du code de production importe hors de src/.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src"
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "test",
+    "**/*.spec.ts",
+    "**/*.integration-spec.ts",
+    "**/*.e2e-spec.ts"
+  ]
+}
