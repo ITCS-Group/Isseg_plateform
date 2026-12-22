@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { UsersService } from '../../identity/users/users.service';
 import { EtudiantService, ROLE_ETUDIANT } from './etudiant.service';
@@ -103,7 +104,7 @@ describe('EtudiantService', () => {
     jest.spyOn(audit, 'record');
     // Vrai UsersService (logique de création de compte réutilisée), Prisma
     // mocké ; seul le hachage bcrypt est court-circuité pour la vitesse.
-    users = new UsersService(prisma as never, audit);
+    users = new UsersService(prisma as never, audit, makeMoodleSyncInactif());
     jest.spyOn(users, 'hashPassword').mockResolvedValue('hash-aleatoire');
     service = new EtudiantService(prisma as never, audit, users);
   });

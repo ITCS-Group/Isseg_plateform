@@ -1,3 +1,10 @@
+import {
+  MOODLE_CATEGORIE_SYNC,
+  MOODLE_COURS_SYNC,
+  MOODLE_DESINSCRIPTION_SYNC,
+  MOODLE_INSCRIPTION_SYNC,
+  MOODLE_UTILISATEUR_SYNC,
+} from '../lms-moodle/moodle-sync.events';
 import { TRANSITION_EVENT_TYPE } from '../scolarite/registration/state-machine';
 import {
   FILES_OUTBOX,
@@ -37,5 +44,19 @@ describe("Registre des événements d'outbox", () => {
     for (const type of registreOutboxParDefaut.nonReessayables) {
       expect(REGISTRE_EVENEMENTS_OUTBOX).toHaveProperty([type]);
     }
+  });
+});
+
+describe('registre — événements Moodle (B-10b)', () => {
+  it.each([
+    MOODLE_UTILISATEUR_SYNC,
+    MOODLE_CATEGORIE_SYNC,
+    MOODLE_COURS_SYNC,
+    MOODLE_INSCRIPTION_SYNC,
+    MOODLE_DESINSCRIPTION_SYNC,
+  ])('%s est acheminé vers la file moodle-sync', (type) => {
+    expect(REGISTRE_EVENEMENTS_OUTBOX[type as keyof typeof REGISTRE_EVENEMENTS_OUTBOX]).toEqual({
+      file: FILES_OUTBOX.MOODLE_SYNC,
+    });
   });
 });

@@ -6,6 +6,7 @@ import * as bcrypt from 'bcrypt';
 import { AuthService } from '../../auth/auth.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { UsersService } from './users.service';
 
 let prisma: PrismaClient;
@@ -50,7 +51,7 @@ async function creerRole(nomRole: string) {
 
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new UsersService(prisma as never, new AuditService());
+  service = new UsersService(prisma as never, new AuditService(), makeMoodleSyncInactif());
 
   // AuthService n'est utilisé qu'en LECTURE par ce test : il sert de témoin
   // réel du point de vue de l'attaquant (un refresh token révoqué ne doit

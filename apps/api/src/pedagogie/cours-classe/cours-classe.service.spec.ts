@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { StatutValidation } from '@prisma/client';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { CoursClasseService } from './cours-classe.service';
 
@@ -87,7 +88,7 @@ describe('CoursClasseService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new CoursClasseService(prisma as never, audit);
+    service = new CoursClasseService(prisma as never, audit, makeMoodleSyncInactif());
   });
 
   /** Dernière entrée soumise à AuditService, et client utilisé pour l'écrire. */

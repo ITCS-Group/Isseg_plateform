@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { PrismaClient, StatutAbandon } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { AbandonService } from './abandon.service';
 import { DecisionReprise } from './dto/decider-reprise.dto';
@@ -59,7 +60,7 @@ const reloadAbandon = (id: string) => prisma.abandon.findUniqueOrThrow({ where: 
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new AbandonService(prisma as never, new AuditService());
+  service = new AbandonService(prisma as never, new AuditService(), makeMoodleSyncInactif());
 });
 
 afterAll(async () => {

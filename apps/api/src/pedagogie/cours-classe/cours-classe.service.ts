@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { CreateCoursClasseDto } from './dto/create-cours-classe.dto';
 import { ListCoursClasseQueryDto } from './dto/list-cours-classe-query.dto';
 import {
@@ -32,6 +33,7 @@ export class CoursClasseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly moodle: MoodleSyncService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -139,6 +141,11 @@ export class CoursClasseService {
         actorId,
         details: { coursId: dto.coursId, classeId: dto.classeId },
       });
+
+      // Synchronisation Moodle (B-10b) : le cours, approuvé, est rattaché à
+      // une classe → catégorie de la filière, comptes, cours Moodle, puis
+      // inscription de l'enseignant et des étudiants actifs de la classe.
+      await this.moodle.coursClasseRattache(tx, association.id);
 
       return association;
     });

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MoodleSyncModule } from '../../lms-moodle/moodle-sync.module';
 import { AbandonController } from './abandon.controller';
 import { AbandonService } from './abandon.service';
 
@@ -10,6 +11,8 @@ import { AbandonService } from './abandon.service';
  * PrismaService est fourni globalement par PrismaModule (@Global).
  */
 @Module({
+  // Synchronisation Moodle à l'abandon et à la reprise (B-10b).
+  imports: [MoodleSyncModule],
   controllers: [AbandonController],
   providers: [AbandonService],
   exports: [AbandonService],

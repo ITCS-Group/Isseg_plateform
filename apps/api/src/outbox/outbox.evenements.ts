@@ -1,3 +1,10 @@
+import type {
+  PayloadCategorieMoodle,
+  PayloadCoursMoodle,
+  PayloadDesinscriptionMoodle,
+  PayloadInscriptionMoodle,
+  PayloadUtilisateurMoodle,
+} from '../lms-moodle/moodle-sync.events';
 import type { RegistrationOutboxPayload } from '../scolarite/registration/registration.types';
 
 /**
@@ -87,9 +94,14 @@ export interface PayloadsEvenementsOutbox {
   DossierInscriptionRegistered: RegistrationOutboxPayload;
   DossierInscriptionRejected: RegistrationOutboxPayload;
 
-  // Moodle (B-10b) : ajouter ici les types `Moodle*` (compte créé, cours
-  // validé, inscription validée, enseignant affecté), puis leur entrée dans
-  // le registre avec `file: FILES_OUTBOX.MOODLE_SYNC`.
+  // Moodle (B-10b) : écrits par `ecrireEvenementsMoodle` (lms-moodle), dans
+  // l'ordre des dépendances (createdAt croissant), consommés par le worker
+  // (B-10c) qui appelle services/moodle-service.
+  MOODLE_UTILISATEUR_SYNC: PayloadUtilisateurMoodle;
+  MOODLE_CATEGORIE_SYNC: PayloadCategorieMoodle;
+  MOODLE_COURS_SYNC: PayloadCoursMoodle;
+  MOODLE_INSCRIPTION_SYNC: PayloadInscriptionMoodle;
+  MOODLE_DESINSCRIPTION_SYNC: PayloadDesinscriptionMoodle;
 }
 
 export type TypeEvenementOutbox = keyof PayloadsEvenementsOutbox;
@@ -116,6 +128,13 @@ export const REGISTRE_EVENEMENTS_OUTBOX: Record<TypeEvenementOutbox, DefinitionE
   DossierInscriptionProcessing: { file: null },
   DossierInscriptionRegistered: { file: null },
   DossierInscriptionRejected: { file: null },
+
+  // Synchronisation Moodle (B-10b → B-10c).
+  MOODLE_UTILISATEUR_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
+  MOODLE_CATEGORIE_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
+  MOODLE_COURS_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
+  MOODLE_INSCRIPTION_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
+  MOODLE_DESINSCRIPTION_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
 };
 
 /**
