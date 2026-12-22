@@ -59,8 +59,11 @@ export function AdminSidebar({ userName, userRole, onLogout }: AdminSidebarProps
   const pathname = usePathname();
 
   return (
+    // sticky top-0 + self-start : la barre garde la hauteur de l'écran et reste
+    // visible quand le contenu de la page est plus long que l'écran (sinon elle
+    // défilait avec la page et laissait un vide blanc sous elle).
     <aside
-      className="sidebar-scroll flex h-screen flex-shrink-0 flex-col overflow-y-auto bg-navy text-white transition-all duration-200"
+      className="sidebar-scroll sticky top-0 flex h-screen flex-shrink-0 flex-col self-start overflow-y-auto bg-navy text-white transition-all duration-200"
       style={{ width: open ? 220 : 64 }}
     >
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-5">
