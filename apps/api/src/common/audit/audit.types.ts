@@ -68,7 +68,9 @@ export type AuditEntity =
   // Notifications
   | 'Notification'
   // Stockage de fichiers (dépôt : CREATE ; téléchargement : READ)
-  | 'FichierStocke';
+  | 'FichierStocke'
+  // Relais d'outbox : relance manuelle d'un événement FAILED (UPDATE)
+  | 'OutboxEvent';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

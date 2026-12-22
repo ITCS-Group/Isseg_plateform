@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigStockage } from '../storage/storage.config';
 
 /**
@@ -18,7 +19,9 @@ import { listerAnomaliesConfigStockage } from '../storage/storage.config';
  *   la valeur par défaut ;
  * - **stockage de fichiers** (`storage/storage.config.ts`) : contrôlé dans
  *   tous les environnements, car un pilote incomplet (Supabase sans URL, type
- *   sans signature connue) ne peut fonctionner nulle part.
+ *   sans signature connue) ne peut fonctionner nulle part ;
+ * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
+ *   tous les environnements, pour la même raison que les règles de prêt.
  *
  * Utilisée via l'option `validate` de `ConfigModule.forRoot` (app.module.ts).
  * Les messages d'erreur ne contiennent jamais la valeur des variables.
@@ -81,6 +84,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...productionIssues,
     ...readLoanRules(config).issues,
     ...listerAnomaliesConfigStockage(config),
+    ...listerAnomaliesConfigOutbox(config),
   ];
 }
 

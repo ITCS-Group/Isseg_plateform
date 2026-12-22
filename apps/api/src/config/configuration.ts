@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 
 export default () => ({
@@ -7,10 +8,9 @@ export default () => ({
   database: {
     url: process.env.DATABASE_URL,
   },
-  redis: {
-    host: process.env.REDIS_HOST ?? 'localhost',
-    port: parseInt(process.env.REDIS_PORT ?? '6379', 10),
-  },
+  // Connexion Redis du relais d'outbox (chantier B-05a) : hôte, port, mot de
+  // passe facultatif. Contrôlée au démarrage par env.validation.ts.
+  redis: lireConfigRedis(process.env),
   cors: {
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
   },
@@ -51,4 +51,7 @@ export default () => ({
   // Stockage de fichiers (chantier B-04) : pilote, taille et types autorisés,
   // paramètres Supabase. Contrôlé au démarrage par env.validation.ts.
   storage: lireConfigStockage(process.env),
+  // Relais d'outbox (chantier B-05a) : désactivé par défaut, l'API démarre
+  // alors sans Redis. Contrôlé au démarrage par env.validation.ts.
+  outbox: lireConfigOutbox(process.env),
 });
