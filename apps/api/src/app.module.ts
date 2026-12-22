@@ -21,6 +21,7 @@ import { AbandonModule } from './scolarite/abandon/abandon.module';
 import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
 import { RegistrationModule } from './scolarite/registration/registration.module';
+import { StorageModule } from './storage/storage.module';
 import { SupportItModule } from './support-it/support-it.module';
 
 @Module({
@@ -82,6 +83,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Transverse : Notifications (créées par les modules métier) ───────────
     NotificationsModule,
+
+    // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
+    StorageModule,
   ],
   controllers: [],
   providers: [

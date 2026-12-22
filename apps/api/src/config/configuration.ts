@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { lireConfigStockage } from '../storage/storage.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -47,4 +48,7 @@ export default () => ({
     // valeurs invalides sont refusées au démarrage par env.validation.ts.
     reglesPret: readLoanRules(process.env).rules,
   },
+  // Stockage de fichiers (chantier B-04) : pilote, taille et types autorisés,
+  // paramètres Supabase. Contrôlé au démarrage par env.validation.ts.
+  storage: lireConfigStockage(process.env),
 });

@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigStockage } from '../storage/storage.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -14,7 +15,10 @@ import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
  *   `bibliotheque/common/loan-rules.config.ts`) sont contrôlées dans **tous**
  *   les environnements — une valeur mal saisie ne doit jamais être remplacée
  *   en silence par une valeur par défaut. Une variable absente ou vide garde
- *   la valeur par défaut.
+ *   la valeur par défaut ;
+ * - **stockage de fichiers** (`storage/storage.config.ts`) : contrôlé dans
+ *   tous les environnements, car un pilote incomplet (Supabase sans URL, type
+ *   sans signature connue) ne peut fonctionner nulle part.
  *
  * Utilisée via l'option `validate` de `ConfigModule.forRoot` (app.module.ts).
  * Les messages d'erreur ne contiennent jamais la valeur des variables.
@@ -67,13 +71,17 @@ function listProductionIssues(config: Record<string, unknown>): string[] {
 /**
  * Retourne la liste des anomalies de configuration bloquantes (une entrée par
  * problème, sans jamais inclure la valeur d'une variable) : contrôles de
- * production si `NODE_ENV=production`, puis règles de prêt dans tous les
- * environnements. Liste vide si la configuration est conforme.
+ * production si `NODE_ENV=production`, puis règles de prêt et stockage de
+ * fichiers dans tous les environnements. Liste vide si la configuration est conforme.
  */
 export function listConfigIssues(config: Record<string, unknown>): string[] {
   const productionIssues =
     config.NODE_ENV === 'production' ? listProductionIssues(config) : [];
-  return [...productionIssues, ...readLoanRules(config).issues];
+  return [
+    ...productionIssues,
+    ...readLoanRules(config).issues,
+    ...listerAnomaliesConfigStockage(config),
+  ];
 }
 
 /**

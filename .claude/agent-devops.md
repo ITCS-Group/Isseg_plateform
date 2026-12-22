@@ -30,7 +30,7 @@ Contraintes de conception, issues du diagnostic :
 |---|---|---|
 | PostgreSQL 16 (service `postgres`, volume `postgres_data`) — toutes les données métier, `AuditLog`, `OutboxEvent`, migrations Prisma | ✅ Oui | `scripts/backup-db.sh` (ce document) |
 | Redis 7 (service `redis`) | ❌ Non, volontairement | Données **transitoires** : files BullMQ du worker (aujourd'hui uniquement la synchronisation Moodle). Le service n'a d'ailleurs aucun volume dans `docker-compose.yml` : son contenu ne survit pas à la recréation du conteneur. Les événements métier à l'origine des tâches sont dans la table `OutboxEvent` (PostgreSQL, donc sauvegardée). Perdre Redis fait perdre les tâches en attente, pas de donnée de référence. **À réexaminer** si Redis devient un jour la seule copie d'une donnée (session, compteur, file non rejouable). |
-| Fichiers téléversés, documents numérisés, PDF archivés | ➖ Inexistant au 18/12/2026 | Aucune route de téléversement dans le code. **Dès qu'un stockage de fichiers apparaît** (thèses numérisées, attestations PDF, pièces de dossier), ajouter ici sa sauvegarde (copie horodatée + somme de contrôle + rotation) avant la mise en production. |
+| Fichiers déposés (`POST /api/v1/fichiers`, chantier B-04) : scans, pièces, devis, preuves | ⚠️ À couvrir avant la mise en production | Métadonnées et empreinte SHA-256 dans la table `FichierStocke` (PostgreSQL, donc sauvegardées). Le **contenu** est hors base, chez le pilote choisi par `STORAGE_DRIVER` : **local** → répertoire `STORAGE_LOCAL_DIR` (chemin absolu imposé en production), à copier avec la même rotation que la base, **après** le dump pour que toute ligne sauvegardée ait son fichier ; **supabase** → bucket privé `SUPABASE_STORAGE_BUCKET`, que la sauvegarde de la base ne couvre pas : export périodique du bucket à prévoir. Script de copie et contrôle d'intégrité (recalcul des empreintes) : point ouvert, § 9. |
 | Fichiers `.env` et secrets (JWT, base, SMTP…) | ❌ Non couverts par les scripts | À conserver séparément : copie chiffrée hors ligne (ex. clé USB dans un coffre) tenue par le responsable IT. Ne jamais les placer dans le répertoire de sauvegarde partagé ni dans git. |
 | Code source, migrations Prisma | ✅ Par git | Dépôt GitHub (public — aucune donnée ni secret dedans). |
 
@@ -404,5 +404,7 @@ fonctionnent.
   détenteur de la clé à désigner par l'ISSEG.
 - **Alerte en cas d'échec** : à brancher sur le futur mécanisme de
   notifications transverses ou sur un e-mail du responsable IT.
-- **Fichiers téléversés** : à ajouter à ce document dès leur apparition
-  (§ 1).
+- **Fichiers déposés** (§ 1) : le stockage existe depuis le chantier B-04 ;
+  reste à écrire la copie du répertoire `STORAGE_LOCAL_DIR` (ou l'export du
+  bucket Supabase) et sa vérification par recalcul des empreintes SHA-256
+  de `FichierStocke`, puis à l'inclure dans le test de restauration mensuel.
