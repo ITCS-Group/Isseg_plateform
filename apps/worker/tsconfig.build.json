@@ -1,0 +1,10 @@
+// Build de production (pnpm --filter worker build, image Docker) : les tests
+// sont exclus de dist/. tsconfig.json, lui, les inclut pour que
+// « tsc --noEmit » les vérifie aussi.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src"
+  },
+  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
+}
