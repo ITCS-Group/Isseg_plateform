@@ -1,8 +1,14 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
-import type { ConfigSupabaseStockage, NomPiloteStockage } from '../storage.config';
+import {
+  CONSEIL_CLE_SUPABASE,
+  type ConfigSupabaseStockage,
+  type NomPiloteStockage,
+} from '../storage.config';
 import {
   type AccesContenu,
   ContenuIntrouvableError,
+  MESSAGE_ACCES_REFUSE,
+  MESSAGE_INDISPONIBLE,
   type OptionsOuverture,
   type PiloteStockage,
   verifierCle,
@@ -11,7 +17,29 @@ import {
 /** Longueur maximale d'un extrait de réponse d'erreur conservé dans les journaux. */
 const EXTRAIT_MAX = 200;
 
-const MESSAGE_INDISPONIBLE = 'Stockage de fichiers momentanément indisponible, réessayez plus tard';
+/** Statuts d'un refus d'autorisation, en HTTP ou dans le corps (`statusCode`). */
+const STATUTS_REFUS = new Set(['401', '403']);
+
+/** Libellés de refus que Supabase renvoie parfois sous un HTTP 400. */
+const MOTIF_REFUS = /row-level security|AccessDenied/i;
+
+/**
+ * Refus d'autorisation de Supabase : HTTP 401/403, ou (selon les versions du
+ * service) un autre statut 4xx dont le corps porte `statusCode` 401/403 ou un
+ * libellé de refus (« new row violates row-level security policy »,
+ * « AccessDenied »). Typiquement : clé publique au lieu de la clé secrète.
+ */
+export function estRefusAutorisation(statut: number, corps: string): boolean {
+  if (STATUTS_REFUS.has(String(statut))) return true;
+  if (statut < 400 || statut >= 500) return false;
+  let statutCorps: unknown;
+  try {
+    statutCorps = (JSON.parse(corps) as { statusCode?: unknown } | null)?.statusCode;
+  } catch {
+    statutCorps = undefined;
+  }
+  return STATUTS_REFUS.has(String(statutCorps)) || MOTIF_REFUS.test(corps);
+}
 
 /**
  * Pilote « Supabase Storage », par l'API REST du service (`fetch` natif,
@@ -27,6 +55,8 @@ const MESSAGE_INDISPONIBLE = 'Stockage de fichiers momentanément indisponible, 
  *   contiennent pas.
  * - Lecture : URL signée de courte durée (STORAGE_URL_SIGNEE_DUREE_S), le
  *   bucket reste privé.
+ * - Un refus d'autorisation (mauvaise clé) répond 503 avec un message de
+ *   configuration, distinct de « momentanément indisponible » (panne).
  */
 export class PiloteSupabase implements PiloteStockage {
   readonly nom: NomPiloteStockage = 'supabase';
@@ -78,11 +108,33 @@ export class PiloteSupabase implements PiloteStockage {
     }
   }
 
-  /** Journalise un échec HTTP (statut et extrait du corps) puis lève une 503. */
+  /**
+   * Journalise un échec HTTP puis lève une 503.
+   *
+   * - Refus d'autorisation (HTTP 401/403, ou corps portant `statusCode`
+   *   401/403 sous un autre statut 4xx, par exemple « row-level security »
+   *   sous un HTTP 400) : erreur de configuration, journalisée avec la marche
+   *   à suivre mais sans le corps ;
+   * - autre échec (5xx…) : panne, journalisée avec un extrait du corps.
+   *
+   * La clé n'apparaît jamais : elle est masquée si le corps la reprend.
+   */
   private async echec(operation: string, reponse: Response): Promise<never> {
-    const extrait = (await reponse.text().catch(() => '')).slice(0, EXTRAIT_MAX);
+    const corps = await reponse.text().catch(() => '');
+    if (estRefusAutorisation(reponse.status, corps)) {
+      this.logger.error(
+        `Supabase Storage (${operation}) : HTTP ${reponse.status}, clé Supabase refusée : ${CONSEIL_CLE_SUPABASE}`,
+      );
+      throw new ServiceUnavailableException(MESSAGE_ACCES_REFUSE);
+    }
+    const extrait = this.masquerCle(corps.slice(0, EXTRAIT_MAX));
     this.logger.error(`Supabase Storage (${operation}) : HTTP ${reponse.status} ${extrait}`);
     throw new ServiceUnavailableException(MESSAGE_INDISPONIBLE);
+  }
+
+  private masquerCle(texte: string): string {
+    const cle = this.config.serviceRoleKey;
+    return cle === '' ? texte : texte.split(cle).join('[clé masquée]');
   }
 
   async ecrire(cle: string, contenu: Buffer, typeMime: string): Promise<void> {
