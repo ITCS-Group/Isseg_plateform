@@ -1,5 +1,6 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
+import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigStockage } from '../storage/storage.config';
 
 /**
@@ -23,6 +24,8 @@ import { listerAnomaliesConfigStockage } from '../storage/storage.config';
  * - **intégration Moodle** (`lms-moodle/moodle.config.ts`) : contrôlée dans
  *   tous les environnements ; `MOODLE_URL_PUBLIQUE` est obligatoire dès que
  *   `LMS_MOODLE_ACTIF=true`.
+ * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
+ *   tous les environnements, pour la même raison que les règles de prêt.
  *
  * Utilisée via l'option `validate` de `ConfigModule.forRoot` (app.module.ts).
  * Les messages d'erreur ne contiennent jamais la valeur des variables.
@@ -86,6 +89,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...readLoanRules(config).issues,
     ...listerAnomaliesConfigStockage(config),
     ...listerAnomaliesConfigMoodle(config),
+    ...listerAnomaliesConfigOutbox(config),
   ];
 }
 

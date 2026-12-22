@@ -71,7 +71,9 @@ export type AuditEntity =
   | 'FichierStocke'
   // Relance manuelle d'une synchronisation Moodle (CREATE) ; entityId = UUID
   // du compte ou du cours-classe resynchronisé.
-  | 'SynchronisationMoodle';
+  | 'SynchronisationMoodle'
+  // Relais d'outbox : relance manuelle d'un événement FAILED (UPDATE)
+  | 'OutboxEvent';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

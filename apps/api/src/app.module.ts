@@ -17,6 +17,7 @@ import { LmsMoodleModule } from './lms-moodle/lms-moodle.module';
 import { LocauxModule } from './locaux/locaux.module';
 import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
 import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
@@ -90,6 +91,8 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Transverse : LMS Moodle (lien de cours, resynchronisation) ───────────
     LmsMoodleModule,
+    // ── Transverse : Outbox (écriture transactionnelle + relais vers BullMQ) ─
+    OutboxModule,
   ],
   controllers: [],
   providers: [

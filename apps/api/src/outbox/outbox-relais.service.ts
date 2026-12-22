@@ -1,0 +1,434 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { OutboxEventStatus, Prisma } from '@prisma/client';
+import { PrismaService } from '../database/prisma/prisma.service';
+import { CONFIG_OUTBOX, CONFIG_REDIS, type ConfigOutbox, type ConfigRedis } from './outbox.config';
+import { REGISTRE_OUTBOX, type RegistreOutbox } from './outbox.evenements';
+import { PUBLICATEUR_FILES, type PublicateurFiles } from './publicateur-files';
+
+/** Événement réservé par un cycle (ligne renvoyée par `RETURNING`). */
+export interface EvenementReserve {
+  id: string;
+  aggregateId: string;
+  eventType: string;
+  payload: Prisma.JsonValue;
+  attempts: number;
+  createdAt: Date;
+  /** Date de réservation : sert de jeton pour les mises à jour suivantes. */
+  lockedAt: Date;
+}
+
+/** Compte rendu d'un cycle, pour les journaux et les tests. */
+export interface BilanCycle {
+  /** PROCESSING bloqués remis en PENDING. */
+  repris: number;
+  /** PROCESSING bloqués passés en FAILED (non réessayables ou tentatives épuisées). */
+  abandonnesApresBlocage: number;
+  reserves: number;
+  publies: number;
+  /** Événements de journal sans file : PROCESSED sans publication. */
+  sansFile: number;
+  /** Échecs de publication remis en PENDING avec délai. */
+  reportes: number;
+  /** Passés en FAILED pendant le cycle (type inconnu, tentatives épuisées, non réessayable). */
+  echoues: number;
+  /** Réservés mais rendus sans traitement après un échec de publication. */
+  liberes: number;
+}
+
+/** Longueur maximale de `lastError`. */
+export const LONGUEUR_MAX_ERREUR = 500;
+/** Délai avant la 2ᵉ tentative de publication, doublé ensuite. */
+export const DELAI_REPORT_INITIAL_MS = 30_000;
+/** Plafond du délai entre deux tentatives de publication. */
+export const DELAI_REPORT_MAX_MS = 30 * 60_000;
+
+const MESSAGE_BLOCAGE_REPRIS = 'Reprise : événement resté en PROCESSING au-delà du délai de reprise';
+const MESSAGE_BLOCAGE_NON_REESSAYABLE =
+  'Bloqué en PROCESSING au-delà du délai de reprise : publication incertaine, ' +
+  'type non réessayable, relance manuelle requise';
+const MESSAGE_BLOCAGE_EPUISE =
+  'Bloqué en PROCESSING au-delà du délai de reprise : nombre maximal de tentatives atteint';
+
+/**
+ * Message d'erreur sûr pour `lastError` et les journaux : première ligne
+ * seulement (aucune pile), identifiants retirés des URL, secrets connus
+ * masqués, longueur bornée.
+ */
+export function messageErreurSur(erreur: unknown, secrets: readonly string[] = []): string {
+  let message =
+    erreur instanceof Error
+      ? `${erreur.name}: ${erreur.message}`
+      : typeof erreur === 'string'
+        ? erreur
+        : 'Erreur inconnue';
+  message = message.split(/\r?\n/)[0];
+  message = message.replace(/\/\/[^\s/@]*@/g, '//***@');
+  for (const secret of secrets) {
+    if (secret) message = message.split(secret).join('***');
+  }
+  return message.length > LONGUEUR_MAX_ERREUR
+    ? `${message.slice(0, LONGUEUR_MAX_ERREUR - 1)}…`
+    : message;
+}
+
+/** Délai avant la tentative suivante, après `tentatives` échecs. */
+export function delaiAvantNouvelleTentative(tentatives: number): number {
+  const exposant = Math.max(0, tentatives - 1);
+  return Math.min(DELAI_REPORT_INITIAL_MS * 2 ** exposant, DELAI_REPORT_MAX_MS);
+}
+
+/**
+ * Relais d'outbox (chantier B-05a) : lit `OutboxEvent` et publie chaque
+ * événement dans la file BullMQ de son type.
+ *
+ * Cycle, toutes les `OUTBOX_INTERVALLE_MS` (jamais deux cycles simultanés
+ * dans un même processus) :
+ * 1. **reprise** des événements restés en `PROCESSING` au-delà de
+ *    `OUTBOX_DELAI_REPRISE_MS` (arrêt brutal pendant une publication) ;
+ * 2. **réservation** d'au plus `OUTBOX_TAILLE_LOT` événements `PENDING`
+ *    disponibles, passés en `PROCESSING` en une seule requête
+ *    (`FOR UPDATE SKIP LOCKED`) : plusieurs instances de l'API peuvent tourner
+ *    sans jamais réserver le même événement ;
+ * 3. **publication** de chacun, dans l'ordre d'écriture, avec `jobId` = id de
+ *    l'événement (BullMQ ignore un doublon), puis `PROCESSED`.
+ *
+ * Échec de publication : `attempts` + 1 et `lastError` (sans secret), retour
+ * en `PENDING` avec un délai croissant, ou `FAILED` au-delà de
+ * `OUTBOX_TENTATIVES_MAX` — immédiatement pour un type non réessayable
+ * (finance, notes). Le reste du lot est alors rendu sans être compté comme
+ * une tentative : une panne de Redis n'épuise pas les tentatives de tout le
+ * lot en un cycle.
+ *
+ * Chaque mise à jour après réservation est conditionnée par `status =
+ * PROCESSING` et `lockedAt` : si l'événement a été repris entre-temps par une
+ * autre instance, la mise à jour est sans effet.
+ *
+ * Désactivé par défaut (`OUTBOX_RELAIS_ACTIF=false`) : aucun cycle, aucune
+ * connexion Redis.
+ */
+@Injectable()
+export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(OutboxRelaisService.name);
+  private minuterie?: NodeJS.Timeout;
+  private cycleEnCours?: Promise<void>;
+  private arrete = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(CONFIG_OUTBOX) private readonly config: ConfigOutbox,
+    @Inject(CONFIG_REDIS) private readonly configRedis: ConfigRedis,
+    @Inject(REGISTRE_OUTBOX) private readonly registre: RegistreOutbox,
+    @Inject(PUBLICATEUR_FILES) private readonly publicateur: PublicateurFiles,
+  ) {}
+
+  // ── Cycle de vie ──────────────────────────────────────────────────────────
+
+  onApplicationBootstrap(): void {
+    if (!this.config.relaisActif) {
+      this.logger.log(
+        "Relais d'outbox désactivé (OUTBOX_RELAIS_ACTIF=false) : les événements restent en attente",
+      );
+      return;
+    }
+    this.logger.log(
+      `Relais d'outbox actif : cycle toutes les ${this.config.intervalleMs} ms, ` +
+        `lots de ${this.config.tailleLot}, ${this.config.tentativesMax} tentatives au plus`,
+    );
+    this.planifier();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.arrete = true;
+    clearTimeout(this.minuterie);
+    await this.cycleEnCours;
+    await this.publicateur.fermer();
+  }
+
+  private planifier(): void {
+    if (this.arrete) return;
+    this.minuterie = setTimeout(() => void this.tourner(), this.config.intervalleMs);
+    this.minuterie.unref();
+  }
+
+  private async tourner(): Promise<void> {
+    this.cycleEnCours = this.executerCycle()
+      .then((bilan) => this.journaliser(bilan))
+      .catch((erreur: unknown) => {
+        // Base indisponible, par exemple : on retente au cycle suivant.
+        this.logger.error(`Cycle du relais interrompu : ${this.messageSur(erreur)}`);
+      });
+    await this.cycleEnCours;
+    this.cycleEnCours = undefined;
+    this.planifier();
+  }
+
+  // ── Cycle ─────────────────────────────────────────────────────────────────
+
+  async executerCycle(): Promise<BilanCycle> {
+    const bilan: BilanCycle = {
+      repris: 0,
+      abandonnesApresBlocage: 0,
+      reserves: 0,
+      publies: 0,
+      sansFile: 0,
+      reportes: 0,
+      echoues: 0,
+      liberes: 0,
+    };
+
+    await this.reprendreBloques(bilan);
+
+    const lot = await this.reserver();
+    bilan.reserves = lot.length;
+
+    for (let i = 0; i < lot.length; i++) {
+      const publie = await this.traiter(lot[i], bilan);
+      if (!publie) {
+        // Redis est probablement indisponible : inutile d'épuiser les
+        // tentatives du reste du lot, qui sera repris au prochain cycle.
+        bilan.liberes = await this.liberer(lot.slice(i + 1));
+        break;
+      }
+    }
+
+    return bilan;
+  }
+
+  /**
+   * Réserve un lot d'événements `PENDING` disponibles et les passe en
+   * `PROCESSING`, en une requête atomique. `SKIP LOCKED` : les lignes déjà
+   * verrouillées par une autre instance sont ignorées, jamais attendues.
+   */
+  async reserver(): Promise<EvenementReserve[]> {
+    const maintenant = this.maintenant();
+    return this.prisma.$queryRaw<EvenementReserve[]>`
+      UPDATE "OutboxEvent"
+      SET "status" = 'PROCESSING', "lockedAt" = ${maintenant}
+      WHERE "id" IN (
+        SELECT "id" FROM "OutboxEvent"
+        WHERE "status" = 'PENDING' AND "availableAt" <= ${maintenant}
+        ORDER BY "createdAt" ASC
+        LIMIT ${this.config.tailleLot}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING "id", "aggregateId", "eventType", "payload", "attempts", "createdAt", "lockedAt"
+    `;
+  }
+
+  /**
+   * Reprise des événements restés en `PROCESSING` trop longtemps. La reprise
+   * compte comme une tentative : un événement qui ferait tomber le relais à
+   * chaque publication finit en `FAILED` au lieu de boucler.
+   */
+  async reprendreBloques(bilan: BilanCycle): Promise<void> {
+    const maintenant = this.maintenant();
+    const bloque = {
+      status: OutboxEventStatus.PROCESSING,
+      lockedAt: { lt: new Date(maintenant.getTime() - this.config.delaiRepriseMs) },
+    } satisfies Prisma.OutboxEventWhereInput;
+
+    if (this.registre.nonReessayables.size > 0) {
+      const { count } = await this.prisma.outboxEvent.updateMany({
+        where: { ...bloque, eventType: { in: [...this.registre.nonReessayables] } },
+        data: {
+          status: OutboxEventStatus.FAILED,
+          lockedAt: null,
+          attempts: { increment: 1 },
+          lastError: MESSAGE_BLOCAGE_NON_REESSAYABLE,
+        },
+      });
+      bilan.abandonnesApresBlocage += count;
+    }
+
+    const epuises = await this.prisma.outboxEvent.updateMany({
+      where: { ...bloque, attempts: { gte: this.config.tentativesMax - 1 } },
+      data: {
+        status: OutboxEventStatus.FAILED,
+        lockedAt: null,
+        attempts: { increment: 1 },
+        lastError: MESSAGE_BLOCAGE_EPUISE,
+      },
+    });
+    bilan.abandonnesApresBlocage += epuises.count;
+
+    const repris = await this.prisma.outboxEvent.updateMany({
+      where: bloque,
+      data: {
+        status: OutboxEventStatus.PENDING,
+        lockedAt: null,
+        availableAt: maintenant,
+        attempts: { increment: 1 },
+        lastError: MESSAGE_BLOCAGE_REPRIS,
+      },
+    });
+    bilan.repris = repris.count;
+  }
+
+  /**
+   * Traite un événement réservé. Renvoie `false` uniquement en cas d'échec de
+   * publication (le cycle s'arrête alors).
+   */
+  private async traiter(evenement: EvenementReserve, bilan: BilanCycle): Promise<boolean> {
+    const definition = Object.prototype.hasOwnProperty.call(
+      this.registre.evenements,
+      evenement.eventType,
+    )
+      ? this.registre.evenements[evenement.eventType]
+      : undefined;
+
+    if (!definition) {
+      await this.terminer(evenement, {
+        status: OutboxEventStatus.FAILED,
+        lastError: messageErreurSur(
+          `Type d'événement inconnu « ${evenement.eventType} » : aucune file associée ` +
+            '(à déclarer dans src/outbox/outbox.evenements.ts)',
+        ),
+      });
+      bilan.echoues++;
+      this.logger.warn(`Événement ${evenement.id} : type inconnu, passé en FAILED`);
+      return true;
+    }
+
+    if (definition.file === null) {
+      await this.terminer(evenement, {
+        status: OutboxEventStatus.PROCESSED,
+        processedAt: this.maintenant(),
+        lastError: null,
+      });
+      bilan.sansFile++;
+      return true;
+    }
+
+    const nonReessayable = this.registre.nonReessayables.has(evenement.eventType);
+    const optionsFile = this.registre.optionsFiles[definition.file];
+
+    try {
+      await this.publicateur.publier(
+        definition.file,
+        evenement.eventType,
+        {
+          eventId: evenement.id,
+          eventType: evenement.eventType,
+          aggregateId: evenement.aggregateId,
+          createdAt: evenement.createdAt.toISOString(),
+          payload: evenement.payload,
+        },
+        {
+          jobId: evenement.id,
+          tentatives: nonReessayable ? 1 : optionsFile.tentatives,
+          delaiReessaiMs: optionsFile.delaiReessaiMs,
+        },
+      );
+    } catch (erreur) {
+      await this.enregistrerEchec(evenement, erreur, nonReessayable, bilan);
+      return false;
+    }
+
+    await this.terminer(evenement, {
+      status: OutboxEventStatus.PROCESSED,
+      processedAt: this.maintenant(),
+      lastError: null,
+    });
+    bilan.publies++;
+    return true;
+  }
+
+  private async enregistrerEchec(
+    evenement: EvenementReserve,
+    erreur: unknown,
+    nonReessayable: boolean,
+    bilan: BilanCycle,
+  ): Promise<void> {
+    const tentatives = evenement.attempts + 1;
+    const message = this.messageSur(erreur);
+    const definitif = nonReessayable || tentatives >= this.config.tentativesMax;
+
+    await this.terminer(evenement, {
+      attempts: tentatives,
+      lastError: message,
+      ...(definitif
+        ? { status: OutboxEventStatus.FAILED }
+        : {
+            status: OutboxEventStatus.PENDING,
+            availableAt: new Date(
+              this.maintenant().getTime() + delaiAvantNouvelleTentative(tentatives),
+            ),
+          }),
+    });
+
+    if (definitif) {
+      bilan.echoues++;
+      this.logger.error(
+        `Événement ${evenement.id} (${evenement.eventType}) en FAILED après ${tentatives} ` +
+          `tentative(s)${nonReessayable ? ' (type non réessayable)' : ''} : ${message}`,
+      );
+    } else {
+      bilan.reportes++;
+      this.logger.warn(
+        `Publication de ${evenement.id} (${evenement.eventType}) en échec, ` +
+          `tentative ${tentatives}/${this.config.tentativesMax} : ${message}`,
+      );
+    }
+  }
+
+  /** Rend des événements réservés non traités, sans compter de tentative. */
+  private async liberer(evenements: EvenementReserve[]): Promise<number> {
+    let liberes = 0;
+    for (const evenement of evenements) {
+      liberes += await this.terminer(evenement, { status: OutboxEventStatus.PENDING });
+    }
+    return liberes;
+  }
+
+  /**
+   * Mise à jour finale d'un événement réservé, conditionnée par la
+   * réservation : sans effet si l'événement a été repris entre-temps.
+   */
+  private async terminer(
+    evenement: EvenementReserve,
+    data: Prisma.OutboxEventUpdateManyMutationInput,
+  ): Promise<number> {
+    const { count } = await this.prisma.outboxEvent.updateMany({
+      where: {
+        id: evenement.id,
+        status: OutboxEventStatus.PROCESSING,
+        lockedAt: evenement.lockedAt,
+      },
+      data: { ...data, lockedAt: null },
+    });
+    if (count === 0) {
+      this.logger.warn(
+        `Événement ${evenement.id} : réservation perdue (repris par une autre instance)`,
+      );
+    }
+    return count;
+  }
+
+  // ── Utilitaires ───────────────────────────────────────────────────────────
+
+  /** Horloge, isolée pour les tests. */
+  protected maintenant(): Date {
+    return new Date();
+  }
+
+  private messageSur(erreur: unknown): string {
+    return messageErreurSur(erreur, this.configRedis.password ? [this.configRedis.password] : []);
+  }
+
+  private journaliser(bilan: BilanCycle): void {
+    const actif = Object.values(bilan).some((valeur) => valeur > 0);
+    if (!actif) return;
+    this.logger.log(
+      `Cycle du relais : ${bilan.reserves} réservé(s), ${bilan.publies} publié(s), ` +
+        `${bilan.sansFile} sans file, ${bilan.reportes} reporté(s), ${bilan.echoues} en échec, ` +
+        `${bilan.liberes} rendu(s), ${bilan.repris} repris, ` +
+        `${bilan.abandonnesApresBlocage} abandonné(s) après blocage`,
+    );
+  }
+}
