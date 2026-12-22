@@ -1,0 +1,9 @@
+// Configuration du build de production (nest build la choisit automatiquement) :
+// les tests unitaires sont exclus de dist/.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src"
+  },
+  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
+}
