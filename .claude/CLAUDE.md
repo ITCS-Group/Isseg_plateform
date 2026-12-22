@@ -398,9 +398,12 @@ Le tableau suivant (repris de `agent-bibliotheque.md` § 3.1) ne contient que de
 **valeurs de travail à confirmer avec la Bibliothèque** : aucune durée, aucun
 plafond, aucun renouvellement ni aucune pénalité de retard ne figure dans les
 entretiens. Elles ne doivent pas être présentées comme des règles de l'ISSEG.
-Elles sont aujourd'hui codées en dur dans
-`apps/api/src/bibliotheque/common/loan-rules.constants.ts` ; selon
-`docs/REGLES_IMPLEMENTATION.md` § 2.1, elles relèvent de la configuration.
+Conformément à `docs/REGLES_IMPLEMENTATION.md` § 2.1, elles relèvent de la
+configuration : ce sont les valeurs par défaut de
+`apps/api/src/bibliotheque/common/loan-rules.config.ts`, surchargeables sans
+modification de code par les variables
+`BIBLIOTHEQUE_PRET_<TYPE_ABONNE>_DUREE_JOURS|EMPRUNTS_MAX|RENOUVELLEMENTS_MAX`
+(voir `.env.example`), validées au démarrage par `config/env.validation.ts`.
 
 | Catégorie d'emprunteur | Durée d'emprunt (à confirmer) | Emprunts simultanés max (à confirmer) | Renouvellement (à confirmer) |
 |---|---|---|---|

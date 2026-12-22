@@ -1,3 +1,5 @@
+import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -38,5 +40,11 @@ export default () => ({
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean),
+    // Règles de prêt par type d'Abonne (durée, emprunts simultanés,
+    // renouvellements) : valeurs de travail à confirmer avec la Bibliothèque,
+    // surchargeables par BIBLIOTHEQUE_PRET_<TYPE_ABONNE>_<CHAMP>. Forme,
+    // défauts et bornes : bibliotheque/common/loan-rules.config.ts ; les
+    // valeurs invalides sont refusées au démarrage par env.validation.ts.
+    reglesPret: readLoanRules(process.env).rules,
   },
 });

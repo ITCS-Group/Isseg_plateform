@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { TypeAbonne } from '@prisma/client';
+import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { AbonneService } from './abonne.service';
 
@@ -54,7 +55,7 @@ describe('AbonneService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new AbonneService(prisma as never, audit);
+    service = new AbonneService(prisma as never, audit, makeLoanRulesService());
   });
 
   /** Dernière entrée soumise à AuditService, et client utilisé pour l'écrire. */
@@ -90,6 +91,38 @@ describe('AbonneService', () => {
       limiteEmprunts: 10,
       dureePretJours: 30,
     });
+  });
+
+  it('création : valeurs du TypeAbonne surchargées par la configuration', async () => {
+    service = new AbonneService(
+      prisma as never,
+      audit,
+      makeLoanRulesService({
+        BIBLIOTHEQUE_PRET_PERSONNEL_ADMIN_EMPRUNTS_MAX: '6',
+        BIBLIOTHEQUE_PRET_PERSONNEL_ADMIN_DUREE_JOURS: '21',
+      }),
+    );
+    await service.create({ utilisateurId: 'user-1', typeAbonne: TypeAbonne.PERSONNEL_ADMIN }, acteurId);
+
+    expect(prisma.abonne.create.mock.calls[0][0].data).toMatchObject({
+      typeAbonne: TypeAbonne.PERSONNEL_ADMIN,
+      limiteEmprunts: 6,
+      dureePretJours: 21,
+    });
+  });
+
+  it('lecture : quota/durée absents en base → règle configurée du type', async () => {
+    service = new AbonneService(
+      prisma as never,
+      audit,
+      makeLoanRulesService({ BIBLIOTHEQUE_PRET_ENSEIGNANT_DUREE_JOURS: '45' }),
+    );
+    prisma.abonne.findMany.mockResolvedValue([{ ...ABONNE_ROW, limiteEmprunts: null, dureePretJours: null }]);
+    prisma.abonne.count.mockResolvedValue(1);
+
+    const result = await service.findAll(PAGE_DEFAUT);
+
+    expect(result.data[0]).toMatchObject({ limiteEmprunts: 10, dureePretJours: 45 });
   });
 
   // ── findAll — pagination (BACK-02-A) ────────────────────────────────────────

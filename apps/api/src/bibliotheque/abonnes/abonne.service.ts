@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { TYPE_ABONNE_RULES } from '../common/loan-rules.constants';
+import { LoanRulesService } from '../common/loan-rules.service';
 import { AbonneResponseDto, PaginatedAbonneResponseDto } from './dto/abonne.response.dto';
 import { CreateAbonneDto } from './dto/create-abonne.dto';
 import { ListAbonneQueryDto } from './dto/list-abonne-query.dto';
@@ -37,6 +37,7 @@ export class AbonneService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly loanRules: LoanRulesService,
   ) {}
 
   async findAll(query: ListAbonneQueryDto): Promise<PaginatedAbonneResponseDto> {
@@ -56,7 +57,7 @@ export class AbonneService {
       limit: query.limit,
       totalPages: Math.max(1, Math.ceil(total / query.limit)),
     };
-    return { data: rows.map(this.toDto), meta };
+    return { data: rows.map((row) => this.toDto(row)), meta };
   }
 
   async create(dto: CreateAbonneDto, actorId: string): Promise<AbonneResponseDto> {
@@ -74,7 +75,7 @@ export class AbonneService {
       throw new ConflictException('Cet utilisateur est déjà abonné.');
     }
 
-    const rule = TYPE_ABONNE_RULES[dto.typeAbonne];
+    const rule = this.loanRules.ruleFor(dto.typeAbonne);
     const created = await this.prisma.$transaction(async (tx) => {
       const abonne = await tx.abonne.create({
         data: {
@@ -113,8 +114,8 @@ export class AbonneService {
       dateDebut: row.dateDebut,
       dateFin: row.dateFin,
       statutActif: row.statutActif,
-      limiteEmprunts: row.limiteEmprunts ?? TYPE_ABONNE_RULES[row.typeAbonne].limiteEmprunts,
-      dureePretJours: row.dureePretJours ?? TYPE_ABONNE_RULES[row.typeAbonne].dureePretJours,
+      limiteEmprunts: row.limiteEmprunts ?? this.loanRules.ruleFor(row.typeAbonne).limiteEmprunts,
+      dureePretJours: row.dureePretJours ?? this.loanRules.ruleFor(row.typeAbonne).dureePretJours,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

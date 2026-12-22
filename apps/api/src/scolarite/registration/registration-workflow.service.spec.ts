@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { StatutDossier } from '@prisma/client';
+import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { RegistrationWorkflowService } from './registration-workflow.service';
 
@@ -63,7 +64,7 @@ describe('RegistrationWorkflowService', () => {
     prisma = { $transaction: jest.fn((cb: (t: TxMock) => unknown) => cb(tx)) };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new RegistrationWorkflowService(prisma as never, audit);
+    service = new RegistrationWorkflowService(prisma as never, audit, makeLoanRulesService());
   });
 
   // Helpers d'accès aux arguments capturés
@@ -328,6 +329,29 @@ describe('RegistrationWorkflowService', () => {
       expect(tx.abonne.upsert.mock.calls[0][0]).toMatchObject({
         where: { utilisateurId: 'user-etu-1' },
         create: { utilisateurId: 'user-etu-1', typeAbonne: 'ETUDIANT_L3_M2', limiteEmprunts: 5, dureePretJours: 21 },
+      });
+    });
+
+    it('auto-abonnement : quota/durée repris des règles de prêt configurées', async () => {
+      service = new RegistrationWorkflowService(
+        prisma as never,
+        audit,
+        makeLoanRulesService({
+          BIBLIOTHEQUE_PRET_ETUDIANT_L1_L2_EMPRUNTS_MAX: '2',
+          BIBLIOTHEQUE_PRET_ETUDIANT_L1_L2_DUREE_JOURS: '7',
+        }),
+      );
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({
+          statutDossier: StatutDossier.EN_TRAITEMENT,
+          version: 4,
+          etudiant: { id: 'etu-1', matriculeUnique: null, userId: 'user-etu-1' },
+        }),
+      );
+      await service.register('dossier-1', ACTOR, { expectedVersion: 4 });
+
+      expect(tx.abonne.upsert.mock.calls[0][0]).toMatchObject({
+        create: { utilisateurId: 'user-etu-1', typeAbonne: 'ETUDIANT_L1_L2', limiteEmprunts: 2, dureePretJours: 7 },
       });
     });
 
