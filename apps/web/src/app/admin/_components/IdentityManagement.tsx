@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, useCallback } from "react";
+import { Fragment, useEffect, useState, useCallback, type ReactNode } from "react";
 import { Power, KeyRound, Shield, UserPlus } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
@@ -61,7 +61,16 @@ interface PaginatedPermissions {
 
 type Tab = "utilisateurs" | "roles" | "permissions";
 
-export function IdentityManagement() {
+interface IdentityManagementProps {
+  /**
+   * Contenu affiché au-dessus des sous-onglets, dans le même bloc collant
+   * (ex. les onglets de la page Paramètres) : les deux rangées d'onglets
+   * restent ensemble en haut de l'écran pendant que la liste défile.
+   */
+  header?: ReactNode;
+}
+
+export function IdentityManagement({ header }: IdentityManagementProps = {}) {
   const { user, accessToken, status } = useAuthStore();
   const [tab, setTab] = useState<Tab>("utilisateurs");
 
@@ -252,29 +261,37 @@ export function IdentityManagement() {
   ];
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex gap-1 border-b border-navy/10">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-              tab === t.key
-                ? "border-gold text-navy"
-                : "border-transparent text-navy/50 hover:text-navy"
-            }`}
-          >
-            {t.label}
-            {typeof t.badge === "number" && t.badge > 0 && (
-              <span className="rounded-full bg-navy/10 px-2 py-0.5 text-xs font-semibold text-navy">
-                {t.badge}
-              </span>
-            )}
-          </button>
-        ))}
+    <div className="pb-6">
+      {/* Bloc collant : onglets de la page (header) + sous-onglets restent en
+          haut de l'écran ; seul le contenu en dessous défile. */}
+      <div className="sticky top-0 z-20 bg-page">
+        {header}
+        <div className="px-6 pt-6">
+          <div className="flex gap-1 overflow-x-auto border-b border-navy/10">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                className={`flex flex-shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+                  tab === t.key
+                    ? "border-gold text-navy"
+                    : "border-transparent text-navy/50 hover:text-navy"
+                }`}
+              >
+                {t.label}
+                {typeof t.badge === "number" && t.badge > 0 && (
+                  <span className="rounded-full bg-navy/10 px-2 py-0.5 text-xs font-semibold text-navy">
+                    {t.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
+      <div className="px-6 pt-6">
       {tab === "utilisateurs" && (
             <section>
               <h2 className="mb-4 text-lg font-semibold text-navy">Utilisateurs</h2>
@@ -685,6 +702,7 @@ export function IdentityManagement() {
               )}
             </section>
           )}
+      </div>
     </div>
   );
 }

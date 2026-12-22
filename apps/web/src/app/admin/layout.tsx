@@ -24,9 +24,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         userRole={user.roles.join(", ")}
         onLogout={logout}
       />
-      <div className="flex flex-1 flex-col">
+      {/* min-w-0 : un tableau large ne peut pas élargir la colonne (les tableaux
+          ont leur propre overflow-x-auto). */}
+      <div className="flex min-w-0 flex-1 flex-col">
         <AdminHeader userName={`${user.prenom} ${user.nom}`} userRole={user.roles.join(", ")} />
-        <main className="flex-1 overflow-y-auto bg-page">{children}</main>
+        {/* Pas d'overflow sur <main> : c'est la page qui défile. Un overflow ici
+            ferait de <main> le repère des éléments `sticky` des pages (onglets
+            des paramètres), qui ne resteraient alors jamais en haut de l'écran. */}
+        <main className="flex-1 bg-page">{children}</main>
       </div>
     </div>
   );

@@ -16,15 +16,15 @@ const TABS: { key: ParametresTab; label: string }[] = [
 export default function AdminParametresPage() {
   const [tab, setTab] = useState<ParametresTab>("utilisateurs");
 
-  return (
-    <div className="p-6 pb-0">
-      <div className="mb-2 flex w-fit gap-1 rounded-xl border border-navy/10 bg-page p-1">
+  const mainTabs = (
+    <div className="pb-2 pt-6">
+      <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-navy/10 bg-page p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+            className={`flex-shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
               tab === t.key ? "bg-white text-navy shadow-sm" : "text-navy/50 hover:text-navy"
             }`}
           >
@@ -32,6 +32,15 @@ export default function AdminParametresPage() {
           </button>
         ))}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="px-6">
+      {/* Les onglets restent en haut de l'écran pendant que le contenu défile.
+          Sur « Utilisateurs & rôles », IdentityManagement les place dans son
+          propre bloc collant, avec ses sous-onglets, pour ne former qu'un bloc. */}
+      {tab !== "utilisateurs" && <div className="sticky top-0 z-20 bg-page">{mainTabs}</div>}
 
       {tab === "annee" && (
         <div className="space-y-4 p-6 pt-4">
@@ -51,7 +60,7 @@ export default function AdminParametresPage() {
         </div>
       )}
 
-      {tab === "utilisateurs" && <IdentityManagement />}
+      {tab === "utilisateurs" && <IdentityManagement header={mainTabs} />}
 
       {tab === "integrations" && (
         <div className="p-6 pt-4">
