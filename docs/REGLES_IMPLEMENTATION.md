@@ -278,8 +278,15 @@ reste applicable.
   exprimé). Le code existant (`apps/api/src/parent/`) est conservé, mais toute
   extension doit d'abord être arbitrée comme ajout au périmètre (§ 0.5).
 - **Moodle / LMS** : le diagnostic constate l'usage de Google Workspace par le
-  CIP et demande de prioriser le LMS selon la capacité réseau (§ 7). La
-  synchronisation Moodle reste une piste, à ne pas étendre avant cet arbitrage.
+  CIP et demande de prioriser le LMS selon la capacité réseau (§ 7). **Arbitrage
+  rendu le 22/12/2026 : Moodle est la plateforme de cours retenue** (décision
+  D-11). La synchronisation passe par `services/moodle-service`, alimenté de
+  façon asynchrone (outbox → file `moodle-sync` → worker), jamais par un appel
+  synchrone depuis une requête utilisateur. Les notes restent dans la
+  plateforme (circuit à 5 étapes) et ne remontent pas de Moodle dans la
+  première version. La capacité réseau reste une contrainte de déploiement :
+  contenus de cours légers, et Moodle indisponible sans effet sur le reste de
+  la plateforme.
 
 ---
 
@@ -399,7 +406,7 @@ seulement, dossiers de code vides.
 | Indépendance vis-à-vis de l'hébergeur | ✅ Docker, configuration par variables d'environnement |
 | Aucun secret par défaut en production | ❌ Valeurs `CHANGE_ME_*` acceptées |
 | Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` sans aucune route de gestion ; `Personnel` minimal et contenant le salaire |
-| Ne pas présumer le LMS (§ 7 du diagnostic) | ⚠️ Service Moodle déjà développé ; jeton d'accès expiré le 24/09/2026 |
+| Ne pas présumer le LMS (§ 7 du diagnostic) | ✅ Moodle retenu le 22/12/2026 ; synchronisation en cours (B-10) ; ⚠️ jeton d'accès expiré le 24/09/2026, à renouveler |
 | Écrans pour tous les profils | ⚠️ Admin, enseignant et IT seulement ; rien pour la Scolarité, la Bibliothèque, les étudiants ni la Finance |
 
 ### 10.4 Ordre de reprise recommandé
