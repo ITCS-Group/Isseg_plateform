@@ -66,7 +66,9 @@
 | **B-07** | Diffusion ciblée | Notifier un rôle, un département ou une section (et pas seulement une liste de comptes), avec accusé de prise de connaissance et tableau des accusés par diffusion (entretien Groupe 5B) | S | B-03 |
 | **B-08** | Référentiel des locaux | `Local` (bâtiment, salle, type, capacité, en chantier ou non), partagé par la maintenance, les laboratoires, les salles de cours | S | — |
 | **B-09** | Paramètres métier | Sortir du code les règles de prêt (durées, plafonds, renouvellements, aujourd'hui en dur dans `loan-rules.constants.ts`) et préparer la table de paramètres utilisée par les lots suivants (délais de circuit, seuils, durées de réclamation) | S | — |
-| **B-10** | LMS | Mettre `services/moodle-service` et la file `moodle-sync` en veille (désactivables par configuration) ; port `LmsService` dont la première implémentation fournit des liens Google Workspace (Classroom, Meet) par cours-classe. Moodle reste branchable plus tard | S | — |
+| **B-10a** | Moodle : microservice | `services/moodle-service` : routes de synchronisation **idempotentes** (recherche par `idnumber` avant création) pour les comptes, les catégories (une par filière), les cours (un par cours-classe) et les inscriptions (étudiant, enseignant éditeur) ; délai d'expiration sur chaque appel au Web Service Moodle, aucun réessai à ce niveau ; authentification du worker par secret partagé ; tests | M | — |
+| **B-10b** | Moodle : API | Événements d'outbox écrits dans la transaction métier : compte étudiant ou enseignant créé, cours validé et rattaché à une classe, inscription validée, enseignant affecté. Route `GET` du lien Moodle d'un cours-classe ; relance manuelle d'une synchronisation par `ADMIN`. Activation par configuration (`LMS_MOODLE_ACTIF`) ; aucune modification du schéma, la correspondance passant par les `idnumber` | M | B-10a |
+| **B-10c** | Moodle : worker | La file `moodle-sync` traite les événements relayés : appel de `moodle-service` avec délai d'expiration, réessais avec backoff (écriture non critique), traitement idempotent ; état de la synchronisation visible sur l'événement | S | B-05, B-10a |
 
 ## 3. Scolarité et parcours étudiant (P1)
 
@@ -134,7 +136,7 @@ S'inspirer des requêtes Support IT sans fusionner les deux modules.
 | **R-01** | Masters et admissions | Fiche programme (vue publique / interne), candidature avec pièces par programme et acceptation tracée des frais non remboursables, sélection (oral + écrit, moyenne minimale, places), répertoire des sujets de mémoire sans doublon, jurys | — |
 | **E-01** | Éditions universitaires | Dépôt, comité de lecture, ISBN **saisi** par le service à la validation, revue choisie, archivage avec code automatique ou manuel, dépôt signalé à la Bibliothèque | — |
 | **L-01** | Laboratoires | Travaux pratiques, matériel consommé / disponible, rapport annuel | — |
-| **P-01** | Centre d'innovation pédagogique | Programmes de certificats, inscriptions, résultats, certificats générés (B-06) ; cours via B-10 | Choix Moodle / Workspace |
+| **P-01** | Centre d'innovation pédagogique | Programmes de certificats, inscriptions, résultats, certificats générés (B-06) ; cours sur Moodle (B-10) | — |
 | **A-01** | Accueil, incidents de sécurité | Modules proposés par l'équipe projet, sans besoin exprimé | Validation par les services |
 | **M-01** | Poste médical | Dossier patient, consultations, rapport trimestriel | **Bloqué** : étude de confidentialité préalable (REGLES § 6.6) |
 | — | Hygiène | Aucun besoin exprimé | Ne pas développer sans demande |
@@ -142,7 +144,7 @@ S'inspirer des requêtes Support IT sans fusionner les deux modules.
 ## 9. Ordre de réalisation
 
 ```
-Vague 1 (socle)        B-01 → B-02 → B-03 ; B-04 ; B-05 ; B-08 ; B-09 ; B-10
+Vague 1 (socle)        B-01 → B-02 → B-03 ; B-04 ; B-05 ; B-08 ; B-09 ; B-10a → B-10b, B-10c (après B-05)
 Vague 2 (P1, rapide)   S-01b ; N-02 ; B-06 (après B-04, B-05) ; B-07 (après B-03)
 Vague 3 (P1, cœur)     N-02b → N-03 → N-04 ; C-01 → C-02, C-04 ; S-03 ; S-04 ; F-02 → F-03 ; MB-01
 Vague 4 (P1, suite)    N-05, N-06, N-07 → N-08 ; S-05, S-06, S-07, S-08, S-09 ; C-03 ; F-04, F-05, F-06 ; MB-02 ; S-02
@@ -171,7 +173,8 @@ second sur le `main` à jour).
 | Format du numéro de courrier | `ARR/AAAA/NNNNN`, `DEP/…` ou `ACT/…`, remise à zéro en janvier | Secrétariat Central (D-09) |
 | Décideur de la reprise après abandon | DGA Études | Direction générale |
 | Ce qui rend un étudiant « régulier » | Inscription active + preuve de paiement Parcoursup + ni abandon ni congé | Scolarité |
-| Plateforme de cours | Google Workspace (liens), Moodle en veille | CIP, DGA Études (D-11) |
+| Plateforme de cours | **Moodle (décidé le 22/12/2026)**. Hypothèses : comptes Moodle créés par la plateforme (authentification manuelle, mot de passe envoyé par Moodle), un cours Moodle par cours-classe, une catégorie par filière ; les notes restent dans la plateforme (circuit à 5 étapes), aucune remontée des notes de Moodle dans la première version | CIP, DGA Études |
+| Instance Moodle de production | Hébergement, base et nouveau jeton du Web Service (l'ancien a expiré le 24/09/2026) à fournir avant la mise en service | ISSEG, équipe projet |
 | Seuil de validation des devis de maintenance | Tous les devis validés par la DAF | DAF |
 | Hébergement de production | Supabase (Francfort) pour la première version | ISSEG / MESRSI (D-01) |
 
