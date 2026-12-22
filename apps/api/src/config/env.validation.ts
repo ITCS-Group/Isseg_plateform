@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -14,10 +15,12 @@ import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
  *   `bibliotheque/common/loan-rules.config.ts`) sont contrôlées dans **tous**
  *   les environnements — une valeur mal saisie ne doit jamais être remplacée
  *   en silence par une valeur par défaut. Une variable absente ou vide garde
- *   la valeur par défaut.
+ *   la valeur par défaut ;
+ * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
+ *   tous les environnements, pour la même raison que les règles de prêt.
  *
  * Le **stockage de fichiers** n'est volontairement PAS contrôlé ici : aucune
- * de ses variables (STORAGE_*, SUPABASE_*) ne doit empêcher l'API de
+ * de ses variables (STORAGE_*, SUPABASE_*, S3_*) ne doit empêcher l'API de
  * démarrer, le fournisseur de stockage pouvant changer à tout moment. Ses
  * anomalies deviennent des avertissements journalisés au démarrage par
  * `StorageModule` (voir `storage/storage.config.ts`).
@@ -82,6 +85,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
   return [
     ...productionIssues,
     ...readLoanRules(config).issues,
+    ...listerAnomaliesConfigOutbox(config),
   ];
 }
 
