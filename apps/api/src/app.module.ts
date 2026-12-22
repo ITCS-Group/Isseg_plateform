@@ -18,6 +18,7 @@ import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
+import { PersonnelModule } from './personnel/personnel.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
 import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
@@ -57,6 +58,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Référentiel des locaux (bâtiments, salles) ─────────────────────────
     LocauxModule,
+
+    // ── Référentiel du personnel (fiches RH, sans salaire) ─────────────────
+    PersonnelModule,
 
     // ── Domaine : Scolarité — référentiel étudiant (INE, création) ─────────
     EtudiantModule,

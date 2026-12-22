@@ -59,6 +59,8 @@ export type AuditEntity =
   | 'AnneeUniversitaire'
   // Référentiel des locaux (bâtiments, salles)
   | 'Local'
+  // Référentiel du personnel (jamais de salaire dans les détails)
+  | 'Personnel'
   // Support informatique
   | 'Requete'
   | 'Poste'
