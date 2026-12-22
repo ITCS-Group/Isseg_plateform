@@ -398,7 +398,7 @@ seulement, dossiers de code vides.
 | Sauvegardes et restauration (P0) | ⚠️ Scripts et procédure livrés (`scripts/backup-db.sh`, `restore-db.sh`, `verify-backup.sh`, `.claude/agent-devops.md`) ; premier test réel sur le serveur cible et copie hors site restant à faire |
 | Indépendance vis-à-vis de l'hébergeur | ✅ Docker, configuration par variables d'environnement |
 | Aucun secret par défaut en production | ❌ Valeurs `CHANGE_ME_*` acceptées |
-| Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` sans aucune route de gestion ; `Personnel` minimal et contenant le salaire |
+| Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` sans aucune route de gestion ; `Personnel` : routes de gestion en place (B-02), salaire jamais exposé ni journalisé |
 | Ne pas présumer le LMS (§ 7 du diagnostic) | ⚠️ Service Moodle déjà développé ; jeton d'accès expiré le 24/09/2026 |
 | Écrans pour tous les profils | ⚠️ Admin, enseignant et IT seulement ; rien pour la Scolarité, la Bibliothèque, les étudiants ni la Finance |
 
