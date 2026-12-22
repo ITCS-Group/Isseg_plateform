@@ -3,13 +3,20 @@
  *
  * Règle `docs/REGLES_IMPLEMENTATION.md` § 5.4 : l'application refuse de
  * démarrer en production si un secret est absent ou garde sa valeur
- * d'exemple. Hors production, aucun contrôle n'est appliqué : les valeurs de
- * repli de `configuration.ts` restent utilisables pour le développement et
- * les tests.
+ * d'exemple. Hors production, ces contrôles ne sont pas appliqués : les
+ * valeurs de repli de `configuration.ts` restent utilisables pour le
+ * développement et les tests.
+ *
+ * Seule exception : la configuration du stockage de fichiers est contrôlée
+ * dans tous les environnements (`storage/storage.config.ts`), car un pilote
+ * incomplet (Supabase sans URL, type sans signature connue) ne peut
+ * fonctionner nulle part.
  *
  * Utilisée via l'option `validate` de `ConfigModule.forRoot` (app.module.ts).
  * Les messages d'erreur ne contiennent jamais la valeur des variables.
  */
+
+import { listerAnomaliesConfigStockage } from '../storage/storage.config';
 
 /** Longueur minimale exigée pour un secret JWT en production. */
 export const MIN_SECRET_LENGTH = 32;
@@ -25,11 +32,16 @@ function readString(config: Record<string, unknown>, key: string): string {
 }
 
 /**
- * Retourne la liste des anomalies de configuration bloquantes en production
- * (une entrée par problème, sans jamais inclure la valeur d'une variable).
- * Liste vide hors production ou si la configuration est conforme.
+ * Retourne la liste des anomalies de configuration bloquantes (une entrée
+ * par problème, sans jamais inclure la valeur d'une variable) : secrets et
+ * base en production, stockage de fichiers dans tous les environnements.
+ * Liste vide si la configuration est conforme.
  */
 export function listConfigIssues(config: Record<string, unknown>): string[] {
+  return [...listProductionIssues(config), ...listerAnomaliesConfigStockage(config)];
+}
+
+function listProductionIssues(config: Record<string, unknown>): string[] {
   if (config.NODE_ENV !== 'production') {
     return [];
   }
@@ -65,8 +77,8 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
 
 /**
  * Fonction `validate` de `ConfigModule.forRoot` : lève une erreur (ce qui
- * interrompt le démarrage) si la configuration de production n'est pas
- * conforme ; sinon renvoie la configuration inchangée.
+ * interrompt le démarrage) si la configuration n'est pas conforme ; sinon
+ * renvoie la configuration inchangée.
  */
 export function validateEnv(
   config: Record<string, unknown>,
@@ -75,7 +87,7 @@ export function validateEnv(
   if (issues.length > 0) {
     throw new Error(
       [
-        'Démarrage refusé : configuration de production non conforme.',
+        'Démarrage refusé : configuration non conforme.',
         ...issues.map((issue) => `  - ${issue}`),
         "Générer chaque secret avec : node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
       ].join('\n'),

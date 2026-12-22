@@ -64,7 +64,9 @@ export type AuditEntity =
   | 'InscriptionCoursSupportIT'
   | 'Intervention'
   // Notifications
-  | 'Notification';
+  | 'Notification'
+  // Stockage de fichiers (dépôt : CREATE ; téléchargement : READ)
+  | 'FichierStocke';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

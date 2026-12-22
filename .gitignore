@@ -61,3 +61,7 @@ apps/web/tailwind.config.js
 docs/*.pdf
 
 /backups/
+
+# Fichiers déposés (pilote de stockage local, STORAGE_LOCAL_DIR par défaut)
+/storage/
+apps/api/storage/

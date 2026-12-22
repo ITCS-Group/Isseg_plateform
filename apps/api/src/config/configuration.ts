@@ -1,3 +1,5 @@
+import { lireConfigStockage } from '../storage/storage.config';
+
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -39,4 +41,7 @@ export default () => ({
       .map((t) => t.trim())
       .filter(Boolean),
   },
+  // Stockage de fichiers (chantier B-04) : pilote, taille et types autorisés,
+  // paramètres Supabase. Contrôlé au démarrage par env.validation.ts.
+  storage: lireConfigStockage(process.env),
 });

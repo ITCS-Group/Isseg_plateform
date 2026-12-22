@@ -14,6 +14,9 @@ function validProductionEnv(): Record<string, unknown> {
     JWT_SECRET: SECRET_A,
     JWT_REFRESH_SECRET: SECRET_B,
     DATABASE_URL,
+    // Stockage explicite, obligatoire en production (storage.config.ts).
+    STORAGE_DRIVER: 'local',
+    STORAGE_LOCAL_DIR: '/var/lib/isseg/fichiers',
   };
 }
 
@@ -91,6 +94,7 @@ describe('validateEnv', () => {
         'JWT_SECRET : absent ou vide',
         'JWT_REFRESH_SECRET : absent ou vide',
         'DATABASE_URL : absent ou vide',
+        'STORAGE_DRIVER : absent (obligatoire en production)',
       ]);
     });
 
@@ -133,6 +137,12 @@ describe('validateEnv', () => {
 
     it('ne bloque pas sans aucune variable définie', () => {
       expect(() => validateEnv({})).not.toThrow();
+    });
+
+    it('refuse un pilote de stockage supabase incomplet, même hors production', () => {
+      expect(() => validateEnv({ NODE_ENV: 'development', STORAGE_DRIVER: 'supabase' })).toThrow(
+        'SUPABASE_URL : absent ou vide',
+      );
     });
   });
 });

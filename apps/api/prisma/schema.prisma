@@ -116,6 +116,8 @@ model Utilisateur {
   notifications             Notification[]
 
   decisionsLotsNotes DecisionLotNotes[] @relation("DecisionLotNotesApprobateur")
+
+  fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
 }
 
 model Role {
@@ -1187,4 +1189,52 @@ model Notification {
 
   /// Sert la liste « mes notifications » (filtre non lues, tri par date) et le compteur.
   @@index([destinataireId, lueLe, createdAt])
+}
+
+// ----------------------------------------------------
+// STOCKAGE DE FICHIERS (chantier B-04)
+// ----------------------------------------------------
+
+/// Fichier déposé sur la plateforme (scan de courrier, pièce d'inscription,
+/// devis, preuve qualité…). Le contenu n'est PAS en base : il est confié au
+/// pilote de stockage configuré (disque local ou Supabase Storage, variable
+/// STORAGE_DRIVER). La base ne garde que les métadonnées et l'empreinte.
+/// Aucune suppression physique par l'API : une pièce déposée fait preuve.
+model FichierStocke {
+  id          String   @id @default(uuid())
+  /// Chemin interne chez le pilote de stockage (« AAAA/MM/<uuid>.<ext> »).
+  /// Toujours généré par le serveur, jamais fourni par le client ni renvoyé
+  /// par l'API : aucune traversée de chemin ni collision n'est possible.
+  cle         String   @unique
+  /// Nom du fichier tel que déposé, assaini (sans chemin, sans caractère de
+  /// contrôle ni caractère interdit, longueur bornée). Sert à l'affichage et
+  /// au nom proposé au téléchargement, jamais à l'emplacement du fichier.
+  nomOriginal String
+  /// Type MIME confirmé par la signature binaire du contenu, pas seulement
+  /// le type déclaré par le client.
+  typeMime    String
+  /// Taille du contenu en octets.
+  taille      Int
+  /// Empreinte SHA-256 du contenu (hexadécimal, 64 caractères), calculée par
+  /// le serveur. Permet de prouver l'intégrité d'une pièce.
+  sha256      String
+  /// Compte qui a déposé le fichier.
+  deposeParId String
+  /// Type de l'objet métier auquel le fichier se rattache (même vocabulaire
+  /// que AuditLog.entity). Indicatif : un module métier qui accorde l'accès à
+  /// ses fichiers vérifie le rattachement de son côté.
+  entity      String?
+  /// Identifiant de l'objet métier rattaché. Sans clé étrangère, pour la
+  /// même raison que dans AuditLog.
+  entityId    String?
+  createdAt   DateTime @default(now())
+
+  /// Restrict : un compte ayant déposé des pièces ne se supprime pas, il se
+  /// désactive (la provenance d'une pièce doit rester connue).
+  deposePar Utilisateur @relation("FichierDeposePar", fields: [deposeParId], references: [id], onDelete: Restrict)
+
+  /// Fichiers déposés par un compte, du plus récent au plus ancien.
+  @@index([deposeParId, createdAt])
+  /// Fichiers rattachés à un objet métier (pièces d'un dossier, scan d'un courrier…).
+  @@index([entity, entityId])
 }
