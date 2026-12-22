@@ -822,8 +822,15 @@ model OutboxEvent {
   processedAt DateTime?
   attempts    Int               @default(0)
   lastError   String?
+  // Relais d'outbox (chantier B-05a, src/outbox) : date à partir de laquelle
+  // un événement PENDING peut être réservé (repoussée après un échec de
+  // publication), et date de sa réservation (passage en PROCESSING), qui
+  // permet de reprendre un événement bloqué après un arrêt brutal du relais.
+  availableAt DateTime          @default(now())
+  lockedAt    DateTime?
 
   @@index([status, createdAt])
+  @@index([status, availableAt])
   @@index([aggregateId, eventType])
 }
 

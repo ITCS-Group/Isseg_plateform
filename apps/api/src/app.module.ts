@@ -16,6 +16,7 @@ import { IdentityModule } from './identity/identity.module';
 import { LocauxModule } from './locaux/locaux.module';
 import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { PersonnelModule } from './personnel/personnel.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
@@ -90,6 +91,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,
+
+    // ── Transverse : Outbox (écriture transactionnelle + relais vers BullMQ) ─
+    OutboxModule,
   ],
   controllers: [],
   providers: [
