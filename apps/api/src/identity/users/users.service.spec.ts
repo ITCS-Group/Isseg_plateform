@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { UsersService } from './users.service';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 
 interface PrismaMock {
   utilisateur: {
@@ -83,7 +84,7 @@ describe('UsersService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new UsersService(prisma as never, audit);
+    service = new UsersService(prisma as never, audit, makeMoodleSyncInactif());
   });
 
   /** Dernière entrée d'audit soumise à AuditService. */

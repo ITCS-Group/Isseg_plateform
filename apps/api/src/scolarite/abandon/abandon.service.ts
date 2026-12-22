@@ -8,6 +8,7 @@ import {
 import { Prisma, StatutAbandon } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AbandonListResponseDto } from './dto/abandon-list.response.dto';
 import { AbandonResponseDto } from './dto/abandon.response.dto';
@@ -53,6 +54,7 @@ export class AbandonService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly moodle: MoodleSyncService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -124,6 +126,10 @@ export class AbandonService {
         where: { id: inscription.id },
         data: { estActive: false },
       });
+
+      // Synchronisation Moodle (B-10b) : désinscription des cours Moodle de
+      // la classe de l'année.
+      await this.moodle.etudiantRetireDeAnnee(tx, dto.etudiantId, dto.anneeId);
 
       // `etudiantId` désigne l'étudiant concerné par l'abandon, jamais l'acteur :
       // c'est un agent de la scolarité authentifié qui signale.
@@ -219,6 +225,10 @@ export class AbandonService {
           where: { etudiantId_anneeId: { etudiantId: current.etudiantId, anneeId: current.anneeId } },
           data: { estActive: true },
         });
+
+        // Synchronisation Moodle (B-10b) : réinscription aux cours Moodle de
+        // la classe de l'année.
+        await this.moodle.etudiantActiveDansAnnee(tx, current.etudiantId, current.anneeId);
       }
 
       await this.audit.record(tx, {

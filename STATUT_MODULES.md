@@ -21,7 +21,6 @@ attendu, pas un bug.
 |---|---|---|---|
 | `SUPER_ADMIN` | `super_admin@isseg.local` | (aucun — traité comme identique à `ADMIN` pour l'instant, même absence de permission ; à différencier plus tard si un besoin métier concret apparaît) | N/A |
 | `COMPTABLE` | `comptable@isseg.local` | Finance/RH | Non implémenté (aucun code) |
-| `RH` | `rh@isseg.local` | Finance/RH | Non implémenté (aucun code) |
 | `DIRECTEUR_INNOVATION` | `directeur_innovation@isseg.local` | Innovation Numérique | Non implémenté (agent `agent-innovation-numerique.md` non committé, non arbitré) |
 | `RESPONSABLE_PUBLICATIONS` | `responsable_publications@isseg.local` | Innovation Numérique (Éditions) | Non implémenté |
 | `PARENT` | `parent@isseg.local` | Portail Parent | Non implémenté |
@@ -33,7 +32,8 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 
 | Rôle | Module métier | État |
 |---|---|---|
-| `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). |
+| `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. |
+| `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
 | `SCOLARITE` | Scolarité (inscription) | Backend livré, aucun écran frontend. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie (lecture seule) | Backend livré (lecture), aucun écran dédié |
@@ -117,6 +117,18 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   condition « si aucune réservation en attente » n'est donc pas appliquée.
 - Pénalités de retard : non sourcées et non calculées (le champ
   `Emprunt.montantPenalite` n'est alimenté par aucun code) — hors B-09.
+
+## Points ouverts — référentiel du personnel (B-02)
+
+- **Salaire isolé** : `Personnel.salaire` est devenu facultatif et n'est ni
+  lu, ni écrit, ni renvoyé, ni journalisé par `/personnels`. Il relèvera du
+  futur module de paie, avec ses propres droits.
+- **Statut d'emploi** : liste de première version (`FONCTIONNAIRE`,
+  `CONTRACTUEL`, `VACATAIRE`) à confirmer avec les ressources humaines.
+  Les fiches antérieures à B-02 ont reçu `FONCTIONNAIRE` par défaut lors de la
+  migration : à revoir fiche par fiche.
+- **Périmètre** : `CHEF_DEPARTEMENT` lit tout le personnel ; le filtre sur
+  son département arrive avec B-03 (`TODO(B-03)` dans le service).
 
 ## Points techniques à surveiller
 

@@ -1,0 +1,299 @@
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { detailsModification, metaPagination } from '../academic/academic.helpers';
+import { AuditService } from '../common/audit/audit.service';
+import { PrismaService } from '../database/prisma/prisma.service';
+import { CreatePersonnelDto } from './dto/create-personnel.dto';
+import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
+import {
+  PaginatedPersonnelResponseDto,
+  PersonnelResponseDto,
+} from './dto/personnel.response.dto';
+import { UpdatePersonnelDto } from './dto/update-personnel.dto';
+
+// ── Sélection Prisma ─────────────────────────────────────────────────────────
+
+/**
+ * Seule sélection utilisée par ce module. Le salaire n'y figure pas et ne
+ * doit jamais y être ajouté : c'est la donnée sensible du modèle, réservée au
+ * futur module de paie. Un test vérifie la liste exacte des clés.
+ */
+const PERSONNEL_SELECT = {
+  id: true,
+  userId: true,
+  matricule: true,
+  poste: true,
+  statutEmploi: true,
+  dateEmbauche: true,
+  departementId: true,
+  actif: true,
+  createdAt: true,
+  updatedAt: true,
+  utilisateur: { select: { nom: true, prenom: true } },
+  departement: { select: { id: true, nom: true } },
+} satisfies Prisma.PersonnelSelect;
+
+type PersonnelRow = Prisma.PersonnelGetPayload<{ select: typeof PERSONNEL_SELECT }>;
+
+/**
+ * Construit la réponse champ par champ, sans propager la ligne Prisma : même
+ * si la sélection venait à s'élargir, aucun champ non prévu (salaire compris)
+ * ne pourrait atteindre le client.
+ */
+function versReponse(row: PersonnelRow): PersonnelResponseDto {
+  return {
+    id: row.id,
+    utilisateurId: row.userId,
+    nom: row.utilisateur.nom,
+    prenom: row.utilisateur.prenom,
+    matricule: row.matricule,
+    poste: row.poste,
+    statutEmploi: row.statutEmploi,
+    departement: row.departement ? { id: row.departement.id, nom: row.departement.nom } : null,
+    dateEmbauche: row.dateEmbauche,
+    actif: row.actif,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Référentiel du personnel (chantier B-02).
+ *
+ * Règles :
+ * - écriture réservée à `ADMIN` et `RH`, lecture élargie aux rôles
+ *   d'encadrement (contrôlées par le contrôleur, voir `personnel.roles.ts`) ;
+ * - une fiche par compte `Utilisateur` et un matricule unique (409), contrôlés
+ *   avant l'écriture puis garantis par les contraintes d'unicité, dont la
+ *   violation concurrente (P2002) est traduite en 409 ;
+ * - aucune suppression physique : un départ se traduit par `actif = false` ;
+ * - le salaire n'est jamais lu, écrit, renvoyé ni journalisé par ce module ;
+ * - chaque création ou modification est journalisée dans la même transaction,
+ *   la modification avec l'avant et l'après des champs fournis.
+ */
+@Injectable()
+export class PersonnelService {
+  private readonly logger = new Logger(PersonnelService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ── Lecture ───────────────────────────────────────────────────────────────
+
+  // TODO(B-03) : restreindre la liste et la fiche au département du
+  // CHEF_DEPARTEMENT appelant (filtre de périmètre) ; il voit tout pour l'instant.
+  async findAll(query: ListPersonnelQueryDto): Promise<PaginatedPersonnelResponseDto> {
+    const where: Prisma.PersonnelWhereInput = {
+      departementId: query.departementId,
+      statutEmploi: query.statutEmploi,
+      actif: query.actif,
+      ...(query.q && {
+        OR: [
+          { utilisateur: { nom: { contains: query.q, mode: 'insensitive' } } },
+          { utilisateur: { prenom: { contains: query.q, mode: 'insensitive' } } },
+          { matricule: { contains: query.q, mode: 'insensitive' } },
+          { poste: { contains: query.q, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.personnel.findMany({
+        where,
+        select: PERSONNEL_SELECT,
+        orderBy: [
+          { utilisateur: { nom: 'asc' } },
+          { utilisateur: { prenom: 'asc' } },
+          { matricule: 'asc' },
+        ],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.personnel.count({ where }),
+    ]);
+
+    return { data: rows.map(versReponse), meta: metaPagination(total, query.page, query.limit) };
+  }
+
+  async findOne(id: string): Promise<PersonnelResponseDto> {
+    return versReponse(await this.findRowOrThrow(id));
+  }
+
+  // ── Création ──────────────────────────────────────────────────────────────
+
+  async create(dto: CreatePersonnelDto, actorId: string): Promise<PersonnelResponseDto> {
+    await this.assertUtilisateurSansFiche(dto.utilisateurId);
+    await this.assertMatriculeLibre(dto.matricule);
+    if (dto.departementId !== undefined) await this.assertDepartementExiste(dto.departementId);
+
+    try {
+      const personnel = await this.prisma.$transaction(async (tx) => {
+        const cree = await tx.personnel.create({
+          data: {
+            userId: dto.utilisateurId,
+            matricule: dto.matricule,
+            poste: dto.poste,
+            statutEmploi: dto.statutEmploi,
+            dateEmbauche: new Date(dto.dateEmbauche),
+            departementId: dto.departementId ?? null,
+          },
+          select: PERSONNEL_SELECT,
+        });
+
+        await this.audit.record(tx, {
+          action: 'CREATE',
+          entity: 'Personnel',
+          entityId: cree.id,
+          actorId,
+          details: {
+            utilisateurId: cree.userId,
+            matricule: cree.matricule,
+            poste: cree.poste,
+            statutEmploi: cree.statutEmploi,
+            dateEmbauche: cree.dateEmbauche.toISOString(),
+            departementId: cree.departementId,
+          },
+        });
+
+        return cree;
+      });
+
+      this.logger.log(`Fiche du personnel créée : ${personnel.matricule}`);
+      return versReponse(personnel);
+    } catch (error) {
+      throw this.traduireConflit(error, dto.matricule);
+    }
+  }
+
+  // ── Mise à jour (désactivation comprise) ──────────────────────────────────
+
+  async update(
+    id: string,
+    dto: UpdatePersonnelDto,
+    actorId: string,
+  ): Promise<PersonnelResponseDto> {
+    const avant = await this.findRowOrThrow(id);
+
+    const modifications = {
+      matricule: dto.matricule,
+      poste: dto.poste,
+      statutEmploi: dto.statutEmploi,
+      dateEmbauche: dto.dateEmbauche !== undefined ? new Date(dto.dateEmbauche) : undefined,
+      departementId: dto.departementId,
+      actif: dto.actif,
+    };
+    const details = detailsModification(avant, modifications);
+
+    // Corps vide : rien à écrire, donc rien à journaliser.
+    if (details.champsModifies.length === 0) return versReponse(avant);
+
+    if (dto.matricule !== undefined && dto.matricule !== avant.matricule) {
+      await this.assertMatriculeLibre(dto.matricule, id);
+    }
+    if (dto.departementId) await this.assertDepartementExiste(dto.departementId);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const modifie = await tx.personnel.update({
+          where: { id },
+          data: modifications,
+          select: PERSONNEL_SELECT,
+        });
+
+        await this.audit.record(tx, {
+          action: 'UPDATE',
+          entity: 'Personnel',
+          entityId: id,
+          actorId,
+          details: { ...this.operation(avant.actif, dto.actif), ...details },
+        });
+
+        return versReponse(modifie);
+      });
+    } catch (error) {
+      throw this.traduireConflit(error, dto.matricule ?? avant.matricule);
+    }
+  }
+
+  // ── Helpers privés ────────────────────────────────────────────────────────
+
+  private async findRowOrThrow(id: string): Promise<PersonnelRow> {
+    const personnel = await this.prisma.personnel.findUnique({
+      where: { id },
+      select: PERSONNEL_SELECT,
+    });
+    if (!personnel) throw new NotFoundException(`Fiche du personnel introuvable (id: ${id})`);
+    return personnel;
+  }
+
+  private async assertUtilisateurSansFiche(utilisateurId: string): Promise<void> {
+    const utilisateur = await this.prisma.utilisateur.findUnique({
+      where: { id: utilisateurId },
+      select: { id: true, personnel: { select: { id: true } } },
+    });
+    if (!utilisateur) {
+      throw new NotFoundException(`Compte utilisateur introuvable (id: ${utilisateurId})`);
+    }
+    if (utilisateur.personnel) {
+      throw new ConflictException('Ce compte utilisateur a déjà une fiche du personnel');
+    }
+  }
+
+  private async assertMatriculeLibre(matricule: string, excludeId?: string): Promise<void> {
+    const existant = await this.prisma.personnel.findUnique({
+      where: { matricule },
+      select: { id: true },
+    });
+    if (existant && existant.id !== excludeId) {
+      throw new ConflictException(`Le matricule "${matricule}" est déjà utilisé`);
+    }
+  }
+
+  private async assertDepartementExiste(departementId: string): Promise<void> {
+    const departement = await this.prisma.departement.findUnique({
+      where: { id: departementId },
+      select: { id: true },
+    });
+    if (!departement) {
+      throw new NotFoundException(`Département introuvable (id: ${departementId})`);
+    }
+  }
+
+  /**
+   * Qualifie un changement d'état dans l'audit, pour retrouver d'un coup
+   * d'œil quand et par qui une fiche a été désactivée ou réactivée.
+   */
+  private operation(
+    actifAvant: boolean,
+    actifDemande: boolean | undefined,
+  ): { operation?: 'DESACTIVATION' | 'REACTIVATION' } {
+    if (actifDemande === false && actifAvant) return { operation: 'DESACTIVATION' };
+    if (actifDemande === true && !actifAvant) return { operation: 'REACTIVATION' };
+    return {};
+  }
+
+  /**
+   * Une violation d'unicité survenue malgré les contrôles préalables (deux
+   * requêtes simultanées) devient un 409 explicite plutôt que le message
+   * générique du filtre global. La cible de la contrainte indique s'il s'agit
+   * du compte (`userId`) ou du matricule.
+   */
+  private traduireConflit(error: unknown, matricule: string): unknown {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const cible = error.meta?.target;
+      const surCompte = Array.isArray(cible)
+        ? cible.includes('userId')
+        : typeof cible === 'string' && cible.includes('userId');
+      return new ConflictException(
+        surCompte
+          ? 'Ce compte utilisateur a déjà une fiche du personnel'
+          : `Le matricule "${matricule}" est déjà utilisé`,
+      );
+    }
+    return error;
+  }
+}

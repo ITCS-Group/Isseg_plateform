@@ -207,13 +207,40 @@ model AuditLog {
 // 2. PERSONNEL ET STRUCTURE
 // ----------------------------------------------------
 
+/// Statut d'emploi d'un membre du personnel (chantier B-02).
+/// Liste de première version, à confirmer avec les ressources humaines.
+enum StatutEmploi {
+  FONCTIONNAIRE
+  CONTRACTUEL
+  VACATAIRE
+}
+
+/// Référentiel du personnel (objet maître, REGLES_IMPLEMENTATION § 3 règle 1 ;
+/// chantier B-02). Une fiche par compte `Utilisateur`.
+/// - Service propriétaire : ressources humaines.
+/// - Création : rôles ADMIN et RH (`POST /personnels`), rattachée à un compte
+///   existant ; le rattachement au compte ne change plus ensuite.
+/// - Modification : rôles ADMIN et RH (`PATCH /personnels/:id`), chaque
+///   changement journalisé avec l'avant et l'après.
+/// - Lecture : ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT.
+/// - Jamais supprimé physiquement : un départ se traduit par `actif = false`,
+///   pour ne pas casser les cours, notes et requêtes rattachés.
 model Personnel {
-  id           String   @id @default(uuid())
-  userId       String   @unique
-  matricule    String   @unique
+  id           String       @id @default(uuid())
+  userId       String       @unique
+  matricule    String       @unique
   poste        String
+  /// Défaut FONCTIONNAIRE : sert uniquement aux fiches antérieures à B-02 ;
+  /// une création par l'API fournit toujours le statut.
+  statutEmploi StatutEmploi @default(FONCTIONNAIRE)
   dateEmbauche DateTime
-  salaire      Decimal
+  /// Donnée sensible (rémunération). Jamais sélectionnée par le référentiel
+  /// du personnel : ni réponse d'API, ni détail d'audit. Facultative depuis
+  /// B-02 pour qu'une fiche puisse être créée sans elle ; elle sera gérée par
+  /// le futur module de paie, avec ses propres droits.
+  salaire      Decimal?
+  /// `false` = personnel parti ou suspendu (désactivation sans suppression).
+  actif        Boolean      @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -232,6 +259,9 @@ model Personnel {
   technicien  Technicien?
 
   requetesDemandees Requete[]
+
+  @@index([departementId])
+  @@index([statutEmploi])
 }
 
 model Departement {

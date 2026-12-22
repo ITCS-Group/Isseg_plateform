@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, StatutAbandon } from '@prisma/client';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { AbandonService } from './abandon.service';
 import { DecisionReprise } from './dto/decider-reprise.dto';
@@ -58,7 +59,7 @@ describe('AbandonService', () => {
     prisma = { $transaction: jest.fn((cb: (t: TxMock) => unknown) => cb(tx)) };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new AbandonService(prisma as never, audit);
+    service = new AbandonService(prisma as never, audit, makeMoodleSyncInactif());
   });
 
   /** Dernière entrée soumise à AuditService, et client utilisé pour l'écrire. */

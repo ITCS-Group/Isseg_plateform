@@ -1,0 +1,109 @@
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { OutboxEventStatus, StatutValidation } from '@prisma/client';
+import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
+import { PrismaService } from '../database/prisma/prisma.service';
+import type { ConfigMoodle } from './moodle.config';
+import { MOODLE_COURS_SYNC } from './moodle-sync.events';
+import { CONFIG_MOODLE, filtreEtudiantsActifsDeClasse } from './moodle-sync.service';
+import type { LienMoodleResponseDto } from './dto/lien-moodle.response.dto';
+
+/**
+ * Rôles pédagogiques de lecture qui voient tous les cours-classes : ceux
+ * auxquels `pedagogie/cours-classe` ouvre déjà la lecture sans restriction
+ * (`UNSCOPED_ROLES` de `cours-classe.service.ts`).
+ */
+export const ROLES_LECTURE_PEDAGOGIQUE: readonly string[] = ['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT'];
+
+/** Rôles admis par la route ; ENSEIGNANT et ETUDIANT sont ensuite restreints. */
+export const ROLES_LIEN_MOODLE = [...ROLES_LECTURE_PEDAGOGIQUE, 'ENSEIGNANT', 'ETUDIANT'];
+
+const MESSAGE_INDISPONIBLE = 'Lien Moodle indisponible pour ce cours-classe.';
+
+/**
+ * Lien vers le cours Moodle d'un cours-classe.
+ *
+ * Accès : rôles pédagogiques de lecture ; enseignant du cours ; étudiant
+ * actif dans la classe (même définition que les inscriptions Moodle). Tout
+ * autre appelant reçoit 403.
+ *
+ * Lien indisponible (404) : option désactivée, cours-classe introuvable,
+ * cours non approuvé, ou aucune demande de création du cours Moodle en
+ * attente ou traitée dans l'outbox (cours-classe créé avant l'activation de
+ * l'option : à resynchroniser par un ADMIN).
+ */
+@Injectable()
+export class LienMoodleService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(CONFIG_MOODLE) private readonly config: ConfigMoodle,
+  ) {}
+
+  async lien(
+    coursClasseId: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<LienMoodleResponseDto> {
+    const urlPublique = this.config.urlPublique;
+    if (!this.config.actif || !urlPublique) {
+      throw new NotFoundException(MESSAGE_INDISPONIBLE);
+    }
+
+    const coursClasse = await this.prisma.coursClasse.findUnique({
+      where: { id: coursClasseId },
+      select: {
+        id: true,
+        classeId: true,
+        cours: {
+          select: {
+            codeCours: true,
+            statutValidation: true,
+            enseignant: { select: { personnel: { select: { userId: true } } } },
+          },
+        },
+        classe: { select: { codeClasse: true } },
+      },
+    });
+    if (!coursClasse) {
+      throw new NotFoundException(`Cours-classe introuvable (id: ${coursClasseId})`);
+    }
+
+    await this.verifierAcces(user, coursClasse.classeId, coursClasse.cours.enseignant.personnel.userId);
+
+    if (coursClasse.cours.statutValidation !== StatutValidation.APPROUVE) {
+      throw new NotFoundException(MESSAGE_INDISPONIBLE);
+    }
+
+    const demande = await this.prisma.outboxEvent.findFirst({
+      where: {
+        aggregateId: coursClasse.id,
+        eventType: MOODLE_COURS_SYNC,
+        status: { not: OutboxEventStatus.FAILED },
+      },
+      select: { id: true },
+    });
+    if (!demande) {
+      throw new NotFoundException(MESSAGE_INDISPONIBLE);
+    }
+
+    // Lien par `idnumber` (= UUID du cours-classe, transmis à Moodle à la
+    // création du cours) et non par nom abrégé : le code d'une classe est
+    // modifiable et le microservice ne renomme pas un cours existant, alors
+    // que l'identifiant ne change jamais.
+    return { url: `${urlPublique}/course/view.php?idnumber=${encodeURIComponent(coursClasse.id)}` };
+  }
+
+  private async verifierAcces(
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+    classeId: string,
+    enseignantUserId: string,
+  ): Promise<void> {
+    if (user.roles.some((role) => ROLES_LECTURE_PEDAGOGIQUE.includes(role))) return;
+    if (user.roles.includes('ENSEIGNANT') && user.id === enseignantUserId) return;
+    if (user.roles.includes('ETUDIANT')) {
+      const inscrit = await this.prisma.etudiant.count({
+        where: { AND: [{ userId: user.id }, filtreEtudiantsActifsDeClasse(classeId)] },
+      });
+      if (inscrit > 0) return;
+    }
+    throw new ForbiddenException("Accès réservé à l'enseignant du cours et aux étudiants de la classe.");
+  }
+}

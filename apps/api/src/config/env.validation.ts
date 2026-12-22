@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 
 /**
@@ -16,6 +17,9 @@ import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
  *   les environnements — une valeur mal saisie ne doit jamais être remplacée
  *   en silence par une valeur par défaut. Une variable absente ou vide garde
  *   la valeur par défaut ;
+ * - **intégration Moodle** (`lms-moodle/moodle.config.ts`) : contrôlée dans
+ *   tous les environnements ; `MOODLE_URL_PUBLIQUE` est obligatoire dès que
+ *   `LMS_MOODLE_ACTIF=true` ;
  * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
  *   tous les environnements, pour la même raison que les règles de prêt.
  *
@@ -85,6 +89,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
   return [
     ...productionIssues,
     ...readLoanRules(config).issues,
+    ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
   ];
 }

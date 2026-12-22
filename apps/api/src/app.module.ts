@@ -13,11 +13,13 @@ import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { IdentityModule } from './identity/identity.module';
+import { LmsMoodleModule } from './lms-moodle/lms-moodle.module';
 import { LocauxModule } from './locaux/locaux.module';
 import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
+import { PersonnelModule } from './personnel/personnel.module';
 import { AbandonModule } from './scolarite/abandon/abandon.module';
 import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
@@ -58,6 +60,9 @@ import { SupportItModule } from './support-it/support-it.module';
     // ── Référentiel des locaux (bâtiments, salles) ─────────────────────────
     LocauxModule,
 
+    // ── Référentiel du personnel (fiches RH, sans salaire) ─────────────────
+    PersonnelModule,
+
     // ── Domaine : Scolarité — référentiel étudiant (INE, création) ─────────
     EtudiantModule,
 
@@ -88,6 +93,8 @@ import { SupportItModule } from './support-it/support-it.module';
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,
 
+    // ── Transverse : LMS Moodle (lien de cours, resynchronisation) ───────────
+    LmsMoodleModule,
     // ── Transverse : Outbox (écriture transactionnelle + relais vers BullMQ) ─
     OutboxModule,
   ],

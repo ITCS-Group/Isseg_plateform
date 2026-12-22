@@ -59,6 +59,8 @@ export type AuditEntity =
   | 'AnneeUniversitaire'
   // Référentiel des locaux (bâtiments, salles)
   | 'Local'
+  // Référentiel du personnel (jamais de salaire dans les détails)
+  | 'Personnel'
   // Support informatique
   | 'Requete'
   | 'Poste'
@@ -69,6 +71,9 @@ export type AuditEntity =
   | 'Notification'
   // Stockage de fichiers (dépôt : CREATE ; téléchargement : READ)
   | 'FichierStocke'
+  // Relance manuelle d'une synchronisation Moodle (CREATE) ; entityId = UUID
+  // du compte ou du cours-classe resynchronisé.
+  | 'SynchronisationMoodle'
   // Relais d'outbox : relance manuelle d'un événement FAILED (UPDATE)
   | 'OutboxEvent';
 

@@ -57,21 +57,54 @@ Concrètement, ça veut dire une étape en plus par rapport à un conteneur
 démarrer le conteneur** (voir étape 3 ci-dessous) — c'est normal, ce n'est
 pas une erreur de manipulation.
 
-## 1. Récupérer les identifiants de connexion à `moodleDb` sur Neon
+## 1. Base de données de Moodle
 
-Dans la console Neon, sur le projet contenant `moodleDb` :
+Moodle a **sa propre base**, distincte de celle de la plateforme (jamais le
+schéma `isseg` ni la base de l'API). Deux options sont documentées.
 
-1. Onglet **Connection Details** (ou **Dashboard**).
-2. Sélectionner la branche/rôle voulu, puis **impérativement** choisir le
-   mode **Direct connection** (PAS "Pooled connection") — le pooler
-   PgBouncer casse les connexions applicatives persistantes que Moodle
-   ouvre au démarrage. Le host direct ne contient jamais `-pooler` dans son
-   nom (ex. `ep-xxxxxxxx.c-2.eu-west-2.aws.neon.tech`, à comparer avec
-   `ep-xxxxxxxx-pooler.c-2.eu-west-2.aws.neon.tech` pour le pooler).
-3. Noter host, port (5432), nom de base (`moodleDb`), utilisateur, mot de
-   passe — **séparément**, pas la chaîne de connexion complète collée telle
-   quelle (`MOODLE_DB_HOST` ne doit contenir QUE le nom d'hôte, sans
-   `postgresql://`, sans `user:password@`, sans `?sslmode=...`).
+### 1.1 Projet Supabase dédié (option retenue le 22/12/2026)
+
+Créer un **second projet Supabase**, réservé à Moodle, dans la même région
+que l'hébergement prévu pour l'application Moodle (Moodle exécute des
+centaines de requêtes par page : une base éloignée du serveur Moodle rend
+chaque page lente).
+
+1. **Avant toute installation, fermer l'API de données du projet.** Supabase
+   expose le schéma `public` par son API REST, et Moodle y crée ses tables
+   `mdl_*` (dont `mdl_user`, avec les mots de passe hachés). Dans le projet
+   Moodle : *Project Settings → Data API* → désactiver l'API de données (ou
+   retirer `public` des schémas exposés). Puis, dans le *SQL Editor* :
+   ```sql
+   REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+   REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+   ```
+   Vérification après l'installation (étape 5) : la requête
+   `SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated') AND table_name LIKE 'mdl_%';`
+   doit renvoyer 0.
+2. **Connexion** : bouton *Connect* du projet → **Session pooler** (port
+   5432). Ne pas prendre :
+   - la *Direct connection* (`db.<ref>.supabase.co`), joignable seulement en
+     IPv6, que Docker Desktop sous Windows ne gère généralement pas ;
+   - le *Transaction pooler* (port 6543), qui casse les connexions
+     persistantes que Moodle ouvre.
+3. Reporter les valeurs **séparément** dans `.env` (étape 2) :
+   - `MOODLE_DB_HOST` : l'hôte seul, ex. `aws-0-eu-central-1.pooler.supabase.com`
+     (sans `postgresql://`, sans identifiants, sans paramètres) ;
+   - `MOODLE_DB_PORT=5432`, `MOODLE_DB_NAME=postgres` ;
+   - `MOODLE_DB_USER` : `postgres.<ref-du-projet>` (le suffixe désigne le
+     projet auprès du pooler) ;
+   - `MOODLE_DB_PASSWORD` : le mot de passe de la base du projet Moodle
+     (secret, jamais committé ; s'il contient `@`, `:` ou `/`, aucun
+     encodage n'est nécessaire ici, la valeur n'étant pas une URL).
+   La connexion est chiffrée par `config.php` (`ssl => require`).
+
+### 1.2 Neon (option d'origine)
+
+Dans la console Neon, prendre la **Direct connection** (hôte sans
+`-pooler`), base `moodleDb`, et reporter hôte, port, base, utilisateur et
+mot de passe séparément dans `.env`, comme ci-dessus.
 
 ## 2. Configurer l'environnement
 
@@ -111,8 +144,8 @@ affichera une erreur tant que le schéma n'est pas installé (étape suivante).
 
 ## 5. Installer le schéma + créer le compte admin (CLI, mot de passe jetable)
 
-`config.php` existe déjà (le nôtre, monté en volume) et pointe vers
-`moodleDb` — il ne reste qu'à initialiser le schéma. Le script officiel
+`config.php` existe déjà (le nôtre, monté en volume) et pointe vers la
+base configurée à l'étape 1 — il ne reste qu'à initialiser le schéma. Le script officiel
 `admin/cli/install_database.php` fait les deux en une fois (schéma **et**
 compte admin), sans passer par l'assistant web.
 
@@ -146,11 +179,11 @@ de passe jetable identique d'une installation à l'autre, aucune autre
 raison.)
 
 **Vérification que le schéma est vraiment initialisé** (pas juste que le
-conteneur tourne) : une vraie table Moodle doit exister dans `moodleDb`,
+conteneur tourne) : une vraie table Moodle doit exister dans la base,
 ex. `mdl_config` :
 
 ```bash
-psql "postgresql://<user>:<password>@<host-direct>:5432/moodleDb?sslmode=require" \
+psql "postgresql://<user>:<password>@<hôte>:5432/<base>?sslmode=require" \
   -c "SELECT COUNT(*) FROM mdl_config;"
 ```
 
@@ -205,6 +238,14 @@ Puis relancer `admin/cli/reset_password.php --username=<username minuscule>
 fonctionnel, et se reconnecter normalement (étape 6).
 
 ## 7. Activer les Web Services REST + générer un token API
+
+> **Mise à jour du 22/12/2026 (B-10a)** : le microservice synchronise
+> désormais comptes, catégories, cours et inscriptions. Les § 7.1, 7.2, 7.5
+> et 7.6 restent valables, mais le rôle minimal (§ 7.3) et le service sans
+> fonction (§ 7.4) ne suffisent plus : la liste des **fonctions à ajouter au
+> service**, les **capacités du rôle** du compte de service et l'autorisation
+> d'attribuer les rôles `student` et `editingteacher` sont dans
+> `services/moodle-service/README.md`, qui fait foi.
 
 Nécessaire pour que `MoodleClientService` (côté `services/moodle-service/`)
 puisse s'authentifier plus tard — aucune fonction Moodle précise n'est
