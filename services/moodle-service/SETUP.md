@@ -262,6 +262,11 @@ voulu à ce stade (attend le mapping de données, entretiens Moodle).
 que `MoodleClientService` (y compris `ping()`) puisse fonctionner — "sans
 fonction" n'est donc l'état final que tant qu'aucun appel n'est fait.
 
+**Mise à jour (chantier B-10a, 22/12/2026)** : les routes de synchronisation
+du microservice exigent désormais dix fonctions et des capacités
+supplémentaires pour le rôle du § 7.3. La liste à jour est dans
+[`README.md`](./README.md), section « Configuration de Moodle à prévoir ».
+
 Puis, depuis la liste des services externes, lien **Authorised users** sur
 ce service : ajouter l'utilisateur créé en 7.2 (le déplacer vers
 "Authorised users").
@@ -315,4 +320,6 @@ migrations ne la recrée automatiquement.
   prépare seulement l'infrastructure d'authentification.
 - Aucun mapping de champs Moodle↔ISSEG — attend les entretiens Moodle.
 - `services/moodle-service/` (le microservice NestJS) et `apps/worker`
-  restent inchangés par ce chantier — c'est un chantier infra pur.
+  restent inchangés par ce chantier — c'est un chantier infra pur. Le
+  microservice et ses règles de correspondance sont décrits depuis dans
+  [`README.md`](./README.md).
