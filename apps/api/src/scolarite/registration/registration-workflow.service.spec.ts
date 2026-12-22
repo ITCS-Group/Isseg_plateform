@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { StatutDossier } from '@prisma/client';
 import { makeLoanRulesService } from '../../../test/loan-rules-test';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { RegistrationWorkflowService } from './registration-workflow.service';
 
@@ -64,7 +65,12 @@ describe('RegistrationWorkflowService', () => {
     prisma = { $transaction: jest.fn((cb: (t: TxMock) => unknown) => cb(tx)) };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new RegistrationWorkflowService(prisma as never, audit, makeLoanRulesService());
+    service = new RegistrationWorkflowService(
+      prisma as never,
+      audit,
+      makeLoanRulesService(),
+      makeMoodleSyncInactif(),
+    );
   });
 
   // Helpers d'accès aux arguments capturés
@@ -340,6 +346,7 @@ describe('RegistrationWorkflowService', () => {
           BIBLIOTHEQUE_PRET_ETUDIANT_L1_L2_EMPRUNTS_MAX: '2',
           BIBLIOTHEQUE_PRET_ETUDIANT_L1_L2_DUREE_JOURS: '7',
         }),
+        makeMoodleSyncInactif(),
       );
       tx.dossierInscription.findUnique.mockResolvedValue(
         makeDossier({

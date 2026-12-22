@@ -9,6 +9,7 @@ import { Prisma, StatutDossier } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { LoanRulesService } from '../../bibliotheque/common/loan-rules.service';
+import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { typeAbonneFromNiveau } from '../../bibliotheque/common/type-abonne';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { TransitionDto } from './dto/transition.dto';
@@ -28,7 +29,9 @@ const DOSSIER_INCLUDE = {
  * Service de transition d'état du DossierInscription (workflow B1.1).
  *
  * Chaque transition réussie s'exécute dans UNE transaction atomique et produit
- * exactement 1 RegistrationHistory + 1 OutboxEvent + 1 AuditLog. En cas d'échec
+ * exactement 1 RegistrationHistory + 1 OutboxEvent + 1 AuditLog (plus, pour
+ * INSCRIT et si `LMS_MOODLE_ACTIF=true`, les événements de synchronisation
+ * Moodle). En cas d'échec
  * (transition interdite, conflit de version, erreur DB, échec d'écriture de
  * l'audit), toute la transaction est annulée : 0 mutation, 0 history, 0 outbox,
  * 0 audit.
@@ -44,6 +47,7 @@ export class RegistrationWorkflowService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly loanRules: LoanRulesService,
+    private readonly moodle: MoodleSyncService,
   ) {}
 
   // ── Use-cases publics ───────────────────────────────────────────────────────
@@ -233,6 +237,14 @@ export class RegistrationWorkflowService {
             payload: payload as unknown as Prisma.InputJsonValue,
           },
         });
+
+        // 7 bis. Synchronisation Moodle (B-10b) : inscription validée →
+        //    compte, puis inscription aux cours Moodle des cours-classes
+        //    approuvés de la classe. Événements distincts de l'OutboxEvent de
+        //    transition ci-dessus ; aucun si l'intégration est désactivée.
+        if (target === StatutDossier.INSCRIT) {
+          await this.moodle.etudiantActiveDansAnnee(tx, dossier.etudiantId, dossier.anneeId);
+        }
 
         // 8. AuditLog : exactement 1 entrée, via `tx` pour rester atomique avec
         //    la transition. Uniquement le changement d'état et le motif de

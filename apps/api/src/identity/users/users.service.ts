@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
@@ -38,6 +39,9 @@ type UserRow = Prisma.UtilisateurGetPayload<{ select: typeof USER_SELECT }>;
 
 const BCRYPT_ROUNDS = 12;
 
+/** Champs d'un compte repris dans Moodle : leur modification est synchronisée. */
+const CHAMPS_SYNCHRONISES_MOODLE = ['nom', 'prenom', 'email'] as const;
+
 // ────────────────────────────────────────────────────────────────────────────
 
 @Injectable()
@@ -47,6 +51,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly moodle: MoodleSyncService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -158,6 +163,12 @@ export class UsersService {
         details: { champsModifies: Object.keys(dto) },
       });
 
+      // Synchronisation Moodle (B-10b) : seulement si un champ repris dans
+      // Moodle a changé, et si le compte porte ETUDIANT ou ENSEIGNANT.
+      if (CHAMPS_SYNCHRONISES_MOODLE.some((champ) => dto[champ] !== undefined)) {
+        await this.moodle.compteModifie(tx, this.toCompteMoodle(modifie));
+      }
+
       return modifie;
     });
 
@@ -257,7 +268,7 @@ export class UsersService {
     roleId: string,
     actorId: string,
   ): Promise<UserResponseDto> {
-    await this.findRowOrThrow(userId);
+    const compte = await this.findRowOrThrow(userId);
     const role = await this.assertRoleExists(roleId);
 
     await this.prisma.$transaction(async (tx) => {
@@ -275,6 +286,12 @@ export class UsersService {
         entityId: userId,
         actorId,
         details: { roleId, roleNom: role.nomRole },
+      });
+
+      // Synchronisation Moodle (B-10b) : le compte porte désormais ce rôle.
+      await this.moodle.compteModifie(tx, {
+        ...this.toCompteMoodle(compte),
+        roles: [role.nomRole],
       });
     });
 
@@ -345,6 +362,10 @@ export class UsersService {
    * l'appelant. N'écrit PAS d'audit : chaque appelant journalise l'opération
    * métier qu'il réalise, dans la même transaction.
    *
+   * Écrit en revanche l'événement de synchronisation Moodle du compte s'il
+   * porte le rôle ETUDIANT ou ENSEIGNANT (B-10b), pour que toute création de
+   * compte (directe ou par la Scolarité) soit couverte.
+   *
    * `estActif` absent : valeur par défaut du schéma (compte actif).
    */
   async createAccountInTransaction(
@@ -358,7 +379,7 @@ export class UsersService {
       roleIds?: string[];
     },
   ): Promise<UserRow> {
-    return tx.utilisateur.create({
+    const cree = await tx.utilisateur.create({
       data: {
         nom: input.nom,
         prenom: input.prenom,
@@ -373,6 +394,9 @@ export class UsersService {
       },
       select: USER_SELECT,
     });
+
+    await this.moodle.compteModifie(tx, this.toCompteMoodle(cree));
+    return cree;
   }
 
   // ── Helpers privés ────────────────────────────────────────────────────────
@@ -394,6 +418,17 @@ export class UsersService {
     });
     if (!role) throw new NotFoundException(`Rôle introuvable (id: ${roleId})`);
     return role;
+  }
+
+  /** Données d'un compte utiles à la synchronisation Moodle. */
+  private toCompteMoodle(user: UserRow) {
+    return {
+      id: user.id,
+      email: user.email,
+      nom: user.nom,
+      prenom: user.prenom,
+      roles: user.roles.map((lien) => lien.role.nomRole),
+    };
   }
 
   private toDto(user: UserRow): UserResponseDto {

@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigStockage } from '../storage/storage.config';
 
 export default () => ({
@@ -51,4 +52,7 @@ export default () => ({
   // Stockage de fichiers (chantier B-04) : pilote, taille et types autorisés,
   // paramètres Supabase. Contrôlé au démarrage par env.validation.ts.
   storage: lireConfigStockage(process.env),
+  // Intégration Moodle (chantier B-10b) : désactivée par défaut
+  // (LMS_MOODLE_ACTIF=false) ; contrôlée au démarrage par env.validation.ts.
+  lms: lireConfigMoodle(process.env),
 });

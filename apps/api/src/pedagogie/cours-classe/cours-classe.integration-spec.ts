@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { CoursClasseService } from './cours-classe.service';
 
@@ -59,7 +60,7 @@ async function makeClasse() {
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new CoursClasseService(prisma as never, new AuditService());
+  service = new CoursClasseService(prisma as never, new AuditService(), makeMoodleSyncInactif());
 });
 
 afterAll(async () => {

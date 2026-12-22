@@ -68,7 +68,10 @@ export type AuditEntity =
   // Notifications
   | 'Notification'
   // Stockage de fichiers (dépôt : CREATE ; téléchargement : READ)
-  | 'FichierStocke';
+  | 'FichierStocke'
+  // Relance manuelle d'une synchronisation Moodle (CREATE) ; entityId = UUID
+  // du compte ou du cours-classe resynchronisé.
+  | 'SynchronisationMoodle';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigStockage } from '../storage/storage.config';
 
 /**
@@ -18,7 +19,10 @@ import { listerAnomaliesConfigStockage } from '../storage/storage.config';
  *   la valeur par défaut ;
  * - **stockage de fichiers** (`storage/storage.config.ts`) : contrôlé dans
  *   tous les environnements, car un pilote incomplet (Supabase sans URL, type
- *   sans signature connue) ne peut fonctionner nulle part.
+ *   sans signature connue) ne peut fonctionner nulle part ;
+ * - **intégration Moodle** (`lms-moodle/moodle.config.ts`) : contrôlée dans
+ *   tous les environnements ; `MOODLE_URL_PUBLIQUE` est obligatoire dès que
+ *   `LMS_MOODLE_ACTIF=true`.
  *
  * Utilisée via l'option `validate` de `ConfigModule.forRoot` (app.module.ts).
  * Les messages d'erreur ne contiennent jamais la valeur des variables.
@@ -81,6 +85,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...productionIssues,
     ...readLoanRules(config).issues,
     ...listerAnomaliesConfigStockage(config),
+    ...listerAnomaliesConfigMoodle(config),
   ];
 }
 
