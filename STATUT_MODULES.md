@@ -101,6 +101,23 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   circuit (N-02 — la saisie reste aujourd'hui modifiable à tout moment),
   calcul des moyennes (D-03).
 
+## Points ouverts — règles de prêt de la Bibliothèque
+
+- **Valeurs à confirmer avec la Bibliothèque** : durées, emprunts simultanés
+  et renouvellements par type d'abonné ne figurent dans aucun entretien. Les
+  valeurs de travail (14 j / 3 / 1 pour L1-L2, 21 j / 5 / 1 pour L3-M2,
+  30 j / 10 / 2 pour les enseignants, 14 j / 3 / 1 pour le personnel) sont
+  désormais des **défauts de configuration** (B-09) : variables
+  `BIBLIOTHEQUE_PRET_<TYPE_ABONNE>_DUREE_JOURS|EMPRUNTS_MAX|RENOUVELLEMENTS_MAX`,
+  documentées dans `.env.example`. La décision changera une variable, pas le
+  code.
+- Le quota et la durée sont recopiés sur l'`Abonne` à sa création : une
+  nouvelle valeur ne s'applique pas aux abonnés existants (pas de reprise
+  automatique). Aucun endpoint de renouvellement n'existe encore ; la
+  condition « si aucune réservation en attente » n'est donc pas appliquée.
+- Pénalités de retard : non sourcées et non calculées (le champ
+  `Emprunt.montantPenalite` n'est alimenté par aucun code) — hors B-09.
+
 ## Points techniques à surveiller
 
 - **`emprunt.service.integration-spec.ts` — test "quota atteint (10 emprunts en

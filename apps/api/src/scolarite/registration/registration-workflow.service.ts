@@ -8,7 +8,8 @@ import {
 import { Prisma, StatutDossier } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { TYPE_ABONNE_RULES, typeAbonneFromNiveau } from '../../bibliotheque/common/loan-rules.constants';
+import { LoanRulesService } from '../../bibliotheque/common/loan-rules.service';
+import { typeAbonneFromNiveau } from '../../bibliotheque/common/type-abonne';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { TransitionDto } from './dto/transition.dto';
 import { RegistrationOutboxPayload, TransitionOptions, TransitionResult } from './registration.types';
@@ -42,6 +43,7 @@ export class RegistrationWorkflowService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly loanRules: LoanRulesService,
   ) {}
 
   // ── Use-cases publics ───────────────────────────────────────────────────────
@@ -177,7 +179,7 @@ export class RegistrationWorkflowService {
           // utilisateurId (contrainte unique), ne réattribue pas les quotas
           // déjà personnalisés si l'Abonne existe déjà (ex. réinscription).
           const typeAbonne = typeAbonneFromNiveau(dossier.classe.niveau);
-          const rule = TYPE_ABONNE_RULES[typeAbonne];
+          const rule = this.loanRules.ruleFor(typeAbonne);
           await tx.abonne.upsert({
             where: { utilisateurId: dossier.etudiant.userId },
             update: {},

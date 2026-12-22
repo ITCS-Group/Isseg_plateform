@@ -8,6 +8,7 @@ import {
   resetMatriculeSequence,
   truncateAll,
 } from '../../../test/prisma-test-client';
+import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { RegistrationWorkflowService } from './registration-workflow.service';
@@ -84,7 +85,7 @@ async function validatedRejectDto(raw: unknown): Promise<RejectDossierDto> {
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new RegistrationWorkflowService(prisma as never, new AuditService());
+  service = new RegistrationWorkflowService(prisma as never, new AuditService(), makeLoanRulesService());
 });
 
 afterAll(async () => {

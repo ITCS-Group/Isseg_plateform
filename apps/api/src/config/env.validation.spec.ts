@@ -135,4 +135,64 @@ describe('validateEnv', () => {
       expect(() => validateEnv({})).not.toThrow();
     });
   });
+
+  describe('règles de prêt Bibliothèque (tous environnements)', () => {
+    it.each([undefined, 'development', 'test'])(
+      'accepte des valeurs surchargées valides avec NODE_ENV = %p',
+      (nodeEnv) => {
+        const env = {
+          NODE_ENV: nodeEnv,
+          BIBLIOTHEQUE_PRET_ENSEIGNANT_DUREE_JOURS: '45',
+          BIBLIOTHEQUE_PRET_ETUDIANT_L1_L2_EMPRUNTS_MAX: '2',
+          BIBLIOTHEQUE_PRET_PERSONNEL_ADMIN_RENOUVELLEMENTS_MAX: '0',
+        };
+        expect(listConfigIssues(env)).toEqual([]);
+        expect(validateEnv(env)).toBe(env);
+      },
+    );
+
+    it.each([undefined, 'development', 'test'])(
+      'refuse une valeur invalide même hors production (NODE_ENV = %p)',
+      (nodeEnv) => {
+        const env = {
+          NODE_ENV: nodeEnv,
+          BIBLIOTHEQUE_PRET_ENSEIGNANT_DUREE_JOURS: '0',
+        };
+        expect(() => validateEnv(env)).toThrow(
+          'BIBLIOTHEQUE_PRET_ENSEIGNANT_DUREE_JOURS : entier attendu entre 1 et 365',
+        );
+      },
+    );
+
+    it('refuse une variable inconnue (faute de frappe)', () => {
+      expect(() =>
+        validateEnv({ BIBLIOTHEQUE_PRET_ENSEIGANT_DUREE_JOURS: '30' }),
+      ).toThrow('BIBLIOTHEQUE_PRET_ENSEIGANT_DUREE_JOURS : variable inconnue');
+    });
+
+    it('en production, cumule anomalies de secrets et de règles de prêt', () => {
+      const env = {
+        ...validProductionEnv(),
+        JWT_SECRET: '',
+        BIBLIOTHEQUE_PRET_ETUDIANT_L3_M2_EMPRUNTS_MAX: '1000',
+      };
+      expect(listConfigIssues(env)).toEqual([
+        'JWT_SECRET : absent ou vide',
+        'BIBLIOTHEQUE_PRET_ETUDIANT_L3_M2_EMPRUNTS_MAX : entier attendu entre 1 et 100',
+      ]);
+    });
+
+    it("n'ajoute l'aide de génération de secret que pour une anomalie de secret", () => {
+      let message = '';
+      try {
+        validateEnv({ BIBLIOTHEQUE_PRET_ENSEIGNANT_EMPRUNTS_MAX: 'dix' });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain('Démarrage refusé : configuration non conforme.');
+      expect(message).toContain('BIBLIOTHEQUE_PRET_ENSEIGNANT_EMPRUNTS_MAX');
+      expect(message).not.toContain('randomBytes');
+      expect(message).not.toContain('dix');
+    });
+  });
 });

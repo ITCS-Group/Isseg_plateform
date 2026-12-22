@@ -1,11 +1,20 @@
+import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+
 /**
  * Validation des variables d'environnement au démarrage de l'API.
  *
- * Règle `docs/REGLES_IMPLEMENTATION.md` § 5.4 : l'application refuse de
- * démarrer en production si un secret est absent ou garde sa valeur
- * d'exemple. Hors production, aucun contrôle n'est appliqué : les valeurs de
- * repli de `configuration.ts` restent utilisables pour le développement et
- * les tests.
+ * Deux familles de contrôles :
+ * - **secrets et connexion** (règle `docs/REGLES_IMPLEMENTATION.md` § 5.4) :
+ *   l'application refuse de démarrer en production si un secret est absent ou
+ *   garde sa valeur d'exemple. Hors production, ces contrôles ne sont pas
+ *   appliqués : les valeurs de repli de `configuration.ts` restent utilisables
+ *   pour le développement et les tests ;
+ * - **paramètres métier** (REGLES § 2.1) : les règles de prêt de la
+ *   Bibliothèque (`BIBLIOTHEQUE_PRET_*`, voir
+ *   `bibliotheque/common/loan-rules.config.ts`) sont contrôlées dans **tous**
+ *   les environnements — une valeur mal saisie ne doit jamais être remplacée
+ *   en silence par une valeur par défaut. Une variable absente ou vide garde
+ *   la valeur par défaut.
  *
  * Utilisée via l'option `validate` de `ConfigModule.forRoot` (app.module.ts).
  * Les messages d'erreur ne contiennent jamais la valeur des variables.
@@ -24,16 +33,8 @@ function readString(config: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * Retourne la liste des anomalies de configuration bloquantes en production
- * (une entrée par problème, sans jamais inclure la valeur d'une variable).
- * Liste vide hors production ou si la configuration est conforme.
- */
-export function listConfigIssues(config: Record<string, unknown>): string[] {
-  if (config.NODE_ENV !== 'production') {
-    return [];
-  }
-
+/** Anomalies propres à la production : secrets JWT et connexion à la base. */
+function listProductionIssues(config: Record<string, unknown>): string[] {
   const issues: string[] = [];
 
   for (const key of JWT_SECRET_KEYS) {
@@ -64,22 +65,37 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
 }
 
 /**
+ * Retourne la liste des anomalies de configuration bloquantes (une entrée par
+ * problème, sans jamais inclure la valeur d'une variable) : contrôles de
+ * production si `NODE_ENV=production`, puis règles de prêt dans tous les
+ * environnements. Liste vide si la configuration est conforme.
+ */
+export function listConfigIssues(config: Record<string, unknown>): string[] {
+  const productionIssues =
+    config.NODE_ENV === 'production' ? listProductionIssues(config) : [];
+  return [...productionIssues, ...readLoanRules(config).issues];
+}
+
+/**
  * Fonction `validate` de `ConfigModule.forRoot` : lève une erreur (ce qui
- * interrompt le démarrage) si la configuration de production n'est pas
- * conforme ; sinon renvoie la configuration inchangée.
+ * interrompt le démarrage) si la configuration n'est pas conforme ; sinon
+ * renvoie la configuration inchangée.
  */
 export function validateEnv(
   config: Record<string, unknown>,
 ): Record<string, unknown> {
   const issues = listConfigIssues(config);
   if (issues.length > 0) {
-    throw new Error(
-      [
-        'Démarrage refusé : configuration de production non conforme.',
-        ...issues.map((issue) => `  - ${issue}`),
+    const lines = [
+      'Démarrage refusé : configuration non conforme.',
+      ...issues.map((issue) => `  - ${issue}`),
+    ];
+    if (issues.some((issue) => issue.startsWith('JWT_'))) {
+      lines.push(
         "Générer chaque secret avec : node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
-      ].join('\n'),
-    );
+      );
+    }
+    throw new Error(lines.join('\n'));
   }
   return config;
 }
