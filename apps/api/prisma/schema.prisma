@@ -115,8 +115,11 @@ model Utilisateur {
   messagesRecus              MessageInterne[]            @relation("MessageDestinataires")
   notifications              Notification[]
 
-  decisionsLotsNotes DecisionLotNotes[] @relation("DecisionLotNotesApprobateur")
+  decisionsLotsNotes         DecisionLotNotes[]            @relation("DecisionLotNotesApprobateur")
   contestationsNotesTraitees ReponsePresentationEtudiant[] @relation("ContestationPresentationTraiteePar")
+
+  reclamationsNotesDecidees  ReclamationNotes[]          @relation("ReclamationNotesDecideur")
+  evenementsReclamationNotes EvenementReclamationNotes[] @relation("EvenementReclamationNotesActeur")
 
   fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
 }
@@ -392,14 +395,16 @@ model Etudiant {
 
   utilisateur Utilisateur @relation(fields: [userId], references: [id])
 
-  dossiers            DossierInscription[]
-  inscriptions        Inscription[]
+  dossiers                  DossierInscription[]
+  inscriptions              Inscription[]
   /// Preuves de communication des notes publiées (N-04).
-  communicationsNotes CommunicationNotesEtudiant[]
+  communicationsNotes       CommunicationNotesEtudiant[]
   /// Réponses aux présentations de notes avant la section (N-02b).
   reponsesPresentationNotes ReponsePresentationEtudiant[]
-  carnetSuivi         CarnetSuivi?
-  abandons            Abandon[]
+  /// Réclamations sur des notes publiées (N-05).
+  reclamationsNotes         ReclamationNotes[]
+  carnetSuivi               CarnetSuivi?
+  abandons                  Abandon[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -660,7 +665,8 @@ model NoteEtudiant {
   epreuve     Epreuve     @relation(fields: [epreuveId], references: [id])
   inscription Inscription @relation(fields: [inscriptionId], references: [id])
 
-  historique NoteEtudiantHistory[]
+  historique   NoteEtudiantHistory[]
+  reclamations ReclamationNotes[]
 
   @@unique([epreuveId, inscriptionId])
 }
@@ -803,6 +809,7 @@ model LotNotes {
   decisions          DecisionLotNotes[]
   communications     CommunicationNotesEtudiant[]
   presentations      PresentationLotNotes[]
+  reclamations       ReclamationNotes[]
 
   @@unique([coursClasseId, anneeId, session])
   @@index([etapeCourante])
@@ -920,6 +927,72 @@ model ReponsePresentationEtudiant {
   @@unique([presentationId, etudiantId])
   @@index([etudiantId])
   @@index([presentationId, reponse])
+}
+
+/// État d'une réclamation sur des notes publiées (N-05).
+/// - DEPOSEE : déposée par l'étudiant, à instruire par la section ;
+/// - FONDEE : reconnue fondée ; la note ne change que par une correction
+///   formelle (N-06), qui fera sortir la réclamation de cet état ;
+/// - NON_FONDEE : rejetée, motif à l'appui.
+enum StatutReclamationNotes {
+  DEPOSEE
+  FONDEE
+  NON_FONDEE
+}
+
+/// Réclamation d'un étudiant sur les notes d'un lot publié (N-05,
+/// REGLES_IMPLEMENTATION § 6.1) : déposée pendant la période de réclamation
+/// ouverte à la publication, instruite par la section, décidée avec motif.
+/// Ne modifie aucune note. Une seule réclamation non instruite par étudiant
+/// et par lot (contrôle du service, sous verrou de la communication).
+/// Cohérence décision / statut garantie par une contrainte CHECK
+/// (`ReclamationNotes_decision_coherente_check`, migration).
+model ReclamationNotes {
+  id            String                 @id @default(uuid())
+  lotId         String
+  etudiantId    String
+  /// Note visée, facultative : une réclamation peut porter sur le lot entier.
+  noteId        String?
+  motif         String
+  statut        StatutReclamationNotes @default(DEPOSEE)
+  deposeeLe     DateTime               @default(now())
+  /// Décision de la section : date, auteur et motif, tous nuls tant que la
+  /// réclamation est DEPOSEE, tous renseignés ensuite.
+  decideeLe     DateTime?
+  deciderId     String?
+  motifDecision String?
+  /// Verrou optimiste des transitions.
+  version       Int                    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lot        LotNotes                    @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  etudiant   Etudiant                    @relation(fields: [etudiantId], references: [id])
+  note       NoteEtudiant?               @relation(fields: [noteId], references: [id], onDelete: Restrict)
+  decideur   Utilisateur?                @relation("ReclamationNotesDecideur", fields: [deciderId], references: [id], onDelete: Restrict)
+  evenements EvenementReclamationNotes[]
+
+  @@index([lotId, statut])
+  @@index([etudiantId, deposeeLe])
+}
+
+/// Historique d'une réclamation (N-05) : une ligne par transition (dépôt,
+/// décision, et demain correction N-06), jamais modifiée ni supprimée.
+model EvenementReclamationNotes {
+  id            String                 @id @default(uuid())
+  reclamationId String
+  /// Statut de la réclamation après la transition.
+  statut        StatutReclamationNotes
+  acteurId      String
+  /// Motif de la décision (nul pour le dépôt : le motif est sur la réclamation).
+  commentaire   String?
+  createdAt     DateTime               @default(now())
+
+  reclamation ReclamationNotes @relation(fields: [reclamationId], references: [id], onDelete: Restrict)
+  acteur      Utilisateur      @relation("EvenementReclamationNotesActeur", fields: [acteurId], references: [id])
+
+  @@index([reclamationId, createdAt])
 }
 
 // ----------------------------------------------------

@@ -2,6 +2,7 @@ import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
+import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -25,7 +26,10 @@ import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circui
  *   tous les environnements, pour la même raison que les règles de prêt ;
  * - **rôles du circuit des notes** (`pedagogie/lot-notes/circuit-notes.config.ts`,
  *   N-03) : une variable `CIRCUIT_NOTES_ROLES_<ETAPE>` présente mais vide ou
- *   mal formée est refusée dans tous les environnements.
+ *   mal formée est refusée dans tous les environnements ;
+ * - **période de réclamation des notes**
+ *   (`pedagogie/reclamations-notes/reclamations-notes.config.ts`, N-05) :
+ *   `NOTES_RECLAMATION_DUREE_JOURS`, si présente, doit être un entier de 1 à 90.
  *
  * Le **stockage de fichiers** n'est volontairement PAS contrôlé ici : aucune
  * de ses variables (STORAGE_*, SUPABASE_*, S3_*) ne doit empêcher l'API de
@@ -96,6 +100,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigCircuitNotes(config),
+    ...listerAnomaliesConfigReclamationsNotes(config),
   ];
 }
 

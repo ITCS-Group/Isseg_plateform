@@ -214,6 +214,16 @@ reste applicable.
   qu'après la transmission. Délai de réaction en configuration
   (`CIRCUIT_NOTES_DELAI_PRESENTATION_JOURS`, 7 jours par défaut, hypothèse à
   confirmer) ; réponses, traitements et consultations journalisés.
+- **24/12/2026 (N-05)** : réclamations après publication. L'étudiant dépose,
+  sur un lot qui lui a été communiqué, une réclamation motivée (une note visée
+  facultative) pendant une période bornée après `publieLe` (15 jours par
+  défaut, hypothèse paramétrable `NOTES_RECLAMATION_DUREE_JOURS`) ; la section
+  du lot (rôles de l'étape Section du circuit, jamais le titulaire du cours)
+  la déclare fondée ou non fondée, motif obligatoire, sous verrou optimiste.
+  Historique, audit et notification dans la même transaction ; lectures
+  journalisées ; `ADMIN` exclu. Clôture du lot calculée : période écoulée et
+  aucune réclamation en attente ni fondée. Une réclamation fondée ne modifie
+  aucune note : la correction formelle (N-06) reste à faire et devra la solder.
 
 ### 6.2 Scolarité et parcours étudiant — P1 (§ 4.4.1)
 - La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
@@ -398,7 +408,7 @@ réaligné sur le § 1.
 
 | Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
 |---|---|---|---|
-| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12). Pas de réclamation | ⚠️ Partiel |
+| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12). Pas de correction après publication | ⚠️ Partiel |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
 | Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Rien côté Scolarité (`DocumentAcademique` = thèses et mémoires de la bibliothèque) ; seule une attestation provisoire Support IT existe | ❌ Non fait |
 | Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |
@@ -418,7 +428,7 @@ seulement, dossiers de code vides.
 | Point de contrôle | Verdict |
 |---|---|
 | Séparation des rôles et niveaux de validation (notes, finance) | ❌ Aucune des deux chaînes n'existe |
-| Période de réclamation avant clôture des résultats | ❌ |
+| Période de réclamation avant clôture des résultats | ⚠️ Période bornée et clôture calculée (N-05, 24/12) ; une réclamation fondée attend la correction formelle (N-06) |
 | Contrôle de complétude des pièces | ❌ Texte libre |
 | Validation réglementaire des programmes | ⚠️ Validation des cours, pas des programmes |
 | Confidentialité des données médicales | ✅ Pas de module |

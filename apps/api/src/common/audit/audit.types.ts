@@ -51,6 +51,9 @@ export type AuditEntity =
   // Présentation des notes aux étudiants avant la section (N-02b) : réponse
   // d'un étudiant, traitement d'une contestation (UPDATE).
   | 'ReponsePresentationEtudiant'
+  // Réclamation sur des notes publiées (N-05) : dépôt (CREATE), décision
+  // (UPDATE), consultation (READ). Le motif n'est jamais copié dans le journal.
+  | 'ReclamationNotes'
   // Scolarité
   | 'Etudiant'
   | 'Abandon'

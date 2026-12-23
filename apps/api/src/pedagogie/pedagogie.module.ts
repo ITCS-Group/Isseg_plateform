@@ -3,13 +3,14 @@ import { CoursClasseModule } from './cours-classe/cours-classe.module';
 import { EpreuveModule } from './epreuve/epreuve.module';
 import { LotNotesModule } from './lot-notes/lot-notes.module';
 import { NoteEtudiantModule } from './note-etudiant/note-etudiant.module';
+import { ReclamationsNotesModule } from './reclamations-notes/reclamations-notes.module';
 
 /**
  * Module barrel regroupant tous les sous-modules du domaine Pédagogie.
  * Importer uniquement PedagogieModule dans AppModule.
  */
 @Module({
-  imports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule],
+  imports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule, ReclamationsNotesModule],
   exports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule],
 })
 export class PedagogieModule {}

@@ -293,6 +293,35 @@ describe('DecideursCircuitNotesService (N-03)', () => {
     });
   });
 
+  describe('filtreCouvertureEtape (N-05)', () => {
+    it('chef de section : lots de son périmètre quelle que soit leur étape, hors ses propres cours', async () => {
+      const { service } = makeService({ filieresParRole: { CHEF_SECTION: [FILIERE] } });
+      await expect(service.filtreCouvertureEtape({ id: 'chef', roles: ['CHEF_SECTION'] }, 'SECTION')).resolves.toEqual({
+        coursClasse: {
+          AND: [
+            { OR: [{ classe: { filiereId: { in: [FILIERE] } } }] },
+            { NOT: { cours: { enseignant: { personnel: { userId: 'chef' } } } } },
+          ],
+        },
+      });
+    });
+
+    it('aucun rôle de l’étape, ou rôle à périmètre vide : null', async () => {
+      const { service } = makeService();
+      await expect(service.filtreCouvertureEtape({ id: 'x', roles: ['SCOLARITE'] }, 'SECTION')).resolves.toBeNull();
+      await expect(service.filtreCouvertureEtape({ id: 'x', roles: ['CHEF_SECTION'] }, 'SECTION')).resolves.toBeNull();
+    });
+
+    it('rôle global configuré (DGA_ETUDES à la commission) : tous les lots hors ses cours', async () => {
+      const { service } = makeService();
+      await expect(
+        service.filtreCouvertureEtape({ id: 'dga', roles: ['DGA_ETUDES'] }, 'COMMISSION_PEDAGOGIQUE'),
+      ).resolves.toEqual({
+        coursClasse: { AND: [{ OR: [{}] }, { NOT: { cours: { enseignant: { personnel: { userId: 'dga' } } } } }] },
+      });
+    });
+  });
+
   describe('filtreADecider', () => {
     it('aucun rôle décideur : null', async () => {
       const { service } = makeService();

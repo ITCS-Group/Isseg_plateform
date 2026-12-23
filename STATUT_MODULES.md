@@ -130,6 +130,47 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
     (exigée pour les relevés officiels, N-08) ;
   - le dépôt est consultable dans l'application ; aucun fichier PDF n'est
     produit (relevés : N-08).
+- **Réclamations après publication (N-05, livrées le 24/12/2026)** : modèles
+  `ReclamationNotes` (statut `DEPOSEE` → `FONDEE` ou `NON_FONDEE`, motif de
+  l'étudiant, note visée facultative, décideur, date et motif de la décision,
+  version ; contraintes CHECK : motif non vide, décision complète si et
+  seulement si la réclamation est décidée) et `EvenementReclamationNotes`
+  (historique). Routes, aucune ouverte à `ADMIN` :
+  - `POST /reclamations-notes` (`ETUDIANT`) : sur un lot publié qui lui a été
+    communiqué, pendant la période ouverte ; une transaction verrouille sa
+    communication (`FOR UPDATE`), refuse une seconde réclamation non instruite
+    sur le même lot (`409`), écrit réclamation, historique et audit `CREATE`
+    (sans le motif), notifie les comptes de l'étape Section du lot ;
+  - `GET /reclamations-notes/miennes` (`ETUDIANT`) ;
+  - `GET /reclamations-notes` (rôles de l'étape Section du circuit, lots de
+    leur périmètre, hors cours dont ils sont titulaires ; `DGA_ETUDES` en
+    supervision, lecture seule) et `GET /reclamations-notes/:id` (mêmes
+    comptes et l'étudiant auteur ; `404` sinon) ;
+  - `POST /reclamations-notes/:id/decision` (habilités à l'étape Section du
+    lot) : `FONDEE` ou `NON_FONDEE`, motif obligatoire, version exigée ;
+    historique, audit `UPDATE` (sans le motif), notification de l'étudiant ;
+  - `GET /reclamations-notes/lots/:lotId/etat` : échéance, période ouverte,
+    compteurs et clôture du lot (compteurs masqués à l'étudiant).
+  Toutes les lectures sont journalisées comme consultations.
+- **Hypothèses N-05 (à confirmer)** :
+  - durée de la période de réclamation : **15 jours** après `publieLe`,
+    hypothèse non sourcée, paramétrable par `NOTES_RECLAMATION_DUREE_JOURS`
+    (1 à 90, `reclamations-notes.config.ts`). L'échéance est calculée à la
+    lecture : modifier la variable déplace aussi l'échéance des lots déjà
+    publiés ;
+  - une seule réclamation non instruite par étudiant et par lot (elle peut
+    viser une note précise) ; un nouveau dépôt est possible après décision,
+    tant que la période est ouverte ;
+  - instruction par les rôles de l'étape Section du circuit
+    (`CIRCUIT_NOTES_ROLES_SECTION`, `CHEF_SECTION` par défaut), dans leur
+    périmètre, jamais par le titulaire du cours ; la DGA Études supervise
+    sans décider ;
+  - une décision reste possible après l'échéance ; aucun délai d'instruction
+    n'est imposé ;
+  - clôture **calculée**, sans statut stocké : période écoulée, aucune
+    réclamation `DEPOSEE` ni `FONDEE`. Une réclamation `FONDEE` bloque donc la
+    clôture tant que la correction formelle (N-06) n'existe pas pour la
+    solder : N-06 devra ajouter cette sortie.
 - **Hypothèses de première version (D-02 à trancher par l'ISSEG)** :
   - rôles par étape, **en configuration** (`CIRCUIT_NOTES_ROLES_<ETAPE>`,
     `apps/api/src/pedagogie/lot-notes/circuit-notes.config.ts`), par défaut :
@@ -205,8 +246,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   bloque pas. Une modification après soumission passe par un rejet du lot
   (retour à la saisie, N-03) ou, après publication, une correction formelle
   (N-06, non livrée).
-- **Hors périmètre** : réclamations (N-05), correction après publication
-  (N-06), calcul des moyennes (D-03), relevés (N-08).
+- **Hors périmètre** : correction après publication (N-06), calcul des
+  moyennes (D-03), relevés (N-08).
 
 ## Points ouverts — règles de prêt de la Bibliothèque
 
