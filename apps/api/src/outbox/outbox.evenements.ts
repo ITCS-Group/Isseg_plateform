@@ -33,6 +33,8 @@ export const FILES_OUTBOX = {
   NOTIFICATIONS_EMAIL: 'notifications-email',
   /** Synchronisation Moodle (types ajoutés par B-10b, consommateur B-10c). */
   MOODLE_SYNC: 'moodle-sync',
+  /** Génération des documents PDF numérotés (B-06a, consommateur B-06b). */
+  DOCUMENTS_PDF: 'documents-pdf',
 } as const;
 
 export type NomFileOutbox = (typeof FILES_OUTBOX)[keyof typeof FILES_OUTBOX];
@@ -54,6 +56,10 @@ export const OPTIONS_FILES_OUTBOX: Record<NomFileOutbox, OptionsFileOutbox> = {
   [FILES_OUTBOX.NOTIFICATIONS_EMAIL]: { tentatives: 3, delaiReessaiMs: 30_000 },
   // Écriture non critique, idempotente côté moodle-service (B-10a, B-10c).
   [FILES_OUTBOX.MOODLE_SYNC]: { tentatives: 5, delaiReessaiMs: 60_000 },
+  // Idempotent : l'API n'archive qu'un PDF par document (statut DEMANDE →
+  // GENERE sous verrou), un rejeu après une réponse perdue est sans effet. Le
+  // numéro est attribué à la demande, jamais par le worker.
+  [FILES_OUTBOX.DOCUMENTS_PDF]: { tentatives: 3, delaiReessaiMs: 30_000 },
 };
 
 // ── Payloads ─────────────────────────────────────────────────────────────────
@@ -80,6 +86,18 @@ export interface EmailNotificationPayload {
 }
 
 /**
+ * Demande de génération d'un document numéroté (file `documents-pdf`, B-06).
+ *
+ * Contrat minimal : l'identifiant du document seulement. Le worker lit le
+ * contenu à mettre en page par la route interne de l'API
+ * (`GET /interne/documents/:id/contenu`) : aucune donnée personnelle ne passe
+ * par `OutboxEvent` ni par Redis.
+ */
+export interface DocumentGenerationPayload {
+  documentId: string;
+}
+
+/**
  * Forme du payload de chaque type d'événement. La clé est la valeur stockée
  * dans `OutboxEvent.eventType`.
  */
@@ -102,6 +120,9 @@ export interface PayloadsEvenementsOutbox {
   MOODLE_COURS_SYNC: PayloadCoursMoodle;
   MOODLE_INSCRIPTION_SYNC: PayloadInscriptionMoodle;
   MOODLE_DESINSCRIPTION_SYNC: PayloadDesinscriptionMoodle;
+
+  // Documents (B-06a → B-06b) : écrit par `DocumentsService.demander`.
+  DocumentGenerationDemandee: DocumentGenerationPayload;
 }
 
 export type TypeEvenementOutbox = keyof PayloadsEvenementsOutbox;
@@ -135,6 +156,9 @@ export const REGISTRE_EVENEMENTS_OUTBOX: Record<TypeEvenementOutbox, DefinitionE
   MOODLE_COURS_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
   MOODLE_INSCRIPTION_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
   MOODLE_DESINSCRIPTION_SYNC: { file: FILES_OUTBOX.MOODLE_SYNC },
+
+  // Documents numérotés (B-06a → B-06b).
+  DocumentGenerationDemandee: { file: FILES_OUTBOX.DOCUMENTS_PDF },
 };
 
 /**

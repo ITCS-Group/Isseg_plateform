@@ -12,6 +12,7 @@ import { AuditModule } from './common/audit/audit.module';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
+import { DocumentsModule } from './documents/documents.module';
 import { IdentityModule } from './identity/identity.module';
 import { LmsMoodleModule } from './lms-moodle/lms-moodle.module';
 import { LocauxModule } from './locaux/locaux.module';
@@ -92,6 +93,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,
+
+    // ── Transverse : Numérotation et documents générés (PDF par le worker) ─
+    DocumentsModule,
 
     // ── Transverse : LMS Moodle (lien de cours, resynchronisation) ───────────
     LmsMoodleModule,

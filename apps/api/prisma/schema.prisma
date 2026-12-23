@@ -125,6 +125,8 @@ model Utilisateur {
   correctionsNotesDecidees  CorrectionNotes[] @relation("CorrectionNotesDecideur")
 
   fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
+
+  documentsDemandes DocumentGenere[] @relation("DocumentDemandePar")
 }
 
 model Role {
@@ -345,11 +347,11 @@ model AnneeUniversitaire {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  inscriptions        Inscription[]
-  fraisScolarite      FraisScolarite[]
-  dossiersInscription DossierInscription[]
-  abandons            Abandon[]
-  lotsNotes           LotNotes[]
+  inscriptions              Inscription[]
+  fraisScolarite            FraisScolarite[]
+  dossiersInscription       DossierInscription[]
+  abandons                  Abandon[]
+  lotsNotes                 LotNotes[]
   /// Paramètres de calcul des résultats de l'année, par filière (N-07).
   parametresCalculResultats ParametresCalculResultats[]
 }
@@ -368,9 +370,9 @@ model Filiere {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  departement Departement?       @relation(fields: [departementId], references: [id])
-  section     SectionAcademique? @relation(fields: [sectionId], references: [id])
-  classes     Classe[]
+  departement               Departement?                @relation(fields: [departementId], references: [id])
+  section                   SectionAcademique?          @relation(fields: [sectionId], references: [id])
+  classes                   Classe[]
   /// Paramètres de calcul des résultats annuels, par année (N-07).
   parametresCalculResultats ParametresCalculResultats[]
 
@@ -1647,6 +1649,9 @@ model FichierStocke {
   /// désactive (la provenance d'une pièce doit rester connue).
   deposePar Utilisateur @relation("FichierDeposePar", fields: [deposeParId], references: [id], onDelete: Restrict)
 
+  /// Document généré dont ce fichier est la copie PDF archivée (B-06).
+  document DocumentGenere?
+
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
   /// Fichiers rattachés à un objet métier (pièces d'un dossier, scan d'un courrier…).
@@ -1736,4 +1741,95 @@ model MaquetteCoursClasse {
   updatedAt DateTime @updatedAt
 
   coursClasse CoursClasse @relation(fields: [coursClasseId], references: [id], onDelete: Restrict)
+}
+
+// ── Numérotation contrôlée et documents générés (chantier B-06) ─────────────
+
+/// Registre de numérotation : une suite de numéros propre à un type de pièce
+/// (relevé de notes, attestation, courrier arrivé…). Partagé par les documents
+/// officiels et, plus tard, les registres du courrier (C-01).
+model RegistreNumerotation {
+  id        String   @id @default(uuid())
+  /// Code stable du registre, ex. « RELEVE_NOTES ». Majuscules, chiffres et « _ ».
+  code      String   @unique
+  libelle   String
+  /// Préfixe des numéros attribués. Format du numéro (hypothèse de première
+  /// version, aucune source) : « <prefixe>-<année>-<séquence sur N chiffres> ».
+  /// Non modifiable après création : un numéro déjà délivré ne change pas.
+  prefixe   String
+  /// Nombre de chiffres de la séquence, complétée par des zéros à gauche.
+  /// Non modifiable après création, pour la même raison.
+  chiffres  Int      @default(5)
+  /// Un registre inactif n'attribue plus de numéro (aucune suppression).
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  compteurs CompteurNumerotation[]
+  documents DocumentGenere[]
+}
+
+/// Dernier numéro attribué par registre et par année civile : la séquence
+/// repart à 1 au 1er janvier (nouvelle ligne). Incrémenté dans la transaction
+/// de l'appelant : une transaction annulée ne consomme aucun numéro.
+model CompteurNumerotation {
+  registreId String
+  annee      Int
+  dernier    Int
+  updatedAt  DateTime @updatedAt
+
+  registre RegistreNumerotation @relation(fields: [registreId], references: [id], onDelete: Restrict)
+
+  @@id([registreId, annee])
+}
+
+enum StatutDocumentGenere {
+  /// Numéro attribué, génération du PDF demandée au worker.
+  DEMANDE
+  /// PDF généré, empreinte calculée, copie archivée.
+  GENERE
+  /// Échec définitif de la génération : le numéro reste attribué (jamais
+  /// réutilisé), une relance manuelle est possible.
+  ECHEC
+}
+
+/// Document officiel numéroté, généré en PDF par le worker et archivé (B-04).
+model DocumentGenere {
+  id                String               @id @default(uuid())
+  registreId        String
+  annee             Int
+  sequence          Int
+  /// Numéro de référence unique, tel qu'imprimé sur le document.
+  numero            String               @unique
+  /// Code du modèle de PDF (ex. « DEMONSTRATION ») ; les modèles sont
+  /// versionnés avec le worker.
+  modele            String
+  /// Objet métier visé (même vocabulaire qu'AuditLog), sans clé étrangère.
+  entity            String?
+  entityId          String?
+  /// Données à mettre en page, fournies par le module demandeur. Jamais
+  /// renvoyées par une route publique ni copiées dans l'outbox ou Redis.
+  donnees           Json
+  statut            StatutDocumentGenere @default(DEMANDE)
+  /// Jeton de vérification (QR code) : aléatoire, non devinable.
+  jetonVerification String               @unique
+  /// Empreinte SHA-256 du PDF archivé, calculée par l'API à la réception.
+  sha256            String?
+  /// Copie PDF archivée.
+  fichierId         String?              @unique
+  demandeurId       String
+  motifEchec        String?
+  demandeLe         DateTime             @default(now())
+  genereLe          DateTime?
+  updatedAt         DateTime             @updatedAt
+
+  registre  RegistreNumerotation @relation(fields: [registreId], references: [id], onDelete: Restrict)
+  fichier   FichierStocke?       @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  demandeur Utilisateur          @relation("DocumentDemandePar", fields: [demandeurId], references: [id], onDelete: Restrict)
+
+  /// Une séquence n'est attribuée qu'une fois par registre et par année.
+  @@unique([registreId, annee, sequence])
+  @@index([entity, entityId])
+  @@index([demandeurId, demandeLe])
+  @@index([statut, demandeLe])
 }

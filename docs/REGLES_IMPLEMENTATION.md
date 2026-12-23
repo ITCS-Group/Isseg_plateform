@@ -267,6 +267,18 @@ reste applicable.
   établis par le **chef de section** (entretien Groupe 3, 05/08/2026).
 - Les documents académiques (attestations, relevés, diplômes) portent un numéro
   unique, une trace de délivrance auditée et une copie archivée.
+- **Socle livré (B-06a, 24/12/2026)** : `apps/api/src/documents/`. Un module
+  métier demande un document par `DocumentsService.demander(tx, …)` dans sa
+  propre transaction : numéro attribué sans doublon ni trou
+  (`NumerotationService`, compteur par registre et année civile), document
+  `DEMANDE` et événement d'outbox `DocumentGenerationDemandee` écrits
+  ensemble ; le worker produit le PDF (QR code de vérification), l'API
+  l'archive (B-04) avec son empreinte SHA-256 et passe le document en
+  `GENERE`. Vérification publique par jeton
+  (`GET /documents/verification/:jeton`, sans donnée personnelle). Format
+  du numéro `<préfixe>-<année>-<séquence>` : **hypothèse V1 paramétrable**
+  par registre, à confirmer (§ 7). Aucun relevé, attestation ni diplôme
+  n'utilise encore ce socle (relevés : N-08) ; signature numérique non traitée.
 
 ### 6.3 Finance et marchés — P1 (§ 4.1)
 - Chaîne de dépense : la **DAF** constitue le dossier → le **Contrôle
@@ -288,7 +300,9 @@ reste applicable.
 - Registre électronique des arrivées et départs, avec **numérotation contrôlée
   générée par le système** (séquence unique, jamais saisie à la main), statut,
   destinataires, **preuve de transmission** et archivage.
-- **État au 18/12/2026** : non implémenté.
+- **État au 23/12/2026** : non implémenté. La numérotation contrôlée est
+  disponible (`NumerotationService.attribuer(tx, registre, date)`, B-06a) :
+  le registre du courrier l'utilisera plutôt que de créer sa propre séquence.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de
@@ -359,6 +373,11 @@ paramétrable et le point est suivi dans `STATUT_MODULES.md` :
   scolarité existante ;
 - modèles officiels (pièces financières, rapports de notes, plans de cours,
   registres, certificats) ;
+- **forme des numéros des pièces officielles** (B-06a) : format retenu par
+  hypothèse `<préfixe>-<année>-<séquence>`, un registre par type de pièce,
+  remise à 1 au 1er janvier ; à confirmer (numéros existants, registre unique
+  ou par type, année civile ou universitaire). Préfixe et nombre de chiffres
+  sont paramétrés par registre ;
 - règles définitives du circuit de validation des notes et droits de
   modification après validation ;
 - **décideur de la reprise après abandon** : les sources se contredisent —
@@ -429,11 +448,11 @@ réaligné sur le § 1.
 |---|---|---|---|
 | Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12). Pas de relevé de notes | ⚠️ Partiel |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
-| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Rien côté Scolarité (`DocumentAcademique` = thèses et mémoires de la bibliothèque) ; seule une attestation provisoire Support IT existe | ❌ Non fait |
+| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Aucun type de document réel ne l'utilise encore (relevés : N-08) ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
 | Calcul des résultats (P1, § 4.3) | Moyennes, crédits par année, dettes et rattrapages selon les règles de l'ISSEG | Calcul à la demande sur les lots publiés (N-07, 24/12) : paramètres saisis par la DGA Études par filière et par année (D-03, aucun défaut), coefficients et crédits par cours, dettes, rattrapage, progression vers 129 crédits. Règles non sourcées en hypothèses paramétrables, à confirmer | ⚠️ Partiel |
 | Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |
 | Marchés publics (P1) | Cycle complet avec alertes | Ni modèle ni code | ❌ Non fait |
-| Courrier / actes (P1) | Registre électronique, numérotation automatique, preuve de transmission | Ni modèle ni code | ❌ Non fait |
+| Courrier / actes (P1) | Registre électronique, numérotation automatique, preuve de transmission | Aucun modèle de courrier ; numérotation contrôlée réutilisable disponible (B-06a) | ❌ Non fait |
 | Preuves qualité — SIAC (P2) | Dépôt des preuves par les services, lien ANAQ | Ni modèle ni code | ❌ Non fait (P2) |
 | Support informatique (P1) | Tickets et statistiques | Requêtes, interventions, techniciens, parc de postes, formations, synthèse mensuelle, 8 écrans `/it` | ✅ Conforme |
 | Maintenance des bâtiments (P1) | Signalement → constat → devis → validation DAF → clôture, utilisable sans poste sur place | Ni modèle ni code | ❌ Non fait |

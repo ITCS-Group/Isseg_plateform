@@ -36,3 +36,17 @@ export type RegleAccesFichier = (
   utilisateur: AuthenticatedUser,
   fichier: FichierPourAcces,
 ) => boolean | Promise<boolean>;
+
+/**
+ * Fichier produit par la plateforme elle-même et archivé sans passer par la
+ * route de dépôt (document généré, B-06) : voir `StorageService.archiver`.
+ */
+export interface ArchiveInterne {
+  /** Type attendu, confronté à la signature binaire du contenu. */
+  typeMime: string;
+  nomOriginal: string;
+  /** Compte au nom duquel la pièce est archivée (le demandeur du document). */
+  deposeParId: string;
+  entity: string;
+  entityId: string;
+}

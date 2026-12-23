@@ -26,7 +26,7 @@ import {
 } from './pilotes/pilote-stockage';
 import { assainirNomFichier, detecterType, normaliserTypeMime } from './signature-fichier';
 import { type ConfigStockage, estNomPiloteStockage } from './storage.config';
-import type { FichierRecu, RegleAccesFichier } from './storage.types';
+import type { ArchiveInterne, FichierRecu, RegleAccesFichier } from './storage.types';
 
 /** Champs renvoyés au client : jamais la clé de stockage. */
 const FICHIER_SELECT = {
@@ -112,9 +112,84 @@ export class StorageService {
 
     const contenu = fichier.buffer;
     const typeMime = this.controlerContenu(contenu, fichier.mimetype);
+    return this.enregistrer(pilote, contenu, typeMime, {
+      nomOriginal: assainirNomFichier(fichier.originalname),
+      deposeParId: utilisateur.id,
+      entity: dto.entity ?? null,
+      entityId: dto.entityId ?? null,
+    });
+  }
+
+  /**
+   * Archive un fichier produit par la plateforme elle-même (document généré,
+   * B-06), sans passer par la route de dépôt.
+   *
+   * Mêmes garanties que `deposer` (pilote courant, taille maximale, signature
+   * binaire conforme au type attendu, empreinte, ligne et audit `CREATE` en
+   * transaction, contenu supprimé si la transaction échoue), à deux
+   * différences près :
+   * - le type est imposé par l'appelant et non soumis à
+   *   `STORAGE_TYPES_AUTORISES`, qui encadre les dépôts des utilisateurs ;
+   * - `dansTransaction` s'exécute dans la même transaction que la ligne du
+   *   fichier : l'objet métier qui référence l'archive est mis à jour
+   *   atomiquement avec elle, ou rien n'est écrit.
+   */
+  async archiver<T>(
+    contenu: Buffer,
+    archive: ArchiveInterne,
+    dansTransaction: (tx: Prisma.TransactionClient, fichier: FichierResponseDto) => Promise<T>,
+  ): Promise<{ fichier: FichierResponseDto; resultat: T }> {
+    const pilote = this.pilotes.get(this.config.pilote);
+    if (!pilote) {
+      throw new ServiceUnavailableException(MESSAGE_DEPOT_NON_CONFIGURE);
+    }
+    if (contenu.length === 0) {
+      throw new BadRequestException('Fichier vide');
+    }
+    if (contenu.length > this.config.tailleMaxOctets) {
+      throw new PayloadTooLargeException(
+        `Fichier trop volumineux (maximum ${this.config.tailleMaxOctets} octets)`,
+      );
+    }
+    const detecte = detecterType(contenu);
+    if (!detecte || detecte.typeMime !== archive.typeMime) {
+      throw new UnsupportedMediaTypeException(
+        'Le contenu du fichier ne correspond pas au type attendu',
+      );
+    }
+
+    let resultat: T | undefined;
+    const fichier = await this.enregistrer(
+      pilote,
+      contenu,
+      detecte,
+      {
+        nomOriginal: assainirNomFichier(archive.nomOriginal),
+        deposeParId: archive.deposeParId,
+        entity: archive.entity,
+        entityId: archive.entityId,
+      },
+      async (tx, cree) => {
+        resultat = await dansTransaction(tx, cree);
+      },
+    );
+    return { fichier, resultat: resultat as T };
+  }
+
+  /**
+   * Écrit le contenu chez le pilote, puis la ligne et l'audit `CREATE` (et
+   * l'éventuel `apres`) dans une même transaction. Si la transaction échoue,
+   * le contenu déjà écrit est supprimé pour ne pas laisser de fichier orphelin.
+   */
+  private async enregistrer(
+    pilote: PiloteStockage,
+    contenu: Buffer,
+    typeMime: { typeMime: string; extension: string },
+    meta: { nomOriginal: string; deposeParId: string; entity: string | null; entityId: string | null },
+    apres?: (tx: Prisma.TransactionClient, fichier: FichierResponseDto) => Promise<void>,
+  ): Promise<FichierResponseDto> {
     const sha256 = createHash('sha256').update(contenu).digest('hex');
     const cle = this.genererCle(typeMime.extension);
-    const nomOriginal = assainirNomFichier(fichier.originalname);
 
     await pilote.ecrire(cle, contenu, typeMime.typeMime);
 
@@ -124,13 +199,13 @@ export class StorageService {
           data: {
             cle,
             pilote: pilote.nom,
-            nomOriginal,
+            nomOriginal: meta.nomOriginal,
             typeMime: typeMime.typeMime,
             taille: contenu.length,
             sha256,
-            deposeParId: utilisateur.id,
-            entity: dto.entity ?? null,
-            entityId: dto.entityId ?? null,
+            deposeParId: meta.deposeParId,
+            entity: meta.entity,
+            entityId: meta.entityId,
           },
           select: FICHIER_SELECT,
         });
@@ -138,9 +213,9 @@ export class StorageService {
           action: 'CREATE',
           entity: 'FichierStocke',
           entityId: cree.id,
-          actorId: utilisateur.id,
+          actorId: meta.deposeParId,
           details: {
-            nomOriginal,
+            nomOriginal: meta.nomOriginal,
             typeMime: cree.typeMime,
             taille: cree.taille,
             sha256,
@@ -149,6 +224,7 @@ export class StorageService {
             pilote: pilote.nom,
           },
         });
+        if (apres) await apres(tx, cree);
         return cree;
       });
     } catch (erreur) {

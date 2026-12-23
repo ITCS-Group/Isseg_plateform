@@ -204,6 +204,18 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('secret des documents générés (B-06a)', () => {
+    it('facultatif, et libre hors production', () => {
+      expect(listConfigIssues(validProductionEnv())).toEqual([]);
+      expect(listConfigIssues({ DOCUMENTS_SERVICE_SECRET: 'dev' })).toEqual([]);
+    });
+
+    it('refuse en production une valeur d’exemple ou trop courte', () => {
+      const env = { ...validProductionEnv(), DOCUMENTS_SERVICE_SECRET: 'court' };
+      expect(() => validateEnv(env)).toThrow(/DOCUMENTS_SERVICE_SECRET/);
+    });
+  });
+
   describe('règles de prêt Bibliothèque (tous environnements)', () => {
     it.each([undefined, 'development', 'test'])(
       'accepte des valeurs surchargées valides avec NODE_ENV = %p',
