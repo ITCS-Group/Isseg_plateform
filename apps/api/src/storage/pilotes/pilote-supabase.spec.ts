@@ -1,7 +1,11 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigSupabaseStockage } from '../storage.config';
-import { ContenuIntrouvableError } from './pilote-stockage';
-import { PiloteSupabase } from './pilote-supabase';
+import {
+  ContenuIntrouvableError,
+  MESSAGE_ACCES_REFUSE,
+  MESSAGE_INDISPONIBLE,
+} from './pilote-stockage';
+import { estRefusAutorisation, PiloteSupabase } from './pilote-supabase';
 
 const CLE = '2026/12/0f8fad5b-d9cb-469f-a165-70867728950e.pdf';
 const SECRET = 'cle-service-role-tres-secrete';
@@ -107,10 +111,48 @@ describe('PiloteSupabase', () => {
 
     it('transforme une réponse d’erreur HTTP en 503 et journalise le statut', async () => {
       fetchMock.mockResolvedValue(reponse(400, { error: 'Duplicate' }));
-      await expect(pilote.ecrire(CLE, Buffer.from('%PDF-'), 'application/pdf')).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
+      await expect(pilote.ecrire(CLE, Buffer.from('%PDF-'), 'application/pdf')).rejects.toThrow(
+        new ServiceUnavailableException(MESSAGE_INDISPONIBLE),
       );
       expect(journal()).toContain('HTTP 400');
+      expect(journal()).not.toContain(SECRET);
+    });
+
+    it('masque la clé si le corps d’une erreur la reprend', async () => {
+      fetchMock.mockResolvedValue(reponse(500, `erreur pour la clé ${SECRET}`));
+      await expect(pilote.ecrire(CLE, Buffer.from('%PDF-'), 'application/pdf')).rejects.toThrow(
+        MESSAGE_INDISPONIBLE,
+      );
+      expect(journal()).toContain('HTTP 500');
+      expect(journal()).toContain('[clé masquée]');
+      expect(journal()).not.toContain(SECRET);
+    });
+
+    it.each([
+      ['un HTTP 401', reponse(401, { message: 'Invalid JWT' })],
+      ['un HTTP 403', reponse(403, { error: 'Unauthorized' })],
+      [
+        'un HTTP 400 portant statusCode 403 (row-level security)',
+        reponse(400, {
+          statusCode: '403',
+          error: 'Unauthorized',
+          message: 'new row violates row-level security policy',
+        }),
+      ],
+      [
+        'un HTTP 400 portant statusCode 401 numérique',
+        reponse(400, { statusCode: 401, error: 'AccessDenied' }),
+      ],
+    ])('classe %s en erreur de configuration (503 distinct, sans corps ni clé)', async (_l, rep) => {
+      fetchMock.mockResolvedValue(rep);
+      await expect(pilote.ecrire(CLE, Buffer.from('%PDF-'), 'application/pdf')).rejects.toThrow(
+        new ServiceUnavailableException(MESSAGE_ACCES_REFUSE),
+      );
+      expect(MESSAGE_ACCES_REFUSE).not.toBe(MESSAGE_INDISPONIBLE);
+      expect(journal()).toContain(
+        'clé Supabase refusée : utiliser la clé secrète (service_role ou sb_secret_…)',
+      );
+      expect(journal()).not.toContain('row-level security policy');
       expect(journal()).not.toContain(SECRET);
     });
 
@@ -176,9 +218,32 @@ describe('PiloteSupabase', () => {
 
     it('transforme une erreur serveur en 503', async () => {
       fetchMock.mockResolvedValue(reponse(500, 'erreur interne'));
-      await expect(pilote.ouvrir(CLE, { nomTelechargement: 'x.pdf' })).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
+      await expect(pilote.ouvrir(CLE, { nomTelechargement: 'x.pdf' })).rejects.toThrow(
+        MESSAGE_INDISPONIBLE,
       );
+    });
+
+    it('classe un refus d’autorisation à la signature en erreur de configuration', async () => {
+      fetchMock.mockResolvedValue(reponse(400, { statusCode: '403', error: 'Unauthorized' }));
+      await expect(pilote.ouvrir(CLE, { nomTelechargement: 'x.pdf' })).rejects.toThrow(
+        MESSAGE_ACCES_REFUSE,
+      );
+    });
+  });
+
+  describe('estRefusAutorisation', () => {
+    it.each([
+      [401, '', true],
+      [403, '', true],
+      [400, '{"statusCode":"403","error":"Unauthorized"}', true],
+      [400, 'AccessDenied', true],
+      [400, 'new row violates row-level security policy', true],
+      [400, '{"statusCode":"404","error":"not_found"}', false],
+      [400, '{"error":"Duplicate"}', false],
+      [500, '{"statusCode":"403"}', false],
+      [503, 'AccessDenied', false],
+    ])('HTTP %p, corps %p → %p', (statut, corps, attendu) => {
+      expect(estRefusAutorisation(statut, corps)).toBe(attendu);
     });
   });
 });

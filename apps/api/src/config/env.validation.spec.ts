@@ -14,9 +14,6 @@ function validProductionEnv(): Record<string, unknown> {
     JWT_SECRET: SECRET_A,
     JWT_REFRESH_SECRET: SECRET_B,
     DATABASE_URL,
-    // Stockage explicite, obligatoire en production (storage.config.ts).
-    STORAGE_DRIVER: 'local',
-    STORAGE_LOCAL_DIR: '/var/lib/isseg/fichiers',
   };
 }
 
@@ -94,7 +91,6 @@ describe('validateEnv', () => {
         'JWT_SECRET : absent ou vide',
         'JWT_REFRESH_SECRET : absent ou vide',
         'DATABASE_URL : absent ou vide',
-        'STORAGE_DRIVER : absent (obligatoire en production)',
       ]);
     });
 
@@ -139,10 +135,47 @@ describe('validateEnv', () => {
       expect(() => validateEnv({})).not.toThrow();
     });
 
-    it('refuse un pilote de stockage supabase incomplet, même hors production', () => {
-      expect(() => validateEnv({ NODE_ENV: 'development', STORAGE_DRIVER: 'supabase' })).toThrow(
-        'SUPABASE_URL : absent ou vide',
-      );
+  });
+
+  describe('stockage de fichiers : jamais bloquant', () => {
+    /** Toutes les anomalies de stockage possibles à la fois. */
+    const STOCKAGE_INCOHERENT = {
+      STORAGE_LOCAL_DIR: 'relatif',
+      STORAGE_MAX_BYTES: '0',
+      STORAGE_DELAI_EXPIRATION_MS: 'dix',
+      STORAGE_URL_SIGNEE_DUREE_S: '86400',
+      STORAGE_TYPES_AUTORISES: 'text/html',
+      SUPABASE_URL: 'http://projet.supabase.co',
+      SUPABASE_STORAGE_BUCKET: '../x',
+      SUPABASE_SERVICE_ROLE_KEY: 'sb_publishable_cle-publique',
+      S3_BUCKET: 'b',
+      S3_SECRET_ACCESS_KEY: 'CHANGE_ME',
+      S3_FORCE_PATH_STYLE: 'peut-etre',
+    };
+
+    it.each([
+      ['production', undefined],
+      ['production', 'supabase'],
+      ['production', 's3'],
+      ['production', 'ftp'],
+      ['development', 'supabase'],
+      ['development', 's3'],
+      ['test', 'inconnu'],
+    ])('NODE_ENV=%s, STORAGE_DRIVER=%p : aucun refus de démarrage', (nodeEnv, pilote) => {
+      const base = nodeEnv === 'production' ? validProductionEnv() : { NODE_ENV: nodeEnv };
+      const env = { ...base, STORAGE_DRIVER: pilote, ...STOCKAGE_INCOHERENT };
+      expect(listConfigIssues(env)).toEqual([]);
+      expect(validateEnv(env)).toBe(env);
+    });
+
+    it('en production, accepte une configuration sans aucune variable de stockage', () => {
+      expect(listConfigIssues(validProductionEnv())).toEqual([]);
+    });
+
+    it('garde les autres contrôles bloquants à côté d’un stockage incohérent', () => {
+      expect(() =>
+        validateEnv({ NODE_ENV: 'production', STORAGE_DRIVER: 'supabase' }),
+      ).toThrow('JWT_SECRET : absent ou vide');
     });
   });
 

@@ -30,9 +30,91 @@ Contraintes de conception, issues du diagnostic :
 |---|---|---|
 | PostgreSQL 16 (service `postgres`, volume `postgres_data`) — toutes les données métier, `AuditLog`, `OutboxEvent`, migrations Prisma | ✅ Oui | `scripts/backup-db.sh` (ce document) |
 | Redis 7 (service `redis`) | ❌ Non, volontairement | Données **transitoires** : files BullMQ du worker (aujourd'hui uniquement la synchronisation Moodle). Le service n'a d'ailleurs aucun volume dans `docker-compose.yml` : son contenu ne survit pas à la recréation du conteneur. Les événements métier à l'origine des tâches sont dans la table `OutboxEvent` (PostgreSQL, donc sauvegardée). Perdre Redis fait perdre les tâches en attente, pas de donnée de référence. **À réexaminer** si Redis devient un jour la seule copie d'une donnée (session, compteur, file non rejouable). |
-| Fichiers déposés (`POST /api/v1/fichiers`, chantier B-04) : scans, pièces, devis, preuves | ⚠️ À couvrir avant la mise en production | Métadonnées et empreinte SHA-256 dans la table `FichierStocke` (PostgreSQL, donc sauvegardées). Le **contenu** est hors base, chez le pilote choisi par `STORAGE_DRIVER` : **local** → répertoire `STORAGE_LOCAL_DIR` (chemin absolu imposé en production), à copier avec la même rotation que la base, **après** le dump pour que toute ligne sauvegardée ait son fichier ; **supabase** → bucket privé `SUPABASE_STORAGE_BUCKET`, que la sauvegarde de la base ne couvre pas : export périodique du bucket à prévoir. Script de copie et contrôle d'intégrité (recalcul des empreintes) : point ouvert, § 9. |
+| Fichiers déposés (`POST /api/v1/fichiers`, chantier B-04) : scans, pièces, devis, preuves | ⚠️ À couvrir avant la mise en production | Métadonnées et empreinte SHA-256 dans la table `FichierStocke` (PostgreSQL, donc sauvegardées). Le **contenu** est hors base, chez le pilote qui l'a écrit (colonne `FichierStocke.pilote`) : **local** → répertoire `STORAGE_LOCAL_DIR` (chemin absolu recommandé en production), à copier avec la même rotation que la base, **après** le dump pour que toute ligne sauvegardée ait son fichier ; **supabase** → bucket privé `SUPABASE_STORAGE_BUCKET` ; **s3** → bucket `S3_BUCKET` (AWS, MinIO, R2…). Les buckets ne sont pas couverts par la sauvegarde de la base : voir § 1.1. Script de copie et contrôle d'intégrité (recalcul des empreintes) : point ouvert, § 9. |
 | Fichiers `.env` et secrets (JWT, base, SMTP…) | ❌ Non couverts par les scripts | À conserver séparément : copie chiffrée hors ligne (ex. clé USB dans un coffre) tenue par le responsable IT. Ne jamais les placer dans le répertoire de sauvegarde partagé ni dans git. |
 | Code source, migrations Prisma | ✅ Par git | Dépôt GitHub (public — aucune donnée ni secret dedans). |
+
+### 1.1 Fichiers déposés : pilotes, sauvegarde, changement de fournisseur
+
+Le stockage des fichiers (`apps/api/src/storage`) a trois pilotes : `local`
+(disque du serveur), `supabase` (Supabase Storage, API REST) et `s3`
+(générique compatible S3 : Amazon S3, MinIO auto-hébergé, Cloudflare R2,
+Scaleway, OVH, Wasabi, Supabase par son point d'accès S3). Variables
+détaillées et exemples dans `.env.example`.
+
+**Jamais bloquant.** Aucune variable de stockage n'empêche l'API de démarrer,
+en production comme ailleurs. Une anomalie (pilote inconnu, variable
+manquante, clé publique Supabase, borne invalide…) produit un avertissement au
+démarrage (journal `Stockage`, sans aucune valeur) et une valeur de repli :
+- `STORAGE_DRIVER` absent ou inconnu → pilote `local` ;
+- pilote distant incomplet → « non configuré » : l'API démarre, les dépôts
+  répondent **503 « Stockage de fichiers non configuré »**, le reste de l'API
+  fonctionne. Il n'y a pas de repli silencieux vers le disque local.
+
+**Un fichier est toujours lu par le pilote qui l'a écrit.** Chaque ligne
+`FichierStocke` enregistre son pilote ; `STORAGE_DRIVER` ne choisit que le
+pilote des **nouveaux** dépôts. Le pilote local est toujours disponible ; les
+pilotes `supabase` et `s3` le sont dès que leurs variables sont valides,
+**même si `STORAGE_DRIVER` en désigne un autre**.
+
+**Changer de fournisseur** (ex. Supabase → MinIO) :
+1. Créer le bucket chez le nouveau fournisseur (privé) et une clé d'accès
+   limitée à ce bucket.
+2. Ajouter ses variables, passer `STORAGE_DRIVER` au nouveau pilote.
+3. **Garder les variables de l'ancien pilote** (`SUPABASE_*`, `S3_*` ou
+   `STORAGE_LOCAL_DIR`) tant que des fichiers y restent : sinon leur lecture
+   répond 503 (« Stockage de fichiers non configuré pour ce fichier ») et le
+   journal nomme le pilote manquant. Les contenus ne sont pas perdus : il
+   suffit de rétablir les variables.
+4. Redémarrer l'API et vérifier le journal `Stockage` (« dépôts par le
+   pilote … ; lecture possible pour : … »).
+
+Compter les fichiers restants chez l'ancien pilote :
+`SELECT pilote, count(*) FROM "FichierStocke" GROUP BY pilote;`
+
+**Vider l'ancien pilote** demande un outil de copie entre pilotes (copier
+chaque contenu, vérifier son empreinte SHA-256, mettre à jour
+`FichierStocke.pilote`, tracer dans `AuditLog`) : **il reste à écrire**
+(§ 9). D'ici là, on ne retire jamais les variables d'un pilote qui garde des
+fichiers.
+
+Deux pilotes peuvent viser le même projet Supabase (`supabase` par l'API
+REST, `s3` par son point d'accès S3) : ce sont deux pilotes distincts pour la
+plateforme, un fichier reste lu par celui qui l'a écrit.
+
+**Sauvegarde des buckets** (`supabase` et `s3`) : la sauvegarde de la base
+ne les couvre pas. Copier périodiquement le bucket vers un second support
+avec `rclone` (multi-fournisseurs, reprend les transferts interrompus),
+**après** le dump de la base. `copy` et non `sync` : un objet supprimé ou
+perdu à la source ne doit pas disparaître de la sauvegarde.
+```bash
+rclone copy --checksum --transfers 2 --bwlimit 500k \
+  source:isseg-fichiers /var/backups/isseg/fichiers/
+```
+puis appliquer § 5 (chiffrement avant sortie du site). Utiliser pour `rclone`
+une clé en **lecture seule**, distincte de celle de l'API. Activer aussi le
+versionnage du bucket quand le fournisseur le propose (S3, MinIO, R2).
+
+**Clés** : `SUPABASE_SERVICE_ROLE_KEY` doit être la clé **secrète**
+(`service_role` ou `sb_secret_…`) ; une clé publique (`sb_publishable_…` ou
+JWT `anon`) est détectée au démarrage et rend le pilote « non configuré ». Un
+refus du fournisseur en cours d'exécution (401/403, `AccessDenied`,
+`InvalidAccessKeyId`, `SignatureDoesNotMatch`, règle RLS) est journalisé
+comme erreur de configuration et répond 503 « mal configuré », distinct de
+« momentanément indisponible » (délai dépassé, réseau, 5xx). Aucun secret
+n'est jamais journalisé. Les URL présignées S3 contiennent l'identifiant de
+clé d'accès (`X-Amz-Credential`, normal pour S3), jamais la clé secrète.
+
+**Pilote s3, écriture sans écrasement** : `If-None-Match: *` par défaut. Si
+le fournisseur répond « non pris en charge » (501), le pilote passe seul à un
+contrôle préalable `HeadObject` (journalisé une fois). Pour un fournisseur
+qui ignore l'en-tête sans erreur, poser `S3_ECRITURE_CONDITIONNELLE=false`.
+Les clés étant des UUID générés par le serveur, la petite fenêtre de
+concurrence du contrôle préalable est sans portée pratique.
+
+**Pilote s3, lecture** : le navigateur est redirigé vers une URL présignée
+qui pointe sur `S3_ENDPOINT` : ce point d'accès doit être joignable par les
+utilisateurs (pas une adresse interne de conteneur comme `http://minio:9000`).
 
 ---
 
@@ -404,7 +486,8 @@ fonctionnent.
   détenteur de la clé à désigner par l'ISSEG.
 - **Alerte en cas d'échec** : à brancher sur le futur mécanisme de
   notifications transverses ou sur un e-mail du responsable IT.
-- **Fichiers déposés** (§ 1) : le stockage existe depuis le chantier B-04 ;
-  reste à écrire la copie du répertoire `STORAGE_LOCAL_DIR` (ou l'export du
-  bucket Supabase) et sa vérification par recalcul des empreintes SHA-256
+- **Fichiers déposés** (§ 1, § 1.1) : le stockage existe depuis le chantier
+  B-04 ; reste à écrire **l'outil de copie entre pilotes** (pour vider un
+  ancien fournisseur), la copie du répertoire `STORAGE_LOCAL_DIR` (ou la
+  synchronisation du bucket Supabase / S3) et sa vérification par recalcul des empreintes SHA-256
   de `FichierStocke`, puis à l'inclure dans le test de restauration mensuel.
