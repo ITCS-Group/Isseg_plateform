@@ -3,6 +3,7 @@ import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { AuditService } from '../../common/audit/audit.service';
 import { NoteEtudiantService } from './note-etudiant.service';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 
 // ── Utilitaires ──────────────────────────────────────────────────────────────
 let seq = 0;
@@ -106,7 +107,7 @@ async function makeAdminUtilisateur() {
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new NoteEtudiantService(prisma as never, new AuditService());
+  service = new NoteEtudiantService(prisma as never, new AuditService(), new PerimetreService(prisma as never));
 });
 
 afterAll(async () => {
@@ -319,13 +320,13 @@ describe('Intégration — NoteEtudiantService (isseg_test)', () => {
         { epreuveId: epreuve.id, inscriptionId: inscription.id, noteBrute: 13 },
         ADMIN,);
 
-      const result = await service.findOne(created.id, ADMIN.id);
+      const result = await service.findOne(created.id, ADMIN);
 
       expect(result).toMatchObject({ id: created.id, epreuveId: epreuve.id, inscriptionId: inscription.id });
     });
 
     it('note inexistante : 404', async () => {
-      await expect(service.findOne('00000000-0000-4000-8000-000000000000', ADMIN.id)).rejects.toBeInstanceOf(
+      await expect(service.findOne('00000000-0000-4000-8000-000000000000', ADMIN)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

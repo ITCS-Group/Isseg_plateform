@@ -3,8 +3,9 @@ import { IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateI
 
 /**
  * Mise à jour partielle d'une filière. `code` et `nom` (non nuls en base)
- * refusent un `null` explicite ; `description` et `departementId` acceptent
- * `null` pour vider le champ ou détacher la filière de son département.
+ * refusent un `null` explicite ; `description`, `departementId` et `sectionId`
+ * acceptent `null` pour vider le champ ou détacher la filière de son
+ * département ou de sa section.
  */
 export class UpdateFiliereDto {
   @ApiPropertyOptional({ example: 'SEDU-LIC' })
@@ -37,4 +38,15 @@ export class UpdateFiliereDto {
   @IsOptional()
   @IsUUID('4')
   departementId?: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'UUID de la section académique (même département que la filière) ; `null` pour ' +
+      'détacher la filière de sa section',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  sectionId?: string | null;
 }

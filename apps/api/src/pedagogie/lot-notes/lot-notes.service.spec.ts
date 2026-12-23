@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { LotNotesService } from './lot-notes.service';
+import { makePerimetre } from '../../../test/perimetre-test';
 
 // ── Mock Prisma ───────────────────────────────────────────────────────────────
 interface PrismaMock {
@@ -117,7 +118,7 @@ describe('LotNotesService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new LotNotesService(prisma as never, audit);
+    service = new LotNotesService(prisma as never, audit, makePerimetre({}));
   });
 
   // ── Création ────────────────────────────────────────────────────────────────
@@ -315,7 +316,7 @@ describe('LotNotesService', () => {
           session: SessionNotes.RATTRAPAGE,
           departementId: DEPARTEMENT_ID,
         },
-        { id: 'chef-1', roles: ['CHEF_DEPARTEMENT'] },
+        { id: 'dga-1', roles: ['DGA_ETUDES'] },
       );
 
       expect(prisma.lotNotes.findMany.mock.calls[0][0].where).toEqual({
@@ -327,7 +328,7 @@ describe('LotNotesService', () => {
       });
     });
 
-    it.each(['DGA_ETUDES', 'CHEF_DEPARTEMENT', 'DIRECTEUR_GENERAL'])(
+    it.each(['DGA_ETUDES', 'DIRECTEUR_GENERAL'])(
       '%s voit tous les lots (aucune restriction enseignant)',
       async (role) => {
         await service.findAll(PAGE_DEFAUT, { id: 'u-1', roles: [role] });

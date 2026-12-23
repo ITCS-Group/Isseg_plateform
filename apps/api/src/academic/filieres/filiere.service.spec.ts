@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { FiliereService } from './filiere.service';
+import { makePerimetre } from '../../../test/perimetre-test';
 
 interface PrismaMock {
   filiere: {
@@ -28,6 +29,8 @@ const FILIERE = {
 };
 
 const PAGE_DEFAUT = { page: 1, limit: 20 };
+/** Appelant sans restriction de périmètre (rôle ADMIN). */
+const ADMIN = { id: 'admin-1', roles: ['ADMIN'] };
 const acteurId = 'acteur-1';
 
 describe('FiliereService', () => {
@@ -51,7 +54,7 @@ describe('FiliereService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new FiliereService(prisma as never, audit);
+    service = new FiliereService(prisma as never, audit, makePerimetre({}));
   });
 
   function dernierAudit() {
@@ -62,7 +65,7 @@ describe('FiliereService', () => {
   // ── Lecture ───────────────────────────────────────────────────────────────
 
   it('findAll : filtre par departementId, même where pour findMany et count', async () => {
-    const result = await service.findAll({ ...PAGE_DEFAUT, departementId: 'dep-1' });
+    const result = await service.findAll({ ...PAGE_DEFAUT, departementId: 'dep-1' }, ADMIN);
 
     const where = prisma.filiere.findMany.mock.calls[0][0].where;
     expect(where.departementId).toBe('dep-1');
@@ -71,7 +74,7 @@ describe('FiliereService', () => {
   });
 
   it('findAll : sans filtre, departementId reste indéfini (aucune restriction)', async () => {
-    await service.findAll({ page: 2, limit: 5 });
+    await service.findAll({ page: 2, limit: 5 }, ADMIN);
 
     const appel = prisma.filiere.findMany.mock.calls[0][0];
     expect(appel.where.departementId).toBeUndefined();
@@ -79,7 +82,7 @@ describe('FiliereService', () => {
   });
 
   it('findOne : renvoie la filière avec le résumé de son département', async () => {
-    const result = await service.findOne('fil-1');
+    const result = await service.findOne('fil-1', ADMIN);
 
     expect(result.departement).toEqual({ code: 'SEDU', nom: 'Sciences de l\'Éducation' });
   });
@@ -87,7 +90,7 @@ describe('FiliereService', () => {
   it('findOne : introuvable → NotFoundException', async () => {
     prisma.filiere.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('absent')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('absent', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -99,7 +102,13 @@ describe('FiliereService', () => {
 
     expect(prisma.filiere.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { code: 'SEDU-LIC', nom: 'Licence SEDU', description: null, departementId: 'dep-1' },
+        data: {
+          code: 'SEDU-LIC',
+          nom: 'Licence SEDU',
+          description: null,
+          departementId: 'dep-1',
+          sectionId: null,
+        },
       }),
     );
   });

@@ -52,16 +52,26 @@ describe('NoteEtudiantController — GET /notes-etudiant/:id (findOne)', () => {
     expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT']);
   });
 
-  // Contrat modifié par P0-06 : la consultation d'une note est journalisée, le
-  // service doit donc savoir QUI consulte. L'acteur authentifié est transmis
-  // en second argument, sur le modèle de remove().
-  it('transmet l’id exactement tel que reçu ET l’acteur authentifié au service', async () => {
+  // Contrat modifié par P0-06 puis B-03 : la consultation d'une note est
+  // journalisée (le service doit savoir QUI consulte) et filtrée par le
+  // périmètre de l'appelant (il doit connaître ses rôles). L'utilisateur
+  // authentifié complet est donc transmis en second argument.
+  it('transmet l’id exactement tel que reçu ET l’utilisateur authentifié au service', async () => {
     const serviceMock = { findOne: jest.fn().mockResolvedValue({}) };
     const controller = new NoteEtudiantController(serviceMock as unknown as NoteEtudiantService);
+    const user = {
+      id: 'acteur-1',
+      email: 'a@isseg.local',
+      nom: 'N',
+      prenom: 'P',
+      estActif: true,
+      roles: ['ADMIN'],
+      permissions: [],
+    };
 
-    await controller.findOne('note-1', 'acteur-1');
+    await controller.findOne('note-1', user);
 
-    expect(serviceMock.findOne).toHaveBeenCalledWith('note-1', 'acteur-1');
+    expect(serviceMock.findOne).toHaveBeenCalledWith('note-1', user);
   });
 });
 

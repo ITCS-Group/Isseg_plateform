@@ -7,6 +7,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
@@ -40,12 +41,16 @@ export class PersonnelController {
     summary: 'Lister le personnel (paginé, trié par nom puis prénom)',
     description:
       `Rôles : ${ROLES_LECTURE_PERSONNEL.join(', ')}. Recherche \`q\` sur le nom, le prénom, ` +
-      'le matricule ou le poste ; filtres département, statut d\'emploi et `actif`.',
+      'le matricule ou le poste ; filtres département, statut d\'emploi et `actif`. ' +
+      'Un CHEF_DEPARTEMENT ne voit que le personnel de son département (périmètre B-03).',
   })
   @ApiResponse({ status: 200, type: PaginatedPersonnelResponseDto })
   @ApiResponse({ status: 403, description: 'Rôle non autorisé' })
-  findAll(@Query() query: ListPersonnelQueryDto): Promise<PaginatedPersonnelResponseDto> {
-    return this.personnelService.findAll(query);
+  findAll(
+    @Query() query: ListPersonnelQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedPersonnelResponseDto> {
+    return this.personnelService.findAll(query, user);
   }
 
   // ── GET /api/v1/personnels/:id ───────────────────────────────────────────
@@ -58,9 +63,12 @@ export class PersonnelController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: PersonnelResponseDto })
   @ApiResponse({ status: 403, description: 'Rôle non autorisé' })
-  @ApiResponse({ status: 404, description: 'Fiche introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<PersonnelResponseDto> {
-    return this.personnelService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Fiche introuvable ou hors périmètre' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PersonnelResponseDto> {
+    return this.personnelService.findOne(id, user);
   }
 
   // ── POST /api/v1/personnels ──────────────────────────────────────────────

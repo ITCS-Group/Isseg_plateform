@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PerimetreModule } from '../academic/perimetre/perimetre.module';
 import { PersonnelController } from './personnel.controller';
 import { PersonnelService } from './personnel.service';
 
@@ -10,6 +11,8 @@ import { PersonnelService } from './personnel.service';
  * pour les modules qui s'y rattacheront (périmètre B-03 notamment).
  */
 @Module({
+  // Filtre de périmètre des lectures (B-03).
+  imports: [PerimetreModule],
   controllers: [PersonnelController],
   providers: [PersonnelService],
   exports: [PersonnelService],

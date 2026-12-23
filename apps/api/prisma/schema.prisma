@@ -222,7 +222,8 @@ enum StatutEmploi {
 ///   existant ; le rattachement au compte ne change plus ensuite.
 /// - Modification : rôles ADMIN et RH (`PATCH /personnels/:id`), chaque
 ///   changement journalisé avec l'avant et l'après.
-/// - Lecture : ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT.
+/// - Lecture : ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL ; CHEF_DEPARTEMENT
+///   limité au personnel de son département (périmètre B-03).
 /// - Jamais supprimé physiquement : un départ se traduit par `actif = false`,
 ///   pour ne pas casser les cours, notes et requêtes rattachés.
 model Personnel {
@@ -250,7 +251,9 @@ model Personnel {
   departementId String?
   departement   Departement? @relation("PersonnelDepartement", fields: [departementId], references: [id])
 
-  departementDirige Departement? @relation("DepartementDirecteur")
+  departementDirige Departement?        @relation("DepartementDirecteur")
+  /// Sections académiques dont cette fiche est le chef (chantier B-03).
+  sectionsDirigees  SectionAcademique[] @relation("SectionChef")
 
   fraisEnregistres FraisScolarite[] @relation("FraisEnregistreur")
 
@@ -276,8 +279,49 @@ model Departement {
   directeurId String?    @unique
   directeur   Personnel? @relation("DepartementDirecteur", fields: [directeurId], references: [id])
 
-  personnels Personnel[] @relation("PersonnelDepartement")
+  personnels Personnel[]         @relation("PersonnelDepartement")
   filieres   Filiere[]
+  sections   SectionAcademique[]
+}
+
+/// Section académique (objet maître, REGLES_IMPLEMENTATION § 3 règle 1 ;
+/// chantier B-03) : niveau intermédiaire département → section → filière.
+/// - Service propriétaire : Direction générale adjointe chargée des études
+///   (DGA Études), qui organise les départements et leurs sections.
+/// - Création : rôles ADMIN et DGA_ETUDES (`POST /sections`).
+/// - Modification : rôles ADMIN et DGA_ETUDES (`PATCH /sections/:id`,
+///   désignation ou retrait du chef par `PUT` / `DELETE
+///   /sections/:id/chef-section`), chaque changement journalisé avec l'avant
+///   et l'après.
+/// - Jamais supprimée physiquement : une section fermée passe à
+///   `actif = false`, pour ne pas casser les filières et l'historique.
+///
+/// L'arborescence réelle (sections de chaque département, filières de chaque
+/// section) n'est pas validée par l'ISSEG (REGLES § 7) : aucune donnée réelle
+/// n'est créée par le seed et le rattachement d'une filière reste facultatif.
+model SectionAcademique {
+  id             String  @id @default(uuid())
+  code           String  @unique
+  libelle        String
+  departementId  String
+  /// `false` = section prévue mais pas encore en fonctionnement (pas de chef
+  /// ni d'étudiants installés, par exemple). Information descriptive : elle
+  /// ne change ni le périmètre ni les droits.
+  operationnelle Boolean @default(true)
+  /// Fiche du personnel désignée chef de section (facultative).
+  chefSectionId  String?
+  /// `false` = section fermée (désactivation sans suppression).
+  actif          Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  departement Departement @relation(fields: [departementId], references: [id])
+  chefSection Personnel?  @relation("SectionChef", fields: [chefSectionId], references: [id])
+  filieres    Filiere[]
+
+  @@index([departementId])
+  @@index([chefSectionId])
 }
 
 // ----------------------------------------------------
@@ -307,12 +351,19 @@ model Filiere {
   nom           String
   description   String?
   departementId String?
+  /// Section de rattachement (chantier B-03), facultative : les filières
+  /// existantes restent sans section. Quand elle est renseignée, la section
+  /// appartient au même département que la filière (contrôlé par l'API).
+  sectionId     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  departement Departement? @relation(fields: [departementId], references: [id])
+  departement Departement?       @relation(fields: [departementId], references: [id])
+  section     SectionAcademique? @relation(fields: [sectionId], references: [id])
   classes     Classe[]
+
+  @@index([sectionId])
 }
 
 /// Référentiel étudiant (objet maître, REGLES_IMPLEMENTATION § 3 règle 1).

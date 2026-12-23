@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PerimetreModule } from '../../academic/perimetre/perimetre.module';
 import { LotNotesController } from './lot-notes.controller';
 import { LotNotesService } from './lot-notes.service';
 
@@ -9,6 +10,8 @@ import { LotNotesService } from './lot-notes.service';
  * PrismaService et AuditService sont fournis globalement.
  */
 @Module({
+  // Filtre de périmètre des lectures (B-03).
+  imports: [PerimetreModule],
   controllers: [LotNotesController],
   providers: [LotNotesService],
   exports: [LotNotesService],

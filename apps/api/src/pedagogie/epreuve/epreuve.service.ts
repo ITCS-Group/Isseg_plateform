@@ -1,5 +1,7 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, StatutValidation } from '@prisma/client';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -17,6 +19,17 @@ const EPREUVE_SELECT = {
 
 type EpreuveRow = Prisma.EpreuveGetPayload<{ select: typeof EPREUVE_SELECT }>;
 
+/**
+ * Rôles qui lisent toutes les épreuves. ENSEIGNANT y figure : avant B-03, la
+ * lecture des épreuves n'était restreinte pour aucun rôle, et ce chantier ne
+ * modifie que les rôles à périmètre. CHEF_DEPARTEMENT (et tout rôle à
+ * périmètre) ne voit que les épreuves des cours-classes des filières de son
+ * périmètre.
+ */
+const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES', 'ENSEIGNANT'];
+
+type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
+
 @Injectable()
 export class EpreuveService {
   private readonly logger = new Logger(EpreuveService.name);
@@ -24,14 +37,17 @@ export class EpreuveService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
 
-  async findAll(query: ListEpreuveQueryDto): Promise<PaginatedEpreuveResponseDto> {
+  async findAll(query: ListEpreuveQueryDto, user: Appelant): Promise<PaginatedEpreuveResponseDto> {
+    const restriction = await this.restriction(user);
     const where: Prisma.EpreuveWhereInput = {
       coursClasseId: query.coursClasseId,
       type: query.type,
+      ...(restriction && { AND: [restriction] }),
     };
 
     const [rows, total] = await Promise.all([
@@ -54,8 +70,9 @@ export class EpreuveService {
     return { data: rows.map(this.toDto), meta };
   }
 
-  async findOne(id: string): Promise<EpreuveResponseDto> {
-    return this.toDto(await this.findRowOrThrow(id));
+  /** Hors périmètre (B-03) : 404, l'existence n'est pas révélée. */
+  async findOne(id: string, user: Appelant): Promise<EpreuveResponseDto> {
+    return this.toDto(await this.findRowOrThrow(id, await this.restriction(user)));
   }
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -100,7 +117,7 @@ export class EpreuveService {
 
   async remove(id: string, actorId: string): Promise<void> {
     // Type et cours-classe capturés avant la suppression.
-    const epreuve = await this.findRowOrThrow(id);
+    const epreuve = await this.findRowOrThrow(id, null);
 
     const notesCount = await this.prisma.noteEtudiant.count({ where: { epreuveId: id } });
     if (notesCount > 0) {
@@ -126,8 +143,22 @@ export class EpreuveService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
-  private async findRowOrThrow(id: string): Promise<EpreuveRow> {
-    const row = await this.prisma.epreuve.findUnique({ where: { id }, select: EPREUVE_SELECT });
+  /** Restriction Prisma de l'appelant ; `null` = aucune (lecture complète). */
+  private async restriction(user: Appelant): Promise<Prisma.EpreuveWhereInput | null> {
+    const perimetre = await this.perimetres.pour(user, UNSCOPED_ROLES);
+    return perimetre === null
+      ? null
+      : { coursClasse: { classe: { filiereId: { in: perimetre.filiereIds } } } };
+  }
+
+  private async findRowOrThrow(
+    id: string,
+    restriction: Prisma.EpreuveWhereInput | null,
+  ): Promise<EpreuveRow> {
+    const row = await this.prisma.epreuve.findUnique({
+      where: { id, ...(restriction && { AND: [restriction] }) },
+      select: EPREUVE_SELECT,
+    });
     if (!row) throw new NotFoundException(`Epreuve introuvable (id: ${id})`);
     return row;
   }

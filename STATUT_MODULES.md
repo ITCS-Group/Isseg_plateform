@@ -32,12 +32,14 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 
 | Rôle | Module métier | État |
 |---|---|---|
-| `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. |
+| `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
 | `SCOLARITE` | Scolarité (inscription) | Backend livré, aucun écran frontend. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
-| `CHEF_DEPARTEMENT` | Pédagogie (lecture seule) | Backend livré (lecture), aucun écran dédié |
-| `DGA_ETUDES` | Pédagogie (lecture + écriture) | Backend livré, aucun écran dédié |
+| `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture seule) | Backend livré (lecture), aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
+| `CHEF_SECTION` | Sections académiques (lecture) | Backend livré en lecture seulement (B-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef. Aucun accès aux autres lectures (filières, classes, pédagogie, personnel) : à ouvrir avec N-03 et S-04. Aucun écran. |
+| `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) | Backend livré en lecture seulement (B-03) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03). Aucun écran. |
+| `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
 | `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture seule) | Backend livré en lecture seulement (N-01) : `GET /lots-notes`, `GET /lots-notes/:id`. Aucune décision possible : les transitions du circuit (N-03) attendent la confirmation des étapes et des rôles par étape (D-02). Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
@@ -94,8 +96,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic + `PUBLIE`), rôles
   habilités à chaque étape (aucun n'est rattaché pour l'instant ; la Section et
   le Comité de Programme n'ont pas de rôle dans le RBAC), portée exacte d'un
-  rejet et d'un renvoi, périmètre départemental du `CHEF_DEPARTEMENT` (il voit
-  aujourd'hui tous les lots). Modifier la liste des étapes impose une
+  rejet et d'un renvoi. Le `CHEF_DEPARTEMENT` ne voit plus que les lots des
+  filières de son périmètre (B-03). Modifier la liste des étapes impose une
   migration de l'enum.
 - **Hors périmètre de N-01** : verrouillage des notes d'un lot engagé dans le
   circuit (N-02 — la saisie reste aujourd'hui modifiable à tout moment),
@@ -127,8 +129,39 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   `CONTRACTUEL`, `VACATAIRE`) à confirmer avec les ressources humaines.
   Les fiches antérieures à B-02 ont reçu `FONCTIONNAIRE` par défaut lors de la
   migration : à revoir fiche par fiche.
-- **Périmètre** : `CHEF_DEPARTEMENT` lit tout le personnel ; le filtre sur
-  son département arrive avec B-03 (`TODO(B-03)` dans le service).
+- **Périmètre** : depuis B-03, `CHEF_DEPARTEMENT` ne lit que le personnel
+  rattaché au département qu'il dirige (`Personnel.departementId`) ; une fiche
+  d'un autre département répond 404.
+
+## Points ouverts — sections académiques et périmètre (B-03)
+
+- **Arborescence à valider avec l'ISSEG** : la chaîne département → section →
+  filière est modélisée (`SectionAcademique`, `Filiere.sectionId` facultatif),
+  mais aucune section réelle n'est connue. Le seed n'en crée aucune ; les
+  filières existantes restent sans section. Seule règle imposée : une filière
+  rattachée à une section appartient au même département qu'elle.
+- **Secrétaire de département (hypothèse de première version)** : aucun lien
+  dédié n'existe ; son périmètre est le département de rattachement de sa fiche
+  du personnel (`Personnel.departementId`). À confirmer ; un lien explicite
+  (comme `Departement.directeurId` pour le chef) serait à créer sinon.
+- **Rattachements utilisés** (une seule source par rôle) : chef de département
+  = `Departement.directeurId` ; chef de section = `SectionAcademique.chefSectionId`
+  (sections actives seulement) ; la fiche du personnel doit être active. Un
+  chef sans rattachement ne voit rien (avertissement journalisé), jamais tout.
+- **Accès encore fermés à `CHEF_SECTION` et `SECRETAIRE_DEPARTEMENT`** : ils ne
+  lisent que `/sections`. Les ouvrir aux filières, classes, notes ou au
+  personnel est une décision de droits (N-03, S-04), le filtre de périmètre
+  étant déjà prêt.
+- **Lectures non filtrées** : `GET /cours-classes/:id/lien-moodle` reste ouvert à
+  `CHEF_DEPARTEMENT` pour tout cours-classe (lien seul, accès contrôlé par
+  Moodle). Les années universitaires ne relèvent d'aucun département.
+- **Comportements ENSEIGNANT conservés tels quels** (hors périmètre de B-03,
+  à revoir) : un enseignant lit toutes les épreuves, et le détail de n'importe
+  quel cours-classe ou note par identifiant ; seules les listes de cours-classes
+  et de notes, et les lots, sont restreintes à ses cours.
+- **Désignation du directeur de département** : `PATCH /departements/:id`
+  n'exige pas une fiche du personnel active (contrairement au chef de section) ;
+  une fiche désactivée ne donne de toute façon aucun périmètre.
 
 ## Points techniques à surveiller
 

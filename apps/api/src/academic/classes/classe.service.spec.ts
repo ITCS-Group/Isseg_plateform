@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { ClasseService } from './classe.service';
+import { makePerimetre } from '../../../test/perimetre-test';
 
 interface PrismaMock {
   classe: {
@@ -28,6 +29,8 @@ const CLASSE = {
 };
 
 const PAGE_DEFAUT = { page: 1, limit: 20 };
+/** Appelant sans restriction de périmètre (rôle ADMIN). */
+const ADMIN = { id: 'admin-1', roles: ['ADMIN'] };
 const acteurId = 'acteur-1';
 
 const CREATION = {
@@ -58,7 +61,7 @@ describe('ClasseService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new ClasseService(prisma as never, audit);
+    service = new ClasseService(prisma as never, audit, makePerimetre({}));
   });
 
   function dernierAudit() {
@@ -76,7 +79,7 @@ describe('ClasseService', () => {
   // ── Lecture ───────────────────────────────────────────────────────────────
 
   it('findAll : filtres filiereId et niveau, même where pour count', async () => {
-    await service.findAll({ ...PAGE_DEFAUT, filiereId: 'fil-1', niveau: 'L3' });
+    await service.findAll({ ...PAGE_DEFAUT, filiereId: 'fil-1', niveau: 'L3' }, ADMIN);
 
     const appel = prisma.classe.findMany.mock.calls[0][0];
     expect(appel.where).toMatchObject({ filiereId: 'fil-1', niveau: 'L3' });
@@ -85,7 +88,7 @@ describe('ClasseService', () => {
   });
 
   it('findAll : recherche q sur code et libellé', async () => {
-    await service.findAll({ ...PAGE_DEFAUT, q: 'section' });
+    await service.findAll({ ...PAGE_DEFAUT, q: 'section' }, ADMIN);
 
     expect(prisma.classe.findMany.mock.calls[0][0].where.OR).toEqual([
       { codeClasse: { contains: 'section', mode: 'insensitive' } },
@@ -96,7 +99,7 @@ describe('ClasseService', () => {
   it('findAll : pagination → skip/take et totalPages', async () => {
     prisma.classe.count.mockResolvedValue(7);
 
-    const result = await service.findAll({ page: 2, limit: 5 });
+    const result = await service.findAll({ page: 2, limit: 5 }, ADMIN);
 
     expect(prisma.classe.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 5, take: 5 }));
     expect(result.meta).toEqual({ total: 7, page: 2, limit: 5, totalPages: 2 });
@@ -105,7 +108,7 @@ describe('ClasseService', () => {
   it('findOne : introuvable → NotFoundException', async () => {
     prisma.classe.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('absent')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('absent', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   // ── Création ──────────────────────────────────────────────────────────────

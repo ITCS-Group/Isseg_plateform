@@ -46,7 +46,8 @@ export class NoteEtudiantController {
     summary: 'Lister les notes, filtrables par épreuve et/ou inscription',
     description:
       "Un appelant ENSEIGNANT ne voit que les notes de ses propres cours, quel que soit le " +
-      "filtre `enseignantId` fourni (ignoré et remplacé par son propre id).",
+      "filtre `enseignantId` fourni (ignoré et remplacé par son propre id). Un " +
+      'CHEF_DEPARTEMENT ne voit que les notes des filières de son périmètre (B-03).',
   })
   @ApiResponse({ status: 200, type: PaginatedNoteEtudiantResponseDto })
   findAll(
@@ -80,12 +81,12 @@ export class NoteEtudiantController {
   @ApiOperation({ summary: 'Récupérer une note par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: NoteEtudiantResponseDto })
-  @ApiResponse({ status: 404, description: 'Note introuvable' })
+  @ApiResponse({ status: 404, description: 'Note introuvable ou hors périmètre' })
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') actorId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<NoteEtudiantResponseDto> {
-    return this.noteEtudiantService.findOne(id, actorId);
+    return this.noteEtudiantService.findOne(id, user);
   }
 
   // ── PATCH /api/v1/notes-etudiant/:id ─────────────────────────────────────

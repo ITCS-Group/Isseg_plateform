@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma, StatutEmploi } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import { PersonnelService } from './personnel.service';
+import { makePerimetre } from '../../test/perimetre-test';
 
 interface PrismaMock {
   personnel: {
@@ -67,6 +68,8 @@ const CREATION = {
 };
 
 const PAGE_DEFAUT = { page: 1, limit: 20 };
+/** Appelant sans restriction de périmètre (rôle ADMIN). */
+const ADMIN = { id: 'admin-1', roles: ['ADMIN'] };
 const acteurId = 'acteur-1';
 
 function erreurUnicite(target: unknown) {
@@ -110,7 +113,7 @@ describe('PersonnelService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new PersonnelService(prisma as never, audit);
+    service = new PersonnelService(prisma as never, audit, makePerimetre({}));
   });
 
   function dernierAudit() {
@@ -129,8 +132,8 @@ describe('PersonnelService', () => {
 
   describe('salaire jamais exposé', () => {
     it('aucune sélection Prisma du module ne demande le salaire', async () => {
-      await service.findAll({ ...PAGE_DEFAUT });
-      await service.findOne('pers-1');
+      await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
+      await service.findOne('pers-1', ADMIN);
       await service.create(CREATION, acteurId);
       await service.update('pers-1', { poste: 'Chef de service' }, acteurId);
 
@@ -148,7 +151,7 @@ describe('PersonnelService', () => {
     });
 
     it('sélection exacte : identité, matricule, poste, statut, département, dates, actif', async () => {
-      await service.findAll({ ...PAGE_DEFAUT });
+      await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
 
       const select = prisma.personnel.findMany.mock.calls[0][0].select;
       expect(Object.keys(select).sort()).toEqual(
@@ -180,8 +183,8 @@ describe('PersonnelService', () => {
     });
 
     it('réponses de liste, de fiche, de création et de modification : aucun salaire', async () => {
-      sansSalaire(await service.findAll({ ...PAGE_DEFAUT }));
-      sansSalaire(await service.findOne('pers-1'));
+      sansSalaire(await service.findAll({ ...PAGE_DEFAUT }, ADMIN));
+      sansSalaire(await service.findOne('pers-1', ADMIN));
       sansSalaire(await service.create(CREATION, acteurId));
       sansSalaire(await service.update('pers-1', { actif: false }, acteurId));
       sansSalaire(await service.update('pers-1', {}, acteurId));
@@ -206,7 +209,7 @@ describe('PersonnelService', () => {
     it('pagine, trie par nom, prénom puis matricule et renvoie {data, meta}', async () => {
       prisma.personnel.count.mockResolvedValue(41);
 
-      const result = await service.findAll({ page: 3, limit: 20 });
+      const result = await service.findAll({ page: 3, limit: 20 }, ADMIN);
 
       expect(prisma.personnel.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -226,13 +229,13 @@ describe('PersonnelService', () => {
     });
 
     it('sans filtre : aucun critère (fiches actives et désactivées)', async () => {
-      await service.findAll({ ...PAGE_DEFAUT });
+      await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
 
       expect(whereDeLaListe()).toEqual({});
     });
 
     it('recherche q : nom, prénom, matricule ou poste, sans tenir compte de la casse', async () => {
-      await service.findAll({ ...PAGE_DEFAUT, q: 'ens' });
+      await service.findAll({ ...PAGE_DEFAUT, q: 'ens' }, ADMIN);
 
       expect(whereDeLaListe().OR).toEqual([
         { utilisateur: { nom: { contains: 'ens', mode: 'insensitive' } } },
@@ -243,12 +246,15 @@ describe('PersonnelService', () => {
     });
 
     it('filtres combinés : département, statut et actif', async () => {
-      await service.findAll({
-        ...PAGE_DEFAUT,
-        departementId: DEPARTEMENT_ID,
-        statutEmploi: StatutEmploi.VACATAIRE,
-        actif: true,
-      });
+      await service.findAll(
+        {
+          ...PAGE_DEFAUT,
+          departementId: DEPARTEMENT_ID,
+          statutEmploi: StatutEmploi.VACATAIRE,
+          actif: true,
+        },
+        ADMIN,
+      );
 
       expect(whereDeLaListe()).toEqual({
         departementId: DEPARTEMENT_ID,
@@ -258,13 +264,13 @@ describe('PersonnelService', () => {
     });
 
     it('filtre actif=false : appliqué tel quel (fiches désactivées)', async () => {
-      await service.findAll({ ...PAGE_DEFAUT, actif: false });
+      await service.findAll({ ...PAGE_DEFAUT, actif: false }, ADMIN);
 
       expect(whereDeLaListe().actif).toBe(false);
     });
 
     it('count reçoit exactement le même where que findMany', async () => {
-      await service.findAll({ ...PAGE_DEFAUT, q: 'x', actif: false });
+      await service.findAll({ ...PAGE_DEFAUT, q: 'x', actif: false }, ADMIN);
 
       expect(prisma.personnel.count).toHaveBeenCalledWith({ where: whereDeLaListe() });
     });
@@ -274,7 +280,7 @@ describe('PersonnelService', () => {
         { ...LIGNE, departementId: null, departement: null },
       ]);
 
-      const result = await service.findAll({ ...PAGE_DEFAUT });
+      const result = await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
 
       expect(result.data[0].departement).toBeNull();
     });
@@ -282,13 +288,13 @@ describe('PersonnelService', () => {
 
   describe('findOne', () => {
     it('renvoie la fiche mise en forme', async () => {
-      await expect(service.findOne('pers-1')).resolves.toEqual(REPONSE);
+      await expect(service.findOne('pers-1', ADMIN)).resolves.toEqual(REPONSE);
     });
 
     it('introuvable → NotFoundException', async () => {
       prisma.personnel.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne('absent')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.findOne('absent', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

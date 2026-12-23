@@ -3,6 +3,7 @@ import { StatutValidation } from '@prisma/client';
 import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { CoursClasseService } from './cours-classe.service';
+import { makePerimetre } from '../../../test/perimetre-test';
 
 // ── Mock Prisma ───────────────────────────────────────────────────────────────
 interface PrismaMock {
@@ -88,7 +89,7 @@ describe('CoursClasseService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new CoursClasseService(prisma as never, audit, makeMoodleSyncInactif());
+    service = new CoursClasseService(prisma as never, audit, makeMoodleSyncInactif(), makePerimetre({}));
   });
 
   /** Dernière entrée soumise à AuditService, et client utilisé pour l'écrire. */
@@ -255,7 +256,7 @@ describe('CoursClasseService', () => {
     it('retourne le DTO si l’association existe', async () => {
       prisma.coursClasse.findUnique.mockResolvedValue(makeRow());
 
-      const result = await service.findOne(ASSOCIATION_ID);
+      const result = await service.findOne(ASSOCIATION_ID, ADMIN_USER);
 
       expect(result.id).toBe(ASSOCIATION_ID);
     });
@@ -263,7 +264,7 @@ describe('CoursClasseService', () => {
     it('lève NotFoundException si l’association est absente', async () => {
       prisma.coursClasse.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne('absent')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.findOne('absent', ADMIN_USER)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

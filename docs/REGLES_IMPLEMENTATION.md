@@ -405,7 +405,7 @@ seulement, dossiers de code vides.
 | Sauvegardes et restauration (P0) | ⚠️ Scripts et procédure livrés (`scripts/backup-db.sh`, `restore-db.sh`, `verify-backup.sh`, `.claude/agent-devops.md`) ; premier test réel sur le serveur cible et copie hors site restant à faire |
 | Indépendance vis-à-vis de l'hébergeur | ✅ Docker, configuration par variables d'environnement |
 | Aucun secret par défaut en production | ❌ Valeurs `CHANGE_ME_*` acceptées |
-| Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` sans aucune route de gestion ; `Personnel` : routes de gestion en place (B-02), salaire jamais exposé ni journalisé |
+| Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` : routes de gestion en place (P0-04) ; `Personnel` : routes de gestion en place (B-02), salaire jamais exposé ni journalisé ; `SectionAcademique` : routes de gestion en place (B-03), filière rattachable à une section de son département ; lectures de `CHEF_DEPARTEMENT`, `CHEF_SECTION` et `SECRETAIRE_DEPARTEMENT` filtrées par périmètre. Arborescence réelle département → section → filière encore à valider (§ 7) |
 | Ne pas présumer le LMS (§ 7 du diagnostic) | ✅ Moodle retenu le 22/12/2026 ; synchronisation en cours (B-10) ; ⚠️ jeton d'accès expiré le 24/09/2026, à renouveler |
 | Écrans pour tous les profils | ⚠️ Admin, enseignant et IT seulement ; rien pour la Scolarité, la Bibliothèque, les étudiants ni la Finance |
 
