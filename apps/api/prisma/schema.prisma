@@ -879,8 +879,14 @@ model OutboxEvent {
   // permet de reprendre un événement bloqué après un arrêt brutal du relais.
   availableAt DateTime          @default(now())
   lockedAt    DateTime?
+  // Ordre d'écriture strict, attribué par la séquence à l'insertion. Le relais
+  // publie dans cet ordre : `createdAt` ne suffit pas, sa valeur par défaut
+  // (now() de la transaction) est la même pour tous les événements d'une
+  // transaction, et une inscription Moodle pourrait partir avant son cours.
+  ordre       Int               @default(autoincrement())
 
   @@index([status, createdAt])
+  @@index([status, ordre])
   @@index([status, availableAt])
   @@index([aggregateId, eventType])
 }
