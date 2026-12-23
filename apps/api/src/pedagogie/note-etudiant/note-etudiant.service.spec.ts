@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { StatutValidation } from '@prisma/client';
+import { EtapeCircuitNotes, StatutValidation } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { NoteEtudiantService } from './note-etudiant.service';
 import { makePerimetre } from '../../../test/perimetre-test';
@@ -19,6 +19,8 @@ interface PrismaMock {
   auditLog: {
     create: jest.Mock;
   };
+  /** Lecture `FOR SHARE` du lot de notes (verrouillage N-02). */
+  $queryRaw: jest.Mock;
   /** Transaction interactive : le callback reçoit le mock lui-même. */
   $transaction: jest.Mock;
 }
@@ -70,12 +72,14 @@ function makeCreatedRow(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     epreuve: {
       type: 'CC',
+      coursClasseId: 'cc-1',
       coursClasse: {
         cours: { codeCours: 'SEDU-L3-S1-101', titre: 'Psychologie de l’Éducation' },
         classe: { libelle: 'Licence 3 Section A' },
       },
     },
     inscription: {
+      anneeId: 'annee-1',
       etudiant: {
         matriculeUnique: 'ISSEG-2024-0123',
         utilisateur: { nom: 'DIALLO', prenom: 'Mamadou' },
@@ -130,11 +134,49 @@ describe('NoteEtudiantService — create', () => {
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
     service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
+  });
+
+  describe('verrouillage (N-02)', () => {
+    beforeEach(() => {
+      prisma.epreuve.findUnique.mockResolvedValue(makeEpreuveWithChain());
+      prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, anneeId: 'annee-1' });
+      prisma.noteEtudiant.findUnique.mockResolvedValue(null);
+      prisma.noteEtudiant.create.mockResolvedValue(makeCreatedRow());
+    });
+
+    it('lot à SAISIE_ENSEIGNANT : création autorisée, lot lu avec la clé de la note', async () => {
+      prisma.$queryRaw.mockResolvedValue([
+        { id: 'lot-1', etapeCourante: EtapeCircuitNotes.SAISIE_ENSEIGNANT },
+      ]);
+
+      await service.create(dto, TEACHER_USER);
+
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+      const [, ...valeurs] = prisma.$queryRaw.mock.calls[0];
+      expect(valeurs).toEqual(['cc-1', 'annee-1', 'NORMALE']);
+      expect(prisma.noteEtudiant.create).toHaveBeenCalled();
+    });
+
+    it('lot à SECTION → ConflictException, aucune écriture ni audit', async () => {
+      prisma.$queryRaw.mockResolvedValue([{ id: 'lot-1', etapeCourante: EtapeCircuitNotes.SECTION }]);
+
+      await expect(service.create(dto, TEACHER_USER)).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
+      expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN n’est pas dispensé du verrouillage', async () => {
+      prisma.$queryRaw.mockResolvedValue([{ id: 'lot-1', etapeCourante: EtapeCircuitNotes.PUBLIE }]);
+
+      await expect(service.create(dto, ADMIN_USER)).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
+    });
   });
 
   it('1 — création réussie par l’enseignant propriétaire', async () => {
@@ -269,6 +311,7 @@ describe('NoteEtudiantService — findAll', () => {
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
@@ -354,6 +397,7 @@ describe('NoteEtudiantService — findAll', () => {
         epreuve: {
           select: {
             type: true,
+            coursClasseId: true,
             coursClasse: {
               select: {
                 cours: { select: { codeCours: true, titre: true } },
@@ -364,6 +408,7 @@ describe('NoteEtudiantService — findAll', () => {
         },
         inscription: {
           select: {
+            anneeId: true,
             etudiant: {
               select: {
                 matriculeUnique: true,
@@ -631,6 +676,7 @@ describe('NoteEtudiantService — findOne', () => {
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
@@ -681,6 +727,7 @@ describe('NoteEtudiantService — findOne', () => {
         epreuve: {
           select: {
             type: true,
+            coursClasseId: true,
             coursClasse: {
               select: {
                 cours: { select: { codeCours: true, titre: true } },
@@ -691,6 +738,7 @@ describe('NoteEtudiantService — findOne', () => {
         },
         inscription: {
           select: {
+            anneeId: true,
             etudiant: {
               select: {
                 matriculeUnique: true,
@@ -768,6 +816,7 @@ describe('NoteEtudiantService — findOne', () => {
 interface TxMock {
   noteEtudiant: { update: jest.Mock };
   noteEtudiantHistory: { create: jest.Mock };
+  $queryRaw: jest.Mock;
 }
 interface PrismaMockTx {
   noteEtudiant: { findUnique: jest.Mock };
@@ -788,6 +837,7 @@ function makeNoteWithChain(
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     epreuve: {
       type: 'CC',
+      coursClasseId: 'cc-1',
       coursClasse: {
         cours: {
           codeCours: 'SEDU-L3-S1-101',
@@ -800,6 +850,7 @@ function makeNoteWithChain(
       },
     },
     inscription: {
+      anneeId: 'annee-1',
       etudiant: {
         matriculeUnique: 'ISSEG-2024-0123',
         utilisateur: { nom: 'DIALLO', prenom: 'Mamadou' },
@@ -818,6 +869,7 @@ describe('NoteEtudiantService — update', () => {
     tx = {
       noteEtudiant: { update: jest.fn() },
       noteEtudiantHistory: { create: jest.fn() },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     prisma = {
       noteEtudiant: { findUnique: jest.fn() },
@@ -984,6 +1036,45 @@ describe('NoteEtudiantService — update', () => {
     expect(dataArg.epreuveId).toBeUndefined();
     expect(dataArg.inscriptionId).toBeUndefined();
   });
+
+  describe('verrouillage (N-02)', () => {
+    it('lot à SAISIE_ENSEIGNANT ou absent : modification autorisée, clé du lot transmise', async () => {
+      prisma.noteEtudiant.findUnique.mockResolvedValue(makeNoteWithChain({ noteBrute: 12 }));
+      tx.noteEtudiant.update.mockResolvedValue(makeCreatedRow({ noteBrute: 16 }));
+      tx.noteEtudiantHistory.create.mockResolvedValue({});
+
+      await service.update('note-1', { noteBrute: 16 }, TEACHER_USER);
+
+      const [, ...valeurs] = tx.$queryRaw.mock.calls[0];
+      expect(valeurs).toEqual(['cc-1', 'annee-1', 'NORMALE']);
+      expect(tx.noteEtudiant.update).toHaveBeenCalled();
+    });
+
+    it('lot ayant quitté la saisie → ConflictException, ni modification ni historique ni audit', async () => {
+      prisma.noteEtudiant.findUnique.mockResolvedValue(makeNoteWithChain({ noteBrute: 12 }));
+      tx.$queryRaw.mockResolvedValue([
+        { id: 'lot-1', etapeCourante: EtapeCircuitNotes.CONSEIL_DEPARTEMENT },
+      ]);
+
+      await expect(
+        service.update('note-1', { noteBrute: 16 }, { id: 'dga-1', roles: ['DGA_ETUDES'] }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.noteEtudiant.update).not.toHaveBeenCalled();
+      expect(tx.noteEtudiantHistory.create).not.toHaveBeenCalled();
+    });
+
+    it('épreuve de rattrapage : lot de la session RATTRAPAGE', async () => {
+      const note = makeNoteWithChain({ noteBrute: 12 });
+      note.epreuve.type = 'RATTRAPAGE';
+      prisma.noteEtudiant.findUnique.mockResolvedValue(note);
+      tx.noteEtudiant.update.mockResolvedValue(makeCreatedRow({ noteBrute: 16 }));
+      tx.noteEtudiantHistory.create.mockResolvedValue({});
+
+      await service.update('note-1', { noteBrute: 16 }, TEACHER_USER);
+
+      expect(tx.$queryRaw.mock.calls[0].slice(1)).toEqual(['cc-1', 'annee-1', 'RATTRAPAGE']);
+    });
+  });
 });
 
 // ── remove ─────────────────────────────────────────────────────────────────
@@ -991,6 +1082,7 @@ interface PrismaMockRemove {
   noteEtudiant: { findUnique: jest.Mock; delete: jest.Mock };
   noteEtudiantHistory: { count: jest.Mock; delete: jest.Mock; deleteMany: jest.Mock };
   auditLog: { create: jest.Mock };
+  $queryRaw: jest.Mock;
   $transaction: jest.Mock;
 }
 
@@ -1008,11 +1100,23 @@ describe('NoteEtudiantService — remove', () => {
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
     service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
+  });
+
+  it('verrouillage (N-02) : lot ayant quitté la saisie → ConflictException, aucune suppression', async () => {
+    prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
+    prisma.noteEtudiantHistory.count.mockResolvedValue(0);
+    prisma.$queryRaw.mockResolvedValue([{ id: 'lot-1', etapeCourante: EtapeCircuitNotes.SECTION }]);
+
+    await expect(service.remove(NOTE_ID, acteurId)).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.$queryRaw.mock.calls[0].slice(1)).toEqual(['cc-1', 'annee-1', 'NORMALE']);
+    expect(prisma.noteEtudiant.delete).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('1 — suppression réussie : note existante, aucun historique', async () => {

@@ -12,6 +12,7 @@ import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { CONSULTATION_SANS_PERIMETRE } from '../../common/audit/audit.types';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { cleLotDeNote, verifierSaisieOuverte } from '../lot-notes/verrou-notes';
 import { PorteeLecture, resoudrePorteeLecture } from '../portee-lecture';
 import { CreateNoteEtudiantDto } from './dto/create-note-etudiant.dto';
 import { ListNoteEtudiantQueryDto } from './dto/list-note-etudiant-query.dto';
@@ -58,6 +59,8 @@ const NOTE_ETUDIANT_SELECT = {
   epreuve: {
     select: {
       type: true,
+      // Clé du lot de notes (verrouillage N-02), non exposée dans le DTO.
+      coursClasseId: true,
       coursClasse: {
         select: {
           cours: { select: { codeCours: true, titre: true } },
@@ -68,6 +71,7 @@ const NOTE_ETUDIANT_SELECT = {
   },
   inscription: {
     select: {
+      anneeId: true,
       etudiant: {
         select: {
           matriculeUnique: true,
@@ -98,6 +102,8 @@ const NOTE_WITH_OWNERSHIP_SELECT = {
   epreuve: {
     select: {
       type: true,
+      // Clé du lot de notes (verrouillage N-02), non exposée dans le DTO.
+      coursClasseId: true,
       coursClasse: {
         select: {
           cours: {
@@ -118,6 +124,7 @@ const NOTE_WITH_OWNERSHIP_SELECT = {
   },
   inscription: {
     select: {
+      anneeId: true,
       etudiant: {
         select: {
           matriculeUnique: true,
@@ -338,6 +345,9 @@ export class NoteEtudiantService {
     }
 
     const created = await this.prisma.$transaction(async (tx) => {
+      // N-02 : aucune note ajoutée à un lot qui a quitté la saisie enseignant.
+      await verifierSaisieOuverte(tx, cleLotDeNote(epreuve, inscription));
+
       const note = await tx.noteEtudiant.create({
         data: {
           epreuveId: dto.epreuveId,
@@ -396,6 +406,9 @@ export class NoteEtudiantService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // N-02 : contrôle dans la transaction, sous verrou partagé du lot.
+      await verifierSaisieOuverte(tx, cleLotDeNote(note.epreuve, note.inscription));
+
       const row = await tx.noteEtudiant.update({
         where: { id },
         data: { noteBrute: nouvelleValeur },
@@ -435,6 +448,9 @@ export class NoteEtudiantService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // N-02 : une note d'un lot soumis au circuit n'est jamais supprimée.
+      await verifierSaisieOuverte(tx, cleLotDeNote(note.epreuve, note.inscription));
+
       await tx.noteEtudiant.delete({ where: { id } });
 
       await this.audit.record(tx, {

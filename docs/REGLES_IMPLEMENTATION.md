@@ -184,6 +184,10 @@ reste applicable.
   `DecisionLotNotes`, étapes `EtapeCircuitNotes`), création et lecture des
   lots ; transitions (N-03) et verrouillage des notes (N-02) en attente de la
   décision D-02 (étapes et rôles par étape).
+- **23/12/2026 (N-02)** : notes verrouillées dès que leur lot quitte
+  `SAISIE_ENSEIGNANT` (création, modification et suppression refusées, `409`,
+  aucun rôle dispensé) ; contrôle sous verrou partagé du lot dans la
+  transaction de la note.
 
 ### 6.2 Scolarité et parcours étudiant — P1 (§ 4.4.1)
 - La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
@@ -368,7 +372,7 @@ réaligné sur le § 1.
 
 | Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
 |---|---|---|---|
-| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : aucun verrou, l'enseignant peut modifier une note à tout moment. Ni réclamation ni publication. Modèle du circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01), sans aucune transition | ❌ Non fait |
+| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Ni réclamation ni publication. Modèle du circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01), sans aucune transition | ❌ Non fait |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
 | Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Rien côté Scolarité (`DocumentAcademique` = thèses et mémoires de la bibliothèque) ; seule une attestation provisoire Support IT existe | ❌ Non fait |
 | Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |

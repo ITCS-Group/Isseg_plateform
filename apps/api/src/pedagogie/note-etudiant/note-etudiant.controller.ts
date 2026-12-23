@@ -65,7 +65,11 @@ export class NoteEtudiantController {
   @ApiBody({ type: CreateNoteEtudiantDto })
   @ApiResponse({ status: 201, type: NoteEtudiantResponseDto })
   @ApiResponse({ status: 404, description: 'Epreuve ou Inscription introuvable' })
-  @ApiResponse({ status: 409, description: 'Note déjà existante pour cette épreuve/inscription' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Note déjà existante pour cette épreuve/inscription, ou lot verrouillé (quitté la saisie enseignant, N-02)',
+  })
   @ApiResponse({ status: 403, description: 'Enseignant non titulaire du cours' })
   create(
     @Body() dto: CreateNoteEtudiantDto,
@@ -99,6 +103,7 @@ export class NoteEtudiantController {
   @ApiResponse({ status: 200, type: NoteEtudiantResponseDto })
   @ApiResponse({ status: 404, description: 'Note introuvable' })
   @ApiResponse({ status: 403, description: 'Enseignant non titulaire du cours' })
+  @ApiResponse({ status: 409, description: 'Notes verrouillées : le lot a quitté la saisie enseignant (N-02)' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateNoteEtudiantDto,
@@ -115,7 +120,10 @@ export class NoteEtudiantController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 204, description: 'Note supprimée' })
   @ApiResponse({ status: 404, description: 'Note introuvable' })
-  @ApiResponse({ status: 409, description: 'Un historique existe pour cette note' })
+  @ApiResponse({
+    status: 409,
+    description: 'Un historique existe pour cette note, ou lot verrouillé (N-02)',
+  })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') actorId: string,
