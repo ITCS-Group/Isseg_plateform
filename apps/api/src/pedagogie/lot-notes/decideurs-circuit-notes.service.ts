@@ -159,9 +159,8 @@ export class DecideursCircuitNotesService {
     lot: LotContexte,
     etape: EtapeDecisionnelle,
   ): Promise<string[]> {
-    const filiere = lot.coursClasse.classe.filiere;
-    const departementId = filiere.departementId ?? filiere.section?.departementId ?? null;
-    const sectionId = filiere.section?.id ?? null;
+    const departementId = departementDuLot(lot);
+    const sectionId = lot.coursClasse.classe.filiere.section?.id ?? null;
     const titulaireId = titulaireDuLot(lot);
 
     const conditions: Prisma.UtilisateurWhereInput[] = [];
@@ -206,6 +205,39 @@ export class DecideursCircuitNotesService {
           ...(etape !== EtapeCircuitNotes.SAISIE_ENSEIGNANT ? [{ NOT: { id: titulaireId } }] : []),
         ],
       },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: DESTINATAIRES_MAX,
+    });
+    return comptes.map((compte) => compte.id);
+  }
+
+  /**
+   * Destinataires du dépôt d'un lot publié (N-04). Source : spécification
+   * Chefs de département § 3.3, « un dépôt final unique et électronique est
+   * distribué au département, à la Scolarité et à la DGA Études ». Le
+   * département est représenté par son chef et ses secrétaires
+   * (`SECRETAIRE_DEPARTEMENT` de la fiche du personnel, même hypothèse que
+   * B-03) ; la Scolarité et la DGA Études par tous leurs comptes actifs.
+   */
+  async destinatairesDepot(
+    client: PrismaService | Prisma.TransactionClient,
+    lot: LotContexte,
+  ): Promise<string[]> {
+    const departementId = departementDuLot(lot);
+    const aLeRole = (role: string): Prisma.UtilisateurWhereInput => ({
+      roles: { some: { role: { nomRole: role } } },
+    });
+    const conditions: Prisma.UtilisateurWhereInput[] = [aLeRole('SCOLARITE'), aLeRole('DGA_ETUDES')];
+    if (departementId) {
+      conditions.push(
+        { ...aLeRole('CHEF_DEPARTEMENT'), personnel: { actif: true, departementDirige: { id: departementId } } },
+        { ...aLeRole('SECRETAIRE_DEPARTEMENT'), personnel: { actif: true, departementId } },
+      );
+    }
+
+    const comptes = await client.utilisateur.findMany({
+      where: { estActif: true, OR: conditions },
       select: { id: true },
       orderBy: { id: 'asc' },
       take: DESTINATAIRES_MAX,
@@ -260,6 +292,15 @@ export class DecideursCircuitNotesService {
     }
     return {};
   }
+}
+
+/**
+ * Département du lot : celui de la filière, sinon celui de sa section (même
+ * règle que le périmètre B-03).
+ */
+export function departementDuLot(lot: LotContexte): string | null {
+  const filiere = lot.coursClasse.classe.filiere;
+  return filiere.departementId ?? filiere.section?.departementId ?? null;
 }
 
 /** Compte de l'enseignant titulaire du cours du lot. */

@@ -46,6 +46,7 @@ const LOT_NOTES_SELECT = {
   session: true,
   etapeCourante: true,
   version: true,
+  publieLe: true,
   createdAt: true,
   updatedAt: true,
   coursClasse: {
@@ -227,7 +228,7 @@ export class LotNotesService {
     query: ListLotNotesQueryDto,
     user: Appelant,
   ): Promise<PaginatedLotNotesResponseDto> {
-    const perimetre = await this.resolvePerimetre(user);
+    const perimetre = await this.resolvePerimetre(user, UNSCOPED_ROLES);
     if (perimetre.type === 'aucun') {
       return { data: [], meta: this.buildMeta(0, query) };
     }
@@ -267,19 +268,21 @@ export class LotNotesService {
    * son périmètre (son existence n'est pas révélée).
    */
   async findOne(id: string, user: Appelant): Promise<LotNotesDetailResponseDto> {
-    const perimetre = await this.resolvePerimetre(user);
-    if (perimetre.type === 'aucun') throw this.lotIntrouvable(id);
-
-    const row = await this.prisma.lotNotes.findFirst({
-      where: {
-        id,
-        ...(perimetre.type === 'restreint' ? { coursClasse: perimetre.coursClasse } : {}),
-      },
-      select: LOT_NOTES_DETAIL_SELECT,
-    });
-    if (!row) throw this.lotIntrouvable(id);
-
+    const row = await this.lireDansPerimetre(id, user, UNSCOPED_ROLES, LOT_NOTES_DETAIL_SELECT);
     return this.toDetailDto(row);
+  }
+
+  /**
+   * Résumé d'un lot accessible à l'appelant, pour une lecture dont les rôles
+   * sans restriction diffèrent de ceux de la liste (dépôt d'un lot publié,
+   * N-04). Même règle de périmètre que `findOne` : 404 hors périmètre.
+   */
+  async findResumeDansPerimetre(
+    id: string,
+    user: Appelant,
+    rolesSansRestriction: readonly string[],
+  ): Promise<LotNotesResponseDto> {
+    return this.toDto(await this.lireDansPerimetre(id, user, rolesSansRestriction, LOT_NOTES_SELECT));
   }
 
   /**
@@ -324,14 +327,37 @@ export class LotNotesService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
+  private async lireDansPerimetre<S extends typeof LOT_NOTES_SELECT>(
+    id: string,
+    user: Appelant,
+    rolesSansRestriction: readonly string[],
+    select: S,
+  ): Promise<Prisma.LotNotesGetPayload<{ select: S }>> {
+    const perimetre = await this.resolvePerimetre(user, rolesSansRestriction);
+    if (perimetre.type === 'aucun') throw this.lotIntrouvable(id);
+
+    const row = await this.prisma.lotNotes.findFirst({
+      where: {
+        id,
+        ...(perimetre.type === 'restreint' ? { coursClasse: perimetre.coursClasse } : {}),
+      },
+      select,
+    });
+    if (!row) throw this.lotIntrouvable(id);
+    return row as Prisma.LotNotesGetPayload<{ select: S }>;
+  }
+
   /**
    * Restreint de force la lecture aux lots des cours de l'appelant quand il est
    * ENSEIGNANT sans rôle de lecture globale (même règle que la lecture des
    * notes, cf. NoteEtudiantService), et aux lots des filières de son périmètre
    * pour un rôle à périmètre (B-03). Refus par défaut pour tout autre cas.
    */
-  private async resolvePerimetre(user: Appelant): Promise<PerimetreLecture> {
-    const portee = await resoudrePorteeLecture(this.perimetres, this.prisma, user, UNSCOPED_ROLES);
+  private async resolvePerimetre(
+    user: Appelant,
+    rolesSansRestriction: readonly string[],
+  ): Promise<PerimetreLecture> {
+    const portee = await resoudrePorteeLecture(this.perimetres, this.prisma, user, rolesSansRestriction);
     if (portee.type === 'tous') return { type: 'tous' };
     if (portee.type === 'enseignant') {
       return portee.enseignantId
@@ -377,6 +403,7 @@ export class LotNotesService {
       session: row.session,
       etapeCourante: row.etapeCourante,
       version: row.version,
+      publieLe: row.publieLe,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       coursCode: row.coursClasse.cours.codeCours,

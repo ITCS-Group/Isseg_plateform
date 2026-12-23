@@ -34,17 +34,17 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) | Backend livré, aucun écran frontend. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
-| `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
-| `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) | Backend livré en lecture seulement (B-03) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03). Aucun écran. |
+| `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
+| `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (rejet ou renvoi ; l'approbation, qui vaut publication, attend N-04). Aucune lecture du détail des notes. Aucun écran. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04). Aucune lecture du détail des notes avant publication. Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
-| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Le **Portail Étudiant** plus large (profil, notes, autres documents) reste non implémenté — aucun écran frontend dans les deux cas. |
+| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 
@@ -98,8 +98,37 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   `DecisionLotNotes`, audit `UPDATE`, notification des comptes habilités à
   l'étape résultante. Soumission (approbation à la saisie) refusée pour un lot
   sans note. Séparation des rôles : le titulaire du cours ne décide qu'à la
-  saisie. ADMIN ne décide que s'il est configuré. **L'approbation au Grand
-  Conseil, qui vaut publication, n'est pas recevable avant N-04.**
+  saisie. ADMIN ne décide que s'il est configuré.
+- **Publication (N-04, livrée le 23/12/2026)** : l'approbation au Grand Conseil
+  fait passer le lot à `PUBLIE` et date `publieLe` (contrainte CHECK : date
+  renseignée si et seulement si le lot est publié). Dans la même transaction
+  (délai porté à 20 s) : une ligne `CommunicationNotesEtudiant` par étudiant
+  noté du lot (date de mise à disposition), notification de ces étudiants
+  (lien `/etudiant/resultats`) et des destinataires du **dépôt unique**
+  (spécification Chefs de département § 3.3 : département, Scolarité, DGA
+  Études). Audit `UPDATE` du lot avec le nombre d'étudiants ; une entrée
+  d'audit par notification, écrites en une requête (`AuditService.recordMany`).
+  Routes de lecture, chacune journalisée comme consultation :
+  - `GET /lots-notes/:id/depot` : étudiants du lot (paginés par nom), notes et
+    preuve de communication ; `SCOLARITE`, `DGA_ETUDES`, `DIRECTEUR_GENERAL`,
+    `ADMIN` pour tout lot, `CHEF_DEPARTEMENT`, `SECRETAIRE_DEPARTEMENT`,
+    `CHEF_SECTION` dans leur périmètre, `ENSEIGNANT` pour ses cours ; `409`
+    avant publication ;
+  - `GET /resultats` (`ETUDIANT`) : ses lots publiés, les plus récents
+    d'abord ; la première lecture d'un lot renseigne `consulteLe` (une seule
+    fois, audit `UPDATE` de la communication).
+- **Hypothèses N-04 (à confirmer)** :
+  - le département destinataire du dépôt est représenté par son directeur et
+    ses secrétaires (`SECRETAIRE_DEPARTEMENT` de la fiche du personnel) ; les
+    chefs de section lisent le dépôt de leur périmètre sans être notifiés ;
+  - la Scolarité et la DGA Études : tous leurs comptes actifs (100 au plus par
+    notification, comme pour les étapes) ;
+  - `ADMIN` lit le dépôt, comme il lit déjà les notes (`GET /notes-etudiant`) :
+    à revoir au titre du moindre privilège (REGLES § 5 règle 2) ;
+  - la consultation des résultats n'exige pas la régularité de l'étudiant
+    (exigée pour les relevés officiels, N-08) ;
+  - le dépôt est consultable dans l'application ; aucun fichier PDF n'est
+    produit (relevés : N-08).
 - **Hypothèses de première version (D-02 à trancher par l'ISSEG)** :
   - rôles par étape, **en configuration** (`CIRCUIT_NOTES_ROLES_<ETAPE>`,
     `apps/api/src/pedagogie/lot-notes/circuit-notes.config.ts`), par défaut :
@@ -111,8 +140,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
     modification du code ;
   - un rejet renvoie à la saisie enseignant, un renvoi à l'étape précédente
     (dans le code, `circuit-notes.ts`) ;
-  - destinataires : chef de la section de la filière, directeur du département,
-    tous les comptes actifs `DGA_ETUDES` ou `DIRECTEUR_GENERAL`. Sans compte
+  - destinataires d'étape : chef de la section de la filière, directeur du
+    département, tous les comptes actifs `DGA_ETUDES` ou `DIRECTEUR_GENERAL`. Sans compte
     désigné, la décision est enregistrée, un avertissement est journalisé et le
     lot attend à cette étape ;
   - la présentation des notes aux étudiants avant la section (N-02b) n'est pas
@@ -129,8 +158,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   bloque pas. Une modification après soumission passe par un rejet du lot
   (retour à la saisie, N-03) ou, après publication, une correction formelle
   (N-06, non livrée).
-- **Hors périmètre** : publication (N-04), réclamations (N-05), calcul des
-  moyennes (D-03).
+- **Hors périmètre** : réclamations (N-05), correction après publication
+  (N-06), calcul des moyennes (D-03), relevés (N-08).
 
 ## Points ouverts — règles de prêt de la Bibliothèque
 

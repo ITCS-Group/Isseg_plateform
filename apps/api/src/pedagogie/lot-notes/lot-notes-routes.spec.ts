@@ -15,6 +15,7 @@ import { PrismaModule } from '../../database/prisma/prisma.module';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { LotNotesModule } from './lot-notes.module';
 import { LotNotesService } from './lot-notes.service';
+import { PublicationNotesService } from './publication-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
 /**
@@ -23,12 +24,13 @@ import { TransitionsLotNotesService } from './transitions-lot-notes.service';
  * (`a-decider` avant `:id`) et validation du corps d'une décision, à travers
  * une vraie application HTTP. Les services métier et Prisma sont simulés.
  */
-describe('Routes /lots-notes — décisions et lots à décider (N-03)', () => {
+describe('Routes /lots-notes et /resultats — décisions (N-03), dépôt et résultats (N-04)', () => {
   const LOT_ID = '550e8400-e29b-41d4-a716-446655440000';
   let app: INestApplication;
   let baseUrl: string;
   const lots = { findADecider: jest.fn(), findOne: jest.fn() };
   const transitions = { decider: jest.fn() };
+  const publication = { depot: jest.fn(), resultatsEtudiant: jest.fn() };
 
   /** Authentification simulée : rôles lus dans l'en-tête `x-roles`. */
   class AuthSimulee implements CanActivate {
@@ -58,6 +60,8 @@ describe('Routes /lots-notes — décisions et lots à décider (N-03)', () => {
       .useValue(lots)
       .overrideProvider(TransitionsLotNotesService)
       .useValue(transitions)
+      .overrideProvider(PublicationNotesService)
+      .useValue(publication)
       .compile();
 
     app = moduleRef.createNestApplication({ logger: false });
@@ -83,6 +87,8 @@ describe('Routes /lots-notes — décisions et lots à décider (N-03)', () => {
     jest.clearAllMocks();
     lots.findADecider.mockResolvedValue({ data: [], meta: {} });
     transitions.decider.mockResolvedValue({ id: LOT_ID });
+    publication.depot.mockResolvedValue({ data: [] });
+    publication.resultatsEtudiant.mockResolvedValue({ data: [] });
   });
 
   function appel(chemin: string, roles: string, init: RequestInit = {}) {
@@ -135,5 +141,29 @@ describe('Routes /lots-notes — décisions et lots à décider (N-03)', () => {
     const body = JSON.stringify({ decision: 'APPROUVE', version: 1 });
     expect((await appel(`/${LOT_ID}/decisions`, 'ADMIN', { method: 'POST', body })).status).toBe(403);
     expect((await appel('/pas-un-uuid/decisions', 'ENSEIGNANT', { method: 'POST', body })).status).toBe(400);
+  });
+
+  it('GET /:id/depot : SCOLARITE et SECRETAIRE_DEPARTEMENT admis, ETUDIANT refusé (N-04)', async () => {
+    expect((await appel(`/${LOT_ID}/depot?page=2&limit=10`, 'SCOLARITE')).status).toBe(200);
+    expect(publication.depot).toHaveBeenCalledWith(
+      LOT_ID,
+      { page: 2, limit: 10 },
+      expect.objectContaining({ roles: ['SCOLARITE'] }),
+    );
+    expect((await appel(`/${LOT_ID}/depot`, 'SECRETAIRE_DEPARTEMENT')).status).toBe(200);
+    expect((await appel(`/${LOT_ID}/depot`, 'ETUDIANT')).status).toBe(403);
+    expect(lots.findOne).not.toHaveBeenCalled();
+  });
+
+  it('GET /resultats : réservé à ETUDIANT (N-04)', async () => {
+    const resultats = (roles: string) =>
+      fetch(`${baseUrl}/api/v1/resultats?page=1&limit=20`, { headers: { 'x-roles': roles } });
+    expect((await resultats('ETUDIANT')).status).toBe(200);
+    expect(publication.resultatsEtudiant).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      expect.objectContaining({ roles: ['ETUDIANT'] }),
+    );
+    expect((await resultats('ADMIN')).status).toBe(403);
+    expect((await resultats('ENSEIGNANT')).status).toBe(403);
   });
 });

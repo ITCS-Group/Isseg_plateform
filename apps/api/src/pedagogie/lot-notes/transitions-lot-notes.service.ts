@@ -6,7 +6,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { CategorieNotification, DecisionCircuitNotes, EtapeCircuitNotes, SessionNotes } from '@prisma/client';
+import {
+  CategorieNotification,
+  DecisionCircuitNotes,
+  EtapeCircuitNotes,
+  Prisma,
+  SessionNotes,
+} from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -26,6 +32,14 @@ import { filtreNotesDuLot } from './verrou-notes';
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
 
 /**
+ * Délai de la transaction d'une décision. Le délai par défaut de Prisma (5 s)
+ * est court pour une publication, qui écrit une communication, une
+ * notification et une entrée d'audit par étudiant du lot (en requêtes
+ * groupées) ; il reste borné pour ne pas tenir les verrous indéfiniment.
+ */
+const DELAI_TRANSACTION_DECISION_MS = 20_000;
+
+/**
  * Transitions du circuit de validation des notes (chantier N-03) : approuver,
  * rejeter ou renvoyer un lot à l'étape où il se trouve.
  *
@@ -38,6 +52,12 @@ type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
  * 3. ligne `DecisionLotNotes` (approbateur, date, motif) ;
  * 4. audit `UPDATE` du lot ;
  * 5. notification des comptes habilités à l'étape résultante.
+ *
+ * Publication (N-04) : l'approbation au Grand Conseil fait passer le lot à
+ * `PUBLIE`, date `publieLe`, met les notes à disposition de chaque étudiant du
+ * lot (`CommunicationNotesEtudiant`, preuve de communication), notifie ces
+ * étudiants et adresse le dépôt unique au département, à la Scolarité et à la
+ * DGA Études — dans la même transaction.
  *
  * Aucun réessai automatique (validation de notes : opération strictement une
  * fois). Les règles d'étape sont dans `circuit-notes.ts`, les habilitations
@@ -67,8 +87,8 @@ export class TransitionsLotNotesService {
     if (!resultat.recevable) throw new ConflictException(resultat.raison);
     // Recevable : l'étape n'est pas finale, donc décisionnelle.
     const etape = lot.etapeCourante as EtapeDecisionnelle;
-    // Jamais PUBLIE ici : l'approbation au Grand Conseil n'est pas recevable (N-04).
-    const etapeResultante = resultat.etapeResultante as EtapeDecisionnelle;
+    const etapeResultante = resultat.etapeResultante;
+    const publication = etapeResultante === EtapeCircuitNotes.PUBLIE;
 
     const habilitation = await this.decideurs.habilitation(user, lot, etape);
     if (!habilitation.habilite) throw new ForbiddenException(habilitation.raison);
@@ -86,9 +106,14 @@ export class TransitionsLotNotesService {
       //    le verrou exclusif de la ligne : une saisie de note en cours (lot
       //    lu FOR SHARE, N-02) se termine avant, une saisie ultérieure verra
       //    la nouvelle étape.
+      const maintenant = new Date();
       const { count } = await tx.lotNotes.updateMany({
         where: { id, version: dto.version, etapeCourante: etape },
-        data: { etapeCourante: etapeResultante, version: { increment: 1 } },
+        data: {
+          etapeCourante: etapeResultante,
+          version: { increment: 1 },
+          ...(publication ? { publieLe: maintenant } : {}),
+        },
       });
       if (count === 0) throw this.conflitVersion();
 
@@ -113,7 +138,10 @@ export class TransitionsLotNotesService {
         select: { id: true },
       });
 
-      // 4. Audit : le motif reste dans DecisionLotNotes, pas dans le journal.
+      // 4. Publication : mise à disposition de chaque étudiant du lot.
+      const etudiants = publication ? await this.mettreADisposition(tx, lot, maintenant) : [];
+
+      // 5. Audit : le motif reste dans DecisionLotNotes, pas dans le journal.
       await this.audit.record(tx, {
         action: 'UPDATE',
         entity: 'LotNotes',
@@ -126,10 +154,16 @@ export class TransitionsLotNotesService {
           etapeResultante,
           role: habilitation.role,
           version: dto.version + 1,
+          ...(publication ? { publication: { nombreEtudiants: etudiants.length } } : {}),
         },
       });
 
-      // 5. Notification du niveau suivant (ou de celui où le lot revient).
+      // 6. Notifications : étudiants et dépôt à la publication ; sinon, comptes
+      //    du niveau suivant (ou de celui où le lot revient).
+      if (publication) {
+        await this.notifierPublication(tx, lot, etudiants, user.id);
+        return decision.id;
+      }
       const destinataires = await this.decideurs.destinataires(tx, lot, etapeResultante);
       if (destinataires.length === 0) {
         this.logger.warn(
@@ -152,13 +186,85 @@ export class TransitionsLotNotesService {
       }
 
       return decision.id;
-    });
+    }, { timeout: DELAI_TRANSACTION_DECISION_MS });
 
     this.logger.log(
       `Lot de notes ${id} : ${dto.decision} à ${etape} → ${etapeResultante} ` +
         `(décision ${decisionId}) par ${user.id}`,
     );
     return this.lots.lireDetail(id);
+  }
+
+  /**
+   * Crée la preuve de mise à disposition des notes pour chaque étudiant ayant
+   * au moins une note dans le lot. Renvoie les étudiants concernés.
+   */
+  private async mettreADisposition(
+    tx: Prisma.TransactionClient,
+    lot: LotContexte,
+    maintenant: Date,
+  ): Promise<{ id: string; userId: string }[]> {
+    const lignes = await tx.noteEtudiant.findMany({
+      where: filtreNotesDuLot(lot),
+      distinct: ['inscriptionId'],
+      select: { inscription: { select: { etudiant: { select: { id: true, userId: true } } } } },
+    });
+    // Une inscription par étudiant et par année : dédoublonnage par prudence,
+    // la contrainte unique (lot, étudiant) refuserait un doublon.
+    const parId = new Map(lignes.map((l) => [l.inscription.etudiant.id, l.inscription.etudiant]));
+    const etudiants = [...parId.values()];
+    if (etudiants.length > 0) {
+      await tx.communicationNotesEtudiant.createMany({
+        data: etudiants.map((e) => ({ lotId: lot.id, etudiantId: e.id, misADispositionLe: maintenant })),
+      });
+    }
+    return etudiants;
+  }
+
+  /** Notifie les étudiants du lot publié et les destinataires du dépôt. */
+  private async notifierPublication(
+    tx: Prisma.TransactionClient,
+    lot: LotContexte,
+    etudiants: { userId: string }[],
+    acteurId: string,
+  ): Promise<void> {
+    const objet = objetLot(lot);
+    if (etudiants.length > 0) {
+      await this.notifications.notifier(
+        tx,
+        {
+          destinataireIds: etudiants.map((e) => e.userId),
+          categorie: CategorieNotification.VALIDATION_NOTES,
+          titre: 'Notes publiées',
+          message: `Vos notes du cours ${objet} sont publiées et consultables dans vos résultats.`,
+          lien: '/etudiant/resultats',
+          entity: 'LotNotes',
+          entityId: lot.id,
+        },
+        acteurId,
+      );
+    }
+
+    const depot = await this.decideurs.destinatairesDepot(tx, lot);
+    if (depot.length === 0) {
+      this.logger.warn(`Lot de notes ${lot.id} publié : aucun destinataire du dépôt n'est désigné.`);
+      return;
+    }
+    await this.notifications.notifier(
+      tx,
+      {
+        destinataireIds: depot,
+        categorie: CategorieNotification.VALIDATION_NOTES,
+        titre: 'Dépôt de notes publiées',
+        message:
+          `Le lot de notes ${objet} a été publié par le Grand Conseil ` +
+          `(${etudiants.length} étudiant(s)). Le dépôt est consultable dans l'application.`,
+        lien: `/pedagogie/lots-notes/${lot.id}/depot`,
+        entity: 'LotNotes',
+        entityId: lot.id,
+      },
+      acteurId,
+    );
   }
 
   private conflitVersion(): ConflictException {
@@ -168,6 +274,18 @@ export class TransitionsLotNotesService {
   }
 }
 
+/** Désignation du lot : cours, classe, année, session (sans donnée d'étudiant). */
+function objetLot(lot: LotContexte): string {
+  const cours = lot.coursClasse.cours;
+  const session = lot.session === SessionNotes.RATTRAPAGE ? 'session de rattrapage' : 'session normale';
+  // Intitulé du cours tronqué : le message reste sous la limite des notifications.
+  const titreCours = cours.titre.length > 150 ? `${cours.titre.slice(0, 149)}…` : cours.titre;
+  return (
+    `${cours.codeCours} — ${titreCours} (${lot.coursClasse.classe.libelle}, ` +
+    `${lot.anneeUniversitaire.libelle}, ${session})`
+  );
+}
+
 /** Titre et message d'une notification d'étape, sans donnée d'étudiant ni motif. */
 function messageNotification(
   lot: LotContexte,
@@ -175,13 +293,7 @@ function messageNotification(
   etape: EtapeDecisionnelle,
   etapeResultante: EtapeDecisionnelle,
 ): { titre: string; message: string } {
-  const cours = lot.coursClasse.cours;
-  const session = lot.session === SessionNotes.RATTRAPAGE ? 'session de rattrapage' : 'session normale';
-  // Intitulé du cours tronqué : le message reste sous la limite des notifications.
-  const titreCours = cours.titre.length > 150 ? `${cours.titre.slice(0, 149)}…` : cours.titre;
-  const objet =
-    `Le lot de notes ${cours.codeCours} — ${titreCours} (${lot.coursClasse.classe.libelle}, ` +
-    `${lot.anneeUniversitaire.libelle}, ${session})`;
+  const objet = `Le lot de notes ${objetLot(lot)}`;
   const vers = LIBELLES_ETAPES_CIRCUIT_NOTES[etapeResultante];
 
   if (decision === DecisionCircuitNotes.APPROUVE) {

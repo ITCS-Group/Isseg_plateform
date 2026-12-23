@@ -120,12 +120,14 @@ export class NotificationsService {
     // Une entrée d'audit PAR notification, et non une entrée récapitulative :
     // la lecture et l'accusé sont audités par notification, l'historique
     // complet d'une notification se retrouve donc par l'index
-    // (entity, entityId) d'AuditLog. Les destinataires d'un circuit de
-    // validation sont peu nombreux ; le coût reste négligeable.
-    for (const ligne of lignes) {
-      await this.audit.record(client, {
-        action: 'CREATE',
-        entity: 'Notification',
+    // (entity, entityId) d'AuditLog. Écrites en une seule requête : une
+    // publication de notes notifie chaque étudiant du lot dans la
+    // transaction de la publication (N-04).
+    await this.audit.recordMany(
+      client,
+      lignes.map((ligne) => ({
+        action: 'CREATE' as const,
+        entity: 'Notification' as const,
         entityId: ligne.id,
         actorId,
         details: {
@@ -135,8 +137,8 @@ export class NotificationsService {
           objetEntityId: ligne.entityId,
           requiertAccuse: ligne.requiertAccuse,
         },
-      });
-    }
+      })),
+    );
 
     return lignes.map((ligne) => ligne.id);
   }

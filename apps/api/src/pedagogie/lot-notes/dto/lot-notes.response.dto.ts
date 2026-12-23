@@ -21,6 +21,13 @@ export class LotNotesResponseDto {
   @ApiProperty({ description: 'Version du lot (verrou optimiste des futures transitions)' })
   version: number;
 
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'Date de publication par le Grand Conseil (N-04) ; nulle tant que le lot n’est pas publié',
+  })
+  publieLe: Date | null;
+
   @ApiProperty()
   createdAt: Date;
 

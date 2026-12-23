@@ -222,6 +222,54 @@ describe('DecideursCircuitNotesService (N-03)', () => {
     });
   });
 
+  describe('destinatairesDepot (N-04)', () => {
+    const aLeRole = (role: string) => ({ roles: { some: { role: { nomRole: role } } } });
+
+    it('département du lot (chef, secrétaires), Scolarité et DGA Études ; comptes actifs, borné', async () => {
+      const { service, prisma } = makeService();
+      prisma.utilisateur.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
+
+      await expect(service.destinatairesDepot(prisma as never, makeLot())).resolves.toEqual(['a', 'b']);
+      expect(prisma.utilisateur.findMany).toHaveBeenCalledWith({
+        where: {
+          estActif: true,
+          OR: [
+            aLeRole('SCOLARITE'),
+            aLeRole('DGA_ETUDES'),
+            {
+              ...aLeRole('CHEF_DEPARTEMENT'),
+              personnel: { actif: true, departementDirige: { id: DEPARTEMENT } },
+            },
+            { ...aLeRole('SECRETAIRE_DEPARTEMENT'), personnel: { actif: true, departementId: DEPARTEMENT } },
+          ],
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 100,
+      });
+    });
+
+    it('département déduit de la section quand la filière n’en a pas', async () => {
+      const { service, prisma } = makeService();
+      await service.destinatairesDepot(
+        prisma as never,
+        makeLot({}, { departementId: null, section: { id: SECTION, departementId: 'dep-section' } }),
+      );
+      const conditions = prisma.utilisateur.findMany.mock.calls[0][0].where.OR;
+      expect(conditions[2].personnel.departementDirige).toEqual({ id: 'dep-section' });
+      expect(conditions[3].personnel.departementId).toBe('dep-section');
+    });
+
+    it('lot sans département : Scolarité et DGA Études seulement', async () => {
+      const { service, prisma } = makeService();
+      await service.destinatairesDepot(prisma as never, makeLot({}, { departementId: null, section: null }));
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where.OR).toEqual([
+        aLeRole('SCOLARITE'),
+        aLeRole('DGA_ETUDES'),
+      ]);
+    });
+  });
+
   describe('filtreADecider', () => {
     it('aucun rôle décideur : null', async () => {
       const { service } = makeService();

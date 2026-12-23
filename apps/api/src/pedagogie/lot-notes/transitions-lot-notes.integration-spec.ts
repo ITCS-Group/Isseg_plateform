@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   DecisionCircuitNotes,
   EtapeCircuitNotes,
@@ -14,12 +14,14 @@ import { NoteEtudiantService } from '../note-etudiant/note-etudiant.service';
 import { lireConfigCircuitNotes } from './circuit-notes.config';
 import { DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
 import { LotNotesService } from './lot-notes.service';
+import { PublicationNotesService } from './publication-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
 /**
- * Circuit des notes (N-03) sur une vraie base : périmètres calculés par
- * `PerimetreService`, destinataires lus en base, notifications, audit et
- * verrou optimiste réels, interaction avec le verrouillage des notes (N-02).
+ * Circuit des notes (N-03) et publication (N-04) sur une vraie base :
+ * périmètres calculés par `PerimetreService`, destinataires lus en base,
+ * notifications, audit et verrou optimiste réels, interaction avec le
+ * verrouillage des notes (N-02), preuve de communication aux étudiants.
  */
 
 let seq = 0;
@@ -29,6 +31,7 @@ let prisma: PrismaClient;
 let transitions: TransitionsLotNotesService;
 let lots: LotNotesService;
 let notes: NoteEtudiantService;
+let publication: PublicationNotesService;
 
 type Compte = { id: string; roles: string[] };
 
@@ -106,9 +109,10 @@ async function scenario() {
       dateFin: new Date(Date.UTC(2027, 5, 1)),
     },
   });
+  const compteEtudiant = await compte(['ETUDIANT']);
   const etudiant = await prisma.etudiant.create({
     data: {
-      userId: (await compte([])).id,
+      userId: compteEtudiant.id,
       dateNaissance: new Date(Date.UTC(2000, 0, 1)),
     },
   });
@@ -122,7 +126,20 @@ async function scenario() {
     data: { coursClasseId: coursClasse.id, anneeId: annee.id },
   });
 
-  return { titulaire, chefSec, chefDep, dga, dg, lot, note, coursClasse, annee };
+  return {
+    titulaire,
+    chefSec,
+    chefDep,
+    dga,
+    dg,
+    lot,
+    note,
+    coursClasse,
+    annee,
+    departement,
+    etudiant,
+    compteEtudiant,
+  };
 }
 
 const approuver = (version: number) => ({ decision: DecisionCircuitNotes.APPROUVE, version });
@@ -154,6 +171,7 @@ beforeAll(() => {
     lots,
   );
   notes = new NoteEtudiantService(prisma as never, audit, perimetres);
+  publication = new PublicationNotesService(prisma as never, audit, lots);
 });
 
 afterAll(async () => {
@@ -200,10 +218,9 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
       await prisma.auditLog.count({ where: { entity: 'LotNotes', entityId: s.lot.id, action: 'UPDATE' } }),
     ).toBe(5);
 
-    // Publication (approbation au Grand Conseil) : chantier N-04.
-    await expect(transitions.decider(s.lot.id, approuver(lot.version), s.dg)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    // Approbation au Grand Conseil : publication (N-04).
+    lot = await transitions.decider(s.lot.id, approuver(lot.version), s.dg);
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.PUBLIE);
   });
 
   it('rejet motivé : retour à la saisie, notes de nouveau modifiables, titulaire notifié', async () => {
@@ -308,5 +325,147 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
     expect((await lots.findADecider(page, s.chefSec)).data.map((l) => l.id)).toEqual([s.lot.id]);
     expect((await lots.findADecider(page, s.chefDep)).data).toEqual([]);
     expect((await lots.findADecider(page, s.dga)).data).toEqual([]);
+  });
+});
+
+/** Fait passer le lot du scénario jusqu'au Grand Conseil ; renvoie sa version. */
+async function jusquAuGrandConseil(s: Awaited<ReturnType<typeof scenario>>): Promise<number> {
+  let lot = await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+  for (const decideur of [s.chefSec, s.chefSec, s.chefDep, s.dga]) {
+    lot = await transitions.decider(s.lot.id, approuver(lot.version), decideur);
+  }
+  expect(lot.etapeCourante).toBe(EtapeCircuitNotes.GRAND_CONSEIL);
+  return lot.version;
+}
+
+describe('Intégration — publication des notes (N-04)', () => {
+  const PAGE = { page: 1, limit: 20 };
+
+  it('publication : lot daté, preuve de mise à disposition, étudiants et dépôt notifiés, audit', async () => {
+    const s = await scenario();
+    const secretaire = await compte(['SECRETAIRE_DEPARTEMENT']);
+    await fiche(secretaire.id, s.departement.id);
+    const scolarite = await compte(['SCOLARITE']);
+    const version = await jusquAuGrandConseil(s);
+    const avant = await notifiesDe(s.lot.id);
+
+    const lot = await transitions.decider(s.lot.id, approuver(version), s.dg);
+
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.PUBLIE);
+    expect(lot.publieLe).toBeInstanceOf(Date);
+    expect(lot.decisions[lot.decisions.length - 1]).toMatchObject({
+      etape: 'GRAND_CONSEIL',
+      etapeResultante: 'PUBLIE',
+      approbateurId: s.dg.id,
+    });
+
+    const communications = await prisma.communicationNotesEtudiant.findMany({ where: { lotId: s.lot.id } });
+    expect(communications).toHaveLength(1);
+    expect(communications[0]).toMatchObject({ etudiantId: s.etudiant.id, consulteLe: null });
+    expect(communications[0].misADispositionLe.getTime()).toBe(lot.publieLe!.getTime());
+
+    const nouveaux = (await notifiesDe(s.lot.id)).slice(avant.length);
+    expect(nouveaux[0]).toBe(s.compteEtudiant.id);
+    expect([...nouveaux.slice(1)].sort()).toEqual([s.chefDep.id, secretaire.id, s.dga.id, scolarite.id].sort());
+    expect(nouveaux).not.toContain(s.titulaire.id);
+
+    const audits = await prisma.auditLog.findMany({
+      where: { entity: 'LotNotes', entityId: s.lot.id, action: 'UPDATE' },
+      select: { details: true },
+    });
+    expect(audits.map((a) => a.details)).toContainEqual(
+      expect.objectContaining({ etapeResultante: 'PUBLIE', publication: { nombreEtudiants: 1 } }),
+    );
+  });
+
+  it('après publication : notes verrouillées, aucune nouvelle décision', async () => {
+    const s = await scenario();
+    const version = await jusquAuGrandConseil(s);
+    await transitions.decider(s.lot.id, approuver(version), s.dg);
+
+    await expect(notes.update(s.note.id, { noteBrute: 18 }, s.titulaire)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    await expect(
+      transitions.decider(
+        s.lot.id,
+        { decision: DecisionCircuitNotes.RENVOYE, motif: 'x', version: version + 1 },
+        s.dg,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('contrainte de cohérence : publieLe renseigné si et seulement si le lot est publié', async () => {
+    const s = await scenario();
+    await expect(
+      prisma.lotNotes.update({ where: { id: s.lot.id }, data: { publieLe: new Date() } }),
+    ).rejects.toThrow(/LotNotes_publieLe_coherent_check/);
+    await expect(
+      prisma.lotNotes.update({ where: { id: s.lot.id }, data: { etapeCourante: EtapeCircuitNotes.PUBLIE } }),
+    ).rejects.toThrow(/LotNotes_publieLe_coherent_check/);
+  });
+
+  it('dépôt : Scolarité et département du lot, refus hors périmètre et avant publication, lecture auditée', async () => {
+    const s = await scenario();
+    const scolarite = await compte(['SCOLARITE']);
+    const secretaire = await compte(['SECRETAIRE_DEPARTEMENT']);
+    await fiche(secretaire.id, s.departement.id);
+    const autreSecretaire = await compte(['SECRETAIRE_DEPARTEMENT']);
+    const autreDep = await prisma.departement.create({ data: { code: uid('D'), nom: 'Autre', description: 'd' } });
+    await fiche(autreSecretaire.id, autreDep.id);
+
+    const version = await jusquAuGrandConseil(s);
+    await expect(publication.depot(s.lot.id, PAGE, scolarite)).rejects.toBeInstanceOf(ConflictException);
+    await transitions.decider(s.lot.id, approuver(version), s.dg);
+
+    const depot = await publication.depot(s.lot.id, PAGE, scolarite);
+    expect(depot.lot.etapeCourante).toBe('PUBLIE');
+    expect(depot.meta.total).toBe(1);
+    expect(depot.data[0]).toMatchObject({
+      etudiantId: s.etudiant.id,
+      consulteLe: null,
+      notes: [{ epreuveType: 'EXAMEN', note: 12 }],
+    });
+
+    await expect(publication.depot(s.lot.id, PAGE, secretaire)).resolves.toMatchObject({ meta: { total: 1 } });
+    await expect(publication.depot(s.lot.id, PAGE, autreSecretaire)).rejects.toBeInstanceOf(NotFoundException);
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'LotNotes', entityId: s.lot.id, action: 'READ' } }),
+    ).toBe(2);
+  });
+
+  it('résultats : l’étudiant voit ses notes publiées, la première lecture est datée une seule fois', async () => {
+    const s = await scenario();
+    const scolarite = await compte(['SCOLARITE']);
+    await expect(publication.resultatsEtudiant(PAGE, s.compteEtudiant)).resolves.toMatchObject({ data: [] });
+
+    const version = await jusquAuGrandConseil(s);
+    await transitions.decider(s.lot.id, approuver(version), s.dg);
+
+    const premiere = await publication.resultatsEtudiant(PAGE, s.compteEtudiant);
+    expect(premiere.data).toHaveLength(1);
+    expect(premiere.data[0]).toMatchObject({ lotId: s.lot.id, notes: [{ epreuveType: 'EXAMEN', note: 12 }] });
+    const consulteLe = premiere.data[0].consulteLe;
+    expect(consulteLe).toBeInstanceOf(Date);
+
+    const seconde = await publication.resultatsEtudiant(PAGE, s.compteEtudiant);
+    expect(seconde.data[0].consulteLe.getTime()).toBe(consulteLe.getTime());
+
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'CommunicationNotesEtudiant', action: 'UPDATE' } }),
+    ).toBe(1);
+    // Trois lectures journalisées, dont celle d'avant la publication (liste vide).
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'Etudiant', entityId: s.etudiant.id, action: 'READ' } }),
+    ).toBe(3);
+
+    // La preuve de communication est visible dans le dépôt.
+    const depot = await publication.depot(s.lot.id, PAGE, scolarite);
+    expect(depot.data[0].consulteLe?.getTime()).toBe(consulteLe.getTime());
+
+    // Un autre étudiant ne voit rien.
+    const autre = await compte(['ETUDIANT']);
+    await prisma.etudiant.create({ data: { userId: autre.id, dateNaissance: new Date(Date.UTC(2001, 0, 1)) } });
+    await expect(publication.resultatsEtudiant(PAGE, autre)).resolves.toMatchObject({ data: [] });
   });
 });

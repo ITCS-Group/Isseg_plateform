@@ -111,9 +111,9 @@ model Utilisateur {
   abonne   Abonne?
 
   inscriptionsCoursSupportIT InscriptionCoursSupportIT[]
-  messagesEnvoyes           MessageInterne[]            @relation("MessageExpediteur")
-  messagesRecus             MessageInterne[]            @relation("MessageDestinataires")
-  notifications             Notification[]
+  messagesEnvoyes            MessageInterne[]            @relation("MessageExpediteur")
+  messagesRecus              MessageInterne[]            @relation("MessageDestinataires")
+  notifications              Notification[]
 
   decisionsLotsNotes DecisionLotNotes[] @relation("DecisionLotNotesApprobateur")
 
@@ -391,10 +391,12 @@ model Etudiant {
 
   utilisateur Utilisateur @relation(fields: [userId], references: [id])
 
-  dossiers     DossierInscription[]
-  inscriptions Inscription[]
-  carnetSuivi  CarnetSuivi?
-  abandons     Abandon[]
+  dossiers            DossierInscription[]
+  inscriptions        Inscription[]
+  /// Preuves de communication des notes publiées (N-04).
+  communicationsNotes CommunicationNotesEtudiant[]
+  carnetSuivi         CarnetSuivi?
+  abandons            Abandon[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -782,13 +784,18 @@ model LotNotes {
   /// Verrou optimiste, comme `DossierInscription.version` : chaque transition
   /// le compare puis l'incrémente, pour refuser deux décisions concurrentes.
   version       Int               @default(1)
+  /// Date de publication (N-04) : approbation du Grand Conseil, passage à
+  /// PUBLIE. Nulle tant que le lot n'est pas publié ; point de départ de la
+  /// période de réclamation (N-05).
+  publieLe      DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  coursClasse        CoursClasse        @relation(fields: [coursClasseId], references: [id])
-  anneeUniversitaire AnneeUniversitaire @relation(fields: [anneeId], references: [id])
+  coursClasse        CoursClasse                  @relation(fields: [coursClasseId], references: [id])
+  anneeUniversitaire AnneeUniversitaire           @relation(fields: [anneeId], references: [id])
   decisions          DecisionLotNotes[]
+  communications     CommunicationNotesEtudiant[]
 
   @@unique([coursClasseId, anneeId, session])
   @@index([etapeCourante])
@@ -817,6 +824,27 @@ model DecisionLotNotes {
 
   @@index([lotId, decidedAt])
   @@index([approbateurId])
+}
+
+/// Preuve de communication des notes publiées à un étudiant (N-04,
+/// REGLES_IMPLEMENTATION § 6.1) : une ligne par étudiant ayant au moins une
+/// note dans le lot, créée dans la transaction de la publication.
+/// - `misADispositionLe` : date de mise à disposition (publication) ;
+/// - `consulteLe` : première consultation par l'étudiant de ses résultats
+///   publiés, nulle tant qu'il ne les a pas consultés. Jamais remise à nul.
+/// Aucune suppression : la clé étrangère vers le lot est en `Restrict`.
+model CommunicationNotesEtudiant {
+  id                String    @id @default(uuid())
+  lotId             String
+  etudiantId        String
+  misADispositionLe DateTime  @default(now())
+  consulteLe        DateTime?
+
+  lot      LotNotes @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  etudiant Etudiant @relation(fields: [etudiantId], references: [id])
+
+  @@unique([lotId, etudiantId])
+  @@index([etudiantId, misADispositionLe])
 }
 
 // ----------------------------------------------------

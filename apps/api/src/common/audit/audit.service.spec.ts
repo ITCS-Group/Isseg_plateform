@@ -250,3 +250,71 @@ describe('AuditService', () => {
     });
   });
 });
+
+describe('AuditService.recordMany (N-04)', () => {
+  function clientGroupe() {
+    return {
+      auditLog: {
+        create: jest.fn(),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+    } as unknown as AuditWriteClient & {
+      auditLog: { create: jest.Mock; createMany: jest.Mock };
+    };
+  }
+
+  it('écrit toutes les entrées en une seule requête, avec les mêmes règles que record', async () => {
+    const service = new AuditService();
+    const client = clientGroupe();
+
+    await service.recordMany(client, [
+      {
+        action: 'CREATE',
+        entity: 'Notification',
+        entityId: 'n-1',
+        actorId: 'a-1',
+        details: { token: 'x' },
+      },
+      {
+        action: 'CREATE',
+        entity: 'Notification',
+        entityId: 'n-2',
+        actorId: 'a-1',
+      },
+    ]);
+
+    expect(client.auditLog.create).not.toHaveBeenCalled();
+    expect(client.auditLog.createMany).toHaveBeenCalledTimes(1);
+    const [premiere, seconde] =
+      client.auditLog.createMany.mock.calls[0][0].data;
+    expect(premiere).toMatchObject({
+      action: AuditAction.CREATE,
+      entity: 'Notification',
+      entityId: 'n-1',
+      utilisateurId: 'a-1',
+      details: { token: '[REDACTED]' },
+    });
+    expect(seconde.entityId).toBe('n-2');
+  });
+
+  it('liste vide : aucune requête', async () => {
+    const client = clientGroupe();
+    await new AuditService().recordMany(client, []);
+    expect(client.auditLog.createMany).not.toHaveBeenCalled();
+  });
+
+  it('échec d’écriture : l’erreur remonte', async () => {
+    const client = clientGroupe();
+    client.auditLog.createMany.mockRejectedValue(new Error('échec audit'));
+    await expect(
+      new AuditService().recordMany(client, [
+        {
+          action: 'CREATE',
+          entity: 'Notification',
+          entityId: 'n-1',
+          actorId: 'a',
+        },
+      ]),
+    ).rejects.toThrow('échec audit');
+  });
+});

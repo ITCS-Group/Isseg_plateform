@@ -122,13 +122,9 @@ describe('etapeApresDecision (N-03)', () => {
     [E.COMITE_PROGRAMME, E.CONSEIL_DEPARTEMENT],
     [E.CONSEIL_DEPARTEMENT, E.COMMISSION_PEDAGOGIQUE],
     [E.COMMISSION_PEDAGOGIQUE, E.GRAND_CONSEIL],
+    [E.GRAND_CONSEIL, E.PUBLIE],
   ])('APPROUVE à %s → %s', (etape, attendue) => {
     expect(etapeApresDecision(etape, APPROUVE)).toEqual({ recevable: true, etapeResultante: attendue });
-  });
-
-  it('APPROUVE au Grand Conseil : non recevable (publication = N-04)', () => {
-    const resultat = etapeApresDecision(E.GRAND_CONSEIL, APPROUVE);
-    expect(resultat.recevable).toBe(false);
   });
 
   it.each([E.SECTION, E.COMITE_PROGRAMME, E.CONSEIL_DEPARTEMENT, E.COMMISSION_PEDAGOGIQUE, E.GRAND_CONSEIL])(

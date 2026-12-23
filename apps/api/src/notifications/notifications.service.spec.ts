@@ -12,7 +12,7 @@ interface ClientMock {
     count: jest.Mock;
     updateMany: jest.Mock;
   };
-  auditLog: { create: jest.Mock };
+  auditLog: { create: jest.Mock; createMany: jest.Mock };
 }
 
 interface PrismaMock extends ClientMock {
@@ -47,7 +47,10 @@ function makeClient(): ClientMock {
       count: jest.fn().mockResolvedValue(1),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: {
+      create: jest.fn().mockResolvedValue({}),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
   };
 }
 
@@ -64,6 +67,11 @@ function makeInput(overrides: Partial<NotifierInput> = {}): NotifierInput {
 
 function auditData(client: ClientMock, index = 0) {
   return client.auditLog.create.mock.calls[index][0].data;
+}
+
+/** Entrées d'audit écrites en une requête par `notifier` (createMany). */
+function auditCreation(client: ClientMock, index = 0) {
+  return client.auditLog.createMany.mock.calls[0][0].data[index];
 }
 
 describe('NotificationsService', () => {
@@ -97,11 +105,14 @@ describe('NotificationsService', () => {
 
       expect(ids).toHaveLength(2);
       expect(tx.notification.createMany).toHaveBeenCalledTimes(1);
-      expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
+      // Audit : une entrée par notification, en une seule requête.
+      expect(tx.auditLog.createMany).toHaveBeenCalledTimes(1);
+      expect(tx.auditLog.createMany.mock.calls[0][0].data).toHaveLength(2);
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
       // Aucune écriture hors de la transaction de l'appelant.
       expect(prisma.$transaction).not.toHaveBeenCalled();
       expect(prisma.notification.createMany).not.toHaveBeenCalled();
-      expect(prisma.auditLog.create).not.toHaveBeenCalled();
+      expect(prisma.auditLog.createMany).not.toHaveBeenCalled();
     });
 
     it('utilise createMany avec un identifiant par destinataire', async () => {
@@ -133,8 +144,8 @@ describe('NotificationsService', () => {
         'acteur-1',
       );
 
-      expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
-      const premier = auditData(tx, 0);
+      expect(tx.auditLog.createMany.mock.calls[0][0].data).toHaveLength(2);
+      const premier = auditCreation(tx, 0);
       expect(premier.action).toBe(AuditAction.CREATE);
       expect(premier.entity).toBe('Notification');
       expect(premier.entityId).toBe(ids[0]);
@@ -144,7 +155,7 @@ describe('NotificationsService', () => {
         objetEntity: 'NoteEtudiant',
         objetEntityId: 'note-9',
       });
-      expect(auditData(tx, 1).entityId).toBe(ids[1]);
+      expect(auditCreation(tx, 1).entityId).toBe(ids[1]);
     });
 
     it('ignore les destinataires en double', async () => {
@@ -164,14 +175,14 @@ describe('NotificationsService', () => {
       const ids = await service.notifier(tx as never, makeInput({ destinataireIds: [] }), 'acteur-1');
       expect(ids).toEqual([]);
       expect(tx.notification.createMany).not.toHaveBeenCalled();
-      expect(tx.auditLog.create).not.toHaveBeenCalled();
+      expect(tx.auditLog.createMany).not.toHaveBeenCalled();
     });
 
     it('avec PrismaService, ouvre sa propre transaction pour rester atomique', async () => {
       await service.notifier(prisma as never, makeInput(), 'acteur-1');
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.notification.createMany).toHaveBeenCalledTimes(1);
-      expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(prisma.auditLog.createMany).toHaveBeenCalledTimes(1);
     });
 
     it('lien absolu → erreur, aucune écriture', async () => {
@@ -180,7 +191,7 @@ describe('NotificationsService', () => {
         service.notifier(tx as never, makeInput({ lien: 'https://exemple.org/x' }), 'acteur-1'),
       ).rejects.toThrow(/lien/);
       expect(tx.notification.createMany).not.toHaveBeenCalled();
-      expect(tx.auditLog.create).not.toHaveBeenCalled();
+      expect(tx.auditLog.createMany).not.toHaveBeenCalled();
     });
 
     it('titre vide → erreur', async () => {

@@ -96,9 +96,8 @@ export const LIBELLES_ETAPES_CIRCUIT_NOTES: Readonly<Record<EtapeCircuitNotes, s
  *
  * HYPOTHÈSES DE PREMIÈRE VERSION (décision D-02) :
  * - APPROUVE fait passer à l'étape suivante. À la saisie enseignant, c'est la
- *   soumission du lot. Au Grand Conseil, l'approbation vaut publication : elle
- *   relève du chantier N-04 (mise à disposition des étudiants, preuve de
- *   communication) et n'est pas recevable ici ;
+ *   soumission du lot ; au Grand Conseil, c'est la publication (N-04 : mise à
+ *   disposition des étudiants, preuve de communication, dépôt) ;
  * - REJETE renvoie le lot à la saisie enseignant (les notes redeviennent
  *   modifiables, N-02) ;
  * - RENVOYE renvoie le lot à l'étape précédente ;
@@ -121,18 +120,9 @@ export function etapeApresDecision(
   }
 
   switch (decision) {
-    case DecisionCircuitNotes.APPROUVE: {
-      if (etape === EtapeCircuitNotes.GRAND_CONSEIL) {
-        return {
-          recevable: false,
-          raison:
-            'La validation finale du Grand Conseil vaut publication des notes, qui n’est pas encore ' +
-            'disponible (chantier N-04). Le lot peut être rejeté ou renvoyé.',
-        };
-      }
+    case DecisionCircuitNotes.APPROUVE:
       // Non nul : l'étape n'est pas finale.
       return { recevable: true, etapeResultante: etapeSuivante(etape) as EtapeCircuitNotes };
-    }
     case DecisionCircuitNotes.REJETE:
     case DecisionCircuitNotes.RENVOYE: {
       if (etape === ETAPE_INITIALE_CIRCUIT_NOTES) {

@@ -24,6 +24,7 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { DecideurCircuitNotesGuard } from './decideur-circuit-notes.guard';
 import { LotNotesService } from './lot-notes.service';
+import { PublicationNotesService } from './publication-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 import { CreateLotNotesDto } from './dto/create-lot-notes.dto';
 import { DeciderLotNotesDto } from './dto/decider-lot-notes.dto';
@@ -33,10 +34,11 @@ import {
   LotNotesResponseDto,
   PaginatedLotNotesResponseDto,
 } from './dto/lot-notes.response.dto';
+import { DepotLotNotesResponseDto } from './dto/publication-notes.response.dto';
 
 /**
  * Lots de notes du circuit de validation : création et lecture (N-01),
- * décisions et lots à décider (N-03).
+ * décisions et lots à décider (N-03), publication et dépôt (N-04).
  *
  * Lecture ouverte aux rôles qui interviennent dans le circuit par défaut :
  * ENSEIGNANT (ses lots seulement), CHEF_SECTION et CHEF_DEPARTEMENT (lots des
@@ -54,6 +56,7 @@ export class LotNotesController {
   constructor(
     private readonly lotNotesService: LotNotesService,
     private readonly transitions: TransitionsLotNotesService,
+    private readonly publication: PublicationNotesService,
   ) {}
 
   // ── POST /api/v1/lots-notes ──────────────────────────────────────────────
@@ -141,6 +144,39 @@ export class LotNotesController {
     return this.lotNotesService.findOne(id, user);
   }
 
+  // ── GET /api/v1/lots-notes/:id/depot ─────────────────────────────────────
+
+  @Get(':id/depot')
+  @Roles(
+    'ADMIN',
+    'DGA_ETUDES',
+    'DIRECTEUR_GENERAL',
+    'SCOLARITE',
+    'CHEF_DEPARTEMENT',
+    'SECRETAIRE_DEPARTEMENT',
+    'CHEF_SECTION',
+    'ENSEIGNANT',
+  )
+  @ApiOperation({
+    summary: 'Consulter le dépôt d’un lot publié : étudiants, notes et preuve de communication (N-04)',
+    description:
+      'Dépôt unique et électronique destiné au département, à la Scolarité et à la DGA Études. ' +
+      'SCOLARITE, DGA_ETUDES, DIRECTEUR_GENERAL et ADMIN voient tout lot publié ; CHEF_DEPARTEMENT, ' +
+      'SECRETAIRE_DEPARTEMENT et CHEF_SECTION ceux de leur périmètre (B-03) ; ENSEIGNANT ceux de ses ' +
+      'cours. Étudiants paginés, par nom. Consultation journalisée.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: DepotLotNotesResponseDto })
+  @ApiResponse({ status: 404, description: 'Lot introuvable ou hors périmètre' })
+  @ApiResponse({ status: 409, description: 'Lot non publié' })
+  depot(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PaginationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<DepotLotNotesResponseDto> {
+    return this.publication.depot(id, query, user);
+  }
+
   // ── POST /api/v1/lots-notes/:id/decisions ────────────────────────────────
 
   @Post(':id/decisions')
@@ -153,8 +189,9 @@ export class LotNotesController {
       'APPROUVE fait passer à l’étape suivante (à la saisie enseignant : soumission, refusée pour un ' +
       'lot sans note) ; REJETE renvoie à la saisie enseignant ; RENVOYE à l’étape précédente. Motif ' +
       'obligatoire pour un rejet ou un renvoi. La version lue du lot est exigée (verrou optimiste). ' +
-      'L’approbation au Grand Conseil (publication) relève de N-04. Les comptes habilités à l’étape ' +
-      'résultante sont notifiés.',
+      'Au Grand Conseil, APPROUVE publie le lot (N-04) : notes mises à disposition des étudiants, ' +
+      'qui sont notifiés, et dépôt adressé au département, à la Scolarité et à la DGA Études. Aux ' +
+      'autres étapes, les comptes habilités à l’étape résultante sont notifiés.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: DeciderLotNotesDto })

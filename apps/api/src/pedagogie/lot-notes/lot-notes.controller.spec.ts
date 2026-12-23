@@ -6,6 +6,8 @@ import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { LotNotesController } from './lot-notes.controller';
 import { DecideurCircuitNotesGuard } from './decideur-circuit-notes.guard';
 import { LotNotesService } from './lot-notes.service';
+import { PublicationNotesService } from './publication-notes.service';
+import { ResultatsController } from './resultats.controller';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
 const ROLES_LECTURE = [
@@ -57,7 +59,20 @@ describe('LotNotesController — métadonnées RBAC et routes', () => {
     );
   });
 
-  it('routes exposées : création, lecture, lots à décider et décision (N-03)', () => {
+  it('@Roles() du dépôt (N-04) : destinataires du dépôt, périmètre et titulaire', () => {
+    expect(reflector.get<string[]>(ROLES_KEY, LotNotesController.prototype.depot)).toEqual([
+      'ADMIN',
+      'DGA_ETUDES',
+      'DIRECTEUR_GENERAL',
+      'SCOLARITE',
+      'CHEF_DEPARTEMENT',
+      'SECRETAIRE_DEPARTEMENT',
+      'CHEF_SECTION',
+      'ENSEIGNANT',
+    ]);
+  });
+
+  it('routes exposées : création, lecture, lots à décider, dépôt et décision', () => {
     const routes = Object.getOwnPropertyNames(LotNotesController.prototype)
       .filter((nom) => nom !== 'constructor')
       .map((nom) => {
@@ -74,10 +89,11 @@ describe('LotNotesController — métadonnées RBAC et routes', () => {
         { methode: RequestMethod.GET, chemin: '/' },
         { methode: RequestMethod.GET, chemin: ':id' },
         { methode: RequestMethod.GET, chemin: 'a-decider' },
+        { methode: RequestMethod.GET, chemin: ':id/depot' },
         { methode: RequestMethod.POST, chemin: ':id/decisions' },
       ]),
     );
-    expect(routes).toHaveLength(5);
+    expect(routes).toHaveLength(6);
   });
 
   it('« a-decider » est déclarée avant « :id » (sinon lue comme un identifiant)', () => {
@@ -96,6 +112,7 @@ describe('LotNotesController — métadonnées RBAC et routes', () => {
 });
 
 const TRANSITIONS_INUTILISE = {} as TransitionsLotNotesService;
+const PUBLICATION_INUTILISEE = {} as PublicationNotesService;
 
 describe('LotNotesController — délégation au service', () => {
   it('decider transmet l’id, le DTO et l’utilisateur courant au service des transitions', async () => {
@@ -103,6 +120,7 @@ describe('LotNotesController — délégation au service', () => {
     const controller = new LotNotesController(
       {} as LotNotesService,
       transitions as unknown as TransitionsLotNotesService,
+      PUBLICATION_INUTILISEE,
     );
     const dto = { decision: 'APPROUVE' as const, version: 1 };
 
@@ -115,6 +133,7 @@ describe('LotNotesController — délégation au service', () => {
     const controller = new LotNotesController(
       serviceMock as unknown as LotNotesService,
       TRANSITIONS_INUTILISE,
+      PUBLICATION_INUTILISEE,
     );
 
     await controller.findADecider({ page: 1, limit: 20 }, USER);
@@ -123,7 +142,11 @@ describe('LotNotesController — délégation au service', () => {
 
   it('create transmet le DTO et l’utilisateur courant', async () => {
     const serviceMock = { create: jest.fn().mockResolvedValue({ id: 'lot-1' }) };
-    const controller = new LotNotesController(serviceMock as unknown as LotNotesService, TRANSITIONS_INUTILISE);
+    const controller = new LotNotesController(
+      serviceMock as unknown as LotNotesService,
+      TRANSITIONS_INUTILISE,
+      PUBLICATION_INUTILISEE,
+    );
     const dto = { coursClasseId: 'cc-1', anneeId: 'annee-1' };
 
     const result = await controller.create(dto, USER);
@@ -135,7 +158,11 @@ describe('LotNotesController — délégation au service', () => {
   it('findAll transmet la requête (pagination incluse) et l’utilisateur courant', async () => {
     const page = { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1 } };
     const serviceMock = { findAll: jest.fn().mockResolvedValue(page) };
-    const controller = new LotNotesController(serviceMock as unknown as LotNotesService, TRANSITIONS_INUTILISE);
+    const controller = new LotNotesController(
+      serviceMock as unknown as LotNotesService,
+      TRANSITIONS_INUTILISE,
+      PUBLICATION_INUTILISEE,
+    );
     const query = { page: 1, limit: 20 };
 
     const result = await controller.findAll(query, USER);
@@ -146,10 +173,44 @@ describe('LotNotesController — délégation au service', () => {
 
   it('findOne transmet l’id et l’utilisateur courant (périmètre enseignant)', async () => {
     const serviceMock = { findOne: jest.fn().mockResolvedValue({}) };
-    const controller = new LotNotesController(serviceMock as unknown as LotNotesService, TRANSITIONS_INUTILISE);
+    const controller = new LotNotesController(
+      serviceMock as unknown as LotNotesService,
+      TRANSITIONS_INUTILISE,
+      PUBLICATION_INUTILISEE,
+    );
 
     await controller.findOne('lot-1', USER);
 
     expect(serviceMock.findOne).toHaveBeenCalledWith('lot-1', USER);
+  });
+
+  it('depot transmet l’id, la pagination et l’utilisateur courant (N-04)', async () => {
+    const publication = { depot: jest.fn().mockResolvedValue({ data: [] }) };
+    const controller = new LotNotesController(
+      {} as LotNotesService,
+      TRANSITIONS_INUTILISE,
+      publication as unknown as PublicationNotesService,
+    );
+
+    await controller.depot('lot-1', { page: 2, limit: 50 }, USER);
+    expect(publication.depot).toHaveBeenCalledWith('lot-1', { page: 2, limit: 50 }, USER);
+  });
+});
+
+describe('ResultatsController (N-04)', () => {
+  const reflector = new Reflector();
+
+  it('chemin « resultats », réservé au rôle ETUDIANT', () => {
+    expect(Reflect.getMetadata(PATH_METADATA, ResultatsController)).toBe('resultats');
+    expect(reflector.get<string[]>(ROLES_KEY, ResultatsController)).toEqual(['ETUDIANT']);
+    expect(reflector.get<string[]>(ROLES_KEY, ResultatsController.prototype.findMine)).toBeUndefined();
+  });
+
+  it('findMine transmet la pagination et l’utilisateur courant', async () => {
+    const publication = { resultatsEtudiant: jest.fn().mockResolvedValue({ data: [] }) };
+    const controller = new ResultatsController(publication as unknown as PublicationNotesService);
+
+    await controller.findMine({ page: 1, limit: 20 }, USER);
+    expect(publication.resultatsEtudiant).toHaveBeenCalledWith({ page: 1, limit: 20 }, USER);
   });
 });
