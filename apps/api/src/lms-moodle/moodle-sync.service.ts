@@ -59,12 +59,13 @@ export function filtreEtudiantsActifsDeClasse(classeId: string): Prisma.Etudiant
  * - Une seule requête (`createMany`) quel que soit le nombre d'événements :
  *   une classe entière inscrite à un nouveau cours ne doit pas multiplier les
  *   allers-retours vers une base distante dans une transaction bornée.
- * - `createdAt` strictement croissant (une milliseconde d'écart) : dans une
- *   même transaction, la valeur par défaut serait identique pour tous les
- *   événements, et le relais, qui lit l'outbox par `createdAt`, ne pourrait
- *   plus respecter l'ordre des dépendances (catégorie et comptes avant le
- *   cours, cours avant les inscriptions). Le worker traite de toute façon un
- *   422 `DEPENDANCE_ABSENTE` en réessayant plus tard.
+ * - Ordre des dépendances (catégorie et comptes avant le cours, cours avant
+ *   les inscriptions) : le relais publie selon la colonne `ordre`, séquence
+ *   attribuée par PostgreSQL dans l'ordre des lignes insérées. `createdAt`
+ *   reste strictement croissant (une milliseconde d'écart) pour que les
+ *   listes triées par date (administration de l'outbox) suivent le même
+ *   ordre. Le worker traite de toute façon un 422 `DEPENDANCE_ABSENTE` en
+ *   réessayant plus tard.
  */
 export async function ecrireEvenementsMoodle(
   tx: Prisma.TransactionClient,

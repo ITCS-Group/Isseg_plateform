@@ -50,6 +50,7 @@ function evenement(surcharge: Partial<EvenementReserve> = {}): EvenementReserve 
     payload: { destinataires: ['a@isseg.local'], sujet: 'S', texte: 'T' },
     attempts: 0,
     createdAt: new Date('2026-12-22T09:00:00.000Z'),
+    ordre: 1,
     lockedAt: RESERVE_A,
     ...surcharge,
   };
@@ -96,10 +97,14 @@ describe('OutboxRelaisService — réservation', () => {
     expect(lot).toHaveLength(1);
     const [morceaux, ...valeurs] = prisma.$queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
     const sql = morceaux.join('?').replace(/\s+/g, ' ');
-    expect(sql).toContain(`UPDATE "OutboxEvent" SET "status" = 'PROCESSING', "lockedAt" = ?`);
+    expect(sql).toContain(`WITH reserves AS ( UPDATE "OutboxEvent" SET "status" = 'PROCESSING', "lockedAt" = ?`);
     expect(sql).toContain(`WHERE "status" = 'PENDING' AND "availableAt" <= ?`);
-    expect(sql).toContain('ORDER BY "createdAt" ASC LIMIT ? FOR UPDATE SKIP LOCKED');
-    expect(sql).toContain('RETURNING "id", "aggregateId", "eventType", "payload", "attempts", "createdAt", "lockedAt"');
+    expect(sql).toContain('ORDER BY "ordre" ASC LIMIT ? FOR UPDATE SKIP LOCKED');
+    expect(sql).toContain(
+      'RETURNING "id", "aggregateId", "eventType", "payload", "attempts", "createdAt", "ordre", "lockedAt" )',
+    );
+    // UPDATE … RETURNING ne garantit aucun ordre : le lot est retrié par la CTE.
+    expect(sql.trim()).toMatch(/SELECT \* FROM reserves ORDER BY "ordre" ASC$/);
     // Valeurs passées en paramètres, jamais concaténées dans le SQL.
     expect(valeurs).toEqual([MAINTENANT, MAINTENANT, CONFIG.tailleLot]);
   });

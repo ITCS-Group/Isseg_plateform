@@ -95,7 +95,7 @@ export interface PayloadsEvenementsOutbox {
   DossierInscriptionRejected: RegistrationOutboxPayload;
 
   // Moodle (B-10b) : écrits par `ecrireEvenementsMoodle` (lms-moodle), dans
-  // l'ordre des dépendances (createdAt croissant), consommés par le worker
+  // l'ordre des dépendances (colonne `ordre` croissante), consommés par le worker
   // (B-10c) qui appelle services/moodle-service.
   MOODLE_UTILISATEUR_SYNC: PayloadUtilisateurMoodle;
   MOODLE_CATEGORIE_SYNC: PayloadCategorieMoodle;

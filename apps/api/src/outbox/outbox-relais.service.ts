@@ -19,6 +19,8 @@ export interface EvenementReserve {
   payload: Prisma.JsonValue;
   attempts: number;
   createdAt: Date;
+  /** Numéro de séquence attribué à l'insertion : ordre de publication. */
+  ordre: number;
   /** Date de réservation : sert de jeton pour les mises à jour suivantes. */
   lockedAt: Date;
 }
@@ -204,20 +206,28 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
    * Réserve un lot d'événements `PENDING` disponibles et les passe en
    * `PROCESSING`, en une requête atomique. `SKIP LOCKED` : les lignes déjà
    * verrouillées par une autre instance sont ignorées, jamais attendues.
+   *
+   * Le lot est choisi et renvoyé dans l'ordre d'écriture (`ordre`, séquence
+   * attribuée à l'insertion) : la valeur par défaut de `createdAt` est la
+   * même pour tous les événements d'une transaction, et `UPDATE … RETURNING`
+   * ne garantit aucun ordre, d'où le tri final sur le résultat de la CTE.
    */
   async reserver(): Promise<EvenementReserve[]> {
     const maintenant = this.maintenant();
     return this.prisma.$queryRaw<EvenementReserve[]>`
-      UPDATE "OutboxEvent"
-      SET "status" = 'PROCESSING', "lockedAt" = ${maintenant}
-      WHERE "id" IN (
-        SELECT "id" FROM "OutboxEvent"
-        WHERE "status" = 'PENDING' AND "availableAt" <= ${maintenant}
-        ORDER BY "createdAt" ASC
-        LIMIT ${this.config.tailleLot}
-        FOR UPDATE SKIP LOCKED
+      WITH reserves AS (
+        UPDATE "OutboxEvent"
+        SET "status" = 'PROCESSING', "lockedAt" = ${maintenant}
+        WHERE "id" IN (
+          SELECT "id" FROM "OutboxEvent"
+          WHERE "status" = 'PENDING' AND "availableAt" <= ${maintenant}
+          ORDER BY "ordre" ASC
+          LIMIT ${this.config.tailleLot}
+          FOR UPDATE SKIP LOCKED
+        )
+        RETURNING "id", "aggregateId", "eventType", "payload", "attempts", "createdAt", "ordre", "lockedAt"
       )
-      RETURNING "id", "aggregateId", "eventType", "payload", "attempts", "createdAt", "lockedAt"
+      SELECT * FROM reserves ORDER BY "ordre" ASC
     `;
   }
 
