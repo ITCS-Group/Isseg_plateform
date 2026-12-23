@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { EtapeCircuitNotes, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import {
   PerimetreService,
   ROLES_A_PERIMETRE,
@@ -7,7 +7,7 @@ import {
 } from '../../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { LIBELLES_ETAPES_CIRCUIT_NOTES } from './circuit-notes';
+import { LIBELLES_ETAPES_CIRCUIT_NOTES, estEtapeDuTitulaire } from './circuit-notes';
 import {
   ETAPES_DECISIONNELLES,
   type ConfigCircuitNotes,
@@ -81,7 +81,8 @@ function estRoleAPerimetre(role: string): role is RoleAPerimetre {
  * - tout autre rôle (`DGA_ETUDES`, `DIRECTEUR_GENERAL`…) : tous les lots.
  *
  * Séparation des rôles (REGLES_IMPLEMENTATION § 2 règle 2) : le titulaire du
- * cours ne décide qu'à la saisie enseignant ; il ne valide jamais ses propres
+ * cours ne décide qu'à la saisie enseignant et à la présentation aux
+ * étudiants (N-02b, `ETAPES_DU_TITULAIRE`) ; il ne valide jamais ses propres
  * notes à une étape ultérieure, quel que soit son autre rôle. ADMIN n'a aucun
  * passe-droit : il ne décide que s'il est explicitement configuré.
  */
@@ -111,7 +112,7 @@ export class DecideursCircuitNotesService {
     const estTitulaire = titulaireDuLot(lot) === user.id;
     const libelle = LIBELLES_ETAPES_CIRCUIT_NOTES[etape];
 
-    if (etape !== EtapeCircuitNotes.SAISIE_ENSEIGNANT && estTitulaire) {
+    if (!estEtapeDuTitulaire(etape) && estTitulaire) {
       return {
         habilite: false,
         raison:
@@ -202,7 +203,7 @@ export class DecideursCircuitNotesService {
         estActif: true,
         AND: [
           { OR: conditions },
-          ...(etape !== EtapeCircuitNotes.SAISIE_ENSEIGNANT ? [{ NOT: { id: titulaireId } }] : []),
+          ...(!estEtapeDuTitulaire(etape) ? [{ NOT: { id: titulaireId } }] : []),
         ],
       },
       select: { id: true },
@@ -267,7 +268,7 @@ export class DecideursCircuitNotesService {
         if (!couverture) continue;
 
         const coursClasse =
-          etape === EtapeCircuitNotes.SAISIE_ENSEIGNANT
+          estEtapeDuTitulaire(etape)
             ? couverture
             : { AND: [couverture, pasSesPropresCours] };
         branches.push({ etapeCourante: etape, coursClasse });

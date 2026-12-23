@@ -48,6 +48,9 @@ export type AuditEntity =
   // Preuve de communication des notes publiées (N-04) : première consultation
   // par l'étudiant (UPDATE de `consulteLe`).
   | 'CommunicationNotesEtudiant'
+  // Présentation des notes aux étudiants avant la section (N-02b) : réponse
+  // d'un étudiant, traitement d'une contestation (UPDATE).
+  | 'ReponsePresentationEtudiant'
   // Scolarité
   | 'Etudiant'
   | 'Abandon'

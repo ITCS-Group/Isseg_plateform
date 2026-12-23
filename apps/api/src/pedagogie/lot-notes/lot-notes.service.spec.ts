@@ -74,6 +74,7 @@ function makeLotRow(overrides: Record<string, unknown> = {}) {
       classe: { codeClasse: 'L3-SE-A', libelle: 'Licence 3 Section A' },
     },
     anneeUniversitaire: { libelle: '2026-2027' },
+    presentations: [],
     ...overrides,
   };
 }
@@ -93,6 +94,7 @@ const LOT_DTO = {
   classeCode: 'L3-SE-A',
   classeLibelle: 'Licence 3 Section A',
   anneeLibelle: '2026-2027',
+  presentation: null,
 };
 
 function p2002() {

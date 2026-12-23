@@ -9,6 +9,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { DecideursCircuitNotesService, LotContexte } from './decideurs-circuit-notes.service';
 import type { LotNotesService } from './lot-notes.service';
+import type { PresentationNotesService } from './presentation-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
 const LOT_ID = 'lot-1';
@@ -63,6 +64,11 @@ function setup(lot: LotContexte | null) {
     destinatairesDepot: jest.fn().mockResolvedValue(['scolarite-1', 'dga-1']),
   };
   const lots = { lireDetail: jest.fn().mockResolvedValue({ id: LOT_ID, decisions: [] }) };
+  const presentations = {
+    ouvrir: jest.fn().mockResolvedValue({ numero: 1, nombreEtudiants: 2 }),
+    cloturerPourTransmission: jest.fn().mockResolvedValue({ numero: 1, nombreSansReaction: 0 }),
+    interrompre: jest.fn().mockResolvedValue({ numero: 1, interrompue: true }),
+  };
 
   const service = new TransitionsLotNotesService(
     prisma as never,
@@ -70,8 +76,9 @@ function setup(lot: LotContexte | null) {
     notifications as unknown as NotificationsService,
     decideurs as unknown as DecideursCircuitNotesService,
     lots as unknown as LotNotesService,
+    presentations as unknown as PresentationNotesService,
   );
-  return { service, prisma, audit, notifications, decideurs, lots };
+  return { service, prisma, audit, notifications, decideurs, lots, presentations };
 }
 
 const approuver = (version = 3) => ({ decision: DecisionCircuitNotes.APPROUVE, version });
@@ -174,10 +181,10 @@ describe('TransitionsLotNotesService.decider (N-03)', () => {
     expect(notifications.notifier).not.toHaveBeenCalled();
   });
 
-  it('soumission d’un lot non vide : passe à la section', async () => {
+  it('soumission d’un lot non vide : passe à la présentation aux étudiants (N-02b)', async () => {
     const { service, prisma } = setup(makeLot('SAISIE_ENSEIGNANT'));
     await service.decider(LOT_ID, approuver(), TITULAIRE);
-    expect(prisma.lotNotes.updateMany.mock.calls[0][0].data.etapeCourante).toBe('SECTION');
+    expect(prisma.lotNotes.updateMany.mock.calls[0][0].data.etapeCourante).toBe('PRESENTATION_ETUDIANTS');
   });
 
   it('le nombre de notes n’est contrôlé qu’à la soumission', async () => {
@@ -370,5 +377,109 @@ describe('TransitionsLotNotesService.decider — publication (N-04)', () => {
 
     await expect(service.decider(LOT_ID, approuver(), DG)).rejects.toThrow('échec communication');
     expect(notifications.notifier).not.toHaveBeenCalled();
+  });
+});
+
+describe('TransitionsLotNotesService.decider — présentation aux étudiants (N-02b)', () => {
+  const detailsAudites = (audit: AuditService) => (audit.record as jest.Mock).mock.calls[0][1].details;
+
+  it('soumission : présentation ouverte après le contrôle des notes, auditée, titulaire non notifié', async () => {
+    const { service, prisma, audit, notifications, decideurs, presentations } = setup(
+      makeLot('SAISIE_ENSEIGNANT'),
+    );
+    decideurs.habilitation.mockResolvedValue({ habilite: true, role: 'ENSEIGNANT' });
+
+    await service.decider(LOT_ID, approuver(), TITULAIRE);
+
+    expect(presentations.ouvrir).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ id: LOT_ID }),
+      expect.any(Date),
+      TITULAIRE.id,
+    );
+    expect(prisma.noteEtudiant.count.mock.invocationCallOrder[0]).toBeLessThan(
+      presentations.ouvrir.mock.invocationCallOrder[0],
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({
+        details: expect.objectContaining({
+          etapeResultante: 'PRESENTATION_ETUDIANTS',
+          presentation: { numero: 1, nombreEtudiants: 2 },
+        }),
+      }),
+    );
+    expect(decideurs.destinataires).not.toHaveBeenCalled();
+    expect(notifications.notifier).not.toHaveBeenCalled();
+    expect(presentations.cloturerPourTransmission).not.toHaveBeenCalled();
+  });
+
+  it('lot vide : 409 avant l’ouverture de la présentation', async () => {
+    const { service, prisma, presentations } = setup(makeLot('SAISIE_ENSEIGNANT'));
+    prisma.noteEtudiant.count.mockResolvedValue(0);
+    await expect(service.decider(LOT_ID, approuver(), TITULAIRE)).rejects.toBeInstanceOf(ConflictException);
+    expect(presentations.ouvrir).not.toHaveBeenCalled();
+  });
+
+  it('transmission : clôt la présentation et passe à la section, section notifiée', async () => {
+    const { service, prisma, audit, notifications, decideurs, presentations } = setup(
+      makeLot('PRESENTATION_ETUDIANTS'),
+    );
+
+    await service.decider(LOT_ID, approuver(), TITULAIRE);
+
+    expect(presentations.cloturerPourTransmission).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ id: LOT_ID }),
+      expect.any(Date),
+    );
+    expect(prisma.lotNotes.updateMany.mock.calls[0][0].data.etapeCourante).toBe('SECTION');
+    expect(prisma.noteEtudiant.count).not.toHaveBeenCalled();
+    expect(detailsAudites(audit).presentation).toEqual({ numero: 1, nombreSansReaction: 0 });
+    expect(decideurs.destinataires).toHaveBeenCalledWith(prisma, expect.anything(), 'SECTION');
+    expect(notifications.notifier).toHaveBeenCalledTimes(1);
+  });
+
+  it('transmission refusée par la présentation (409) : ni décision ni audit ni notification', async () => {
+    const { service, prisma, notifications, presentations } = setup(makeLot('PRESENTATION_ETUDIANTS'));
+    presentations.cloturerPourTransmission.mockRejectedValue(new ConflictException('contestation'));
+
+    await expect(service.decider(LOT_ID, approuver(), TITULAIRE)).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.decisionLotNotes.create).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    expect(notifications.notifier).not.toHaveBeenCalled();
+  });
+
+  it.each([DecisionCircuitNotes.RENVOYE, DecisionCircuitNotes.REJETE])(
+    '%s depuis la présentation : retour en saisie, présentation interrompue',
+    async (decision) => {
+      const { service, prisma, audit, presentations } = setup(makeLot('PRESENTATION_ETUDIANTS'));
+
+      await service.decider(LOT_ID, { decision, motif: 'Erreur de barème', version: 3 }, TITULAIRE);
+
+      expect(prisma.lotNotes.updateMany.mock.calls[0][0].data.etapeCourante).toBe('SAISIE_ENSEIGNANT');
+      expect(presentations.interrompre).toHaveBeenCalledWith(prisma, expect.anything(), expect.any(Date));
+      expect(detailsAudites(audit).presentation).toEqual({ numero: 1, interrompue: true });
+    },
+  );
+
+  it('renvoi depuis la section : retour à la présentation, sans effet sur celle-ci', async () => {
+    const { service, prisma, audit, presentations } = setup(makeLot('SECTION'));
+
+    await service.decider(LOT_ID, { decision: DecisionCircuitNotes.RENVOYE, motif: 'À revoir', version: 3 }, CHEF);
+
+    expect(prisma.lotNotes.updateMany.mock.calls[0][0].data.etapeCourante).toBe('PRESENTATION_ETUDIANTS');
+    expect(presentations.ouvrir).not.toHaveBeenCalled();
+    expect(presentations.interrompre).not.toHaveBeenCalled();
+    expect(presentations.cloturerPourTransmission).not.toHaveBeenCalled();
+    expect(detailsAudites(audit)).not.toHaveProperty('presentation');
+  });
+
+  it('étapes ultérieures : aucune présentation dans la décision', async () => {
+    const { service, audit, presentations } = setup(makeLot('COMITE_PROGRAMME'));
+    await service.decider(LOT_ID, approuver(), CHEF);
+    expect(presentations.ouvrir).not.toHaveBeenCalled();
+    expect(presentations.cloturerPourTransmission).not.toHaveBeenCalled();
+    expect(detailsAudites(audit)).not.toHaveProperty('presentation');
   });
 });

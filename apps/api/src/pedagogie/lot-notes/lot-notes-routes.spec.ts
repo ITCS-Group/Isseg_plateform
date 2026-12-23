@@ -15,6 +15,7 @@ import { PrismaModule } from '../../database/prisma/prisma.module';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { LotNotesModule } from './lot-notes.module';
 import { LotNotesService } from './lot-notes.service';
+import { PresentationNotesService } from './presentation-notes.service';
 import { PublicationNotesService } from './publication-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
@@ -24,13 +25,20 @@ import { TransitionsLotNotesService } from './transitions-lot-notes.service';
  * (`a-decider` avant `:id`) et validation du corps d'une décision, à travers
  * une vraie application HTTP. Les services métier et Prisma sont simulés.
  */
-describe('Routes /lots-notes et /resultats — décisions (N-03), dépôt et résultats (N-04)', () => {
+describe('Routes /lots-notes, /resultats et /presentations-notes (N-02b, N-03, N-04)', () => {
   const LOT_ID = '550e8400-e29b-41d4-a716-446655440000';
+  const REPONSE_ID = '6fa459ea-ee8a-3ca4-894e-db77e160355e';
   let app: INestApplication;
   let baseUrl: string;
   const lots = { findADecider: jest.fn(), findOne: jest.fn() };
   const transitions = { decider: jest.fn() };
   const publication = { depot: jest.fn(), resultatsEtudiant: jest.fn() };
+  const presentation = {
+    etat: jest.fn(),
+    traiterContestation: jest.fn(),
+    mesPresentations: jest.fn(),
+    repondre: jest.fn(),
+  };
 
   /** Authentification simulée : rôles lus dans l'en-tête `x-roles`. */
   class AuthSimulee implements CanActivate {
@@ -62,6 +70,8 @@ describe('Routes /lots-notes et /resultats — décisions (N-03), dépôt et ré
       .useValue(transitions)
       .overrideProvider(PublicationNotesService)
       .useValue(publication)
+      .overrideProvider(PresentationNotesService)
+      .useValue(presentation)
       .compile();
 
     app = moduleRef.createNestApplication({ logger: false });
@@ -89,6 +99,10 @@ describe('Routes /lots-notes et /resultats — décisions (N-03), dépôt et ré
     transitions.decider.mockResolvedValue({ id: LOT_ID });
     publication.depot.mockResolvedValue({ data: [] });
     publication.resultatsEtudiant.mockResolvedValue({ data: [] });
+    presentation.etat.mockResolvedValue({ data: [] });
+    presentation.traiterContestation.mockResolvedValue({ reponseId: REPONSE_ID });
+    presentation.mesPresentations.mockResolvedValue({ data: [] });
+    presentation.repondre.mockResolvedValue({ reponseId: REPONSE_ID });
   });
 
   function appel(chemin: string, roles: string, init: RequestInit = {}) {
@@ -165,5 +179,79 @@ describe('Routes /lots-notes et /resultats — décisions (N-03), dépôt et ré
     );
     expect((await resultats('ADMIN')).status).toBe(403);
     expect((await resultats('ENSEIGNANT')).status).toBe(403);
+  });
+
+  it('GET /:id/presentation : encadrement et enseignant admis, filtre validé, ETUDIANT refusé (N-02b)', async () => {
+    const res = await appel(`/${LOT_ID}/presentation?page=1&limit=10&reponse=CONTESTE`, 'CHEF_SECTION');
+    expect(res.status).toBe(200);
+    expect(presentation.etat).toHaveBeenCalledWith(
+      LOT_ID,
+      { page: 1, limit: 10, reponse: 'CONTESTE' },
+      expect.objectContaining({ roles: ['CHEF_SECTION'] }),
+    );
+    for (const role of ['ENSEIGNANT', 'SECRETAIRE_DEPARTEMENT', 'CHEF_DEPARTEMENT', 'DGA_ETUDES', 'ADMIN']) {
+      expect((await appel(`/${LOT_ID}/presentation`, role)).status).toBe(200);
+    }
+    expect((await appel(`/${LOT_ID}/presentation`, 'ETUDIANT')).status).toBe(403);
+    expect((await appel(`/${LOT_ID}/presentation`, 'SCOLARITE')).status).toBe(403);
+    expect((await appel(`/${LOT_ID}/presentation?reponse=ACCEPTE`, 'ENSEIGNANT')).status).toBe(400);
+    expect(lots.findOne).not.toHaveBeenCalled();
+  });
+
+  it('POST /:id/presentation/contestations/:id/traitement : ENSEIGNANT seul, corps validé (N-02b)', async () => {
+    const chemin = `/${LOT_ID}/presentation/contestations/${REPONSE_ID}/traitement`;
+    const body = JSON.stringify({ traitement: ' Note corrigée. ' });
+
+    const res = await appel(chemin, 'ENSEIGNANT', { method: 'POST', body });
+    expect(res.status).toBe(200);
+    expect(presentation.traiterContestation).toHaveBeenCalledWith(
+      LOT_ID,
+      REPONSE_ID,
+      { traitement: 'Note corrigée.' },
+      expect.objectContaining({ roles: ['ENSEIGNANT'] }),
+    );
+    expect((await appel(chemin, 'ADMIN', { method: 'POST', body })).status).toBe(403);
+    expect((await appel(chemin, 'CHEF_SECTION', { method: 'POST', body })).status).toBe(403);
+    expect(
+      (await appel(chemin, 'ENSEIGNANT', { method: 'POST', body: JSON.stringify({ traitement: ' ' }) })).status,
+    ).toBe(400);
+    expect(
+      (await appel(`/${LOT_ID}/presentation/contestations/pas-un-uuid/traitement`, 'ENSEIGNANT', {
+        method: 'POST',
+        body,
+      })).status,
+    ).toBe(400);
+    expect(presentation.traiterContestation).toHaveBeenCalledTimes(1);
+  });
+
+  it('/presentations-notes : réservé à ETUDIANT, réponse validée (N-02b)', async () => {
+    const etudiant = (chemin: string, roles: string, init: RequestInit = {}) =>
+      fetch(`${baseUrl}/api/v1/presentations-notes${chemin}`, {
+        ...init,
+        headers: { 'content-type': 'application/json', 'x-roles': roles },
+      });
+
+    expect((await etudiant('?page=1&limit=20', 'ETUDIANT')).status).toBe(200);
+    expect(presentation.mesPresentations).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      expect.objectContaining({ roles: ['ETUDIANT'] }),
+    );
+    expect((await etudiant('', 'ADMIN')).status).toBe(403);
+    expect((await etudiant('', 'ENSEIGNANT')).status).toBe(403);
+
+    const contester = JSON.stringify({ reponse: 'CONTESTE', motif: 'Note de TP oubliée' });
+    const res = await etudiant(`/${REPONSE_ID}/reponse`, 'ETUDIANT', { method: 'POST', body: contester });
+    expect(res.status).toBe(200);
+    expect(presentation.repondre).toHaveBeenCalledWith(
+      REPONSE_ID,
+      { reponse: 'CONTESTE', motif: 'Note de TP oubliée' },
+      expect.objectContaining({ roles: ['ETUDIANT'] }),
+    );
+    const repondre = async (roles: string, body: unknown) =>
+      (await etudiant(`/${REPONSE_ID}/reponse`, roles, { method: 'POST', body: JSON.stringify(body) })).status;
+    expect(await repondre('ETUDIANT', { reponse: 'CONTESTE' })).toBe(400);
+    expect(await repondre('ETUDIANT', { reponse: 'SANS_REACTION' })).toBe(400);
+    expect(await repondre('ENSEIGNANT', { reponse: 'CONTESTE', motif: 'Note de TP oubliée' })).toBe(403);
+    expect(presentation.repondre).toHaveBeenCalledTimes(1);
   });
 });

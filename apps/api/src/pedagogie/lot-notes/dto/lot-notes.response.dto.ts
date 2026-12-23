@@ -2,6 +2,36 @@ import { ApiProperty } from '@nestjs/swagger';
 import { DecisionCircuitNotes, EtapeCircuitNotes, SessionNotes } from '@prisma/client';
 import { PaginationMetaDto } from '../../../common/dto/pagination.dto';
 
+/** Résumé de la dernière présentation d'un lot aux étudiants (N-02b). */
+export class ResumePresentationResponseDto {
+  @ApiProperty({ description: 'Numéro de la présentation (une par soumission du lot)' })
+  numero: number;
+
+  @ApiProperty()
+  ouverteLe: Date;
+
+  @ApiProperty({ description: 'Fin du délai de réaction des étudiants' })
+  echeance: Date;
+
+  @ApiProperty({ nullable: true, type: Date, description: 'Clôture (transmission ou interruption)' })
+  clotureeLe: Date | null;
+
+  @ApiProperty({ description: 'Vrai si la présentation s’est close par la transmission à la section' })
+  transmise: boolean;
+
+  @ApiProperty()
+  nombreEtudiants: number;
+
+  @ApiProperty()
+  nombreValidees: number;
+
+  @ApiProperty()
+  nombreContestees: number;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Étudiants sans réponse, connus à la clôture' })
+  nombreSansReaction: number | null;
+}
+
 export class LotNotesResponseDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -48,6 +78,13 @@ export class LotNotesResponseDto {
 
   @ApiProperty({ description: 'Libellé de l’année universitaire', example: '2026-2027' })
   anneeLibelle: string;
+
+  @ApiProperty({
+    type: ResumePresentationResponseDto,
+    nullable: true,
+    description: 'Dernière présentation des notes aux étudiants (N-02b) ; nulle avant la première soumission',
+  })
+  presentation: ResumePresentationResponseDto | null;
 }
 
 export class DecisionLotNotesResponseDto {

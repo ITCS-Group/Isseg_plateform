@@ -56,6 +56,22 @@ const LOT_NOTES_SELECT = {
     },
   },
   anneeUniversitaire: { select: { libelle: true } },
+  // Dernière présentation aux étudiants (N-02b) : compteurs tenus à jour.
+  presentations: {
+    orderBy: { numero: 'desc' },
+    take: 1,
+    select: {
+      numero: true,
+      ouverteLe: true,
+      echeance: true,
+      clotureeLe: true,
+      transmise: true,
+      nombreEtudiants: true,
+      nombreValidees: true,
+      nombreContestees: true,
+      nombreSansReaction: true,
+    },
+  },
 } satisfies Prisma.LotNotesSelect;
 
 const LOT_NOTES_DETAIL_SELECT = {
@@ -411,6 +427,7 @@ export class LotNotesService {
       classeCode: row.coursClasse.classe.codeClasse,
       classeLibelle: row.coursClasse.classe.libelle,
       anneeLibelle: row.anneeUniversitaire.libelle,
+      presentation: row.presentations[0] ?? null,
     };
   }
 

@@ -9,6 +9,7 @@ import {
   etapePrecedente,
   etapeSuivante,
   motifObligatoire,
+  estEtapeDuTitulaire,
   sessionDuTypeEpreuve,
 } from './circuit-notes';
 
@@ -16,6 +17,7 @@ describe('circuit-notes — ordre des étapes', () => {
   it('reprend les niveaux du diagnostic dans l’ordre, puis PUBLIE', () => {
     expect(ORDRE_ETAPES_CIRCUIT_NOTES).toEqual([
       'SAISIE_ENSEIGNANT',
+      'PRESENTATION_ETUDIANTS',
       'SECTION',
       'COMITE_PROGRAMME',
       'CONSEIL_DEPARTEMENT',
@@ -41,7 +43,8 @@ describe('circuit-notes — ordre des étapes', () => {
   });
 
   it.each([
-    [EtapeCircuitNotes.SAISIE_ENSEIGNANT, EtapeCircuitNotes.SECTION],
+    [EtapeCircuitNotes.SAISIE_ENSEIGNANT, EtapeCircuitNotes.PRESENTATION_ETUDIANTS],
+    [EtapeCircuitNotes.PRESENTATION_ETUDIANTS, EtapeCircuitNotes.SECTION],
     [EtapeCircuitNotes.SECTION, EtapeCircuitNotes.COMITE_PROGRAMME],
     [EtapeCircuitNotes.COMITE_PROGRAMME, EtapeCircuitNotes.CONSEIL_DEPARTEMENT],
     [EtapeCircuitNotes.CONSEIL_DEPARTEMENT, EtapeCircuitNotes.COMMISSION_PEDAGOGIQUE],
@@ -117,7 +120,8 @@ describe('etapeApresDecision (N-03)', () => {
   const E = EtapeCircuitNotes;
 
   it.each([
-    [E.SAISIE_ENSEIGNANT, E.SECTION],
+    [E.SAISIE_ENSEIGNANT, E.PRESENTATION_ETUDIANTS],
+    [E.PRESENTATION_ETUDIANTS, E.SECTION],
     [E.SECTION, E.COMITE_PROGRAMME],
     [E.COMITE_PROGRAMME, E.CONSEIL_DEPARTEMENT],
     [E.CONSEIL_DEPARTEMENT, E.COMMISSION_PEDAGOGIQUE],
@@ -127,7 +131,14 @@ describe('etapeApresDecision (N-03)', () => {
     expect(etapeApresDecision(etape, APPROUVE)).toEqual({ recevable: true, etapeResultante: attendue });
   });
 
-  it.each([E.SECTION, E.COMITE_PROGRAMME, E.CONSEIL_DEPARTEMENT, E.COMMISSION_PEDAGOGIQUE, E.GRAND_CONSEIL])(
+  it.each([
+    E.PRESENTATION_ETUDIANTS,
+    E.SECTION,
+    E.COMITE_PROGRAMME,
+    E.CONSEIL_DEPARTEMENT,
+    E.COMMISSION_PEDAGOGIQUE,
+    E.GRAND_CONSEIL,
+  ])(
     'REJETE à %s → retour à la saisie enseignant',
     (etape) => {
       expect(etapeApresDecision(etape, REJETE)).toEqual({
@@ -138,7 +149,8 @@ describe('etapeApresDecision (N-03)', () => {
   );
 
   it.each([
-    [E.SECTION, E.SAISIE_ENSEIGNANT],
+    [E.PRESENTATION_ETUDIANTS, E.SAISIE_ENSEIGNANT],
+    [E.SECTION, E.PRESENTATION_ETUDIANTS],
     [E.COMITE_PROGRAMME, E.SECTION],
     [E.CONSEIL_DEPARTEMENT, E.COMITE_PROGRAMME],
     [E.COMMISSION_PEDAGOGIQUE, E.CONSEIL_DEPARTEMENT],
@@ -158,6 +170,16 @@ describe('etapeApresDecision (N-03)', () => {
   it('chaque étape a un libellé', () => {
     for (const etape of Object.values(E)) {
       expect(LIBELLES_ETAPES_CIRCUIT_NOTES[etape]).toBeTruthy();
+    }
+  });
+});
+
+describe('estEtapeDuTitulaire (N-02b)', () => {
+  it('vrai pour la saisie et la présentation aux étudiants seulement', () => {
+    for (const etape of ORDRE_ETAPES_CIRCUIT_NOTES) {
+      expect(estEtapeDuTitulaire(etape)).toBe(
+        etape === EtapeCircuitNotes.SAISIE_ENSEIGNANT || etape === EtapeCircuitNotes.PRESENTATION_ETUDIANTS,
+      );
     }
   });
 });
