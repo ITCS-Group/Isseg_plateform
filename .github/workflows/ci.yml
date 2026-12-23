@@ -1,0 +1,147 @@
+# Intégration continue : chaque pull request vers main et chaque commit sur
+# main passent lint, typage, tests unitaires, tests d'intégration de l'API sur
+# une base PostgreSQL jetable, cohérence schéma / migrations Prisma et build de
+# tous les workspaces.
+#
+# Aucun secret n'est utilisé ici : la base de test est un conteneur éphémère
+# du runner, jamais la base Supabase.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Une nouvelle poussée sur une PR annule l'exécution précédente ; sur main,
+# chaque commit est vérifié jusqu'au bout.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+  # Valeurs factices : `prisma generate` exige une URL, aucune connexion n'est ouverte.
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+  TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  qualite:
+    name: Lint, typage et build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version lue dans packageManager (pnpm@9.0.0)
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+
+      - name: Générer le client Prisma
+        run: pnpm --filter api exec prisma generate
+
+      - name: Valider le schéma Prisma
+        run: pnpm --filter api exec prisma validate
+
+      - name: Lint (tous les workspaces)
+        run: pnpm lint
+
+      - name: Typage de l'API (sources et tests)
+        run: pnpm --filter api exec tsc --noEmit -p tsconfig.json
+
+      - name: Build (tous les workspaces)
+        run: pnpm build
+
+  tests-unitaires:
+    name: Tests unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api exec prisma generate
+
+      - name: API
+        run: pnpm --filter api test -- --ci
+      - name: Worker
+        run: pnpm --filter worker test -- --ci
+      - name: Moodle-service
+        run: pnpm --filter moodle-service test -- --ci
+
+  tests-integration:
+    name: Tests d'intégration de l'API (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: isseg
+          POSTGRES_PASSWORD: isseg
+          # Nom imposé par le garde-fou de apps/api/test/load-test-env.js.
+          POSTGRES_DB: isseg_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U isseg -d isseg_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://isseg:isseg@localhost:5432/isseg_test?schema=public
+      TEST_DATABASE_URL: postgresql://isseg:isseg@localhost:5432/isseg_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api exec prisma generate
+
+      - name: Appliquer les migrations sur une base vide
+        run: pnpm --filter api exec prisma migrate deploy
+
+      # Échoue si schema.prisma décrit une base différente de celle produite
+      # par les migrations (migration oubliée ou modifiée à la main).
+      - name: Vérifier qu'aucune migration ne manque
+        run: >-
+          pnpm --filter api exec prisma migrate diff
+          --from-url "$DATABASE_URL"
+          --to-schema-datamodel prisma/schema.prisma
+          --exit-code
+
+      - name: Tests d'intégration
+        run: pnpm --filter api test:integration -- --ci
+
+  images:
+    name: Build des images Docker
+    # Les images ne sont construites qu'une fois le code vérifié.
+    needs: [qualite, tests-unitaires, tests-integration]
+    uses: ./.github/workflows/images.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      # Publication sur GHCR seulement pour un commit de main ; une PR vérifie
+      # uniquement que les images se construisent.
+      push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

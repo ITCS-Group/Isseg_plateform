@@ -163,6 +163,34 @@ pnpm build
 pnpm lint
 ```
 
+### Intégration et livraison continues (GitHub Actions)
+
+Trois workflows dans `.github/workflows/` :
+
+- **`ci.yml`** — sur chaque PR vers `main` et chaque commit de `main` :
+  lint de tous les workspaces, `prisma validate`, typage de l'API, build,
+  tests unitaires (api, worker, moodle-service), tests d'intégration de l'API
+  sur un PostgreSQL 16 jetable (`isseg_test`, migrations appliquées par
+  `migrate deploy`) et contrôle qu'aucune migration ne manque
+  (`prisma migrate diff --exit-code` entre la base migrée et le schéma). Aucun
+  secret. Une PR doit être verte avant fusion.
+- **`images.yml`** — images de production (cible `runner` des Dockerfiles de
+  `docker/`) : construites à chaque PR sans publication ; publiées sur GHCR
+  (`ghcr.io/<organisation>/isseg-{api,web,worker,moodle-service}`) pour chaque
+  commit de `main` une fois la CI verte (étiquettes `main`, `sha-<commit>`) et
+  pour chaque étiquette `vX.Y.Z` (`X.Y.Z`, `X.Y`, `latest`). L'URL publique de
+  l'API, figée dans l'image web, vient de la variable de dépôt
+  `NEXT_PUBLIC_API_URL`.
+- **`migrations.yml`** — **manuel uniquement** (Actions → Run workflow) :
+  `prisma migrate status` puis, si demandé, `prisma migrate deploy` sur la base
+  de l'environnement GitHub choisi (`staging` ou `production`, secret
+  `DATABASE_URL_MIGRATION` : pooler Supabase en mode session, port 5432, schéma
+  `isseg`). Jamais `migrate dev` ni `migrate reset`. Relecteurs obligatoires à
+  configurer sur l'environnement `production`.
+
+Le déploiement des conteneurs sur un serveur n'est pas automatisé :
+l'hébergement de production n'est pas arrêté (décision D-01).
+
 ### Environnement Docker
 
 Prérequis : un `.env` à la racine (copie de `.env.example`, ignoré par git) ;
