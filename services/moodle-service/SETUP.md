@@ -160,16 +160,35 @@ Docker (`.dockerignore`) — c'est ~300 Mo de code dont le vrai dépôt
 `moodle/moodle` est la source de vérité, pas nous. Moodle 4.5 accepte
 PHP 8.1 à 8.3 : l'image `moodlehq/moodle-php-apache:8.2` convient.
 
+Le conteneur ne lit pas ce dossier directement : servir les ~29 000 fichiers
+de Moodle depuis un dossier Windows monté est très lent (mesuré le
+23/12/2026 : environ 9 s par plugin à l'installation, contre 1 min 55 au
+total depuis un volume Docker). Le service `moodle-src-init` reconstruit le
+code dans le volume `moodle_src` à partir du seul `.git` du clone (12 s),
+puis ne refait rien tant que le commit du clone ne change pas.
+
+**Mise à jour de Moodle** : `git pull` dans `moodle-src`, puis recréer le
+volume pour ne pas garder les fichiers retirés par la nouvelle version :
+
+```bash
+docker compose --profile moodle down
+docker volume rm isseg_platform_moodle_src
+docker compose --profile moodle up -d
+docker compose exec -u www-data moodle php admin/cli/upgrade.php
+```
+
 ## 4. Lancer le conteneur
 
 Depuis la racine du dépôt :
 
 ```bash
 docker pull --platform linux/amd64 moodlehq/moodle-php-apache:8.2   # une fois
-docker compose --profile moodle up -d moodle-db moodle moodle-cron
+docker compose --profile moodle up -d
 docker compose logs -f moodle
 ```
 
+- `moodle-src-init` : copie le code dans le volume `moodle_src` (voir § 3),
+  puis s'arrête ; `moodle` attend qu'il ait réussi.
 - `moodle-db` : base locale de Moodle (voir § 1.0), publiée sur
   `127.0.0.1:5433` pour l'inspecter avec un client PostgreSQL.
 

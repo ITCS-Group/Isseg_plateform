@@ -187,6 +187,51 @@ services:
     networks:
       - isseg-network
 
+  # ── Code source Moodle dans un volume Docker ───────────────────────────
+  # Lire les ~29 000 fichiers de Moodle depuis un dossier Windows monté est
+  # très lent (environ 9 s par plugin à l'installation, et une copie fichier
+  # par fichier prend autant). Ce service reconstruit le code dans le volume
+  # moodle_src (disque Linux) à partir du seul dépôt git du clone de l'hôte
+  # (MOODLE_SRC_DIR/.git, un gros fichier « pack », rapide à lire), puis
+  # s'arrête. Il ne refait le travail que si le commit du clone a changé
+  # (après un « git pull » sur l'hôte). Les fichiers retirés par une mise à
+  # jour restent dans le volume : pour une montée de version, recréer le
+  # volume moodle_src avant de relancer (SETUP.md § 3).
+  moodle-src-init:
+    image: moodlehq/moodle-php-apache:8.2
+    platform: linux/amd64
+    container_name: isseg-moodle-src-init
+    profiles: ["moodle", "moodle-sync"]
+    volumes:
+      - ${MOODLE_SRC_DIR:-./services/moodle-service/moodle-app/moodle-src}:/source:ro
+      - moodle_src:/var/www/html
+    environment:
+      GIT_DIR: /source/.git
+      GIT_WORK_TREE: /var/www/html
+      GIT_INDEX_FILE: /tmp/isseg-index
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        git config --global --add safe.directory '*'
+        if ! commit=$$(git rev-parse HEAD 2>/dev/null); then
+          echo "Dépôt git Moodle absent de MOODLE_SRC_DIR : cloner MOODLE_405_STABLE (SETUP.md § 3)" >&2
+          exit 1
+        fi
+        if [ "$$(cat /var/www/html/.isseg-commit 2>/dev/null)" = "$$commit" ]; then
+          echo "Code Moodle déjà à jour dans le volume ($$commit)"
+          exit 0
+        fi
+        echo "Extraction du code Moodle ($$commit) dans le volume..."
+        git read-tree HEAD
+        git checkout-index --all --force
+        echo "$$commit" > /var/www/html/.isseg-commit
+        chown -R www-data:www-data /var/www/html
+        echo "Extraction terminée"
+    networks:
+      - isseg-network
+
   # ── Application Moodle (LMS) ───────────────────────────────────────────
   # Image officielle Moodle HQ (PHP + Apache seulement) ; le code Moodle est
   # cloné à part dans MOODLE_SRC_DIR. Base : moodle-db par défaut, ou base
@@ -214,8 +259,8 @@ services:
       # Vide : disable pour moodle-db, require sinon (voir config.php).
       MOODLE_DB_SSLMODE: ${MOODLE_DB_SSLMODE:-}
     volumes: &moodle-volumes
-      # Code source Moodle (MOODLE_405_STABLE), docroot d'Apache.
-      - ${MOODLE_SRC_DIR:-./services/moodle-service/moodle-app/moodle-src}:/var/www/html
+      # Code source Moodle (MOODLE_405_STABLE), copié par moodle-src-init.
+      - moodle_src:/var/www/html
       # Notre config.php, monté par-dessus celui du code source.
       - ./services/moodle-service/moodle-app/config.php:/var/www/html/config.php:ro
       # moodledata, hors du docroot (exigence de sécurité de Moodle). Un
@@ -226,6 +271,8 @@ services:
     depends_on:
       moodle-db:
         condition: service_healthy
+      moodle-src-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     networks:
       - isseg-network
@@ -301,5 +348,6 @@ volumes:
   redis_data:
   api_storage:
   moodle_db_data:
+  moodle_src:
   moodledata_locale:
   moodledata:
