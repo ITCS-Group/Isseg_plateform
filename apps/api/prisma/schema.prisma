@@ -1335,7 +1335,7 @@ model Local {
 
 /// Fichier déposé sur la plateforme (scan de courrier, pièce d'inscription,
 /// devis, preuve qualité…). Le contenu n'est PAS en base : il est confié au
-/// pilote de stockage configuré (disque local ou Supabase Storage, variable
+/// pilote de stockage configuré (disque local, Supabase Storage ou S3, variable
 /// STORAGE_DRIVER). La base ne garde que les métadonnées et l'empreinte.
 /// Aucune suppression physique par l'API : une pièce déposée fait preuve.
 model FichierStocke {
@@ -1344,6 +1344,12 @@ model FichierStocke {
   /// Toujours généré par le serveur, jamais fourni par le client ni renvoyé
   /// par l'API : aucune traversée de chemin ni collision n'est possible.
   cle         String   @unique
+  /// Pilote qui a écrit le contenu (« local », « supabase » ou « s3 »). La lecture
+  /// passe toujours par ce pilote, pas par le pilote courant : changer
+  /// STORAGE_DRIVER ne coupe pas l'accès aux fichiers déjà déposés. Texte et
+  /// non énumération : un futur pilote ne demande pas de migration. Sans
+  /// valeur par défaut : le service l'écrit explicitement à chaque dépôt.
+  pilote      String
   /// Nom du fichier tel que déposé, assaini (sans chemin, sans caractère de
   /// contrôle ni caractère interdit, longueur bornée). Sert à l'affichage et
   /// au nom proposé au téléchargement, jamais à l'emplacement du fichier.

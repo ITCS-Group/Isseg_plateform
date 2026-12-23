@@ -1,8 +1,12 @@
 import type { Readable } from 'node:stream';
 import type { NomPiloteStockage } from '../storage.config';
 
-/** Jeton d'injection du pilote de stockage choisi par STORAGE_DRIVER. */
-export const PILOTE_STOCKAGE = Symbol('PILOTE_STOCKAGE');
+/**
+ * Jeton d'injection des pilotes utilisables (`PilotesDisponibles`) : le
+ * pilote local, toujours, et le pilote Supabase dès que ses variables sont
+ * valides, quel que soit STORAGE_DRIVER.
+ */
+export const PILOTES_DISPONIBLES = Symbol('PILOTES_DISPONIBLES');
 
 /** Jeton d'injection de la configuration du stockage (`ConfigStockage`). */
 export const CONFIG_STOCKAGE = Symbol('CONFIG_STOCKAGE');
@@ -33,6 +37,25 @@ export interface PiloteStockage {
   /** Donne accès au contenu ; lève `ContenuIntrouvableError` s'il n'existe pas. */
   ouvrir(cle: string, options: OptionsOuverture): Promise<AccesContenu>;
 }
+
+/**
+ * Pilotes utilisables, par nom. Le dépôt prend celui de STORAGE_DRIVER ; la
+ * lecture prend celui enregistré sur la ligne `FichierStocke`. Un pilote
+ * absent de cette table n'est pas configuré.
+ */
+export type PilotesDisponibles = ReadonlyMap<NomPiloteStockage, PiloteStockage>;
+
+/** Panne passagère du fournisseur (délai dépassé, réseau, 5xx) : réessayer plus tard. */
+export const MESSAGE_INDISPONIBLE =
+  'Stockage de fichiers momentanément indisponible, réessayez plus tard';
+
+/**
+ * Refus d'autorisation du fournisseur (mauvaise clé, règle d'accès, bucket
+ * inaccessible) : erreur de configuration, pas une panne passagère.
+ * Réessayer ne servirait à rien : message distinct.
+ */
+export const MESSAGE_ACCES_REFUSE =
+  'Stockage de fichiers mal configuré (accès refusé par le fournisseur), contacter l’administrateur';
 
 /** Le contenu attendu sous une clé n'existe pas chez le pilote. */
 export class ContenuIntrouvableError extends Error {
