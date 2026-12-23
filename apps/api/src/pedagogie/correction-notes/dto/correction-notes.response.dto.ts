@@ -62,8 +62,13 @@ export class CorrectionNotesResponseDto {
   @ApiProperty()
   motif: string;
 
-  @ApiProperty({ nullable: true, type: String, description: 'Référence libre à une réclamation (N-05)' })
-  referenceReclamation: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'Réclamation fondée (N-05) soldée par cette demande si elle est approuvée',
+  })
+  reclamationId: string | null;
 
   @ApiProperty({ enum: StatutCorrectionNotes })
   statut: StatutCorrectionNotes;

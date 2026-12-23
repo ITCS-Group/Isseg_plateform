@@ -15,6 +15,7 @@ import { NoteEtudiantService } from '../note-etudiant/note-etudiant.service';
 import { lireConfigCircuitNotes } from '../lot-notes/circuit-notes.config';
 import { DecideursCircuitNotesService } from '../lot-notes/decideurs-circuit-notes.service';
 import { LotNotesService } from '../lot-notes/lot-notes.service';
+import { PresentationNotesService } from '../lot-notes/presentation-notes.service';
 import { PublicationNotesService } from '../lot-notes/publication-notes.service';
 import { TransitionsLotNotesService } from '../lot-notes/transitions-lot-notes.service';
 import { lireConfigCorrectionNotes } from './correction-notes.config';
@@ -34,6 +35,7 @@ const PAGE = { page: 1, limit: 20 };
 
 let prisma: PrismaClient;
 let transitions: TransitionsLotNotesService;
+let presentations: PresentationNotesService;
 let notes: NoteEtudiantService;
 let publication: PublicationNotesService;
 let corrections: CorrectionNotesService;
@@ -135,7 +137,15 @@ async function lotPublie() {
     data: { coursClasseId: coursClasse.id, anneeId: annee.id },
   });
   const approuver = (version: number) => ({ decision: DecisionCircuitNotes.APPROUVE, version });
-  let lot = await transitions.decider(lotCree.id, approuver(1), titulaire);
+  const soumis = await transitions.decider(lotCree.id, approuver(1), titulaire);
+  // Présentation aux étudiants (N-02b) : chacun valide, puis le titulaire transmet.
+  for (const e of [e1, e2]) {
+    const reponse = await prisma.reponsePresentationEtudiant.findFirstOrThrow({
+      where: { etudiantId: e.etudiant.id, presentation: { lotId: lotCree.id } },
+    });
+    await presentations.repondre(reponse.id, { reponse: 'VALIDE' }, e.compte);
+  }
+  let lot = await transitions.decider(lotCree.id, approuver(soumis.version), titulaire);
   for (const decideur of [chefSec, chefSec, chefDep, dga, dg]) {
     lot = await transitions.decider(lotCree.id, approuver(lot.version), decideur);
   }
@@ -163,7 +173,21 @@ beforeAll(() => {
   const decideurs = new DecideursCircuitNotesService(prisma as never, perimetres, lireConfigCircuitNotes({}));
   const lots = new LotNotesService(prisma as never, audit, perimetres, decideurs);
   const notifications = new NotificationsService(prisma as never, audit);
-  transitions = new TransitionsLotNotesService(prisma as never, audit, notifications, decideurs, lots);
+  presentations = new PresentationNotesService(
+    prisma as never,
+    audit,
+    notifications,
+    lots,
+    lireConfigCircuitNotes({}),
+  );
+  transitions = new TransitionsLotNotesService(
+    prisma as never,
+    audit,
+    notifications,
+    decideurs,
+    lots,
+    presentations,
+  );
   notes = new NoteEtudiantService(prisma as never, audit, perimetres);
   publication = new PublicationNotesService(prisma as never, audit, lots);
   corrections = new CorrectionNotesService(
@@ -185,6 +209,60 @@ beforeEach(async () => {
 });
 
 describe('Intégration — correction des notes après publication (N-06)', () => {
+  it('réclamation fondée citée : contrôlée à la demande, soldée (CORRIGEE) à l’approbation', async () => {
+    const s = await lotPublie();
+    const reclamation = (statut: 'DEPOSEE' | 'FONDEE') =>
+      prisma.reclamationNotes.create({
+        data: {
+          lotId: s.lot.id,
+          etudiantId: s.e1.etudiant.id,
+          noteId: s.e1.note.id,
+          motif: 'Copie mal reportée',
+          statut,
+          ...(statut === 'FONDEE'
+            ? { decideeLe: new Date(), deciderId: s.chefSec.id, motifDecision: 'Erreur de report' }
+            : {}),
+        },
+      });
+    const deposee = await reclamation('DEPOSEE');
+    await expect(
+      corrections.demander({ ...demandeSur(s, [[s.e1.note.id, 14]]), reclamationId: deposee.id }, s.titulaire),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const fondee = await reclamation('FONDEE');
+    const demande = await corrections.demander(
+      { ...demandeSur(s, [[s.e1.note.id, 14]]), reclamationId: fondee.id },
+      s.titulaire,
+    );
+    expect(demande.reclamationId).toBe(fondee.id);
+    // Une seconde demande en attente ne peut pas citer la même réclamation.
+    await expect(
+      corrections.demander({ ...demandeSur(s, [[s.e2.note.id, 10]]), reclamationId: fondee.id }, s.titulaire),
+    ).rejects.toThrow('cite déjà cette réclamation');
+
+    await corrections.decider(demande.id, APPROUVER, s.dg);
+
+    const soldee = await prisma.reclamationNotes.findUniqueOrThrow({
+      where: { id: fondee.id },
+      include: { evenements: true },
+    });
+    // Statut soldé ; la décision de la section reste renseignée.
+    expect(soldee).toMatchObject({ statut: 'CORRIGEE', version: 2, deciderId: s.chefSec.id });
+    expect(soldee.evenements).toEqual([
+      expect.objectContaining({ statut: 'CORRIGEE', acteurId: s.dg.id }),
+    ]);
+    expect(
+      await prisma.auditLog.count({
+        where: { entity: 'ReclamationNotes', entityId: fondee.id, action: 'UPDATE', utilisateurId: s.dg.id },
+      }),
+    ).toBe(1);
+
+    // Déjà soldée : elle ne peut plus être citée.
+    await expect(
+      corrections.demander({ ...demandeSur(s, [[s.e1.note.id, 15]]), reclamationId: fondee.id }, s.titulaire),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('parcours complet : demande, approbation, notes rectifiées, historique, preuve, audit, notifications', async () => {
     const s = await lotPublie();
     const scolarite = await compte(['SCOLARITE']);
@@ -196,14 +274,11 @@ describe('Intégration — correction des notes après publication (N-06)', () =
     });
     expect(avant.consulteLe).toBeInstanceOf(Date);
 
-    const demande = await corrections.demander(
-      { ...demandeSur(s, [[s.e1.note.id, 14.5]]), referenceReclamation: 'REC-2026-001' },
-      s.titulaire,
-    );
+    const demande = await corrections.demander(demandeSur(s, [[s.e1.note.id, 14.5]]), s.titulaire);
     expect(demande).toMatchObject({
       statut: 'EN_ATTENTE',
       version: 1,
-      referenceReclamation: 'REC-2026-001',
+      reclamationId: null,
       lignes: [{ noteEtudiantId: s.e1.note.id, ancienneValeur: 12, nouvelleValeur: 14.5 }],
     });
     // Rien ne change avant la décision.

@@ -131,7 +131,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   - le dépôt est consultable dans l'application ; aucun fichier PDF n'est
     produit (relevés : N-08).
 - **Réclamations après publication (N-05, livrées le 24/12/2026)** : modèles
-  `ReclamationNotes` (statut `DEPOSEE` → `FONDEE` ou `NON_FONDEE`, motif de
+  `ReclamationNotes` (statut `DEPOSEE` → `FONDEE` ou `NON_FONDEE`, puis
+  `FONDEE` → `CORRIGEE` à l'approbation d'une correction qui la cite (N-06), motif de
   l'étudiant, note visée facultative, décideur, date et motif de la décision,
   version ; contraintes CHECK : motif non vide, décision complète si et
   seulement si la réclamation est décidée) et `EvenementReclamationNotes`
@@ -168,9 +169,10 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   - une décision reste possible après l'échéance ; aucun délai d'instruction
     n'est imposé ;
   - clôture **calculée**, sans statut stocké : période écoulée, aucune
-    réclamation `DEPOSEE` ni `FONDEE`. Une réclamation `FONDEE` bloque donc la
-    clôture tant que la correction formelle (N-06) n'existe pas pour la
-    solder : N-06 devra ajouter cette sortie.
+    réclamation `DEPOSEE` ni `FONDEE`. Une réclamation `FONDEE` bloque la
+    clôture jusqu'à l'approbation d'une correction formelle qui la cite
+    (N-06), qui la fait passer à `CORRIGEE` ; compteur `corrigees` dans l'état
+    du lot.
 - **Hypothèses de première version (D-02 à trancher par l'ISSEG)** :
   - rôles par étape, **en configuration** (`CIRCUIT_NOTES_ROLES_<ETAPE>`,
     `apps/api/src/pedagogie/lot-notes/circuit-notes.config.ts`), par défaut :
@@ -235,8 +237,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
     transmissible tel quel (trace `presentation: null` dans l'audit).
 - **Correction après publication (N-06, livrée le 24/12/2026)** : seul chemin
   qui modifie une note d'un lot `PUBLIE` (le verrou N-02 reste entier pour la
-  saisie directe). Modèles `CorrectionNotes` (demande : motif, référence de
-  réclamation facultative, statut `EN_ATTENTE`/`APPROUVEE`/`REFUSEE`, version,
+  saisie directe). Modèles `CorrectionNotes` (demande : motif, réclamation
+  citée facultative, statut `EN_ATTENTE`/`APPROUVEE`/`REFUSEE`, version,
   décideur, motif de décision, numéro de version rectificative) et
   `LigneCorrectionNotes` (note, ancienne et nouvelle valeur) ; compteur
   `LotNotes.versionRectificative` (exposé sur les lots et le dépôt).
@@ -259,6 +261,12 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   concernés remise à zéro, audit (demande, lot, communications) et
   notifications (demandeur ; étudiants concernés ; destinataires du dépôt). Le
   refus ne notifie que le demandeur.
+  Réclamation citée (`reclamationId`, clé étrangère vers `ReclamationNotes`) :
+  contrôlée à la demande, sous verrou (même lot, statut `FONDEE`, aucune
+  autre demande en attente qui la cite ; sinon `400` ou `409`) ; à
+  l'approbation, passée à `CORRIGEE` dans la même transaction (historique de
+  la réclamation, audit, auteur notifié avec les étudiants concernés). Un refus
+  la laisse `FONDEE` : une nouvelle demande peut la citer.
 - **Hypothèses N-06 (à confirmer)** :
   - rôles **en configuration** (`CORRECTION_NOTES_ROLES_DEMANDE`,
     `CORRECTION_NOTES_ROLES_DECISION`,
@@ -273,12 +281,13 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
     disposition (`misADispositionLe` re-daté, `consulteLe` remis à nul et
     re-daté à la prochaine lecture de l'étudiant) ; les dates précédentes sont
     conservées dans le journal d'audit ;
-  - référence de réclamation en **texte libre**, sans clé étrangère : à relier
-    au modèle des réclamations (N-05) après leur fusion ;
+  - une demande cite au plus une réclamation, facultative : une correction
+    peut naître d'une erreur constatée sans réclamation ;
   - décideurs notifiés sans filtre de périmètre (tous les comptes actifs du
     rôle, 100 au plus, hors demandeur et titulaire) ;
-  - aucune borne de délai : une correction reste possible tant que la période
-    de réclamation (N-05) n'est pas modélisée ; aucun PDF produit (N-08).
+  - aucune borne de délai : une correction reste possible après la fin de la
+    période de réclamation (N-05), une erreur matérielle pouvant être
+    constatée tard ; aucun PDF produit (N-08).
 - **Étapes** : l'enum `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic,
   la présentation aux étudiants (N-02b) et `PUBLIE` ; modifier la liste impose
   une migration de l'enum.

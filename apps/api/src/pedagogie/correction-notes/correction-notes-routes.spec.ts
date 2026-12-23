@@ -101,7 +101,7 @@ describe('Routes /corrections-notes (N-06)', () => {
   const demande = {
     lotId: LOT_ID,
     motif: 'Erreur de report',
-    referenceReclamation: 'REC-12',
+    reclamationId: '9b2f6c1e-4d3a-4f5b-8c7d-0e1f2a3b4c5d',
     lignes: [{ noteEtudiantId: NOTE_ID, nouvelleValeur: 12.5 }],
   };
 
@@ -129,6 +129,7 @@ describe('Routes /corrections-notes (N-06)', () => {
     ['motif vide', { ...demande, motif: '   ' }],
     ['valeur négative', { ...demande, lignes: [{ noteEtudiantId: NOTE_ID, nouvelleValeur: -1 }] }],
     ['note non UUID', { ...demande, lignes: [{ noteEtudiantId: 'abc', nouvelleValeur: 10 }] }],
+    ['réclamation non UUID', { ...demande, reclamationId: 'REC-12' }],
     ['champ inconnu', { ...demande, statut: 'APPROUVEE' }],
   ])('POST / : 400 (%s)', async (_cas, body) => {
     const res = await appel('', 'ENSEIGNANT', { method: 'POST', body: JSON.stringify(body) });

@@ -6,9 +6,17 @@
 -- que le demandeur ; l'approbation applique la version rectificative du lot
 -- (`LotNotes.versionRectificative`, `CorrectionNotes.numeroRectificatif`).
 --
+-- Une demande peut citer une réclamation fondée du même lot (N-05) :
+-- l'approbation la fait passer au nouveau statut CORRIGEE (valeur ajoutée à
+-- l'énumération et non utilisée dans cette migration, ce que PostgreSQL
+-- exige pour un ALTER TYPE ... ADD VALUE en transaction).
+--
 -- Migration additive, sans perte : nouvelle colonne avec valeur par défaut,
--- deux tables, un type énuméré, et des contraintes CHECK écrites à la main
--- (Prisma ne les exprime pas) en fin de fichier.
+-- deux tables, un type énuméré, une valeur d'énumération, et des contraintes
+-- CHECK écrites à la main (Prisma ne les exprime pas) en fin de fichier.
+
+-- AlterEnum
+ALTER TYPE "StatutReclamationNotes" ADD VALUE 'CORRIGEE';
 
 -- CreateEnum
 CREATE TYPE "StatutCorrectionNotes" AS ENUM ('EN_ATTENTE', 'APPROUVEE', 'REFUSEE');
@@ -22,7 +30,7 @@ CREATE TABLE "CorrectionNotes" (
     "lotId" TEXT NOT NULL,
     "demandeurId" TEXT NOT NULL,
     "motif" TEXT NOT NULL,
-    "referenceReclamation" TEXT,
+    "reclamationId" TEXT,
     "statut" "StatutCorrectionNotes" NOT NULL DEFAULT 'EN_ATTENTE',
     "version" INTEGER NOT NULL DEFAULT 1,
     "decideurId" TEXT,
@@ -56,6 +64,9 @@ CREATE INDEX "CorrectionNotes_statut_createdAt_idx" ON "CorrectionNotes"("statut
 CREATE INDEX "CorrectionNotes_demandeurId_idx" ON "CorrectionNotes"("demandeurId");
 
 -- CreateIndex
+CREATE INDEX "CorrectionNotes_reclamationId_idx" ON "CorrectionNotes"("reclamationId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "CorrectionNotes_lotId_numeroRectificatif_key" ON "CorrectionNotes"("lotId", "numeroRectificatif");
 
 -- CreateIndex
@@ -72,6 +83,9 @@ ALTER TABLE "CorrectionNotes" ADD CONSTRAINT "CorrectionNotes_demandeurId_fkey" 
 
 -- AddForeignKey
 ALTER TABLE "CorrectionNotes" ADD CONSTRAINT "CorrectionNotes_decideurId_fkey" FOREIGN KEY ("decideurId") REFERENCES "Utilisateur"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "CorrectionNotes" ADD CONSTRAINT "CorrectionNotes_reclamationId_fkey" FOREIGN KEY ("reclamationId") REFERENCES "ReclamationNotes"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "LigneCorrectionNotes" ADD CONSTRAINT "LigneCorrectionNotes_correctionId_fkey" FOREIGN KEY ("correctionId") REFERENCES "CorrectionNotes"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

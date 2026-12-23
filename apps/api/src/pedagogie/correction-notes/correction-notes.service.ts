@@ -6,7 +6,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { CategorieNotification, EtapeCircuitNotes, Prisma, StatutCorrectionNotes } from '@prisma/client';
+import {
+  CategorieNotification,
+  EtapeCircuitNotes,
+  Prisma,
+  StatutCorrectionNotes,
+  StatutReclamationNotes,
+} from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { CONSULTATION_SANS_PERIMETRE } from '../../common/audit/audit.types';
@@ -46,7 +52,7 @@ const CORRECTION_SELECT = {
   lotId: true,
   demandeurId: true,
   motif: true,
-  referenceReclamation: true,
+  reclamationId: true,
   statut: true,
   version: true,
   decideurId: true,
@@ -104,6 +110,8 @@ const CORRECTION_A_DECIDER_SELECT = {
   motif: true,
   statut: true,
   version: true,
+  reclamationId: true,
+  reclamation: { select: { etudiant: { select: { userId: true } } } },
   lot: { select: LOT_CONTEXTE_SELECT },
   lignes: {
     select: {
@@ -198,6 +206,8 @@ export class CorrectionNotesService {
         }
       }
 
+      if (dto.reclamationId) await this.verifierReclamation(tx, dto.reclamationId, lot.id);
+
       const enAttente = await tx.ligneCorrectionNotes.count({
         where: { noteEtudiantId: { in: ids }, correction: { statut: StatutCorrectionNotes.EN_ATTENTE } },
       });
@@ -212,7 +222,7 @@ export class CorrectionNotesService {
           lotId: lot.id,
           demandeurId: user.id,
           motif,
-          referenceReclamation: dto.referenceReclamation ?? null,
+          reclamationId: dto.reclamationId ?? null,
           lignes: {
             create: dto.lignes.map((ligne) => ({
               noteEtudiantId: ligne.noteEtudiantId,
@@ -234,7 +244,7 @@ export class CorrectionNotesService {
           lotId: lot.id,
           nombreNotes: dto.lignes.length,
           role: habilitation.role,
-          ...(dto.referenceReclamation ? { referenceReclamation: dto.referenceReclamation } : {}),
+          ...(dto.reclamationId ? { reclamationId: dto.reclamationId } : {}),
         },
       });
 
@@ -324,9 +334,12 @@ export class CorrectionNotesService {
         });
         if (count === 0) throw this.conflitVersion();
 
-        // 3. Version rectificative.
+        // 3. Version rectificative, puis solde de la réclamation citée (N-05).
         if (approuver) {
           await this.appliquer(tx, correction, numeroRectificatif as number, maintenant, user.id);
+          if (correction.reclamationId) {
+            await this.solderReclamation(tx, correction, numeroRectificatif as number, user.id);
+          }
         }
 
         // 4. Audit de la décision (le motif reste dans la demande).
@@ -566,7 +579,14 @@ export class CorrectionNotesService {
     );
     if (!approuver) return;
 
-    const etudiants = [...new Set(correction.lignes.map((l) => l.noteEtudiant.inscription.etudiant.userId))];
+    // L'auteur de la réclamation soldée est prévenu même si aucune de ses
+    // notes n'est rectifiée (réclamation sur le lot entier).
+    const etudiants = [
+      ...new Set([
+        ...correction.lignes.map((l) => l.noteEtudiant.inscription.etudiant.userId),
+        ...(correction.reclamation ? [correction.reclamation.etudiant.userId] : []),
+      ]),
+    ];
     await this.notifications.notifier(
       tx,
       {
@@ -601,6 +621,77 @@ export class CorrectionNotesService {
       },
       acteurId,
     );
+  }
+
+  /**
+   * Réclamation citée par une demande : verrouillée (`FOR UPDATE`, ce qui
+   * sérialise deux demandes qui la citent), du même lot, déclarée fondée, et
+   * citée par aucune autre demande en attente.
+   */
+  private async verifierReclamation(
+    tx: Prisma.TransactionClient,
+    reclamationId: string,
+    lotId: string,
+  ): Promise<void> {
+    const lignes = await tx.$queryRaw<Array<{ lotId: string; statut: StatutReclamationNotes }>>`
+      SELECT "lotId", "statut" FROM "ReclamationNotes" WHERE "id" = ${reclamationId} FOR UPDATE`;
+    const reclamation = lignes[0];
+    if (!reclamation || reclamation.lotId !== lotId) {
+      throw new BadRequestException('Réclamation introuvable ou ne relevant pas de ce lot.');
+    }
+    if (reclamation.statut !== StatutReclamationNotes.FONDEE) {
+      throw new ConflictException(
+        'Seule une réclamation déclarée fondée, et pas encore soldée, peut être citée par une correction.',
+      );
+    }
+    const enAttente = await tx.correctionNotes.count({
+      where: { reclamationId, statut: StatutCorrectionNotes.EN_ATTENTE },
+    });
+    if (enAttente > 0) {
+      throw new ConflictException('Une demande de correction en attente cite déjà cette réclamation.');
+    }
+  }
+
+  /**
+   * Solde la réclamation citée par une correction approuvée : FONDEE →
+   * CORRIGEE, historique et audit (sans motif). La décision de la section
+   * reste renseignée. Une réclamation qui n'est plus fondée annule tout.
+   */
+  private async solderReclamation(
+    tx: Prisma.TransactionClient,
+    correction: CorrectionADecider,
+    numero: number,
+    acteurId: string,
+  ): Promise<void> {
+    const reclamationId = correction.reclamationId as string;
+    const { count } = await tx.reclamationNotes.updateMany({
+      where: { id: reclamationId, statut: StatutReclamationNotes.FONDEE },
+      data: { statut: StatutReclamationNotes.CORRIGEE, version: { increment: 1 } },
+    });
+    if (count === 0) {
+      throw new ConflictException(
+        "La réclamation citée par la demande n'est plus fondée : la demande doit être refusée puis présentée à nouveau.",
+      );
+    }
+    await tx.evenementReclamationNotes.create({
+      data: {
+        reclamationId,
+        statut: StatutReclamationNotes.CORRIGEE,
+        acteurId,
+        commentaire: `Correction ${correction.id}, version rectificative n° ${numero}`,
+      },
+    });
+    await this.audit.record(tx, {
+      action: 'UPDATE',
+      entity: 'ReclamationNotes',
+      entityId: reclamationId,
+      actorId: acteurId,
+      details: {
+        statut: StatutReclamationNotes.CORRIGEE,
+        correctionId: correction.id,
+        numeroRectificatif: numero,
+      },
+    });
   }
 
   private async lireDetail(id: string): Promise<CorrectionNotesResponseDto> {
@@ -640,7 +731,7 @@ function toDto(row: CorrectionRow): CorrectionNotesResponseDto {
     demandeurNom: row.demandeur.nom,
     demandeurPrenom: row.demandeur.prenom,
     motif: row.motif,
-    referenceReclamation: row.referenceReclamation,
+    reclamationId: row.reclamationId,
     statut: row.statut,
     version: row.version,
     decideurId: row.decideurId,

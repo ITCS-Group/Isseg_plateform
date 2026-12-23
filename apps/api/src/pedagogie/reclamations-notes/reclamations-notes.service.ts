@@ -113,7 +113,8 @@ type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
  * - Instruction et décision (FONDEE / NON_FONDEE, motivée) par la section ;
  *   la décision reste possible après l'échéance (seul le dépôt est borné).
  * - Aucune note n'est modifiée : une réclamation fondée attend une correction
- *   formelle (N-06).
+ *   formelle (N-06) ; l'approbation d'une correction qui la cite la fait
+ *   passer à CORRIGEE (`CorrectionNotesService`).
  * - Clôture des résultats : état CALCULÉ (aucune action), atteint quand la
  *   période est terminée et qu'aucune réclamation n'est à instruire ni fondée
  *   en attente de correction.
@@ -460,7 +461,12 @@ export class ReclamationsNotesService {
       periodeOuverte,
       cloture: !periodeOuverte && deposees === 0 && fondees === 0,
       reclamations: compteurs
-        ? { deposees, fondees, nonFondees: nombre(StatutReclamationNotes.NON_FONDEE) }
+        ? {
+            deposees,
+            fondees,
+            nonFondees: nombre(StatutReclamationNotes.NON_FONDEE),
+            corrigees: nombre(StatutReclamationNotes.CORRIGEE),
+          }
         : null,
     };
   }

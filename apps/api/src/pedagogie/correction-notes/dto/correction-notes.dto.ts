@@ -21,8 +21,6 @@ import { PaginationDto } from '../../../common/dto/pagination.dto';
 
 /** Longueur maximale d'un motif (demande ou refus). */
 export const MOTIF_CORRECTION_MAX = 2000;
-/** Longueur maximale de la référence libre à une réclamation. */
-export const REFERENCE_RECLAMATION_MAX = 100;
 /** Nombre maximal de notes visées par une même demande. */
 export const LIGNES_CORRECTION_MAX = 200;
 
@@ -53,17 +51,14 @@ export class DemanderCorrectionNotesDto {
   motif: string;
 
   @ApiPropertyOptional({
-    maxLength: REFERENCE_RECLAMATION_MAX,
+    format: 'uuid',
     description:
-      'Référence libre à la réclamation à l’origine de la demande (N-05), sans contrôle d’existence ' +
-      'dans cette version',
+      'Réclamation à l’origine de la demande (N-05) : déclarée fondée, sur le même lot, et citée par ' +
+      'aucune autre demande en attente. L’approbation la fait passer à CORRIGEE.',
   })
   @IsOptional()
-  @Transform(nettoyer)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(REFERENCE_RECLAMATION_MAX)
-  referenceReclamation?: string;
+  @IsUUID()
+  reclamationId?: string;
 
   @ApiProperty({ type: [LigneDemandeCorrectionDto], minItems: 1, maxItems: LIGNES_CORRECTION_MAX })
   @IsArray()

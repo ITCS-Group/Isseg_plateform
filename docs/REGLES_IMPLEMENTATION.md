@@ -225,15 +225,17 @@ reste applicable.
   aucune réclamation en attente ni fondée. Une réclamation fondée ne modifie
   aucune note : la correction formelle (N-06) reste à faire et devra la solder.
 - **24/12/2026 (N-06)** : correction formelle des notes d'un lot publié, seul
-  chemin qui les modifie : demande motivée (référence de réclamation
+  chemin qui les modifie : demande motivée (réclamation fondée du lot citée,
   facultative), approbation ou refus motivé par un compte habilité autre que
   le demandeur et le titulaire du cours (par défaut `DIRECTEUR_GENERAL`, rôles
   en configuration), verrou optimiste. À l'approbation, dans la même
   transaction : version rectificative numérotée du lot, notes modifiées
   seulement si elles n'ont pas changé depuis la demande (sinon demande
   obsolète, aucun réessai), historique des valeurs, preuve de communication
-  renouvelée, audit et notifications (demandeur, étudiants, dépôt).
-  Historique des corrections consultable dans le périmètre du dépôt.
+  renouvelée, audit et notifications (demandeur, étudiants, dépôt), et
+  réclamation citée soldée (`FONDEE` → `CORRIGEE`), ce qui lève son blocage
+  de la clôture (N-05). Historique des corrections consultable dans le
+  périmètre du dépôt.
 
 ### 6.2 Scolarité et parcours étudiant — P1 (§ 4.4.1)
 - La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
@@ -438,7 +440,7 @@ seulement, dossiers de code vides.
 | Point de contrôle | Verdict |
 |---|---|
 | Séparation des rôles et niveaux de validation (notes, finance) | ❌ Aucune des deux chaînes n'existe |
-| Période de réclamation avant clôture des résultats | ⚠️ Période bornée et clôture calculée (N-05, 24/12) ; une réclamation fondée attend la correction formelle (N-06) |
+| Période de réclamation avant clôture des résultats | ⚠️ Période bornée et clôture calculée (N-05, 24/12) ; une réclamation fondée est soldée par la correction formelle qui la cite (N-06, 24/12) |
 | Contrôle de complétude des pièces | ❌ Texte libre |
 | Validation réglementaire des programmes | ⚠️ Validation des cours, pas des programmes |
 | Confidentialité des données médicales | ✅ Pas de module |

@@ -4,7 +4,14 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { EtapeCircuitNotes, Prisma, SessionNotes, StatutCorrectionNotes, TypeEpreuve } from '@prisma/client';
+import {
+  EtapeCircuitNotes,
+  Prisma,
+  SessionNotes,
+  StatutCorrectionNotes,
+  StatutReclamationNotes,
+  TypeEpreuve,
+} from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { DecideursCircuitNotesService, LotContexte } from '../lot-notes/decideurs-circuit-notes.service';
@@ -20,6 +27,7 @@ const DG = { id: 'user-dg', roles: ['DIRECTEUR_GENERAL'] };
 const PAGE = { page: 1, limit: 20 };
 const N1 = '11111111-1111-4111-8111-111111111111';
 const N2 = '22222222-2222-4222-8222-222222222222';
+const RECLAMATION_ID = '33333333-3333-4333-8333-333333333333';
 const MIS_A_DISPOSITION = new Date('2026-12-22T15:00:00.000Z');
 const CONSULTE = new Date('2026-12-22T18:00:00.000Z');
 
@@ -53,7 +61,7 @@ function makeDetail(overrides: Record<string, unknown> = {}) {
     lotId: LOT_ID,
     demandeurId: TITULAIRE.id,
     motif: 'Erreur de report',
-    referenceReclamation: null,
+    reclamationId: null,
     statut: StatutCorrectionNotes.EN_ATTENTE,
     version: 1,
     decideurId: null,
@@ -104,6 +112,8 @@ function makeADecider(overrides: Record<string, unknown> = {}) {
     motif: 'Erreur de report',
     statut: StatutCorrectionNotes.EN_ATTENTE,
     version: 1,
+    reclamationId: null,
+    reclamation: null,
     lot: makeLot(),
     lignes: [ligne(N1, 'etu-1', '8', '12.5'), ligne(N2, 'etu-1', '10', '11')],
     ...overrides,
@@ -138,7 +148,11 @@ function setup() {
         .mockResolvedValue([{ id: 'com-1', misADispositionLe: MIS_A_DISPOSITION, consulteLe: CONSULTE }]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    reclamationNotes: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    evenementReclamationNotes: { create: jest.fn().mockResolvedValue({}) },
     auditLog: { create: jest.fn().mockResolvedValue({}), createMany: jest.fn().mockResolvedValue({}) },
+    // Réclamation citée, lue sous verrou : fondée, sur le lot de la demande.
+    $queryRaw: jest.fn().mockResolvedValue([{ lotId: LOT_ID, statut: StatutReclamationNotes.FONDEE }]),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) => cb(prisma));
@@ -186,14 +200,14 @@ describe('CorrectionNotesService.demander (N-06)', () => {
   it('crée la demande avec les valeurs courantes relevées, audite et notifie les décideurs', async () => {
     const { service, prisma, audit, notifications } = setup();
 
-    const resultat = await service.demander(demande({ referenceReclamation: 'REC-2026-12' }), TITULAIRE);
+    const resultat = await service.demander(demande({ reclamationId: RECLAMATION_ID }), TITULAIRE);
 
     expect(prisma.correctionNotes.create).toHaveBeenCalledWith({
       data: {
         lotId: LOT_ID,
         demandeurId: TITULAIRE.id,
         motif: 'Erreur de report',
-        referenceReclamation: 'REC-2026-12',
+        reclamationId: RECLAMATION_ID,
         lignes: {
           create: [
             { noteEtudiantId: N1, ancienneValeur: new Prisma.Decimal('8'), nouvelleValeur: 12.5 },
@@ -208,7 +222,7 @@ describe('CorrectionNotesService.demander (N-06)', () => {
       entity: 'CorrectionNotes',
       entityId: CORRECTION_ID,
       actorId: TITULAIRE.id,
-      details: { lotId: LOT_ID, nombreNotes: 2, role: 'ENSEIGNANT', referenceReclamation: 'REC-2026-12' },
+      details: { lotId: LOT_ID, nombreNotes: 2, role: 'ENSEIGNANT', reclamationId: RECLAMATION_ID },
     });
     expect(notifications.notifier).toHaveBeenCalledWith(
       prisma,
@@ -291,6 +305,52 @@ describe('CorrectionNotesService.demander (N-06)', () => {
     const { service, prisma } = setup();
     prisma.ligneCorrectionNotes.count.mockResolvedValue(1);
     await expect(service.demander(demande(), TITULAIRE)).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.correctionNotes.create).not.toHaveBeenCalled();
+  });
+
+  it('sans réclamation citée : aucune lecture de réclamation', async () => {
+    const { service, prisma } = setup();
+    await service.demander(demande(), TITULAIRE);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(prisma.correctionNotes.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ reclamationId: null }) }),
+    );
+  });
+
+  it('réclamation citée introuvable ou d’un autre lot : 400, rien créé', async () => {
+    const { service, prisma } = setup();
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+    await expect(service.demander(demande({ reclamationId: RECLAMATION_ID }), TITULAIRE)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    prisma.$queryRaw.mockResolvedValueOnce([{ lotId: 'autre-lot', statut: StatutReclamationNotes.FONDEE }]);
+    await expect(service.demander(demande({ reclamationId: RECLAMATION_ID }), TITULAIRE)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.correctionNotes.create).not.toHaveBeenCalled();
+  });
+
+  it.each([StatutReclamationNotes.DEPOSEE, StatutReclamationNotes.NON_FONDEE, StatutReclamationNotes.CORRIGEE])(
+    'réclamation citée %s (non fondée ou déjà soldée) : 409',
+    async (statut) => {
+      const { service, prisma } = setup();
+      prisma.$queryRaw.mockResolvedValueOnce([{ lotId: LOT_ID, statut }]);
+      await expect(
+        service.demander(demande({ reclamationId: RECLAMATION_ID }), TITULAIRE),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.correctionNotes.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('réclamation déjà citée par une demande en attente : 409', async () => {
+    const { service, prisma } = setup();
+    prisma.correctionNotes.count.mockResolvedValueOnce(1);
+    await expect(service.demander(demande({ reclamationId: RECLAMATION_ID }), TITULAIRE)).rejects.toThrow(
+      'cite déjà cette réclamation',
+    );
+    expect(prisma.correctionNotes.count).toHaveBeenCalledWith({
+      where: { reclamationId: RECLAMATION_ID, statut: StatutCorrectionNotes.EN_ATTENTE },
+    });
     expect(prisma.correctionNotes.create).not.toHaveBeenCalled();
   });
 
@@ -401,6 +461,65 @@ describe('CorrectionNotesService.decider (N-06)', () => {
       prisma,
       expect.objectContaining({ id: LOT_ID }),
     );
+  });
+
+  it('approbation d’une demande qui cite une réclamation : réclamation soldée, historique, audit, auteur notifié', async () => {
+    const { service, prisma, audit, notifications } = setup();
+    prisma.correctionNotes.findUnique.mockImplementation((args: { select: Record<string, unknown> }) =>
+      Promise.resolve(
+        'decideur' in args.select
+          ? makeDetail({ reclamationId: RECLAMATION_ID })
+          : makeADecider({
+              reclamationId: RECLAMATION_ID,
+              reclamation: { etudiant: { userId: 'user-etu-2' } },
+            }),
+      ),
+    );
+
+    await service.decider(CORRECTION_ID, approbation, DG);
+
+    expect(prisma.reclamationNotes.updateMany).toHaveBeenCalledWith({
+      where: { id: RECLAMATION_ID, statut: StatutReclamationNotes.FONDEE },
+      data: { statut: StatutReclamationNotes.CORRIGEE, version: { increment: 1 } },
+    });
+    expect(prisma.evenementReclamationNotes.create).toHaveBeenCalledWith({
+      data: {
+        reclamationId: RECLAMATION_ID,
+        statut: StatutReclamationNotes.CORRIGEE,
+        acteurId: DG.id,
+        commentaire: `Correction ${CORRECTION_ID}, version rectificative n° 1`,
+      },
+    });
+    expect(audit.record).toHaveBeenCalledWith(prisma, {
+      action: 'UPDATE',
+      entity: 'ReclamationNotes',
+      entityId: RECLAMATION_ID,
+      actorId: DG.id,
+      details: { statut: StatutReclamationNotes.CORRIGEE, correctionId: CORRECTION_ID, numeroRectificatif: 1 },
+    });
+    // L'auteur de la réclamation est prévenu même sans note rectifiée.
+    const etudiants = notifications.notifier.mock.calls.map((call) => call[1]).find((n) => n.titre === 'Notes rectifiées');
+    expect(etudiants?.destinataireIds).toEqual(['user-etu-1', 'user-etu-2']);
+  });
+
+  it('réclamation citée qui n’est plus fondée à l’approbation : 409, aucune notification', async () => {
+    const { service, prisma, notifications } = setup();
+    prisma.correctionNotes.findUnique.mockImplementation(() =>
+      Promise.resolve(
+        makeADecider({ reclamationId: RECLAMATION_ID, reclamation: { etudiant: { userId: 'user-etu-2' } } }),
+      ),
+    );
+    prisma.reclamationNotes.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.decider(CORRECTION_ID, approbation, DG)).rejects.toThrow("n'est plus fondée");
+    expect(prisma.evenementReclamationNotes.create).not.toHaveBeenCalled();
+    expect(notifications.notifier).not.toHaveBeenCalled();
+  });
+
+  it('approbation sans réclamation citée : aucune écriture de réclamation', async () => {
+    const { service, prisma } = setup();
+    await service.decider(CORRECTION_ID, approbation, DG);
+    expect(prisma.reclamationNotes.updateMany).not.toHaveBeenCalled();
+    expect(prisma.evenementReclamationNotes.create).not.toHaveBeenCalled();
   });
 
   it('refus motivé : aucune note, aucun numéro rectificatif, seul le demandeur est notifié', async () => {
