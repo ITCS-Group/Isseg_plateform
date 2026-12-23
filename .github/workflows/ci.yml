@@ -80,11 +80,11 @@ jobs:
       - run: pnpm --filter api exec prisma generate
 
       - name: API
-        run: pnpm --filter api test -- --ci
+        run: pnpm --filter api test
       - name: Worker
-        run: pnpm --filter worker test -- --ci
+        run: pnpm --filter worker test
       - name: Moodle-service
-        run: pnpm --filter moodle-service test -- --ci
+        run: pnpm --filter moodle-service test
 
   tests-integration:
     name: Tests d'intégration de l'API (PostgreSQL)
@@ -131,7 +131,7 @@ jobs:
           --exit-code
 
       - name: Tests d'intégration
-        run: pnpm --filter api test:integration -- --ci
+        run: pnpm --filter api test:integration
 
   images:
     name: Build des images Docker
