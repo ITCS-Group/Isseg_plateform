@@ -1,0 +1,312 @@
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  DecisionCircuitNotes,
+  EtapeCircuitNotes,
+  PrismaClient,
+  StatutValidation,
+  TypeEpreuve,
+} from '@prisma/client';
+import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
+import { AuditService } from '../../common/audit/audit.service';
+import { NotificationsService } from '../../notifications/notifications.service';
+import { NoteEtudiantService } from '../note-etudiant/note-etudiant.service';
+import { lireConfigCircuitNotes } from './circuit-notes.config';
+import { DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
+import { LotNotesService } from './lot-notes.service';
+import { TransitionsLotNotesService } from './transitions-lot-notes.service';
+
+/**
+ * Circuit des notes (N-03) sur une vraie base : périmètres calculés par
+ * `PerimetreService`, destinataires lus en base, notifications, audit et
+ * verrou optimiste réels, interaction avec le verrouillage des notes (N-02).
+ */
+
+let seq = 0;
+const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
+
+let prisma: PrismaClient;
+let transitions: TransitionsLotNotesService;
+let lots: LotNotesService;
+let notes: NoteEtudiantService;
+
+type Compte = { id: string; roles: string[] };
+
+async function compte(roles: string[]): Promise<Compte> {
+  const user = await prisma.utilisateur.create({
+    data: { nom: 'N', prenom: 'P', email: uid('u') + '@t.local', motDePasseHash: 'x' },
+  });
+  for (const nomRole of roles) {
+    const role = await prisma.role.upsert({ where: { nomRole }, update: {}, create: { nomRole } });
+    await prisma.utilisateurRole.create({ data: { utilisateurId: user.id, roleId: role.id } });
+  }
+  return { id: user.id, roles };
+}
+
+async function fiche(userId: string, departementId?: string) {
+  return prisma.personnel.create({
+    data: {
+      userId,
+      matricule: uid('MAT'),
+      poste: 'Poste',
+      dateEmbauche: new Date(Date.UTC(2020, 0, 1)),
+      departementId,
+    },
+  });
+}
+
+/**
+ * Département dirigé par `chefDep`, section dirigée par `chefSec`, filière de
+ * la section, cours du `titulaire`, lot en saisie avec une note.
+ */
+async function scenario() {
+  const titulaire = await compte(['ENSEIGNANT']);
+  const chefSec = await compte(['CHEF_SECTION']);
+  const chefDep = await compte(['CHEF_DEPARTEMENT']);
+  const dga = await compte(['DGA_ETUDES']);
+  const dg = await compte(['DIRECTEUR_GENERAL']);
+
+  const ficheTitulaire = await fiche(titulaire.id);
+  const ficheChefSec = await fiche(chefSec.id);
+  const ficheChefDep = await fiche(chefDep.id);
+
+  const departement = await prisma.departement.create({
+    data: { code: uid('D'), nom: 'Dép', description: 'd', directeurId: ficheChefDep.id },
+  });
+  const section = await prisma.sectionAcademique.create({
+    data: { code: uid('S'), libelle: 'Sec', departementId: departement.id, chefSectionId: ficheChefSec.id },
+  });
+  const filiere = await prisma.filiere.create({
+    data: { code: uid('F'), nom: 'Fil', departementId: departement.id, sectionId: section.id },
+  });
+  const classe = await prisma.classe.create({
+    data: { codeClasse: uid('C'), libelle: 'L1 A', niveau: 'L1', filiereId: filiere.id },
+  });
+  const enseignant = await prisma.enseignant.create({
+    data: { personnelId: ficheTitulaire.id, specialite: 'T', grade: 'A' },
+  });
+  const cours = await prisma.coursScenarise.create({
+    data: {
+      enseignantId: enseignant.id,
+      titre: 'Psychologie',
+      codeCours: uid('CRS'),
+      description: 'd',
+      objectifsPedagogiques: 'o',
+      statutValidation: StatutValidation.APPROUVE,
+    },
+  });
+  const coursClasse = await prisma.coursClasse.create({ data: { coursId: cours.id, classeId: classe.id } });
+  const epreuve = await prisma.epreuve.create({
+    data: { coursClasseId: coursClasse.id, type: TypeEpreuve.EXAMEN },
+  });
+  const annee = await prisma.anneeUniversitaire.create({
+    data: {
+      libelle: uid('AU'),
+      dateDebut: new Date(Date.UTC(2026, 8, 1)),
+      dateFin: new Date(Date.UTC(2027, 5, 1)),
+    },
+  });
+  const etudiant = await prisma.etudiant.create({
+    data: {
+      userId: (await compte([])).id,
+      dateNaissance: new Date(Date.UTC(2000, 0, 1)),
+    },
+  });
+  const inscription = await prisma.inscription.create({
+    data: { etudiantId: etudiant.id, classeId: classe.id, anneeId: annee.id },
+  });
+  const note = await prisma.noteEtudiant.create({
+    data: { epreuveId: epreuve.id, inscriptionId: inscription.id, noteBrute: 12 },
+  });
+  const lot = await prisma.lotNotes.create({
+    data: { coursClasseId: coursClasse.id, anneeId: annee.id },
+  });
+
+  return { titulaire, chefSec, chefDep, dga, dg, lot, note, coursClasse, annee };
+}
+
+const approuver = (version: number) => ({ decision: DecisionCircuitNotes.APPROUVE, version });
+
+async function notifiesDe(lotId: string): Promise<string[]> {
+  const lignes = await prisma.notification.findMany({
+    where: { entity: 'LotNotes', entityId: lotId },
+    orderBy: { createdAt: 'asc' },
+    select: { destinataireId: true },
+  });
+  return lignes.map((l) => l.destinataireId);
+}
+
+beforeAll(() => {
+  prisma = createTestPrisma();
+  const audit = new AuditService();
+  const perimetres = new PerimetreService(prisma as never);
+  const decideurs = new DecideursCircuitNotesService(
+    prisma as never,
+    perimetres,
+    lireConfigCircuitNotes({}),
+  );
+  lots = new LotNotesService(prisma as never, audit, perimetres, decideurs);
+  transitions = new TransitionsLotNotesService(
+    prisma as never,
+    audit,
+    new NotificationsService(prisma as never, audit),
+    decideurs,
+    lots,
+  );
+  notes = new NoteEtudiantService(prisma as never, audit, perimetres);
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+beforeEach(async () => {
+  await truncateAll(prisma);
+});
+
+describe('Intégration — circuit de validation des notes (N-03)', () => {
+  it('parcours complet jusqu’au Grand Conseil, chaque niveau notifié, historique et audit', async () => {
+    const s = await scenario();
+
+    let lot = await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.SECTION);
+    expect(await notifiesDe(s.lot.id)).toEqual([s.chefSec.id]);
+
+    lot = await transitions.decider(s.lot.id, approuver(lot.version), s.chefSec);
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.COMITE_PROGRAMME);
+    lot = await transitions.decider(s.lot.id, approuver(lot.version), s.chefSec);
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.CONSEIL_DEPARTEMENT);
+    lot = await transitions.decider(s.lot.id, approuver(lot.version), s.chefDep);
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.COMMISSION_PEDAGOGIQUE);
+    lot = await transitions.decider(s.lot.id, approuver(lot.version), s.dga);
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.GRAND_CONSEIL);
+    expect(lot.version).toBe(6);
+
+    expect(await notifiesDe(s.lot.id)).toEqual([
+      s.chefSec.id,
+      s.chefSec.id,
+      s.chefDep.id,
+      s.dga.id,
+      s.dg.id,
+    ]);
+    expect(lot.decisions.map((d) => [d.etape, d.approbateurId])).toEqual([
+      ['SAISIE_ENSEIGNANT', s.titulaire.id],
+      ['SECTION', s.chefSec.id],
+      ['COMITE_PROGRAMME', s.chefSec.id],
+      ['CONSEIL_DEPARTEMENT', s.chefDep.id],
+      ['COMMISSION_PEDAGOGIQUE', s.dga.id],
+    ]);
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'LotNotes', entityId: s.lot.id, action: 'UPDATE' } }),
+    ).toBe(5);
+
+    // Publication (approbation au Grand Conseil) : chantier N-04.
+    await expect(transitions.decider(s.lot.id, approuver(lot.version), s.dg)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('rejet motivé : retour à la saisie, notes de nouveau modifiables, titulaire notifié', async () => {
+    const s = await scenario();
+    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+
+    // Lot soumis : la note est verrouillée (N-02).
+    await expect(
+      notes.update(s.note.id, { noteBrute: 14 }, { id: 'dga-x', roles: ['DGA_ETUDES'] }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const lot = await transitions.decider(
+      s.lot.id,
+      { decision: DecisionCircuitNotes.REJETE, motif: 'Barème non appliqué', version: 2 },
+      s.chefSec,
+    );
+    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.SAISIE_ENSEIGNANT);
+    expect(lot.decisions[lot.decisions.length - 1]).toMatchObject({ decision: 'REJETE', motif: 'Barème non appliqué' });
+    const notifies = await notifiesDe(s.lot.id);
+    expect(notifies[notifies.length - 1]).toBe(s.titulaire.id);
+
+    // De retour en saisie, le titulaire peut corriger.
+    await expect(notes.update(s.note.id, { noteBrute: 14 }, s.titulaire)).resolves.toMatchObject({
+      noteBrute: 14,
+    });
+  });
+
+  it('verrou optimiste : une décision sur une version périmée est refusée, rien n’est écrit', async () => {
+    const s = await scenario();
+    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+
+    await expect(transitions.decider(s.lot.id, approuver(1), s.chefSec)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(1);
+  });
+
+  it('décisions simultanées sur la même version : une seule réussit', async () => {
+    const s = await scenario();
+    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+
+    const resultats = await Promise.allSettled([
+      transitions.decider(s.lot.id, approuver(2), s.chefSec),
+      transitions.decider(
+        s.lot.id,
+        { decision: DecisionCircuitNotes.RENVOYE, motif: 'À revoir', version: 2 },
+        s.chefSec,
+      ),
+    ]);
+
+    expect(resultats.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(2);
+    expect((await prisma.lotNotes.findUniqueOrThrow({ where: { id: s.lot.id } })).version).toBe(3);
+  });
+
+  it('habilitations : chef de section d’une autre section, titulaire chef de section, ADMIN → 403', async () => {
+    const s = await scenario();
+    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+
+    const autreChef = await compte(['CHEF_SECTION']);
+    const ficheAutre = await fiche(autreChef.id);
+    const autreDep = await prisma.departement.create({
+      data: { code: uid('D'), nom: 'Autre', description: 'd' },
+    });
+    await prisma.sectionAcademique.create({
+      data: { code: uid('S'), libelle: 'Autre', departementId: autreDep.id, chefSectionId: ficheAutre.id },
+    });
+
+    await expect(transitions.decider(s.lot.id, approuver(2), autreChef)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(
+      transitions.decider(s.lot.id, approuver(2), { id: s.titulaire.id, roles: ['ENSEIGNANT', 'CHEF_SECTION'] }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      transitions.decider(s.lot.id, approuver(2), { id: (await compte(['ADMIN'])).id, roles: ['ADMIN'] }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(1);
+  });
+
+  it('soumission d’un lot sans note : refusée, lot resté en saisie à sa version', async () => {
+    const s = await scenario();
+    await prisma.noteEtudiant.delete({ where: { id: s.note.id } });
+
+    await expect(transitions.decider(s.lot.id, approuver(1), s.titulaire)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    const lot = await prisma.lotNotes.findUniqueOrThrow({ where: { id: s.lot.id } });
+    expect(lot).toMatchObject({ etapeCourante: 'SAISIE_ENSEIGNANT', version: 1 });
+  });
+
+  it('lots à décider : chacun ne voit que les lots à son étape et dans son périmètre', async () => {
+    const s = await scenario();
+    const page = { page: 1, limit: 20 };
+
+    expect((await lots.findADecider(page, s.titulaire)).data.map((l) => l.id)).toEqual([s.lot.id]);
+    expect((await lots.findADecider(page, s.chefSec)).data).toEqual([]);
+
+    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+
+    expect((await lots.findADecider(page, s.titulaire)).data).toEqual([]);
+    expect((await lots.findADecider(page, s.chefSec)).data.map((l) => l.id)).toEqual([s.lot.id]);
+    expect((await lots.findADecider(page, s.chefDep)).data).toEqual([]);
+    expect((await lots.findADecider(page, s.dga)).data).toEqual([]);
+  });
+});

@@ -1,0 +1,139 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD, Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { RolesGuard } from '../../auth/guards/roles.guard';
+import { AuditModule } from '../../common/audit/audit.module';
+import configuration from '../../config/configuration';
+import { PrismaModule } from '../../database/prisma/prisma.module';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { LotNotesModule } from './lot-notes.module';
+import { LotNotesService } from './lot-notes.service';
+import { TransitionsLotNotesService } from './transitions-lot-notes.service';
+
+/**
+ * Câblage réel de `LotNotesModule` (N-03) : configuration du circuit injectée
+ * depuis `configuration.ts`, garde des décideurs, ordre des routes
+ * (`a-decider` avant `:id`) et validation du corps d'une décision, à travers
+ * une vraie application HTTP. Les services métier et Prisma sont simulés.
+ */
+describe('Routes /lots-notes — décisions et lots à décider (N-03)', () => {
+  const LOT_ID = '550e8400-e29b-41d4-a716-446655440000';
+  let app: INestApplication;
+  let baseUrl: string;
+  const lots = { findADecider: jest.fn(), findOne: jest.fn() };
+  const transitions = { decider: jest.fn() };
+
+  /** Authentification simulée : rôles lus dans l'en-tête `x-roles`. */
+  class AuthSimulee implements CanActivate {
+    canActivate(context: ExecutionContext): boolean {
+      const req = context.switchToHttp().getRequest<{ headers: Record<string, string>; user: unknown }>();
+      req.user = { id: 'u-1', roles: (req.headers['x-roles'] ?? '').split(',').filter(Boolean) };
+      return true;
+    }
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, load: [configuration], ignoreEnvFile: true }),
+        PrismaModule,
+        AuditModule,
+        LotNotesModule,
+      ],
+      providers: [
+        { provide: APP_GUARD, useClass: AuthSimulee },
+        { provide: APP_GUARD, useFactory: (r: Reflector) => new RolesGuard(r), inject: [Reflector] },
+      ],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(LotNotesService)
+      .useValue(lots)
+      .overrideProvider(TransitionsLotNotesService)
+      .useValue(transitions)
+      .compile();
+
+    app = moduleRef.createNestApplication({ logger: false });
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      }),
+    );
+    await app.listen(0);
+    baseUrl = (await app.getUrl()).replace('[::1]', 'localhost');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    lots.findADecider.mockResolvedValue({ data: [], meta: {} });
+    transitions.decider.mockResolvedValue({ id: LOT_ID });
+  });
+
+  function appel(chemin: string, roles: string, init: RequestInit = {}) {
+    return fetch(`${baseUrl}/api/v1/lots-notes${chemin}`, {
+      ...init,
+      headers: { 'content-type': 'application/json', 'x-roles': roles, ...(init.headers ?? {}) },
+    });
+  }
+
+  it('GET /a-decider atteint la liste à décider (et non GET /:id)', async () => {
+    const res = await appel('/a-decider?page=1&limit=20', 'CHEF_SECTION');
+    expect(res.status).toBe(200);
+    expect(lots.findADecider).toHaveBeenCalledWith({ page: 1, limit: 20 }, expect.anything());
+    expect(lots.findOne).not.toHaveBeenCalled();
+  });
+
+  it('GET /a-decider : 403 pour un compte sans rôle décideur configuré (ADMIN compris)', async () => {
+    expect((await appel('/a-decider', 'ADMIN')).status).toBe(403);
+    expect((await appel('/a-decider', 'SCOLARITE')).status).toBe(403);
+  });
+
+  it('POST /:id/decisions : 200 et délégation au service des transitions', async () => {
+    const res = await appel(`/${LOT_ID}/decisions`, 'DIRECTEUR_GENERAL', {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'RENVOYE', motif: 'À revoir', version: 4 }),
+    });
+    expect(res.status).toBe(200);
+    expect(transitions.decider).toHaveBeenCalledWith(
+      LOT_ID,
+      { decision: 'RENVOYE', motif: 'À revoir', version: 4 },
+      expect.objectContaining({ roles: ['DIRECTEUR_GENERAL'] }),
+    );
+  });
+
+  it('POST /:id/decisions : 400 sans motif pour un rejet, ou avec un champ inconnu', async () => {
+    const sansMotif = await appel(`/${LOT_ID}/decisions`, 'CHEF_SECTION', {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'REJETE', version: 1 }),
+    });
+    const champInconnu = await appel(`/${LOT_ID}/decisions`, 'CHEF_SECTION', {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'APPROUVE', version: 1, etapeCourante: 'PUBLIE' }),
+    });
+    expect(sansMotif.status).toBe(400);
+    expect(champInconnu.status).toBe(400);
+    expect(transitions.decider).not.toHaveBeenCalled();
+  });
+
+  it('POST /:id/decisions : 403 sans rôle décideur, 400 sur un identifiant non UUID', async () => {
+    const body = JSON.stringify({ decision: 'APPROUVE', version: 1 });
+    expect((await appel(`/${LOT_ID}/decisions`, 'ADMIN', { method: 'POST', body })).status).toBe(403);
+    expect((await appel('/pas-un-uuid/decisions', 'ENSEIGNANT', { method: 'POST', body })).status).toBe(400);
+  });
+});

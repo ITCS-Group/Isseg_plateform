@@ -16,6 +16,10 @@ import { ClasseService } from '../classes/classe.service';
 import { DepartementService } from '../departements/departement.service';
 import { FiliereService } from '../filieres/filiere.service';
 import { ROLES_A_PERIMETRE } from './perimetre.service';
+import type { DecideursCircuitNotesService } from '../../pedagogie/lot-notes/decideurs-circuit-notes.service';
+
+/** Décideurs non sollicités par les lectures testées ici (N-03). */
+const DECIDEURS_INUTILISES = {} as DecideursCircuitNotesService;
 
 /**
  * Filtre de périmètre (chantier B-03) appliqué aux lectures existantes de
@@ -261,7 +265,7 @@ describe('Pédagogie', () => {
 
   it('lots de notes : liste restreinte et combinée au filtre département ; hors périmètre → 404', async () => {
     const prisma = prismaPedagogie();
-    const service = new LotNotesService(prisma as never, audit, makePerimetre(PERIMETRE));
+    const service = new LotNotesService(prisma as never, audit, makePerimetre(PERIMETRE), DECIDEURS_INUTILISES);
 
     await service.findAll({ ...PAGE, departementId: DEP }, CHEF);
     expect(verifierPagination(prisma.lotNotes)).toMatchObject({
@@ -283,7 +287,7 @@ describe('Pédagogie', () => {
     const perimetre = makePerimetre(PERIMETRE);
     const cours = new CoursClasseService(prisma as never, audit, makeMoodleSyncInactif(), perimetre);
     const notes = new NoteEtudiantService(prisma as never, audit, perimetre);
-    const lots = new LotNotesService(prisma as never, audit, perimetre);
+    const lots = new LotNotesService(prisma as never, audit, perimetre, DECIDEURS_INUTILISES);
 
     await cours.findAll({ ...PAGE }, ADMIN);
     await notes.findAll({ ...PAGE }, { id: 'dga', roles: ['DGA_ETUDES'] });

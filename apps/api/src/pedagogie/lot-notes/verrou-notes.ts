@@ -38,6 +38,25 @@ export function cleLotDeNote(
 }
 
 /**
+ * Filtre des notes qui relèvent d'un lot : épreuves du cours-classe dont le
+ * type correspond à la session (RATTRAPAGE, ou tout autre type pour la
+ * session NORMALE), inscriptions de l'année du lot. Réciproque de
+ * `cleLotDeNote`.
+ */
+export function filtreNotesDuLot(cle: CleLotNotes): Prisma.NoteEtudiantWhereInput {
+  return {
+    epreuve: {
+      coursClasseId: cle.coursClasseId,
+      type:
+        cle.session === SessionNotes.RATTRAPAGE
+          ? TypeEpreuve.RATTRAPAGE
+          : { not: TypeEpreuve.RATTRAPAGE },
+    },
+    inscription: { anneeId: cle.anneeId },
+  };
+}
+
+/**
  * Refuse (409) l'écriture d'une note dont le lot a quitté SAISIE_ENSEIGNANT.
  *
  * À appeler dans la transaction qui écrit la note, avant l'écriture : la ligne
