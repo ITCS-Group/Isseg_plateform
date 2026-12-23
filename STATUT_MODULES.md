@@ -301,7 +301,68 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   bloque pas. Une modification après soumission passe par un rejet du lot
   (retour à la saisie, N-03) ou, après publication, une correction formelle
   (N-06).
-- **Hors périmètre** : calcul des moyennes (D-03), relevés (N-08).
+- **Hors périmètre** : relevés (N-08) ; le calcul des moyennes relève de N-07 (ci-dessous).
+
+## Points ouverts — résultats annuels (N-07)
+
+- **Livré le 24/12/2026 (backend seul, aucun écran)** : moyennes pondérées par
+  cours et générale, mention, crédits validés par année, dettes, rattrapage,
+  progression vers l'objectif de crédits du diplôme. Calcul **à la demande**
+  à partir des seuls lots publiés (N-04) ; aucun résultat n'est stocké, une
+  correction (N-06) ou un changement de paramètres se reflète donc
+  immédiatement.
+- **Paramètres (D-03 : aucune valeur par défaut)**, saisis par la DGA Études
+  par filière et par année universitaire (`ParametresCalculResultats`) :
+  poids CC, TP et examen, nombre de décimales (0 à 3) et mode d'arrondi
+  (demi supérieur, demi pair, troncature), seuil de validation d'un cours,
+  règle de rattrapage (remplace la moyenne du cours, remplace l'examen ou
+  meilleure des deux), traitement d'une note manquante (cours incomplet ou
+  zéro), barème des mentions (libellé et seuil, 10 au plus). Sans paramètres,
+  tout calcul répond `409`. La répartition 30/20/50 évoquée n'est pas sourcée
+  et n'est reprise nulle part.
+- **Maquette** (`MaquetteCoursClasse`) : coefficient et crédits de chaque
+  cours-classe, saisis par la DGA Études ; un cours publié sans maquette
+  bloque le calcul de la classe (`409` qui nomme les cours).
+- **Routes** :
+  - `GET /parametres-calcul-resultats` (paginé), `GET` et
+    `PUT /parametres-calcul-resultats/:filiereId/:anneeId` (création puis
+    remplacement avec la version lue, verrou optimiste, audit des seuls champs
+    modifiés) ;
+  - `GET /maquettes-cours?classeId=` (paginé), `PUT /maquettes-cours/:coursClasseId` ;
+  - `GET /resultats-annuels/classes/:classeId?anneeId=` (paginé par nom),
+    `GET /resultats-annuels/etudiants/:etudiantId?anneeId=` (détail par cours,
+    dettes, progression), `GET /resultats-annuels/moi` (`ETUDIANT`, année
+    demandée ou dernière inscription).
+- **Droits** : écriture `DGA_ETUDES` seul ; lecture des paramètres et des
+  résultats `SCOLARITE`, `DGA_ETUDES`, `DIRECTEUR_GENERAL` pour tout,
+  `CHEF_DEPARTEMENT`, `CHEF_SECTION`, `SECRETAIRE_DEPARTEMENT` dans leur
+  périmètre (B-03 ; hors périmètre : `404`). `ENSEIGNANT` et `ADMIN` n'y ont
+  pas accès (moindre privilège). Chaque lecture nominative est journalisée
+  (`READ` sur la classe ou l'étudiant).
+- **Objectif de crédits** : 129 (entretien), modifiable par
+  `RESULTATS_CREDITS_OBJECTIF_DIPLOME`.
+- **Hypothèses de première version (à confirmer avec la DGA Études)** :
+  1. moyenne d'un cours : moyenne pondérée des types d'épreuve organisés et de
+     poids non nul, poids renormalisés ; plusieurs épreuves d'un même type
+     sont moyennées à parts égales ;
+  2. une épreuve est « organisée » pour l'année dès qu'une note y est saisie
+     (les épreuves et les cours-classes ne portent pas d'année) ; un cours
+     appartient à l'année de la classe s'il a un lot de session normale ;
+  3. rattrapage : seulement pour un cours non validé (dette) et seulement une
+     fois le lot de rattrapage publié ;
+  4. arrondi de chaque moyenne de cours, puis de la moyenne générale calculée
+     sur les moyennes arrondies ;
+  5. **aucune compensation** entre cours : un cours sous le seuil reste une
+     dette, quelle que soit la moyenne générale ;
+  6. moyenne générale et mention seulement quand tous les cours de l'année
+     sont calculés ; sinon résultat « incomplet » avec crédits partiels ;
+  7. la règle « 3 évaluations pour un module de 6 crédits » n'est pas
+     imposée ;
+  8. les paramètres restent modifiables après publication (modification
+     auditée) : à verrouiller si l'ISSEG le décide.
+- **Pour les relevés (N-08)** : `ResultatsAnnuelsService.calculerPourEtudiant`
+  et `calculerPourInscriptions` calculent sans contrôle d'accès ni journal,
+  qui restent à la charge de l'appelant.
 
 ## Points ouverts — règles de prêt de la Bibliothèque
 
