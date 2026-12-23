@@ -424,6 +424,49 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   n'exige pas une fiche du personnel active (contrairement au chef de section) ;
   une fiche désactivée ne donne de toute façon aucun périmètre.
 
+## Points ouverts — numérotation et documents générés (B-06)
+
+Backend livré (B-06a, `apps/api/src/documents/`) : registres de numérotation,
+documents numérotés générés en PDF par le worker (B-06b), archivés par le stockage
+(B-04) et vérifiables publiquement. Aucun écran ; aucun module métier ne
+demande encore de document (premier consommateur prévu : relevés de notes,
+N-08).
+
+- **Routes** : `GET/POST /registres-numerotation`, `PATCH
+  /registres-numerotation/:id` (`ADMIN`) ; `GET /documents` (`ADMIN`, paginé),
+  `GET /documents/:id` (demandeur, `ADMIN`, lecteurs ouverts par le module du
+  modèle), `POST /documents/:id/relancer` et `POST /documents/demonstration`
+  (`ADMIN`) ; `GET /documents/verification/:jeton` (**public**, 20 requêtes par
+  minute et par IP). Routes internes du worker : `/interne/documents/:id/
+  {contenu,fichier,echec}`, protégées par `DOCUMENTS_SERVICE_SECRET` (503 sans
+  lui).
+- **Format du numéro (hypothèse V1, non sourcée)** : `<préfixe>-<année>-
+  <séquence>` complétée par des zéros (`RN-2026-00042`), séquence par registre
+  et par année civile, remise à 1 le 1er janvier (heure de Conakry = UTC). Le
+  préfixe et le nombre de chiffres (5 par défaut) sont des paramètres de chaque
+  registre, non modifiables après création. À confirmer avec la Scolarité et le
+  Secrétariat central (forme des numéros existants, registre unique ou par
+  type de pièce, remise à zéro annuelle ou par année universitaire).
+- **Aucun registre n'est créé par le seed** : chaque module crée le sien (ou
+  l'`ADMIN` par l'API) au moment où il est livré.
+- **Modèles versionnés** : un document garde à vie le modèle demandé
+  (`RELEVE_NOTES_V1`) ; une nouvelle mise en page est une nouvelle version.
+  Seul `DEMONSTRATION_V1` existe (B-06b).
+- **Vérification publique** : renvoie numéro, type (libellé du registre),
+  date, empreinte SHA-256 et validité (`GENERE`), jamais le contenu ni le
+  titulaire. Aucune révocation ou annulation d'un document généré n'existe
+  encore (à concevoir avec le workflow de correction formel des notes).
+- **Lecture du PDF** : le demandeur (déposant de l'archive) et les règles par
+  modèle (`DocumentsService.enregistrerRegleLecture`) ; aucun passe-droit
+  `ADMIN` sur le contenu, `ADMIN` ne lit que les métadonnées.
+- **Idempotence côté worker** : portée par la machine d'états du document
+  (transitions conditionnelles `DEMANDE → GENERE / ECHEC`) et non par la table
+  `ProcessedJob`, le worker n'ayant pas accès à la base. Un document en `ECHEC`
+  se relance avec le même numéro ; un numéro attribué n'est jamais réattribué.
+- **Signature numérique** (exigée par `CLAUDE.md` pour les documents
+  officiels) : non traitée ; l'empreinte archivée et la vérification par QR
+  code en tiennent lieu en V1.
+
 ## Points techniques à surveiller
 
 - **`emprunt.service.integration-spec.ts` — test "quota atteint (10 emprunts en

@@ -92,7 +92,10 @@ export type AuditEntity =
   // du compte ou du cours-classe resynchronisé.
   | 'SynchronisationMoodle'
   // Relais d'outbox : relance manuelle d'un événement FAILED (UPDATE)
-  | 'OutboxEvent';
+  | 'OutboxEvent'
+  // Numérotation contrôlée et documents générés (B-06)
+  | 'RegistreNumerotation'
+  | 'DocumentGenere';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { lireConfigDocuments } from '../documents/documents.config';
 import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { lireConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
@@ -75,4 +76,7 @@ export default () => ({
   // Relais d'outbox (chantier B-05a) : désactivé par défaut, l'API démarre
   // alors sans Redis. Contrôlé au démarrage par env.validation.ts.
   outbox: lireConfigOutbox(process.env),
+  // Documents générés (chantier B-06a) : secret partagé avec le worker,
+  // facultatif (routes internes en 503 sans lui). Contrôlé par env.validation.ts.
+  documents: lireConfigDocuments(process.env),
 });

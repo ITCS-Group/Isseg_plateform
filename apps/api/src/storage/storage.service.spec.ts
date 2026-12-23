@@ -341,6 +341,76 @@ describe('StorageService', () => {
     );
   });
 
+  // ── Archivage interne (B-06) ────────────────────────────────────────────
+
+  describe('archiver', () => {
+    const archive = {
+      typeMime: 'application/pdf',
+      nomOriginal: 'RN-2026-00001.pdf',
+      deposeParId: DEPOSANT.id,
+      entity: 'DocumentGenere',
+      entityId: 'doc-1',
+    };
+
+    it('archive puis exécute le rappel dans la même transaction que la ligne et son audit', async () => {
+      const rappel = jest.fn().mockResolvedValue('ok');
+
+      const { fichier, resultat } = await service.archiver(PDF, archive, rappel);
+
+      expect(resultat).toBe('ok');
+      expect(fichier.id).toBe(ID_FICHIER);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(rappel).toHaveBeenCalledWith(prisma, expect.objectContaining({ id: ID_FICHIER }));
+      expect(prisma.fichierStocke.create.mock.calls[0][0].data).toMatchObject({
+        nomOriginal: 'RN-2026-00001.pdf',
+        typeMime: 'application/pdf',
+        deposeParId: DEPOSANT.id,
+        entity: 'DocumentGenere',
+        entityId: 'doc-1',
+        sha256: createHash('sha256').update(PDF).digest('hex'),
+      });
+      expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({
+        action: AuditAction.CREATE,
+        entity: 'FichierStocke',
+      });
+    });
+
+    it('n’applique pas STORAGE_TYPES_AUTORISES (type imposé par la plateforme)', async () => {
+      service = creerService({ STORAGE_TYPES_AUTORISES: 'image/png' });
+      await expect(service.archiver(PDF, archive, jest.fn())).resolves.toBeDefined();
+    });
+
+    it('rappel en échec : transaction annulée et contenu supprimé', async () => {
+      const erreur = new Error('conflit');
+      await expect(service.archiver(PDF, archive, jest.fn().mockRejectedValue(erreur))).rejects.toBe(
+        erreur,
+      );
+      expect(pilote.supprimer).toHaveBeenCalledWith(pilote.ecrire.mock.calls[0][0]);
+    });
+
+    it.each([
+      ['vide', Buffer.alloc(0), BadRequestException],
+      ['de type non conforme', PNG, UnsupportedMediaTypeException],
+    ])('refuse un contenu %s sans rien écrire', async (_cas, contenu, attendu) => {
+      await expect(service.archiver(contenu, archive, jest.fn())).rejects.toBeInstanceOf(attendu);
+      expect(pilote.ecrire).not.toHaveBeenCalled();
+    });
+
+    it('refuse un contenu trop volumineux (413) et un pilote non configuré (503)', async () => {
+      service = creerService({ STORAGE_MAX_BYTES: String(PDF.length) });
+      const gros = Buffer.concat([PDF, Buffer.alloc(1)]);
+      await expect(service.archiver(gros, archive, jest.fn())).rejects.toBeInstanceOf(
+        PayloadTooLargeException,
+      );
+
+      service = creerService({}, new Map());
+      await expect(service.archiver(PDF, archive, jest.fn())).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      expect(pilote.ecrire).not.toHaveBeenCalled();
+    });
+  });
+
   // ── Lecture ─────────────────────────────────────────────────────────────
 
   describe('trouver', () => {

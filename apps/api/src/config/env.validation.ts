@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigDocuments } from '../documents/documents.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
@@ -35,6 +36,10 @@ import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/r
  * - **rôles de la correction des notes après publication**
  *   (`pedagogie/correction-notes/correction-notes.config.ts`, N-06) : même règle
  *   pour `CORRECTION_NOTES_ROLES_DEMANDE` et `CORRECTION_NOTES_ROLES_DECISION`.
+ * - **documents générés** (`documents/documents.config.ts`, B-06a) :
+ *   `DOCUMENTS_SERVICE_SECRET` est facultatif ; présent, il est refusé s'il
+ *   contient un caractère de contrôle et, en production, s'il garde sa valeur
+ *   d'exemple ou fait moins de 32 caractères.
  *
  * Le **stockage de fichiers** n'est volontairement PAS contrôlé ici : aucune
  * de ses variables (STORAGE_*, SUPABASE_*, S3_*) ne doit empêcher l'API de
@@ -108,6 +113,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigReclamationsNotes(config),
     ...listerAnomaliesConfigCorrectionNotes(config),
     ...listerAnomaliesConfigResultats(config),
+    ...listerAnomaliesConfigDocuments(config),
   ];
 }
 

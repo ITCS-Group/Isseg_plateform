@@ -29,7 +29,15 @@ describe("Registre des événements d'outbox", () => {
     expect(FILES_OUTBOX).toEqual({
       NOTIFICATIONS_EMAIL: 'notifications-email',
       MOODLE_SYNC: 'moodle-sync',
+      DOCUMENTS_PDF: 'documents-pdf',
     });
+  });
+
+  it('achemine les demandes de génération de documents vers la file documents-pdf (B-06)', () => {
+    expect(REGISTRE_EVENEMENTS_OUTBOX.DocumentGenerationDemandee.file).toBe('documents-pdf');
+    // Génération idempotente côté API : réessais autorisés, type réessayable.
+    expect(OPTIONS_FILES_OUTBOX['documents-pdf']).toEqual({ tentatives: 3, delaiReessaiMs: 30_000 });
+    expect(TYPES_EVENEMENTS_NON_REESSAYABLES).not.toContain('DocumentGenerationDemandee');
   });
 
   it('définit des options de job pour chaque file', () => {
