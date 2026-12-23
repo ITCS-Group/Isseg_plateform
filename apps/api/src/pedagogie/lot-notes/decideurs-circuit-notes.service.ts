@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EtapeCircuitNotes, Prisma } from '@prisma/client';
 import {
   PerimetreService,
   ROLES_A_PERIMETRE,
@@ -276,6 +276,33 @@ export class DecideursCircuitNotesService {
     }
 
     return branches.length > 0 ? { OR: branches } : null;
+  }
+
+  /**
+   * Filtre des lots couverts par les rôles de l'appelant habilités à `etape`,
+   * QUELLE QUE SOIT l'étape courante du lot, ou `null` s'il n'en couvre aucun.
+   * Sert aux réclamations (N-05), instruites par la section sur des lots déjà
+   * publiés. Mêmes règles que `habilitation` : après la saisie, les lots des
+   * propres cours de l'appelant sont exclus (séparation des rôles).
+   */
+  async filtreCouvertureEtape(
+    user: Appelant,
+    etape: EtapeDecisionnelle,
+  ): Promise<Prisma.LotNotesWhereInput | null> {
+    const couvertures: Prisma.CoursClasseWhereInput[] = [];
+    for (const role of this.rolesEtape(etape).filter((r) => user.roles.includes(r))) {
+      const couverture = await this.couverture(user, role);
+      if (couverture) couvertures.push(couverture);
+    }
+    if (couvertures.length === 0) return null;
+
+    const coursClasse: Prisma.CoursClasseWhereInput = { OR: couvertures };
+    if (etape === EtapeCircuitNotes.SAISIE_ENSEIGNANT) return { coursClasse };
+    return {
+      coursClasse: {
+        AND: [coursClasse, { NOT: { cours: { enseignant: { personnel: { userId: user.id } } } } }],
+      },
+    };
   }
 
   /** Cours-classes couverts par un rôle de l'appelant ; `null` = aucun. */

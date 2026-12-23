@@ -45,6 +45,7 @@ import { TransitionsLotNotesService } from './transitions-lot-notes.service';
     PublicationNotesService,
     PresentationNotesService,
   ],
-  exports: [LotNotesService],
+  // Décideurs exportés pour les réclamations (N-05), instruites par la section.
+  exports: [LotNotesService, DecideursCircuitNotesService],
 })
 export class LotNotesModule {}

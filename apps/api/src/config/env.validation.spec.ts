@@ -191,6 +191,19 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('période de réclamation des notes (N-05, tous environnements)', () => {
+    it('accepte une durée entière de 1 à 90 jours', () => {
+      expect(listConfigIssues({ NOTES_RECLAMATION_DUREE_JOURS: '30' })).toEqual([]);
+    });
+
+    it('refuse le démarrage sur une durée hors bornes ou non entière, sans citer la valeur', () => {
+      expect(() => validateEnv({ NODE_ENV: 'development', NOTES_RECLAMATION_DUREE_JOURS: '0' })).toThrow(
+        /NOTES_RECLAMATION_DUREE_JOURS/,
+      );
+      expect(listConfigIssues({ NOTES_RECLAMATION_DUREE_JOURS: '7.5' }).join()).not.toContain('7.5');
+    });
+  });
+
   describe('règles de prêt Bibliothèque (tous environnements)', () => {
     it.each([undefined, 'development', 'test'])(
       'accepte des valeurs surchargées valides avec NODE_ENV = %p',
