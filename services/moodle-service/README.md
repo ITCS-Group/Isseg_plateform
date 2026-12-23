@@ -314,8 +314,13 @@ Autres réglages :
 - *Plugins → Enrolments → Manual enrolments* : « Add instance to new
   courses » à **Yes** (valeur par défaut). Sans inscription manuelle sur le
   cours, Moodle répond `wsnoinstance` (422).
-- L'envoi des mots de passe générés suppose un **SMTP configuré** dans
-  Moodle (*Server → Email → Outgoing mail configuration*).
+- **Un serveur d'e-mail joignable est obligatoire**, pas seulement pour les
+  mots de passe générés : à chaque inscription manuelle, Moodle envoie un
+  message de bienvenue, et s'il ne peut pas l'envoyer, `enrol_manual_enrol_users`
+  échoue sur « Message was not sent » (422 `MOODLE_REJET`, échec définitif
+  côté worker). Constaté le 23/12/2026. Dans Docker, Moodle utilise Mailpit
+  par défaut (`MOODLE_SMTP_*`, imposés par `config.php`) ; en production,
+  configurer le vrai serveur **avant** d'activer la synchronisation.
 - Le jeton expire (voir `SETUP.md` § 7.5) : un jeton expiré donne des 422
   `invalidtoken` sur toutes les routes et un 503 sur `/health`.
 

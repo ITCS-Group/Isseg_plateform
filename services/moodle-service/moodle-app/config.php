@@ -49,6 +49,25 @@ $CFG->wwwroot = getenv('MOODLE_SITE_URL');
 $CFG->dataroot = '/var/www/moodledata';
 $CFG->routerconfigured = false; // valeur par défaut Moodle 4.5
 
+// ── 3 bis. Envoi des e-mails ────────────────────────────────────────────
+// Moodle exige un serveur SMTP joignable, même pour inscrire quelqu'un à un
+// cours : sans lui, enrol_manual_enrol_users échoue sur « Message was not
+// sent » (message de bienvenue), et la synchronisation ISSEG avec. Valeurs
+// lues dans l'environnement (docker-compose.yml : Mailpit en développement).
+// Renseignées ici, elles s'imposent et ne sont plus modifiables dans
+// l'administration de Moodle ; MOODLE_SMTP_HOSTS vide = réglage de
+// l'administration (Server → Email → Outgoing mail configuration).
+if (getenv('MOODLE_SMTP_HOSTS')) {
+    $CFG->smtphosts = getenv('MOODLE_SMTP_HOSTS');          // hôte:port
+    $CFG->smtpsecure = getenv('MOODLE_SMTP_SECURE') ?: '';  // '', 'ssl' ou 'tls'
+    $CFG->smtpuser = getenv('MOODLE_SMTP_USER') ?: '';
+    $CFG->smtppass = getenv('MOODLE_SMTP_PASSWORD') ?: '';  // secret, jamais committé
+    $CFG->smtpauthtype = 'LOGIN';
+}
+if (getenv('MOODLE_NOREPLY_ADDRESS')) {
+    $CFG->noreplyaddress = getenv('MOODLE_NOREPLY_ADDRESS');
+}
+
 // ── 4. Permissions des nouveaux répertoires ─────────────────────────────
 $CFG->directorypermissions = 02777; // valeur par défaut officielle
 
