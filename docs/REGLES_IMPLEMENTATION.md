@@ -280,8 +280,9 @@ reste applicable.
   par registre, à confirmer (§ 7). Aucun relevé, attestation ni diplôme
   n'utilise encore ce socle (relevés : N-08) ; signature numérique non traitée.
   Générateur (B-06b, `apps/worker/src/documents-pdf/`) : modèles versionnés
-  (`DEMONSTRATION_V1` seul), rendu PDFKit déterministe, tout échec définitif
-  signalé à l'API (`ECHEC`, relançable), jamais silencieux.
+  (`DEMONSTRATION_V1`, `RELEVE_NOTES_V1` depuis N-08b), rendu PDFKit
+  déterministe, tout échec définitif signalé à l'API (`ECHEC`, relançable),
+  jamais silencieux.
 
 ### 6.3 Finance et marchés — P1 (§ 4.1)
 - Chaîne de dépense : la **DAF** constitue le dossier → le **Contrôle

@@ -453,7 +453,8 @@ N-08).
   l'`ADMIN` par l'API) au moment où il est livré.
 - **Modèles versionnés** : un document garde à vie le modèle demandé
   (`RELEVE_NOTES_V1`) ; une nouvelle mise en page est une nouvelle version.
-  Seul `DEMONSTRATION_V1` existe (B-06b).
+  Modèles existants : `DEMONSTRATION_V1` (B-06b) et `RELEVE_NOTES_V1`
+  (relevé de notes annuel, N-08b).
 - **Vérification publique** : renvoie numéro, type (libellé du registre),
   date, empreinte SHA-256 et validité (`GENERE`), jamais le contenu ni le
   titulaire. Aucune révocation ou annulation d'un document généré n'existe
