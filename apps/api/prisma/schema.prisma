@@ -121,6 +121,9 @@ model Utilisateur {
   reclamationsNotesDecidees  ReclamationNotes[]          @relation("ReclamationNotesDecideur")
   evenementsReclamationNotes EvenementReclamationNotes[] @relation("EvenementReclamationNotesActeur")
 
+  correctionsNotesDemandees CorrectionNotes[] @relation("CorrectionNotesDemandeur")
+  correctionsNotesDecidees  CorrectionNotes[] @relation("CorrectionNotesDecideur")
+
   fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
 }
 
@@ -665,8 +668,10 @@ model NoteEtudiant {
   epreuve     Epreuve     @relation(fields: [epreuveId], references: [id])
   inscription Inscription @relation(fields: [inscriptionId], references: [id])
 
-  historique   NoteEtudiantHistory[]
-  reclamations ReclamationNotes[]
+  historique       NoteEtudiantHistory[]
+  reclamations     ReclamationNotes[]
+  /// Lignes de correction après publication (N-06) visant cette note.
+  lignesCorrection LigneCorrectionNotes[]
 
   @@unique([epreuveId, inscriptionId])
 }
@@ -788,18 +793,21 @@ enum SessionNotes {
 /// - Modification : uniquement par les transitions du circuit (N-03), qui
 ///   écriront une `DecisionLotNotes` et incrémenteront `version`.
 model LotNotes {
-  id            String            @id @default(uuid())
-  coursClasseId String
-  anneeId       String
-  session       SessionNotes      @default(NORMALE)
-  etapeCourante EtapeCircuitNotes @default(SAISIE_ENSEIGNANT)
+  id                   String            @id @default(uuid())
+  coursClasseId        String
+  anneeId              String
+  session              SessionNotes      @default(NORMALE)
+  etapeCourante        EtapeCircuitNotes @default(SAISIE_ENSEIGNANT)
   /// Verrou optimiste, comme `DossierInscription.version` : chaque transition
   /// le compare puis l'incrémente, pour refuser deux décisions concurrentes.
-  version       Int               @default(1)
+  version              Int               @default(1)
   /// Date de publication (N-04) : approbation du Grand Conseil, passage à
   /// PUBLIE. Nulle tant que le lot n'est pas publié ; point de départ de la
   /// période de réclamation (N-05).
-  publieLe      DateTime?
+  publieLe             DateTime?
+  /// Nombre de corrections approuvées après publication (N-06) : numéro de
+  /// la dernière version rectificative du lot, 0 pour la version publiée.
+  versionRectificative Int               @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -810,6 +818,7 @@ model LotNotes {
   communications     CommunicationNotesEtudiant[]
   presentations      PresentationLotNotes[]
   reclamations       ReclamationNotes[]
+  corrections        CorrectionNotes[]
 
   @@unique([coursClasseId, anneeId, session])
   @@index([etapeCourante])
@@ -845,7 +854,10 @@ model DecisionLotNotes {
 /// note dans le lot, créée dans la transaction de la publication.
 /// - `misADispositionLe` : date de mise à disposition (publication) ;
 /// - `consulteLe` : première consultation par l'étudiant de ses résultats
-///   publiés, nulle tant qu'il ne les a pas consultés. Jamais remise à nul.
+///   publiés, nulle tant qu'il ne les a pas consultés.
+/// Une version rectificative (N-06) touchant ses notes remet la preuve à
+/// jour : nouvelle mise à disposition, consultation remise à nul jusqu'à la
+/// lecture suivante ; les dates précédentes restent au journal d'audit.
 /// Aucune suppression : la clé étrangère vers le lot est en `Restrict`.
 model CommunicationNotesEtudiant {
   id                String    @id @default(uuid())
@@ -932,12 +944,15 @@ model ReponsePresentationEtudiant {
 /// État d'une réclamation sur des notes publiées (N-05).
 /// - DEPOSEE : déposée par l'étudiant, à instruire par la section ;
 /// - FONDEE : reconnue fondée ; la note ne change que par une correction
-///   formelle (N-06), qui fera sortir la réclamation de cet état ;
-/// - NON_FONDEE : rejetée, motif à l'appui.
+///   formelle (N-06), qui fait sortir la réclamation de cet état ;
+/// - NON_FONDEE : rejetée, motif à l'appui ;
+/// - CORRIGEE : fondée puis soldée par l'approbation d'une correction formelle
+///   qui la cite (N-06) ; la décision de la section reste renseignée.
 enum StatutReclamationNotes {
   DEPOSEE
   FONDEE
   NON_FONDEE
+  CORRIGEE
 }
 
 /// Réclamation d'un étudiant sur les notes d'un lot publié (N-05,
@@ -967,11 +982,13 @@ model ReclamationNotes {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  lot        LotNotes                    @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  etudiant   Etudiant                    @relation(fields: [etudiantId], references: [id])
-  note       NoteEtudiant?               @relation(fields: [noteId], references: [id], onDelete: Restrict)
-  decideur   Utilisateur?                @relation("ReclamationNotesDecideur", fields: [deciderId], references: [id], onDelete: Restrict)
-  evenements EvenementReclamationNotes[]
+  lot         LotNotes                    @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  etudiant    Etudiant                    @relation(fields: [etudiantId], references: [id])
+  note        NoteEtudiant?               @relation(fields: [noteId], references: [id], onDelete: Restrict)
+  decideur    Utilisateur?                @relation("ReclamationNotesDecideur", fields: [deciderId], references: [id], onDelete: Restrict)
+  evenements  EvenementReclamationNotes[]
+  /// Corrections formelles (N-06) qui citent cette réclamation.
+  corrections CorrectionNotes[]
 
   @@index([lotId, statut])
   @@index([etudiantId, deposeeLe])
@@ -993,6 +1010,64 @@ model EvenementReclamationNotes {
   acteur      Utilisateur      @relation("EvenementReclamationNotesActeur", fields: [acteurId], references: [id])
 
   @@index([reclamationId, createdAt])
+}
+
+/// Correction de notes après publication (N-06, REGLES_IMPLEMENTATION § 6.1 :
+/// « une note validée n'est modifiable que par un workflow de correction
+/// formel »). Demande motivée sur un lot publié, décidée (approuvée ou
+/// refusée) par un autre compte que le demandeur ; l'approbation applique la
+/// version rectificative (`numeroRectificatif`) dans la même transaction.
+/// Contraintes CHECK de la migration : motif non vide, cohérence statut /
+/// décision, décideur distinct du demandeur.
+model CorrectionNotes {
+  id                 String                @id @default(uuid())
+  lotId              String
+  demandeurId        String
+  motif              String
+  /// Réclamation fondée du même lot à l'origine de la demande (N-05),
+  /// facultative ; l'approbation la fait passer à CORRIGEE.
+  reclamationId      String?
+  statut             StatutCorrectionNotes @default(EN_ATTENTE)
+  /// Verrou optimiste de la décision.
+  version            Int                   @default(1)
+  decideurId         String?
+  /// Obligatoire pour un refus (contrainte CHECK).
+  motifDecision      String?
+  decideLe           DateTime?
+  /// Numéro de la version rectificative du lot créée par l'approbation.
+  numeroRectificatif Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lot         LotNotes               @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  demandeur   Utilisateur            @relation("CorrectionNotesDemandeur", fields: [demandeurId], references: [id])
+  decideur    Utilisateur?           @relation("CorrectionNotesDecideur", fields: [decideurId], references: [id], onDelete: Restrict)
+  reclamation ReclamationNotes?      @relation(fields: [reclamationId], references: [id], onDelete: Restrict)
+  lignes      LigneCorrectionNotes[]
+
+  @@unique([lotId, numeroRectificatif])
+  @@index([lotId, createdAt])
+  @@index([statut, createdAt])
+  @@index([demandeurId])
+  @@index([reclamationId])
+}
+
+/// Une note visée par une correction : valeur lue à la demande et valeur
+/// proposée. À l'approbation, la note n'est modifiée que si elle vaut encore
+/// `ancienneValeur` (sinon la demande est obsolète).
+model LigneCorrectionNotes {
+  id             String  @id @default(uuid())
+  correctionId   String
+  noteEtudiantId String
+  ancienneValeur Decimal
+  nouvelleValeur Decimal
+
+  correction   CorrectionNotes @relation(fields: [correctionId], references: [id], onDelete: Restrict)
+  noteEtudiant NoteEtudiant    @relation(fields: [noteEtudiantId], references: [id], onDelete: Restrict)
+
+  @@unique([correctionId, noteEtudiantId])
+  @@index([noteEtudiantId])
 }
 
 // ----------------------------------------------------
@@ -1419,6 +1494,13 @@ model MessageInterne {
 /// Domaine métier à l'origine d'une notification. Sert au filtrage et à
 /// l'affichage côté portail ; ajouter une catégorie impose une migration, ce
 /// qui est voulu : la liste reste courte et maîtrisée.
+/// Statut d'une demande de correction après publication (N-06).
+enum StatutCorrectionNotes {
+  EN_ATTENTE
+  APPROUVEE
+  REFUSEE
+}
+
 enum CategorieNotification {
   VALIDATION_NOTES
   INSCRIPTION

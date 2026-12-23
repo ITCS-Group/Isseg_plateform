@@ -54,6 +54,9 @@ export type AuditEntity =
   // Réclamation sur des notes publiées (N-05) : dépôt (CREATE), décision
   // (UPDATE), consultation (READ). Le motif n'est jamais copié dans le journal.
   | 'ReclamationNotes'
+  // Correction des notes après publication (N-06) : demande (CREATE),
+  // décision (UPDATE), consultations (READ).
+  | 'CorrectionNotes'
   // Scolarité
   | 'Etudiant'
   | 'Abandon'

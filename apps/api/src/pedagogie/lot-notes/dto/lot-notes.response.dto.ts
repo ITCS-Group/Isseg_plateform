@@ -58,6 +58,11 @@ export class LotNotesResponseDto {
   })
   publieLe: Date | null;
 
+  @ApiProperty({
+    description: 'Numéro de la dernière version rectificative après publication (N-06) ; 0 sinon',
+  })
+  versionRectificative: number;
+
   @ApiProperty()
   createdAt: Date;
 

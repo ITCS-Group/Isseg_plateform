@@ -105,6 +105,9 @@ export class CompteursReclamationsResponseDto {
 
   @ApiProperty()
   nonFondees: number;
+
+  @ApiProperty({ description: 'Réclamations fondées soldées par une correction formelle approuvée (N-06)' })
+  corrigees: number;
 }
 
 export class EtatReclamationsLotResponseDto {
