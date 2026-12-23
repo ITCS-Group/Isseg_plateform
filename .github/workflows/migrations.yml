@@ -1,0 +1,72 @@
+# Application des migrations Prisma sur une base distante (Supabase).
+#
+# Uniquement à la demande (onglet Actions → « Migrations Prisma » → Run
+# workflow), jamais automatiquement : une migration de production se lance
+# en connaissance de cause, après publication des images qui l'attendent.
+#
+# Prérequis, dans Settings → Environments :
+#   - un environnement par base (ex. `staging`, `production`), avec des
+#     relecteurs obligatoires pour `production` ;
+#   - dans chacun, le secret `DATABASE_URL_MIGRATION` : connexion au pooler
+#     Supabase en mode session (port 5432, pas 6543), schéma `isseg`, par
+#     exemple `postgresql://…:5432/postgres?schema=isseg&connection_limit=1`.
+#
+# Seul `prisma migrate deploy` est exécuté : jamais `migrate dev` ni
+# `migrate reset`, qui peuvent effacer des données.
+
+name: Migrations Prisma
+
+on:
+  workflow_dispatch:
+    inputs:
+      environnement:
+        description: Environnement GitHub dont le secret DATABASE_URL_MIGRATION est utilisé
+        type: choice
+        options: [staging, production]
+        required: true
+      appliquer:
+        description: Appliquer (décoché = afficher seulement l'état des migrations)
+        type: boolean
+        default: false
+
+# Jamais deux migrations simultanées sur la même base.
+concurrency:
+  group: migrations-${{ inputs.environnement }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    name: Migrations (${{ inputs.environnement }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environnement }}
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATION }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Vérifier la présence du secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Secret DATABASE_URL_MIGRATION absent de l'environnement ${{ inputs.environnement }}."
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile --filter "api..."
+
+      # `migrate status` sort en erreur quand des migrations sont en attente :
+      # l'état est affiché sans faire échouer le job.
+      - name: État des migrations
+        run: pnpm --filter api exec prisma migrate status || true
+
+      - name: Appliquer les migrations
+        if: inputs.appliquer
+        run: pnpm --filter api exec prisma migrate deploy
