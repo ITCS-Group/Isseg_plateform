@@ -47,6 +47,7 @@ const LOT_NOTES_SELECT = {
   etapeCourante: true,
   version: true,
   publieLe: true,
+  versionRectificative: true,
   createdAt: true,
   updatedAt: true,
   coursClasse: {
@@ -420,6 +421,7 @@ export class LotNotesService {
       etapeCourante: row.etapeCourante,
       version: row.version,
       publieLe: row.publieLe,
+      versionRectificative: row.versionRectificative,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       coursCode: row.coursClasse.cours.codeCours,

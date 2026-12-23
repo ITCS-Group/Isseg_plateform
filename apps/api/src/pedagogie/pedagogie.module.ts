@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CorrectionNotesModule } from './correction-notes/correction-notes.module';
 import { CoursClasseModule } from './cours-classe/cours-classe.module';
 import { EpreuveModule } from './epreuve/epreuve.module';
 import { LotNotesModule } from './lot-notes/lot-notes.module';
@@ -10,7 +11,14 @@ import { ReclamationsNotesModule } from './reclamations-notes/reclamations-notes
  * Importer uniquement PedagogieModule dans AppModule.
  */
 @Module({
-  imports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule, ReclamationsNotesModule],
+  imports: [
+    CoursClasseModule,
+    EpreuveModule,
+    NoteEtudiantModule,
+    LotNotesModule,
+    ReclamationsNotesModule,
+    CorrectionNotesModule,
+  ],
   exports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule],
 })
 export class PedagogieModule {}

@@ -2,6 +2,7 @@ import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
 import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { lireConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
+import { lireConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 
@@ -63,6 +64,10 @@ export default () => ({
   // Période de réclamation sur les notes publiées (chantier N-05, hypothèse :
   // 15 jours) : NOTES_RECLAMATION_DUREE_JOURS ; contrôlée par env.validation.ts.
   reclamationsNotes: lireConfigReclamationsNotes(process.env),
+  // Rôles de la correction des notes après publication (chantier N-06,
+  // hypothèse) : CORRECTION_NOTES_ROLES_DEMANDE / _DECISION ; contrôlés par
+  // env.validation.ts.
+  correctionNotes: lireConfigCorrectionNotes(process.env),
   // Relais d'outbox (chantier B-05a) : désactivé par défaut, l'API démarre
   // alors sans Redis. Contrôlé au démarrage par env.validation.ts.
   outbox: lireConfigOutbox(process.env),

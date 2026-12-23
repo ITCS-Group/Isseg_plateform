@@ -40,7 +40,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04). Aucune lecture du détail des notes avant publication. Aucun écran. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
@@ -233,6 +233,52 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
     nouveau (ses notes n'ont pas changé) : le titulaire le retransmet ;
   - un lot déjà dans le circuit avant N-02b, sans présentation, est
     transmissible tel quel (trace `presentation: null` dans l'audit).
+- **Correction après publication (N-06, livrée le 24/12/2026)** : seul chemin
+  qui modifie une note d'un lot `PUBLIE` (le verrou N-02 reste entier pour la
+  saisie directe). Modèles `CorrectionNotes` (demande : motif, référence de
+  réclamation facultative, statut `EN_ATTENTE`/`APPROUVEE`/`REFUSEE`, version,
+  décideur, motif de décision, numéro de version rectificative) et
+  `LigneCorrectionNotes` (note, ancienne et nouvelle valeur) ; compteur
+  `LotNotes.versionRectificative` (exposé sur les lots et le dépôt).
+  Contraintes CHECK : décision cohérente avec le statut, motif de refus non
+  vide, décideur distinct du demandeur, nouvelle valeur positive et différente.
+  Routes (`/corrections-notes`) :
+  - `POST /` : demande motivée sur une ou plusieurs notes d'un lot publié
+    (`409` avant publication ; une note ne figure que dans une demande en
+    attente à la fois) ; les comptes habilités à décider sont notifiés ;
+  - `GET /a-decider` : demandes en attente, hors demandes de l'appelant et lots
+    de ses propres cours ; `POST /:id/decision` : approbation ou refus motivé,
+    version de la demande exigée (verrou optimiste) ;
+  - `GET /?lotId=` (historique d'un lot, périmètre du dépôt N-04) et
+    `GET /:id` (demandeur, décideurs, lecteurs du dépôt ; sinon `404`), chaque
+    lecture journalisée comme consultation.
+  À l'approbation, en une transaction (20 s) : numéro de version rectificative
+  du lot, notes modifiées seulement si elles valent encore la valeur relevée à
+  la demande (sinon `409`, demande obsolète, rien n'est appliqué, aucun
+  réessai), `NoteEtudiantHistory`, preuve de communication des étudiants
+  concernés remise à zéro, audit (demande, lot, communications) et
+  notifications (demandeur ; étudiants concernés ; destinataires du dépôt). Le
+  refus ne notifie que le demandeur.
+- **Hypothèses N-06 (à confirmer)** :
+  - rôles **en configuration** (`CORRECTION_NOTES_ROLES_DEMANDE`,
+    `CORRECTION_NOTES_ROLES_DECISION`,
+    `apps/api/src/pedagogie/correction-notes/correction-notes.config.ts`), par
+    défaut : demande par l'`ENSEIGNANT` titulaire du cours ou le `CHEF_SECTION`
+    de la filière ; décision par le `DIRECTEUR_GENERAL` (autorité de
+    publication). Ni le demandeur ni le titulaire du cours ne décident ;
+    `ADMIN` n'a aucun passe-droit ;
+  - auteur de l'entrée `NoteEtudiantHistory` : le demandeur (auteur des
+    valeurs rectifiées) ; l'approbateur figure dans la demande et l'audit ;
+  - preuve de communication : la version rectifiée est une nouvelle mise à
+    disposition (`misADispositionLe` re-daté, `consulteLe` remis à nul et
+    re-daté à la prochaine lecture de l'étudiant) ; les dates précédentes sont
+    conservées dans le journal d'audit ;
+  - référence de réclamation en **texte libre**, sans clé étrangère : à relier
+    au modèle des réclamations (N-05) après leur fusion ;
+  - décideurs notifiés sans filtre de périmètre (tous les comptes actifs du
+    rôle, 100 au plus, hors demandeur et titulaire) ;
+  - aucune borne de délai : une correction reste possible tant que la période
+    de réclamation (N-05) n'est pas modélisée ; aucun PDF produit (N-08).
 - **Étapes** : l'enum `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic,
   la présentation aux étudiants (N-02b) et `PUBLIE` ; modifier la liste impose
   une migration de l'enum.
@@ -245,9 +291,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   acceptée : un lot créé puis soumis pendant la transaction d'une note ne la
   bloque pas. Une modification après soumission passe par un rejet du lot
   (retour à la saisie, N-03) ou, après publication, une correction formelle
-  (N-06, non livrée).
-- **Hors périmètre** : correction après publication (N-06), calcul des
-  moyennes (D-03), relevés (N-08).
+  (N-06).
+- **Hors périmètre** : calcul des moyennes (D-03), relevés (N-08).
 
 ## Points ouverts — règles de prêt de la Bibliothèque
 

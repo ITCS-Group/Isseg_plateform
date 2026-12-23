@@ -3,6 +3,7 @@ import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
+import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -30,6 +31,9 @@ import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamation
  * - **période de réclamation des notes**
  *   (`pedagogie/reclamations-notes/reclamations-notes.config.ts`, N-05) :
  *   `NOTES_RECLAMATION_DUREE_JOURS`, si présente, doit être un entier de 1 à 90.
+ * - **rôles de la correction des notes après publication**
+ *   (`pedagogie/correction-notes/correction-notes.config.ts`, N-06) : même règle
+ *   pour `CORRECTION_NOTES_ROLES_DEMANDE` et `CORRECTION_NOTES_ROLES_DECISION`.
  *
  * Le **stockage de fichiers** n'est volontairement PAS contrôlé ici : aucune
  * de ses variables (STORAGE_*, SUPABASE_*, S3_*) ne doit empêcher l'API de
@@ -101,6 +105,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigCircuitNotes(config),
     ...listerAnomaliesConfigReclamationsNotes(config),
+    ...listerAnomaliesConfigCorrectionNotes(config),
   ];
 }
 
