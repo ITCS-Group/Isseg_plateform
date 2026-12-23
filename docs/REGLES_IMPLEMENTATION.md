@@ -243,6 +243,16 @@ reste applicable.
   sont saisis par la DGA Études par filière et par année ; coefficients et
   crédits par cours. Sans paramètres, pas de calcul (`409`). Hypothèses de
   première version listées dans `STATUT_MODULES.md`.
+- **24/12/2026 (N-08a)** : relevés de notes annuels, documents numérotés du
+  socle B-06 (registre `RELEVE_NOTES`, modèle `RELEVE_NOTES_V1`, PDF par le
+  worker : N-08b) dont les données sont les résultats N-07 figés à la
+  demande. Délivrés par la Scolarité, ou demandés par l'étudiant pour
+  lui-même, seulement si les résultats de l'année sont complets et clôturés
+  pour l'étudiant (période de réclamation terminée, aucune réclamation ni
+  correction en suspens, aucun rattrapage en cours) et si l'étudiant est
+  régulier. Des résultats identiques désignent le même relevé ; après une
+  correction, le nouveau relevé indique celui qu'il remplace. Hypothèses
+  listées dans `STATUT_MODULES.md`.
 
 ### 6.2 Scolarité et parcours étudiant — P1 (§ 4.4.1)
 - La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
@@ -277,8 +287,9 @@ reste applicable.
   `GENERE`. Vérification publique par jeton
   (`GET /documents/verification/:jeton`, sans donnée personnelle). Format
   du numéro `<préfixe>-<année>-<séquence>` : **hypothèse V1 paramétrable**
-  par registre, à confirmer (§ 7). Aucun relevé, attestation ni diplôme
-  n'utilise encore ce socle (relevés : N-08) ; signature numérique non traitée.
+  par registre, à confirmer (§ 7). Premier type de document réel : les
+  relevés de notes (N-08) ; ni attestation ni diplôme encore ; signature
+  numérique non traitée.
   Générateur (B-06b, `apps/worker/src/documents-pdf/`) : modèles versionnés
   (`DEMONSTRATION_V1` seul), rendu PDFKit déterministe, tout échec définitif
   signalé à l'API (`ECHEC`, relançable), jamais silencieux.
@@ -449,9 +460,9 @@ réaligné sur le § 1.
 
 | Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
 |---|---|---|---|
-| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12). Pas de relevé de notes | ⚠️ Partiel |
+| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12) ; relevés de notes annuels numérotés, délivrés après clôture des résultats (N-08, 24/12) | ⚠️ Partiel |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
-| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Aucun type de document réel ne l'utilise encore (relevés : N-08) ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
+| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Premier type réel : relevés de notes (N-08) ; ni attestation ni diplôme ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
 | Calcul des résultats (P1, § 4.3) | Moyennes, crédits par année, dettes et rattrapages selon les règles de l'ISSEG | Calcul à la demande sur les lots publiés (N-07, 24/12) : paramètres saisis par la DGA Études par filière et par année (D-03, aucun défaut), coefficients et crédits par cours, dettes, rattrapage, progression vers 129 crédits. Règles non sourcées en hypothèses paramétrables, à confirmer | ⚠️ Partiel |
 | Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |
 | Marchés publics (P1) | Cycle complet avec alertes | Ni modèle ni code | ❌ Non fait |
