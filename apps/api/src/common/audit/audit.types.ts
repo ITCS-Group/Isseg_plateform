@@ -45,6 +45,9 @@ export type AuditEntity =
   | 'Epreuve'
   | 'NoteEtudiant'
   | 'LotNotes'
+  // Preuve de communication des notes publiées (N-04) : première consultation
+  // par l'étudiant (UPDATE de `consulteLe`).
+  | 'CommunicationNotesEtudiant'
   // Scolarité
   | 'Etudiant'
   | 'Abandon'

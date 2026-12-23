@@ -7,18 +7,21 @@ import { DecideurCircuitNotesGuard } from './decideur-circuit-notes.guard';
 import { CONFIG_CIRCUIT_NOTES, DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
 import { LotNotesController } from './lot-notes.controller';
 import { LotNotesService } from './lot-notes.service';
+import { PublicationNotesService } from './publication-notes.service';
+import { ResultatsController } from './resultats.controller';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
 /**
  * Module LotNotes (Pédagogie) : circuit de validation des notes — modèle et
- * lecture (N-01), décisions (N-03).
+ * lecture (N-01), décisions (N-03), publication, dépôt et résultats des
+ * étudiants (N-04).
  *
  * PrismaService et AuditService sont fournis globalement.
  */
 @Module({
   // Périmètre des lectures et des décideurs (B-03) ; notification du niveau suivant.
   imports: [PerimetreModule, NotificationsModule],
-  controllers: [LotNotesController],
+  controllers: [LotNotesController, ResultatsController],
   providers: [
     {
       provide: CONFIG_CIRCUIT_NOTES,
@@ -30,6 +33,7 @@ import { TransitionsLotNotesService } from './transitions-lot-notes.service';
     DecideurCircuitNotesGuard,
     LotNotesService,
     TransitionsLotNotesService,
+    PublicationNotesService,
   ],
   exports: [LotNotesService],
 })

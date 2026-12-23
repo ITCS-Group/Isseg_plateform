@@ -425,6 +425,8 @@ describe('Intégration — NoteEtudiantService (isseg_test)', () => {
           anneeId: inscription.anneeId,
           session: SessionNotes.NORMALE,
           etapeCourante: etape,
+          // Un lot publié porte sa date de publication (contrainte CHECK, N-04).
+          publieLe: etape === EtapeCircuitNotes.PUBLIE ? new Date() : null,
         },
       });
       return { note, epreuve, inscription };

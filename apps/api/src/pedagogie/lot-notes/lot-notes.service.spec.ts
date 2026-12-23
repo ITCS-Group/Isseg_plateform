@@ -66,6 +66,7 @@ function makeLotRow(overrides: Record<string, unknown> = {}) {
     session: SessionNotes.NORMALE,
     etapeCourante: EtapeCircuitNotes.SAISIE_ENSEIGNANT,
     version: 1,
+    publieLe: null,
     createdAt: new Date('2026-12-19T10:00:00.000Z'),
     updatedAt: new Date('2026-12-19T10:00:00.000Z'),
     coursClasse: {
@@ -84,6 +85,7 @@ const LOT_DTO = {
   session: SessionNotes.NORMALE,
   etapeCourante: EtapeCircuitNotes.SAISIE_ENSEIGNANT,
   version: 1,
+  publieLe: null,
   createdAt: new Date('2026-12-19T10:00:00.000Z'),
   updatedAt: new Date('2026-12-19T10:00:00.000Z'),
   coursCode: 'SEDU-L3-S1-101',
@@ -460,6 +462,44 @@ describe('LotNotesService', () => {
       await service.findOne(LOT_ID, ADMIN);
 
       expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Résumé dans le périmètre, rôles sans restriction fournis (N-04) ─────────
+  describe('findResumeDansPerimetre', () => {
+    const ROLES_DEPOT = ['ADMIN', 'SCOLARITE'];
+
+    it('rôle sans restriction fourni par l’appelant (SCOLARITE) : aucun filtre, date de publication', async () => {
+      const publieLe = new Date('2026-12-22T15:00:00.000Z');
+      prisma.lotNotes.findFirst.mockResolvedValue(
+        makeLotRow({ etapeCourante: EtapeCircuitNotes.PUBLIE, publieLe }),
+      );
+
+      const result = await service.findResumeDansPerimetre(LOT_ID, { id: 's', roles: ['SCOLARITE'] }, ROLES_DEPOT);
+
+      expect(result).toEqual({ ...LOT_DTO, etapeCourante: EtapeCircuitNotes.PUBLIE, publieLe });
+      const args = prisma.lotNotes.findFirst.mock.calls[0][0];
+      expect(args.where).toEqual({ id: LOT_ID });
+      expect(args.select.decisions).toBeUndefined();
+      expect(args.select.publieLe).toBe(true);
+    });
+
+    it('rôle à périmètre : restreint aux filières de son périmètre ; hors périmètre → 404', async () => {
+      service = new LotNotesService(
+        prisma as never,
+        audit,
+        makePerimetre({ filiereIds: ['fil-1'] }),
+        DECIDEURS_INUTILISES,
+      );
+      prisma.lotNotes.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.findResumeDansPerimetre(LOT_ID, { id: 'sd', roles: ['SECRETAIRE_DEPARTEMENT'] }, ROLES_DEPOT),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.lotNotes.findFirst.mock.calls[0][0].where).toEqual({
+        id: LOT_ID,
+        coursClasse: { OR: [{ classe: { filiereId: { in: ['fil-1'] } } }] },
+      });
     });
   });
 

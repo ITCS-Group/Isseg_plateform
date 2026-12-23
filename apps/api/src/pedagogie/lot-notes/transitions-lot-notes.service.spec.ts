@@ -40,7 +40,14 @@ function setup(lot: LotContexte | null) {
       findUnique: jest.fn().mockResolvedValue(lot),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    noteEtudiant: { count: jest.fn().mockResolvedValue(12) },
+    noteEtudiant: {
+      count: jest.fn().mockResolvedValue(12),
+      findMany: jest.fn().mockResolvedValue([
+        { inscription: { etudiant: { id: 'etu-1', userId: 'user-etu-1' } } },
+        { inscription: { etudiant: { id: 'etu-2', userId: 'user-etu-2' } } },
+      ]),
+    },
+    communicationNotesEtudiant: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
     decisionLotNotes: { create: jest.fn().mockResolvedValue({ id: 'dec-1' }) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn(),
@@ -53,6 +60,7 @@ function setup(lot: LotContexte | null) {
   const decideurs = {
     habilitation: jest.fn().mockResolvedValue({ habilite: true, role: 'CHEF_SECTION' }),
     destinataires: jest.fn().mockResolvedValue(['suivant-1']),
+    destinatairesDepot: jest.fn().mockResolvedValue(['scolarite-1', 'dga-1']),
   };
   const lots = { lireDetail: jest.fn().mockResolvedValue({ id: LOT_ID, decisions: [] }) };
 
@@ -78,6 +86,8 @@ describe('TransitionsLotNotesService.decider (N-03)', () => {
       where: { id: LOT_ID, version: 3, etapeCourante: 'SECTION' },
       data: { etapeCourante: 'COMITE_PROGRAMME', version: { increment: 1 } },
     });
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 20_000 });
+    expect(prisma.communicationNotesEtudiant.createMany).not.toHaveBeenCalled();
     expect(prisma.decisionLotNotes.create).toHaveBeenCalledWith({
       data: {
         lotId: LOT_ID,
@@ -181,10 +191,10 @@ describe('TransitionsLotNotesService.decider (N-03)', () => {
     await expect(service.decider(LOT_ID, approuver(), CHEF)).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('décision non recevable (approbation au Grand Conseil) → 409, sans contrôle d’habilitation', async () => {
-    const { service, prisma, decideurs } = setup(makeLot('GRAND_CONSEIL'));
+  it('décision non recevable (rejet à la saisie) → 409, sans contrôle d’habilitation', async () => {
+    const { service, prisma, decideurs } = setup(makeLot('SAISIE_ENSEIGNANT'));
     await expect(
-      service.decider(LOT_ID, approuver(), { id: 'dg', roles: ['DIRECTEUR_GENERAL'] }),
+      service.decider(LOT_ID, { decision: DecisionCircuitNotes.REJETE, motif: 'x', version: 3 }, TITULAIRE),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(decideurs.habilitation).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -250,5 +260,115 @@ describe('TransitionsLotNotesService.decider (N-03)', () => {
 
     await service.decider(LOT_ID, approuver(), CHEF);
     expect(notifications.notifier.mock.calls[0][1].message.length).toBeLessThan(2000);
+  });
+});
+
+describe('TransitionsLotNotesService.decider — publication (N-04)', () => {
+  const DG = { id: 'dg-1', roles: ['DIRECTEUR_GENERAL'] };
+
+  function publier() {
+    const ctx = setup(makeLot('GRAND_CONSEIL'));
+    ctx.decideurs.habilitation.mockResolvedValue({ habilite: true, role: 'DIRECTEUR_GENERAL' });
+    return ctx;
+  }
+
+  it('approbation au Grand Conseil : PUBLIE daté, une communication par étudiant du lot', async () => {
+    const { service, prisma } = publier();
+
+    await service.decider(LOT_ID, approuver(), DG);
+
+    const update = prisma.lotNotes.updateMany.mock.calls[0][0];
+    expect(update.where).toEqual({ id: LOT_ID, version: 3, etapeCourante: 'GRAND_CONSEIL' });
+    expect(update.data.etapeCourante).toBe('PUBLIE');
+    expect(update.data.publieLe).toBeInstanceOf(Date);
+
+    expect(prisma.noteEtudiant.findMany).toHaveBeenCalledWith({
+      where: {
+        epreuve: { coursClasseId: 'cc-1', type: { not: 'RATTRAPAGE' } },
+        inscription: { anneeId: 'annee-1' },
+      },
+      distinct: ['inscriptionId'],
+      select: { inscription: { select: { etudiant: { select: { id: true, userId: true } } } } },
+    });
+    expect(prisma.communicationNotesEtudiant.createMany).toHaveBeenCalledWith({
+      data: [
+        { lotId: LOT_ID, etudiantId: 'etu-1', misADispositionLe: update.data.publieLe },
+        { lotId: LOT_ID, etudiantId: 'etu-2', misADispositionLe: update.data.publieLe },
+      ],
+    });
+    expect(prisma.decisionLotNotes.create.mock.calls[0][0].data.etapeResultante).toBe('PUBLIE');
+  });
+
+  it('audit : nombre d’étudiants mis à disposition, sans identité ni note', async () => {
+    const { service, audit } = publier();
+    await service.decider(LOT_ID, approuver(), DG);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        details: expect.objectContaining({
+          etapeResultante: 'PUBLIE',
+          role: 'DIRECTEUR_GENERAL',
+          publication: { nombreEtudiants: 2 },
+        }),
+      }),
+    );
+  });
+
+  it('notifie les étudiants (lien vers leurs résultats) puis les destinataires du dépôt', async () => {
+    const { service, prisma, notifications, decideurs } = publier();
+
+    await service.decider(LOT_ID, approuver(), DG);
+
+    expect(decideurs.destinataires).not.toHaveBeenCalled();
+    expect(decideurs.destinatairesDepot).toHaveBeenCalledWith(prisma, expect.objectContaining({ id: LOT_ID }));
+    expect(notifications.notifier).toHaveBeenCalledTimes(2);
+    const [etudiants, depot] = notifications.notifier.mock.calls.map((c) => c[1]);
+    expect(etudiants).toEqual(
+      expect.objectContaining({
+        destinataireIds: ['user-etu-1', 'user-etu-2'],
+        titre: 'Notes publiées',
+        lien: '/etudiant/resultats',
+        entity: 'LotNotes',
+        entityId: LOT_ID,
+      }),
+    );
+    expect(depot).toEqual(
+      expect.objectContaining({
+        destinataireIds: ['scolarite-1', 'dga-1'],
+        titre: 'Dépôt de notes publiées',
+        lien: `/pedagogie/lots-notes/${LOT_ID}/depot`,
+      }),
+    );
+    expect(depot.message).toContain('2 étudiant(s)');
+  });
+
+  it('lot sans étudiant noté : publié, aucune communication ni notification d’étudiant', async () => {
+    const { service, prisma, notifications } = publier();
+    prisma.noteEtudiant.findMany.mockResolvedValue([]);
+
+    await service.decider(LOT_ID, approuver(), DG);
+
+    expect(prisma.communicationNotesEtudiant.createMany).not.toHaveBeenCalled();
+    expect(notifications.notifier).toHaveBeenCalledTimes(1);
+    expect(notifications.notifier.mock.calls[0][1].titre).toBe('Dépôt de notes publiées');
+  });
+
+  it('aucun destinataire du dépôt : publication enregistrée, étudiants notifiés', async () => {
+    const { service, prisma, notifications, decideurs } = publier();
+    decideurs.destinatairesDepot.mockResolvedValue([]);
+
+    await service.decider(LOT_ID, approuver(), DG);
+
+    expect(prisma.decisionLotNotes.create).toHaveBeenCalled();
+    expect(notifications.notifier).toHaveBeenCalledTimes(1);
+    expect(notifications.notifier.mock.calls[0][1].titre).toBe('Notes publiées');
+  });
+
+  it('échec de la mise à disposition : l’erreur remonte (publication annulée)', async () => {
+    const { service, prisma, notifications } = publier();
+    prisma.communicationNotesEtudiant.createMany.mockRejectedValue(new Error('échec communication'));
+
+    await expect(service.decider(LOT_ID, approuver(), DG)).rejects.toThrow('échec communication');
+    expect(notifications.notifier).not.toHaveBeenCalled();
   });
 });

@@ -34,24 +34,41 @@ export class AuditService {
    * refusée qu'une mutation sans trace.
    */
   async record(client: AuditWriteClient, entry: AuditEntry): Promise<void> {
-    const details = this.assainir(entry.details);
+    await client.auditLog.create({ data: this.ligne(entry) });
+    this.avertirSansActeur(entry);
+  }
 
-    await client.auditLog.create({
-      data: {
-        action: AuditAction[entry.action],
-        entity: entry.entity,
-        entityId: entry.entityId,
-        utilisateurId: entry.actorId ?? null,
-        ipAddress: entry.ipAddress ?? null,
-        userAgent: entry.userAgent ?? null,
-        details: details === undefined ? Prisma.DbNull : (details as Prisma.InputJsonValue),
-      },
+  /**
+   * Écrit plusieurs entrées d'audit en UNE requête (`createMany`), avec les
+   * mêmes règles que `record` (client explicite, assainissement, échec qui
+   * remonte). Pour les écritures en nombre au sein d'une transaction, comme
+   * une notification par étudiant d'un lot publié : une requête par entrée
+   * dépasserait le délai d'une transaction sur une base distante.
+   */
+  async recordMany(client: AuditWriteClient, entries: AuditEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+    await client.auditLog.createMany({
+      data: entries.map((entry) => this.ligne(entry)),
     });
+    for (const entry of entries) this.avertirSansActeur(entry);
+  }
 
+  private ligne(entry: AuditEntry): Prisma.AuditLogCreateManyInput {
+    const details = this.assainir(entry.details);
+    return {
+      action: AuditAction[entry.action],
+      entity: entry.entity,
+      entityId: entry.entityId,
+      utilisateurId: entry.actorId ?? null,
+      ipAddress: entry.ipAddress ?? null,
+      userAgent: entry.userAgent ?? null,
+      details: details === undefined ? Prisma.DbNull : (details as Prisma.InputJsonValue),
+    };
+  }
+
+  private avertirSansActeur(entry: AuditEntry): void {
     if (!entry.actorId) {
-      this.logger.warn(
-        `Audit sans acteur : ${entry.action} ${entry.entity} ${entry.entityId}`,
-      );
+      this.logger.warn(`Audit sans acteur : ${entry.action} ${entry.entity} ${entry.entityId}`);
     }
   }
 
