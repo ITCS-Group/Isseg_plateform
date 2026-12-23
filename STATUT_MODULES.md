@@ -34,7 +34,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
@@ -44,7 +44,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
-| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
+| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 
@@ -301,7 +301,7 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   bloque pas. Une modification après soumission passe par un rejet du lot
   (retour à la saisie, N-03) ou, après publication, une correction formelle
   (N-06).
-- **Hors périmètre** : relevés (N-08) ; le calcul des moyennes relève de N-07 (ci-dessous).
+- **Hors périmètre** : le calcul des moyennes relève de N-07 et les relevés de N-08 (ci-dessous).
 
 ## Points ouverts — résultats annuels (N-07)
 
@@ -424,15 +424,63 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   n'exige pas une fiche du personnel active (contrairement au chef de section) ;
   une fiche désactivée ne donne de toute façon aucun périmètre.
 
+## Points ouverts — relevés de notes (N-08)
+
+- **Livré le 24/12/2026, côté API (N-08a, backend seul, aucun écran)** :
+  `apps/api/src/pedagogie/releves-notes/`. Un relevé est un document
+  numéroté du socle B-06 : registre `RELEVE_NOTES`, modèle `RELEVE_NOTES_V1`,
+  rattaché à l'`Inscription` de l'étudiant pour l'année. Ses données sont
+  les résultats annuels (N-07) figés à la demande (contrat avec le worker :
+  `donnees-releve.ts`) ; le PDF est produit par le worker (modèle
+  `RELEVE_NOTES_V1` : N-08b) et vérifiable par QR code. Aucune table
+  nouvelle, aucune migration.
+- **Routes** :
+  - `POST /releves-notes` (`SCOLARITE`) : délivrer le relevé d'un étudiant
+    pour une année ; `GET /releves-notes?etudiantId=` (`SCOLARITE`, paginé) ;
+  - `POST /releves-notes/moi` et `GET /releves-notes/moi` (`ETUDIANT`, pour
+    lui-même) ;
+  - le PDF se lit par `GET /documents/:id` puis
+    `GET /fichiers/:fichierId/contenu` : la Scolarité et l'étudiant titulaire
+    (règle de lecture du modèle), plus le demandeur ; `ADMIN` voit les
+    métadonnées (administration des documents), jamais le PDF.
+  Lectures journalisées (`READ` sur l'étudiant) ; la demande est auditée par
+  le socle (`CREATE` du document).
+- **Prérequis d'exploitation** : l'`ADMIN` crée le registre `RELEVE_NOTES`
+  (`POST /registres-numerotation`, préfixe choisi par l'ISSEG, non
+  modifiable ensuite) ; sans lui, toute demande répond `409`.
+- **Hypothèses de première version (à confirmer avec la Scolarité et la DGA
+  Études)** :
+  1. relevé **annuel** (une inscription = une année), à la demande ; pas de
+     génération automatique à chaque publication (un relevé consolide
+     plusieurs lots) ;
+  2. délivré seulement si les résultats de l'année sont **complets** (tous
+     les cours calculés, N-07) et **clôturés pour l'étudiant** : période de
+     réclamation terminée pour chaque lot publié (N-05), aucune réclamation
+     de l'étudiant à instruire ou fondée non soldée, aucune correction en
+     attente sur ses notes (N-06), aucun rattrapage en cours de validation
+     sur une de ses dettes. Les réclamations des autres étudiants ne
+     bloquent pas ;
+  3. étudiant **régulier** au sens de `RegularityService` (frais de
+     l'inscription active) et doté d'un matricule ISSEG, que la demande
+     vienne de lui ou de la Scolarité ; aucun frais de délivrance (les
+     « 2 000 GNF » de `agent-scolarite.md` ne sont pas sourcés) ; pas de
+     distinction relevé provisoire / officiel ;
+  4. des résultats identiques désignent le **même relevé** (aucun nouveau
+     numéro) ; des résultats différents, après une correction N-06, donnent
+     un nouveau relevé qui indique le numéro de celui qu'il remplace ;
+     l'ancien reste vérifiable (aucune annulation automatique) ;
+  5. délivrance réservée à la Scolarité (ni `ADMIN`, ni rôles de
+     département) ; aucune notification à la génération ;
+  6. signature numérique non traitée (socle B-06).
+
 ## Points ouverts — numérotation et documents générés (B-06)
 
 Backend livré (B-06a, `apps/api/src/documents/`) : registres de numérotation,
 documents numérotés générés en PDF par le worker, archivés par le stockage
 (B-04) et vérifiables publiquement. Générateur livré (B-06b,
 `apps/worker/src/documents-pdf/`) : consommateur de la file `documents-pdf`,
-désactivé par défaut (`DOCUMENTS_ACTIFS=false`). Aucun écran ; aucun module métier ne
-demande encore de document (premier consommateur prévu : relevés de notes,
-N-08).
+désactivé par défaut (`DOCUMENTS_ACTIFS=false`). Aucun écran. Premier module
+métier consommateur : relevés de notes (N-08).
 
 - **Routes** : `GET/POST /registres-numerotation`, `PATCH
   /registres-numerotation/:id` (`ADMIN`) ; `GET /documents` (`ADMIN`, paginé),
