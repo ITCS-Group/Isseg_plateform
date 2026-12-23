@@ -57,6 +57,10 @@ export type AuditEntity =
   // Correction des notes après publication (N-06) : demande (CREATE),
   // décision (UPDATE), consultations (READ).
   | 'CorrectionNotes'
+  // Calcul des résultats annuels (N-07) : paramètres par filière et par
+  // année, maquette (coefficient, crédits) d'un cours d'une classe.
+  | 'ParametresCalculResultats'
+  | 'MaquetteCoursClasse'
   // Scolarité
   | 'Etudiant'
   | 'Abandon'

@@ -5,6 +5,7 @@ import { EpreuveModule } from './epreuve/epreuve.module';
 import { LotNotesModule } from './lot-notes/lot-notes.module';
 import { NoteEtudiantModule } from './note-etudiant/note-etudiant.module';
 import { ReclamationsNotesModule } from './reclamations-notes/reclamations-notes.module';
+import { ResultatsAnnuelsModule } from './resultats-annuels/resultats-annuels.module';
 
 /**
  * Module barrel regroupant tous les sous-modules du domaine Pédagogie.
@@ -18,7 +19,8 @@ import { ReclamationsNotesModule } from './reclamations-notes/reclamations-notes
     LotNotesModule,
     ReclamationsNotesModule,
     CorrectionNotesModule,
+    ResultatsAnnuelsModule,
   ],
-  exports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule],
+  exports: [CoursClasseModule, EpreuveModule, NoteEtudiantModule, LotNotesModule, ResultatsAnnuelsModule],
 })
 export class PedagogieModule {}

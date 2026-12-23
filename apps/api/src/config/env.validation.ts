@@ -4,6 +4,7 @@ import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
 import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
+import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -106,6 +107,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigCircuitNotes(config),
     ...listerAnomaliesConfigReclamationsNotes(config),
     ...listerAnomaliesConfigCorrectionNotes(config),
+    ...listerAnomaliesConfigResultats(config),
   ];
 }
 

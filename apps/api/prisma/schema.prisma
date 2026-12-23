@@ -350,6 +350,8 @@ model AnneeUniversitaire {
   dossiersInscription DossierInscription[]
   abandons            Abandon[]
   lotsNotes           LotNotes[]
+  /// Paramètres de calcul des résultats de l'année, par filière (N-07).
+  parametresCalculResultats ParametresCalculResultats[]
 }
 
 model Filiere {
@@ -369,6 +371,8 @@ model Filiere {
   departement Departement?       @relation(fields: [departementId], references: [id])
   section     SectionAcademique? @relation(fields: [sectionId], references: [id])
   classes     Classe[]
+  /// Paramètres de calcul des résultats annuels, par année (N-07).
+  parametresCalculResultats ParametresCalculResultats[]
 
   @@index([sectionId])
 }
@@ -633,6 +637,8 @@ model CoursClasse {
 
   epreuves  Epreuve[]
   lotsNotes LotNotes[]
+  /// Coefficient et crédits du cours dans le programme de la classe (N-07).
+  maquette  MaquetteCoursClasse?
 
   @@unique([coursId, classeId])
 }
@@ -1645,4 +1651,89 @@ model FichierStocke {
   @@index([deposeParId, createdAt])
   /// Fichiers rattachés à un objet métier (pièces d'un dossier, scan d'un courrier…).
   @@index([entity, entityId])
+}
+
+// ─── Calcul des résultats annuels (N-07) ─────────────────────────────────────
+// Aucune règle de calcul n'est sourcée (décision D-03 de l'ISSEG) : la
+// pondération, l'arrondi, les mentions et la prise en compte du rattrapage
+// sont SAISIS par programme (filière) et par année par la DGA Études. Sans
+// paramètres saisis, le calcul est refusé : aucune valeur par défaut.
+
+/// Prise en compte de la session de rattrapage pour un cours non validé en
+/// session normale (dette).
+enum RegleRattrapage {
+  /// La note de rattrapage remplace la moyenne du cours.
+  REMPLACE_MOYENNE_COURS
+  /// La note de rattrapage remplace la composante examen dans la pondération.
+  REMPLACE_EXAMEN
+  /// La meilleure des deux moyennes (session normale, rattrapage) est retenue.
+  MEILLEURE_MOYENNE
+}
+
+/// Mode d'arrondi des moyennes (de cours et générale).
+enum ModeArrondi {
+  /// 0,5 arrondi vers le haut.
+  DEMI_SUPERIEUR
+  /// 0,5 arrondi vers le chiffre pair (arrondi bancaire).
+  DEMI_PAIR
+  /// Décimales au-delà de la précision supprimées.
+  TRONCATURE
+}
+
+/// Traitement d'une note absente à une épreuve organisée.
+enum TraitementNoteManquante {
+  /// Le cours n'est pas calculé (résultat incomplet) tant que la note manque.
+  COURS_INCOMPLET
+  /// La note manquante compte pour zéro.
+  NOTE_ZERO
+}
+
+/// Paramètres de calcul des résultats d'une filière pour une année
+/// universitaire, saisis par la DGA Études.
+model ParametresCalculResultats {
+  id                   String                  @id @default(uuid())
+  filiereId            String
+  anneeId              String
+  /// Poids relatifs des types d'épreuve (renormalisés sur les types organisés
+  /// pour le cours). Un poids nul exclut le type du calcul.
+  poidsCC              Decimal                 @db.Decimal(6, 3)
+  poidsTP              Decimal                 @db.Decimal(6, 3)
+  poidsExamen          Decimal                 @db.Decimal(6, 3)
+  /// Nombre de décimales des moyennes arrondies (0 à 3).
+  decimalesArrondi     Int
+  modeArrondi          ModeArrondi
+  /// Moyenne minimale pour valider un cours (et acquérir ses crédits).
+  seuilValidationCours Decimal                 @db.Decimal(6, 3)
+  regleRattrapage      RegleRattrapage
+  noteManquante        TraitementNoteManquante
+  /// Mentions : tableau JSON `[{ "libelle": string, "seuil": number }]`,
+  /// éventuellement vide. La mention retenue est celle du seuil le plus élevé
+  /// atteint par la moyenne générale.
+  mentions             Json
+  /// Verrou optimiste des modifications.
+  version              Int                     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  filiere            Filiere            @relation(fields: [filiereId], references: [id], onDelete: Restrict)
+  anneeUniversitaire AnneeUniversitaire @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+
+  @@unique([filiereId, anneeId])
+  @@index([anneeId])
+}
+
+/// Maquette d'un cours dans le programme de sa classe : coefficient de la
+/// moyenne générale et crédits acquis à la validation. Saisie par la DGA
+/// Études.
+model MaquetteCoursClasse {
+  id            String  @id @default(uuid())
+  coursClasseId String  @unique
+  coefficient   Decimal @db.Decimal(6, 3)
+  credits       Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  coursClasse CoursClasse @relation(fields: [coursClasseId], references: [id], onDelete: Restrict)
 }

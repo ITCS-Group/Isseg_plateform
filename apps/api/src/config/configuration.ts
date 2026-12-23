@@ -3,6 +3,7 @@ import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { lireConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
 import { lireConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
+import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 
@@ -68,6 +69,9 @@ export default () => ({
   // hypothèse) : CORRECTION_NOTES_ROLES_DEMANDE / _DECISION ; contrôlés par
   // env.validation.ts.
   correctionNotes: lireConfigCorrectionNotes(process.env),
+  // Objectif de crédits du diplôme (chantier N-07, 129 par défaut, sourcé) :
+  // RESULTATS_CREDITS_OBJECTIF_DIPLOME ; contrôlé par env.validation.ts.
+  resultats: lireConfigResultats(process.env),
   // Relais d'outbox (chantier B-05a) : désactivé par défaut, l'API démarre
   // alors sans Redis. Contrôlé au démarrage par env.validation.ts.
   outbox: lireConfigOutbox(process.env),
