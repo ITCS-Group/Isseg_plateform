@@ -1,5 +1,5 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { StatutPaiement, StatutTransaction } from '@prisma/client';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { StatutAbandon } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -7,6 +7,7 @@ import {
   RegularityStatusMinimalResponseDto,
   RegularityStatusResponseDto,
 } from './dto/regularity-status.response.dto';
+import { CONFIG_REGULARITE, type ConfigRegularite } from './regularite.config';
 
 /**
  * Rôles qui reçoivent la réponse complète (motif, date du dernier paiement).
@@ -15,12 +16,25 @@ import {
  */
 const ROLES_REPONSE_COMPLETE = ['ADMIN', 'SCOLARITE'];
 
+/** Abandons qui bloquent la régularité : tout état sauf la reprise accordée. */
+const ABANDONS_BLOQUANTS: readonly StatutAbandon[] = [
+  StatutAbandon.CONSTATE,
+  StatutAbandon.REPRISE_DEMANDEE,
+  StatutAbandon.REPRISE_REFUSEE,
+];
+
 /**
- * Vérification de régularité étudiant — règle CLAUDE.md § Student Regularity :
- * "fees paid, no administrative holds". Seule la donnée de frais de
- * scolarité (FraisScolarite/Transaction) existe réellement dans le schéma
- * à ce jour — aucun autre type de blocage (bibliothèque, discipline) n'est
- * modélisé, donc aucune autre logique n'est inventée ici.
+ * Vérification de régularité étudiant — règle CLAUDE.md « frais payés, aucun
+ * blocage administratif », recalculée par le chantier S-01b (paramètres et
+ * hypothèses : `regularite.config.ts`). Un étudiant est régulier si :
+ * 1. il a une inscription active (la plus récente) ;
+ * 2. le dossier d'inscription de cette année porte une preuve de paiement
+ *    Parcoursup en vigueur — les frais d'inscription sont payés sur
+ *    parcoursupguinee.org, l'ISSEG n'encaisse rien ;
+ * 3. aucun abandon n'est constaté sur cette année sans reprise accordée.
+ * Les congés académiques (S-06) ne sont pas encore modélisés. Les frais de
+ * scolarité (`FraisScolarite`) ne sont plus lus : aucun frais n'est encaissé
+ * par l'ISSEG (F-01 abandonné).
  *
  * Consommé en interne (injection directe, pas HTTP) par d'autres modules
  * du même monolithe — ex. Bibliothèque avant un prêt — via RegularityModule.
@@ -32,13 +46,14 @@ export class RegularityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Inject(CONFIG_REGULARITE) private readonly config: ConfigRegularite,
   ) {}
 
   /**
    * Consultation du statut de régularité par un utilisateur (route HTTP).
    *
-   * Le statut révèle des informations financières (frais non soldés, montant
-   * restant, date du dernier paiement) : chaque consultation est journalisée
+   * Le statut révèle des informations du dossier étudiant (paiement des frais
+   * d'inscription, abandon, date de paiement) : chaque consultation est journalisée
    * (règle § 5.3 de `docs/REGLES_IMPLEMENTATION.md`), une entrée `READ` par
    * requête, avec le matricule consulté comme `entityId`.
    *
@@ -84,22 +99,13 @@ export class RegularityService {
   async checkRegularity(matricule: string): Promise<RegularityStatusResponseDto> {
     const etudiant = await this.prisma.etudiant.findUnique({
       where: { matriculeUnique: matricule },
-      include: {
+      select: {
+        id: true,
         inscriptions: {
           where: { estActive: true },
           orderBy: { dateInscription: 'desc' },
           take: 1,
-          include: {
-            frais: {
-              include: {
-                transactions: {
-                  where: { statut: StatutTransaction.COMPLETEE },
-                  orderBy: { dateTransaction: 'desc' },
-                  take: 1,
-                },
-              },
-            },
-          },
+          select: { anneeId: true },
         },
       },
     });
@@ -115,29 +121,41 @@ export class RegularityService {
         reason: 'Aucune inscription active trouvée pour cet étudiant.',
       };
     }
+    const cle = { etudiantId: etudiant.id, anneeId: inscriptionActive.anneeId };
 
-    const frais = inscriptionActive.frais;
-    if (!frais) {
+    const [preuve, abandon] = await Promise.all([
+      this.config.regulariteExigePreuvePaiement
+        ? this.prisma.preuvePaiementParcoursup.findFirst({
+            where: { annuleeLe: null, dossier: cle },
+            select: { datePaiement: true },
+          })
+        : Promise.resolve(null),
+      this.config.regulariteBloqueeParAbandon
+        ? this.prisma.abandon.findUnique({
+            where: { etudiantId_anneeId: cle },
+            select: { statut: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    if (this.config.regulariteExigePreuvePaiement && !preuve) {
       return {
         isRegular: false,
-        reason: "Aucun dossier de frais de scolarité enregistré pour l'inscription active.",
+        reason: "Aucune preuve de paiement Parcoursup constatée pour l'année de l'inscription active.",
       };
     }
 
-    if (frais.statutPaiement !== StatutPaiement.PAYE) {
-      const montantRestant = Number(frais.montantTotal) - Number(frais.montantPaye);
+    if (abandon && ABANDONS_BLOQUANTS.includes(abandon.statut)) {
       return {
         isRegular: false,
-        reason: `Frais de scolarité non soldés (${montantRestant} GNF restant, statut: ${frais.statutPaiement}).`,
+        reason: `Abandon constaté pour l'année de l'inscription active (statut : ${abandon.statut}).`,
       };
     }
 
-    const dernierPaiement = frais.transactions[0];
     this.logger.log(`Régularité vérifiée pour ${matricule} : régulier`);
-
     return {
       isRegular: true,
-      lastPaymentDate: dernierPaiement?.dateTransaction,
+      lastPaymentDate: preuve?.datePaiement,
     };
   }
 }

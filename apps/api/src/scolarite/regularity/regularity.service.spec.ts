@@ -1,177 +1,121 @@
 import { NotFoundException } from '@nestjs/common';
-import { StatutPaiement } from '@prisma/client';
+import { StatutAbandon } from '@prisma/client';
+import { CONFIG_REGULARITE_TEST } from '../../../test/regularite-test';
 import { AuditService } from '../../common/audit/audit.service';
+import type { ConfigRegularite } from './regularite.config';
 import { RegularityService } from './regularity.service';
 
 interface PrismaMock {
   etudiant: { findUnique: jest.Mock };
+  preuvePaiementParcoursup: { findFirst: jest.Mock };
+  abandon: { findUnique: jest.Mock };
   auditLog: { create: jest.Mock };
 }
 
 const MATRICULE = 'ISSEG-2024-0123';
+const DATE_PAIEMENT = new Date('2026-09-01T00:00:00.000Z');
 
 function makeEtudiant(overrides: Record<string, unknown> = {}) {
+  return { id: 'etu-1', inscriptions: [{ anneeId: 'annee-1' }], ...overrides };
+}
+
+function makePrisma(): PrismaMock {
   return {
-    id: 'etu-1',
-    matriculeUnique: MATRICULE,
-    inscriptions: [
-      {
-        id: 'insc-1',
-        estActive: true,
-        frais: {
-          montantTotal: 1_000_000,
-          montantPaye: 1_000_000,
-          statutPaiement: StatutPaiement.PAYE,
-          transactions: [{ dateTransaction: new Date('2026-09-01T00:00:00.000Z') }],
-        },
-      },
-    ],
-    ...overrides,
+    etudiant: { findUnique: jest.fn().mockResolvedValue(makeEtudiant()) },
+    preuvePaiementParcoursup: { findFirst: jest.fn().mockResolvedValue({ datePaiement: DATE_PAIEMENT }) },
+    abandon: { findUnique: jest.fn().mockResolvedValue(null) },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
 }
 
-describe('RegularityService — checkRegularity', () => {
-  let service: RegularityService;
+describe('RegularityService — checkRegularity (S-01b)', () => {
   let prisma: PrismaMock;
+  const service = (config: ConfigRegularite = CONFIG_REGULARITE_TEST) =>
+    new RegularityService(prisma as never, new AuditService(), config);
 
   beforeEach(() => {
-    prisma = {
-      etudiant: { findUnique: jest.fn() },
-      auditLog: { create: jest.fn().mockResolvedValue({}) },
-    };
-    service = new RegularityService(prisma as never, new AuditService());
+    prisma = makePrisma();
   });
 
-  it('checkRegularity (appel interne, ex. Bibliothèque) n\'écrit aucun journal de consultation', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
-
-    await service.checkRegularity(MATRICULE);
-
+  it('appel interne (ex. Bibliothèque) : aucun journal de consultation', async () => {
+    await service().checkRegularity(MATRICULE);
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
-  it('1 — étudiant introuvable → NotFoundException', async () => {
+  it('étudiant introuvable → NotFoundException', async () => {
     prisma.etudiant.findUnique.mockResolvedValue(null);
-
-    await expect(service.checkRegularity(MATRICULE)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service().checkRegularity(MATRICULE)).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('2 — aucune inscription active → isRegular false avec motif', async () => {
+  it('aucune inscription active → non régulier, sans autre lecture', async () => {
     prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant({ inscriptions: [] }));
-
-    const result = await service.checkRegularity(MATRICULE);
-
-    expect(result).toEqual({
+    expect(await service().checkRegularity(MATRICULE)).toEqual({
       isRegular: false,
       reason: 'Aucune inscription active trouvée pour cet étudiant.',
     });
+    expect(prisma.preuvePaiementParcoursup.findFirst).not.toHaveBeenCalled();
   });
 
-  it('3 — aucun dossier FraisScolarite pour l’inscription active → isRegular false', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(
-      makeEtudiant({ inscriptions: [{ id: 'insc-1', estActive: true, frais: null }] }),
-    );
-
-    const result = await service.checkRegularity(MATRICULE);
-
-    expect(result.isRegular).toBe(false);
-    expect(result.reason).toContain('Aucun dossier de frais');
-  });
-
-  it('4 — statutPaiement EN_ATTENTE → isRegular false, motif avec montant restant', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(
-      makeEtudiant({
-        inscriptions: [
-          {
-            id: 'insc-1',
-            estActive: true,
-            frais: {
-              montantTotal: 1_000_000,
-              montantPaye: 0,
-              statutPaiement: StatutPaiement.EN_ATTENTE,
-              transactions: [],
-            },
-          },
-        ],
-      }),
-    );
-
-    const result = await service.checkRegularity(MATRICULE);
-
-    expect(result.isRegular).toBe(false);
-    expect(result.reason).toContain('1000000');
-    expect(result.reason).toContain('EN_ATTENTE');
-  });
-
-  it('5 — statutPaiement PARTIEL → isRegular false, montant restant correct', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(
-      makeEtudiant({
-        inscriptions: [
-          {
-            id: 'insc-1',
-            estActive: true,
-            frais: {
-              montantTotal: 1_000_000,
-              montantPaye: 400_000,
-              statutPaiement: StatutPaiement.PARTIEL,
-              transactions: [{ dateTransaction: new Date('2026-09-01T00:00:00.000Z') }],
-            },
-          },
-        ],
-      }),
-    );
-
-    const result = await service.checkRegularity(MATRICULE);
-
-    expect(result.isRegular).toBe(false);
-    expect(result.reason).toContain('600000');
-  });
-
-  it('6 — statutPaiement PAYE avec transaction complétée → isRegular true + lastPaymentDate', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
-
-    const result = await service.checkRegularity(MATRICULE);
-
-    expect(result).toEqual({
+  it('preuve en vigueur, aucun abandon → régulier, date de paiement du reçu', async () => {
+    expect(await service().checkRegularity(MATRICULE)).toEqual({
       isRegular: true,
-      lastPaymentDate: new Date('2026-09-01T00:00:00.000Z'),
+      lastPaymentDate: DATE_PAIEMENT,
     });
   });
 
-  it('7 — statutPaiement PAYE sans transaction COMPLETEE trouvée → isRegular true, lastPaymentDate undefined', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(
-      makeEtudiant({
-        inscriptions: [
-          {
-            id: 'insc-1',
-            estActive: true,
-            frais: {
-              montantTotal: 1_000_000,
-              montantPaye: 1_000_000,
-              statutPaiement: StatutPaiement.PAYE,
-              transactions: [],
-            },
-          },
-        ],
+  it("lit la preuve en vigueur du dossier de l'année de l'inscription active la plus récente", async () => {
+    await service().checkRegularity(MATRICULE);
+    const requete = prisma.etudiant.findUnique.mock.calls[0][0];
+    expect(requete.where).toEqual({ matriculeUnique: MATRICULE });
+    expect(requete.select.inscriptions).toMatchObject({
+      where: { estActive: true },
+      orderBy: { dateInscription: 'desc' },
+      take: 1,
+    });
+    expect(prisma.preuvePaiementParcoursup.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { annuleeLe: null, dossier: { etudiantId: 'etu-1', anneeId: 'annee-1' } },
       }),
     );
-
-    const result = await service.checkRegularity(MATRICULE);
-
-    expect(result.isRegular).toBe(true);
-    expect(result.lastPaymentDate).toBeUndefined();
+    expect(prisma.abandon.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { etudiantId_anneeId: { etudiantId: 'etu-1', anneeId: 'annee-1' } } }),
+    );
   });
 
-  it('8 — la requête Prisma filtre bien sur estActive et matriculeUnique', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
+  it('aucune preuve en vigueur → non régulier', async () => {
+    prisma.preuvePaiementParcoursup.findFirst.mockResolvedValue(null);
+    expect(await service().checkRegularity(MATRICULE)).toEqual({
+      isRegular: false,
+      reason: "Aucune preuve de paiement Parcoursup constatée pour l'année de l'inscription active.",
+    });
+  });
 
-    await service.checkRegularity(MATRICULE);
+  it.each([StatutAbandon.CONSTATE, StatutAbandon.REPRISE_DEMANDEE, StatutAbandon.REPRISE_REFUSEE])(
+    'abandon %s → non régulier',
+    async (statut) => {
+      prisma.abandon.findUnique.mockResolvedValue({ statut });
+      const resultat = await service().checkRegularity(MATRICULE);
+      expect(resultat.isRegular).toBe(false);
+      expect(resultat.reason).toContain(statut);
+    },
+  );
 
-    expect(prisma.etudiant.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { matriculeUnique: MATRICULE } }),
-    );
-    const call = prisma.etudiant.findUnique.mock.calls[0][0];
-    expect(call.include.inscriptions.where).toEqual({ estActive: true });
+  it('reprise accordée → régulier', async () => {
+    prisma.abandon.findUnique.mockResolvedValue({ statut: StatutAbandon.REPRISE_ACCORDEE });
+    expect((await service().checkRegularity(MATRICULE)).isRegular).toBe(true);
+  });
+
+  it('règles débrayées : ni preuve ni abandon lus, inscription active suffisante', async () => {
+    prisma.preuvePaiementParcoursup.findFirst.mockResolvedValue(null);
+    prisma.abandon.findUnique.mockResolvedValue({ statut: StatutAbandon.CONSTATE });
+    const resultat = await service({
+      ...CONFIG_REGULARITE_TEST,
+      regulariteExigePreuvePaiement: false,
+      regulariteBloqueeParAbandon: false,
+    }).checkRegularity(MATRICULE);
+    expect(resultat).toEqual({ isRegular: true, lastPaymentDate: undefined });
+    expect(prisma.preuvePaiementParcoursup.findFirst).not.toHaveBeenCalled();
+    expect(prisma.abandon.findUnique).not.toHaveBeenCalled();
   });
 });
 
@@ -181,43 +125,23 @@ describe('RegularityService — consultRegularity', () => {
   const BIBLIOTHECAIRE = { id: ACTOR, roles: ['BIBLIOTHECAIRE'] };
   const SCOLARITE = { id: 'user-scolarite-1', roles: ['SCOLARITE'] };
   const ADMIN = { id: 'user-admin-1', roles: ['ADMIN'] };
+  const MOTIF = "Aucune preuve de paiement Parcoursup constatée pour l'année de l'inscription active.";
 
   let service: RegularityService;
   let audit: AuditService;
   let prisma: PrismaMock;
 
   beforeEach(() => {
-    prisma = {
-      etudiant: { findUnique: jest.fn() },
-      auditLog: { create: jest.fn().mockResolvedValue({}) },
-    };
+    prisma = makePrisma();
     audit = new AuditService();
     jest.spyOn(audit, 'recordConsultation');
-    service = new RegularityService(prisma as never, audit);
+    service = new RegularityService(prisma as never, audit, CONFIG_REGULARITE_TEST);
   });
 
   const auditData = () => prisma.auditLog.create.mock.calls[0][0].data;
-
-  /** Étudiant non régulier : frais PARTIEL, 600 000 GNF restants, un paiement. */
-  const etudiantNonRegulier = () =>
-    makeEtudiant({
-      inscriptions: [
-        {
-          id: 'insc-1',
-          estActive: true,
-          frais: {
-            montantTotal: 1_000_000,
-            montantPaye: 400_000,
-            statutPaiement: StatutPaiement.PARTIEL,
-            transactions: [{ dateTransaction: new Date('2026-09-01T00:00:00.000Z') }],
-          },
-        },
-      ],
-    });
+  const rendreIrregulier = () => prisma.preuvePaiementParcoursup.findFirst.mockResolvedValue(null);
 
   it('écrit UNE entrée READ, entityId = matricule consulté, via this.prisma', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
-
     const result = await service.consultRegularity(MATRICULE, BIBLIOTHECAIRE);
 
     expect(result.isRegular).toBe(true);
@@ -236,68 +160,51 @@ describe('RegularityService — consultRegularity', () => {
     ['SCOLARITE', SCOLARITE],
     ['ADMIN', ADMIN],
   ])('%s : réponse complète (motif) pour un étudiant non régulier', async (_role, user) => {
-    prisma.etudiant.findUnique.mockResolvedValue(etudiantNonRegulier());
-
-    const result = await service.consultRegularity(MATRICULE, user);
-
-    expect(result).toEqual({
-      isRegular: false,
-      reason: 'Frais de scolarité non soldés (600000 GNF restant, statut: PARTIEL).',
-    });
+    rendreIrregulier();
+    expect(await service.consultRegularity(MATRICULE, user)).toEqual({ isRegular: false, reason: MOTIF });
   });
 
   it.each([
     ['SCOLARITE', SCOLARITE],
     ['ADMIN', ADMIN],
-  ])('%s : réponse complète (lastPaymentDate) pour un étudiant régulier', async (_role, user) => {
-    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
-
-    const result = await service.consultRegularity(MATRICULE, user);
-
-    expect(result).toEqual({
+  ])('%s : réponse complète (date de paiement) pour un étudiant régulier', async (_role, user) => {
+    expect(await service.consultRegularity(MATRICULE, user)).toEqual({
       isRegular: true,
-      lastPaymentDate: new Date('2026-09-01T00:00:00.000Z'),
+      lastPaymentDate: DATE_PAIEMENT,
     });
   });
 
   it.each([
-    ['non régulier', etudiantNonRegulier, false],
-    ['régulier', () => makeEtudiant(), true],
+    ['non régulier', true, false],
+    ['régulier', false, true],
   ])(
     'BIBLIOTHECAIRE : étudiant %s → { isRegular } uniquement, sans motif ni date',
-    async (_libelle, etudiant, attendu) => {
-      prisma.etudiant.findUnique.mockResolvedValue(etudiant());
+    async (_libelle, irregulier, attendu) => {
+      if (irregulier) rendreIrregulier();
 
       const result = await service.consultRegularity(MATRICULE, BIBLIOTHECAIRE);
 
       expect(result).toStrictEqual({ isRegular: attendu });
       expect(Object.keys(result)).toEqual(['isRegular']);
-      expect(result).not.toHaveProperty('reason');
-      expect(result).not.toHaveProperty('lastPaymentDate');
     },
   );
 
-  it('le motif et le montant restant dû ne sont jamais recopiés dans le journal', async () => {
+  it("le motif n'est jamais recopié dans le journal", async () => {
+    rendreIrregulier();
     for (const user of [BIBLIOTHECAIRE, SCOLARITE, ADMIN]) {
       prisma.auditLog.create.mockClear();
-      prisma.etudiant.findUnique.mockResolvedValue(etudiantNonRegulier());
 
       await service.consultRegularity(MATRICULE, user);
 
       expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
       expect(auditData().details).toEqual({ isRegular: false });
-      expect(JSON.stringify(auditData())).not.toContain('600000');
-      expect(JSON.stringify(auditData())).not.toContain('Frais de scolarité');
+      expect(JSON.stringify(auditData())).not.toContain('Parcoursup');
     }
   });
 
-  it('un échec d\'écriture de l\'audit fait échouer la consultation', async () => {
-    prisma.etudiant.findUnique.mockResolvedValue(makeEtudiant());
+  it("un échec d'écriture de l'audit fait échouer la consultation", async () => {
     prisma.auditLog.create.mockRejectedValue(new Error('boom audit'));
-
-    await expect(service.consultRegularity(MATRICULE, BIBLIOTHECAIRE)).rejects.toThrow(
-      'boom audit',
-    );
+    await expect(service.consultRegularity(MATRICULE, BIBLIOTHECAIRE)).rejects.toThrow('boom audit');
   });
 
   it.each([
@@ -306,9 +213,7 @@ describe('RegularityService — consultRegularity', () => {
   ])('%s : matricule inconnu (404), aucune donnée révélée, aucun audit', async (_role, user) => {
     prisma.etudiant.findUnique.mockResolvedValue(null);
 
-    await expect(service.consultRegularity(MATRICULE, user)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(service.consultRegularity(MATRICULE, user)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });

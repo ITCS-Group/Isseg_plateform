@@ -118,8 +118,8 @@ export class EmpruntService {
     }
 
     // Régularité — ne s'applique qu'aux étudiants (règle CLAUDE.md § Student
-    // Regularity) ; le personnel (Enseignant/Personnel Admin) n'a pas de
-    // FraisScolarite et n'est donc pas concerné.
+    // Regularity) ; le personnel (Enseignant/Personnel Admin) n'a pas
+    // d'inscription et n'est donc pas concerné.
     const etudiant = await this.prisma.etudiant.findUnique({
       where: { userId: dto.emprunteurId },
       select: { matriculeUnique: true },

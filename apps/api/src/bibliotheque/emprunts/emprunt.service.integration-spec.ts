@@ -1,8 +1,9 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaClient, StatutEmprunt, StatutOuvrage, StatutPaiement, TypeAbonne } from '@prisma/client';
+import { PrismaClient, StatutEmprunt, StatutOuvrage, TypeAbonne } from '@prisma/client';
 import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { CONFIG_REGULARITE_TEST, constaterPaiementTest } from '../../../test/regularite-test';
 import { RegularityService } from '../../scolarite/regularity/regularity.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { EmpruntService } from './emprunt.service';
@@ -23,15 +24,16 @@ function makeService(typesAutorises: string[] = ['ENSEIGNANT']) {
   const config = new ConfigService({ bibliotheque: { empruntDomicileTypesAutorises: typesAutorises } });
   return new EmpruntService(
     prisma as never,
-    new RegularityService(prisma as never, new AuditService()),
+    new RegularityService(prisma as never, new AuditService(), CONFIG_REGULARITE_TEST),
     config,
     new AuditService(),
     makeLoanRulesService(),
   );
 }
 
-interface FraisOpts {
-  statutPaiement?: StatutPaiement;
+interface RegulariteOpts {
+  /** Preuve de paiement Parcoursup constatée (S-01b) ; vrai par défaut. */
+  paiementConstate?: boolean;
 }
 
 async function makeSection() {
@@ -67,9 +69,9 @@ async function makeEnseignantAbonne() {
   return { user, abonne };
 }
 
-/** Étudiant régulier par défaut (FraisScolarite PAYE + transaction COMPLETEE) + Abonne actif. */
-async function makeEtudiantAbonne(fraisOpts: FraisOpts = {}) {
-  const { statutPaiement = StatutPaiement.PAYE } = fraisOpts;
+/** Étudiant régulier par défaut (preuve de paiement Parcoursup en vigueur) + Abonne actif. */
+async function makeEtudiantAbonne(opts: RegulariteOpts = {}) {
+  const { paiementConstate = true } = opts;
 
   const user = await prisma.utilisateur.create({
     data: { nom: 'Etu', prenom: 'Diant', email: uid('etu') + '@t.local', motDePasseHash: 'x' },
@@ -88,22 +90,16 @@ async function makeEtudiantAbonne(fraisOpts: FraisOpts = {}) {
     data: { etudiantId: etudiant.id, classeId: classe.id, anneeId: annee.id, estActive: true },
   });
 
-  const agentUser = await prisma.utilisateur.create({
-    data: { nom: 'Agent', prenom: 'Compta', email: uid('agent') + '@t.local', motDePasseHash: 'x' },
+  const agent = await prisma.utilisateur.create({
+    data: { nom: 'Agent', prenom: 'Scol', email: uid('agent') + '@t.local', motDePasseHash: 'x' },
   });
-  const agent = await prisma.personnel.create({
-    data: { userId: agentUser.id, matricule: uid('PERS'), poste: 'Comptable', dateEmbauche: new Date(Date.UTC(2020, 0, 1)), salaire: 0 },
-  });
-  await prisma.fraisScolarite.create({
-    data: {
-      inscriptionId: inscription.id,
-      enregistreParId: agent.id,
-      anneeId: annee.id,
-      montantTotal: 1_000_000,
-      montantPaye: statutPaiement === StatutPaiement.PAYE ? 1_000_000 : 0,
-      statutPaiement,
-    },
-  });
+  if (paiementConstate) {
+    await constaterPaiementTest(
+      prisma,
+      { etudiantId: etudiant.id, anneeId: annee.id, classeId: inscription.classeId },
+      agent.id,
+    );
+  }
 
   const abonne = await prisma.abonne.create({
     data: {
@@ -210,11 +206,11 @@ describe('Intégration — EmpruntService (isseg_test)', () => {
     expect(ouvrageApres.statut).toBe(StatutOuvrage.EMPRUNTE);
   });
 
-  it('étudiant non régulier (frais EN_ATTENTE), config étendue : emprunt refusé pour cause de régularité, pas de type', async () => {
+  it('étudiant non régulier (aucune preuve de paiement), config étendue : emprunt refusé pour cause de régularité, pas de type', async () => {
     const service = makeService(['ENSEIGNANT', 'ETUDIANT_L1_L2']);
     const section = await makeSection();
     const ouvrage = await makeOuvrage(section.id, 2);
-    const { user } = await makeEtudiantAbonne({ statutPaiement: StatutPaiement.EN_ATTENTE });
+    const { user } = await makeEtudiantAbonne({ paiementConstate: false });
 
     await expect(
       service.create({ ouvrageId: ouvrage.id, emprunteurId: user.id }, acteurId),

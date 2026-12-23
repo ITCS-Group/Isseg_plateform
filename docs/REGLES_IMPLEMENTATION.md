@@ -263,6 +263,14 @@ reste applicable.
   n° 24/017 du 12/10/2024 ; entretien Groupe 4, Scolarité, 05/08/2026).
   L'ISSEG n'encaisse rien : la Scolarité vérifie le reçu Parcoursup lors de la
   validation physique. Aucun paiement d'inscription n'est à développer.
+- **24/12/2026 (S-01b)** : le reçu est constaté sur le dossier d'inscription
+  (référence unique, date, montant s'il figure), jamais modifié ni supprimé :
+  une erreur se corrige par annulation motivée. Le passage à `INSCRIT` exige
+  une preuve en vigueur. Régularité recalculée : inscription active + preuve
+  de paiement de l'année + aucun abandon sans reprise accordée ; les frais de
+  scolarité ne sont plus lus. Hypothèses débrayables listées dans
+  `STATUT_MODULES.md`. Écart relevé : la validation d'un dossier ne crée pas
+  encore la ligne `Inscription` de l'année.
 - **Pièces requises (base du chantier S-03)**, à confirmer pour 2026-2027 et à
   garder paramétrables :
   - inscription en L1 (note n° 24/017) : reçu ou attestation Parcoursup, copie
@@ -462,10 +470,10 @@ réaligné sur le § 1.
 | Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
 |---|---|---|---|
 | Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12) ; relevés de notes annuels numérotés, délivrés après clôture des résultats (N-08, 24/12) | ⚠️ Partiel |
-| Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
+| Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises ; création d'étudiant (avec INE) et de dossier ; preuve de paiement Parcoursup constatée sur le dossier et exigée pour `INSCRIT`, régularité recalculée (S-01b, 24/12). La validation d'un dossier ne crée pas la ligne `Inscription` de l'année ; aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
 | Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Premier type réel : relevés de notes (N-08) ; ni attestation ni diplôme ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
 | Calcul des résultats (P1, § 4.3) | Moyennes, crédits par année, dettes et rattrapages selon les règles de l'ISSEG | Calcul à la demande sur les lots publiés (N-07, 24/12) : paramètres saisis par la DGA Études par filière et par année (D-03, aucun défaut), coefficients et crédits par cours, dettes, rattrapage, progression vers 129 crédits. Règles non sourcées en hypothèses paramétrables, à confirmer | ⚠️ Partiel |
-| Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |
+| Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route et ne sont plus lus par la régularité (S-01b) | ❌ Non fait |
 | Marchés publics (P1) | Cycle complet avec alertes | Ni modèle ni code | ❌ Non fait |
 | Courrier / actes (P1) | Registre électronique, numérotation automatique, preuve de transmission | Aucun modèle de courrier ; numérotation contrôlée réutilisable disponible (B-06a) | ❌ Non fait |
 | Preuves qualité — SIAC (P2) | Dépôt des preuves par les services, lien ANAQ | Ni modèle ni code | ❌ Non fait (P2) |
