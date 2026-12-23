@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { EtapeCircuitNotes, SessionNotes, TypeEpreuve } from '@prisma/client';
 import { ORDRE_ETAPES_CIRCUIT_NOTES } from './circuit-notes';
-import { cleLotDeNote, verifierSaisieOuverte } from './verrou-notes';
+import { cleLotDeNote, filtreNotesDuLot, verifierSaisieOuverte } from './verrou-notes';
 
 describe('verrou-notes (N-02)', () => {
   describe('cleLotDeNote', () => {
@@ -59,5 +59,23 @@ describe('verrou-notes (N-02)', () => {
         expect((erreur as ConflictException).message).toContain(etape);
       },
     );
+  });
+});
+
+describe('filtreNotesDuLot (N-03)', () => {
+  it('session NORMALE : toutes les épreuves sauf le rattrapage, inscriptions de l’année', () => {
+    expect(
+      filtreNotesDuLot({ coursClasseId: 'cc-1', anneeId: 'a-1', session: SessionNotes.NORMALE }),
+    ).toEqual({
+      epreuve: { coursClasseId: 'cc-1', type: { not: TypeEpreuve.RATTRAPAGE } },
+      inscription: { anneeId: 'a-1' },
+    });
+  });
+
+  it('session RATTRAPAGE : épreuves de rattrapage seulement', () => {
+    expect(
+      filtreNotesDuLot({ coursClasseId: 'cc-1', anneeId: 'a-1', session: SessionNotes.RATTRAPAGE })
+        .epreuve,
+    ).toEqual({ coursClasseId: 'cc-1', type: TypeEpreuve.RATTRAPAGE });
   });
 });

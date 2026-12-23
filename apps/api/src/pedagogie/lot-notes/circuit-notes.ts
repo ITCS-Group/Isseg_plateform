@@ -77,3 +77,77 @@ export function motifObligatoire(decision: DecisionCircuitNotes): boolean {
 export function sessionDuTypeEpreuve(type: TypeEpreuve): SessionNotes {
   return type === TypeEpreuve.RATTRAPAGE ? SessionNotes.RATTRAPAGE : SessionNotes.NORMALE;
 }
+
+/** Libellés des étapes, pour les messages et les notifications. */
+export const LIBELLES_ETAPES_CIRCUIT_NOTES: Readonly<Record<EtapeCircuitNotes, string>> =
+  Object.freeze({
+    SAISIE_ENSEIGNANT: 'saisie enseignant',
+    SECTION: 'section',
+    COMITE_PROGRAMME: 'comité de programme',
+    CONSEIL_DEPARTEMENT: 'conseil de département',
+    COMMISSION_PEDAGOGIQUE: 'commission pédagogique',
+    GRAND_CONSEIL: 'Grand Conseil',
+    PUBLIE: 'publié',
+  });
+
+/**
+ * Résultat d'une décision prise à une étape (N-03) : l'étape résultante, ou le
+ * motif pour lequel la décision n'est pas recevable à cette étape.
+ *
+ * HYPOTHÈSES DE PREMIÈRE VERSION (décision D-02) :
+ * - APPROUVE fait passer à l'étape suivante. À la saisie enseignant, c'est la
+ *   soumission du lot. Au Grand Conseil, l'approbation vaut publication : elle
+ *   relève du chantier N-04 (mise à disposition des étudiants, preuve de
+ *   communication) et n'est pas recevable ici ;
+ * - REJETE renvoie le lot à la saisie enseignant (les notes redeviennent
+ *   modifiables, N-02) ;
+ * - RENVOYE renvoie le lot à l'étape précédente ;
+ * - à la saisie enseignant, ni rejet ni renvoi : le lot n'a pas encore été
+ *   soumis. Aucune décision sur un lot publié (correction formelle, N-06).
+ */
+export type ResultatDecision =
+  | { recevable: true; etapeResultante: EtapeCircuitNotes }
+  | { recevable: false; raison: string };
+
+export function etapeApresDecision(
+  etape: EtapeCircuitNotes,
+  decision: DecisionCircuitNotes,
+): ResultatDecision {
+  if (estEtapeFinale(etape)) {
+    return {
+      recevable: false,
+      raison: 'Le lot est publié : une modification passe par une correction formelle.',
+    };
+  }
+
+  switch (decision) {
+    case DecisionCircuitNotes.APPROUVE: {
+      if (etape === EtapeCircuitNotes.GRAND_CONSEIL) {
+        return {
+          recevable: false,
+          raison:
+            'La validation finale du Grand Conseil vaut publication des notes, qui n’est pas encore ' +
+            'disponible (chantier N-04). Le lot peut être rejeté ou renvoyé.',
+        };
+      }
+      // Non nul : l'étape n'est pas finale.
+      return { recevable: true, etapeResultante: etapeSuivante(etape) as EtapeCircuitNotes };
+    }
+    case DecisionCircuitNotes.REJETE:
+    case DecisionCircuitNotes.RENVOYE: {
+      if (etape === ETAPE_INITIALE_CIRCUIT_NOTES) {
+        return {
+          recevable: false,
+          raison: 'Un lot en saisie enseignant n’a pas été soumis : il ne peut être ni rejeté ni renvoyé.',
+        };
+      }
+      return {
+        recevable: true,
+        etapeResultante:
+          decision === DecisionCircuitNotes.REJETE
+            ? ETAPE_INITIALE_CIRCUIT_NOTES
+            : (etapePrecedente(etape) as EtapeCircuitNotes),
+      };
+    }
+  }
+}

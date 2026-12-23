@@ -9,6 +9,10 @@ import {
 import { AuditService } from '../../common/audit/audit.service';
 import { LotNotesService } from './lot-notes.service';
 import { makePerimetre } from '../../../test/perimetre-test';
+import type { DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
+
+/** Décideurs non sollicités par les lectures testées ici (N-03). */
+const DECIDEURS_INUTILISES = {} as DecideursCircuitNotesService;
 
 // ── Mock Prisma ───────────────────────────────────────────────────────────────
 interface PrismaMock {
@@ -118,7 +122,7 @@ describe('LotNotesService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new LotNotesService(prisma as never, audit, makePerimetre({}));
+    service = new LotNotesService(prisma as never, audit, makePerimetre({}), DECIDEURS_INUTILISES);
   });
 
   // ── Création ────────────────────────────────────────────────────────────────
@@ -456,6 +460,69 @@ describe('LotNotesService', () => {
       await service.findOne(LOT_ID, ADMIN);
 
       expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Lots à décider et détail sans périmètre (N-03) ─────────────────────────
+  describe('findADecider', () => {
+    function avecDecideurs(filtre: unknown) {
+      const decideurs = { filtreADecider: jest.fn().mockResolvedValue(filtre) };
+      return {
+        decideurs,
+        service: new LotNotesService(
+          prisma as never,
+          audit,
+          makePerimetre({}),
+          decideurs as unknown as DecideursCircuitNotesService,
+        ),
+      };
+    }
+
+    it('applique le filtre des décideurs, plus anciens d’abord, paginé', async () => {
+      const filtre = { OR: [{ etapeCourante: 'SECTION' }] };
+      const { service: s, decideurs } = avecDecideurs(filtre);
+      prisma.lotNotes.findMany.mockResolvedValue([makeLotRow()]);
+      prisma.lotNotes.count.mockResolvedValue(21);
+
+      const resultat = await s.findADecider({ page: 2, limit: 20 }, TEACHER);
+
+      expect(decideurs.filtreADecider).toHaveBeenCalledWith(TEACHER);
+      expect(prisma.lotNotes.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: filtre,
+          orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+          skip: 20,
+          take: 20,
+        }),
+      );
+      expect(prisma.lotNotes.count).toHaveBeenCalledWith({ where: filtre });
+      expect(resultat).toEqual({
+        data: [LOT_DTO],
+        meta: { total: 21, page: 2, limit: 20, totalPages: 2 },
+      });
+    });
+
+    it('aucun lot décidable (filtre null) : liste vide sans requête', async () => {
+      const { service: s } = avecDecideurs(null);
+      await expect(s.findADecider(PAGE_DEFAUT, TEACHER)).resolves.toEqual({
+        data: [],
+        meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      });
+      expect(prisma.lotNotes.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('lireDetail', () => {
+    it('lit le lot par son id, sans restriction de périmètre', async () => {
+      prisma.lotNotes.findUnique.mockResolvedValue(makeLotRow({ decisions: [] }));
+
+      await expect(service.lireDetail(LOT_ID)).resolves.toEqual({ ...LOT_DTO, decisions: [] });
+      expect(prisma.lotNotes.findUnique.mock.calls[0][0].where).toEqual({ id: LOT_ID });
+    });
+
+    it('lot introuvable → 404', async () => {
+      prisma.lotNotes.findUnique.mockResolvedValue(null);
+      await expect(service.lireDetail(LOT_ID)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

@@ -14,9 +14,9 @@ describe('NoteEtudiantController — GET /notes-etudiant (findAll)', () => {
     expect(typeof NoteEtudiantController.prototype.findAll).toBe('function');
   });
 
-  it('@Roles() de findAll : ADMIN, DGA_ETUDES, CHEF_DEPARTEMENT, ENSEIGNANT', () => {
+  it('@Roles() de findAll : ADMIN, DGA_ETUDES, CHEF_DEPARTEMENT, CHEF_SECTION, ENSEIGNANT', () => {
     const roles = reflector.get<string[]>(ROLES_KEY, NoteEtudiantController.prototype.findAll);
-    expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT']);
+    expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'CHEF_SECTION', 'ENSEIGNANT']);
   });
 
   it('transmet le ListNoteEtudiantQueryDto (pagination incluse) et l’utilisateur courant tels quels au service', async () => {
@@ -47,9 +47,9 @@ describe('NoteEtudiantController — GET /notes-etudiant/:id (findOne)', () => {
     expect(typeof NoteEtudiantController.prototype.findOne).toBe('function');
   });
 
-  it('@Roles() de findOne : ADMIN, DGA_ETUDES, CHEF_DEPARTEMENT, ENSEIGNANT', () => {
+  it('@Roles() de findOne : ADMIN, DGA_ETUDES, CHEF_DEPARTEMENT, CHEF_SECTION, ENSEIGNANT', () => {
     const roles = reflector.get<string[]>(ROLES_KEY, NoteEtudiantController.prototype.findOne);
-    expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT']);
+    expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'CHEF_SECTION', 'ENSEIGNANT']);
   });
 
   // Contrat modifié par P0-06 puis B-03 : la consultation d'une note est

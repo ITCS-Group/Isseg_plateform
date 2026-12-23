@@ -1,0 +1,268 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { EtapeCircuitNotes, Prisma } from '@prisma/client';
+import {
+  PerimetreService,
+  ROLES_A_PERIMETRE,
+  type RoleAPerimetre,
+} from '../../academic/perimetre/perimetre.service';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { LIBELLES_ETAPES_CIRCUIT_NOTES } from './circuit-notes';
+import {
+  ETAPES_DECISIONNELLES,
+  type ConfigCircuitNotes,
+  type EtapeDecisionnelle,
+} from './circuit-notes.config';
+
+/** Jeton d'injection de la configuration du circuit (`configuration.ts` → `circuitNotes`). */
+export const CONFIG_CIRCUIT_NOTES = Symbol('CONFIG_CIRCUIT_NOTES');
+
+/**
+ * Contexte d'un lot nécessaire pour décider (N-03) : étape et version, titulaire
+ * du cours (séparation des rôles), filière, département et section (périmètre
+ * et destinataires), libellés des notifications.
+ */
+export const LOT_CONTEXTE_SELECT = {
+  id: true,
+  etapeCourante: true,
+  version: true,
+  coursClasseId: true,
+  anneeId: true,
+  session: true,
+  coursClasse: {
+    select: {
+      cours: {
+        select: {
+          codeCours: true,
+          titre: true,
+          enseignant: { select: { personnel: { select: { userId: true } } } },
+        },
+      },
+      classe: {
+        select: {
+          libelle: true,
+          filiere: {
+            select: {
+              id: true,
+              departementId: true,
+              section: { select: { id: true, departementId: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+  anneeUniversitaire: { select: { libelle: true } },
+} satisfies Prisma.LotNotesSelect;
+
+export type LotContexte = Prisma.LotNotesGetPayload<{ select: typeof LOT_CONTEXTE_SELECT }>;
+
+type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
+
+export type Habilitation = { habilite: true; role: string } | { habilite: false; raison: string };
+
+/** Plafond de destinataires d'une notification d'étape (garde-fou). */
+const DESTINATAIRES_MAX = 100;
+
+function estRoleAPerimetre(role: string): role is RoleAPerimetre {
+  return (ROLES_A_PERIMETRE as readonly string[]).includes(role);
+}
+
+/**
+ * Qui décide à quelle étape du circuit des notes (N-03).
+ *
+ * Un compte est habilité à une étape s'il détient l'un des rôles configurés
+ * pour cette étape (`circuit-notes.config.ts`) et que ce rôle couvre le lot :
+ * - `ENSEIGNANT` : seulement le titulaire du cours du lot ;
+ * - rôle à périmètre (`CHEF_DEPARTEMENT`, `CHEF_SECTION`,
+ *   `SECRETAIRE_DEPARTEMENT`) : la filière de la classe du lot est dans le
+ *   périmètre que **ce rôle** lui donne (B-03), un autre rôle du même compte
+ *   ne l'élargit pas ;
+ * - tout autre rôle (`DGA_ETUDES`, `DIRECTEUR_GENERAL`…) : tous les lots.
+ *
+ * Séparation des rôles (REGLES_IMPLEMENTATION § 2 règle 2) : le titulaire du
+ * cours ne décide qu'à la saisie enseignant ; il ne valide jamais ses propres
+ * notes à une étape ultérieure, quel que soit son autre rôle. ADMIN n'a aucun
+ * passe-droit : il ne décide que s'il est explicitement configuré.
+ */
+@Injectable()
+export class DecideursCircuitNotesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly perimetres: PerimetreService,
+    @Inject(CONFIG_CIRCUIT_NOTES) private readonly config: ConfigCircuitNotes,
+  ) {}
+
+  /** Rôles habilités à une étape. */
+  rolesEtape(etape: EtapeDecisionnelle): readonly string[] {
+    return this.config.rolesParEtape[etape];
+  }
+
+  /** Union des rôles habilités à au moins une étape (garde de la route de décision). */
+  tousLesRolesDecideurs(): string[] {
+    return [...new Set(ETAPES_DECISIONNELLES.flatMap((etape) => this.rolesEtape(etape)))];
+  }
+
+  async habilitation(
+    user: Appelant,
+    lot: LotContexte,
+    etape: EtapeDecisionnelle,
+  ): Promise<Habilitation> {
+    const estTitulaire = titulaireDuLot(lot) === user.id;
+    const libelle = LIBELLES_ETAPES_CIRCUIT_NOTES[etape];
+
+    if (etape !== EtapeCircuitNotes.SAISIE_ENSEIGNANT && estTitulaire) {
+      return {
+        habilite: false,
+        raison:
+          'Séparation des rôles : le titulaire du cours ne peut pas décider sur ses propres notes ' +
+          `à l'étape « ${libelle} ».`,
+      };
+    }
+
+    const roles = this.rolesEtape(etape).filter((role) => user.roles.includes(role));
+    if (roles.length === 0) {
+      return {
+        habilite: false,
+        raison: `Aucun de vos rôles n'est habilité à décider à l'étape « ${libelle} ».`,
+      };
+    }
+
+    for (const role of roles) {
+      if (role === 'ENSEIGNANT') {
+        if (estTitulaire) return { habilite: true, role };
+      } else if (estRoleAPerimetre(role)) {
+        const perimetre = await this.perimetres.pour({ id: user.id, roles: [role] }, []);
+        if (perimetre?.filiereIds.includes(lot.coursClasse.classe.filiere.id)) {
+          return { habilite: true, role };
+        }
+      } else {
+        return { habilite: true, role };
+      }
+    }
+
+    return {
+      habilite: false,
+      raison: `Ce lot n'est pas dans votre périmètre pour l'étape « ${libelle} ».`,
+    };
+  }
+
+  /**
+   * Comptes actifs habilités à décider sur ce lot à `etape` : destinataires de
+   * la notification envoyée quand le lot y arrive. Même règles que
+   * `habilitation`, exprimées en requête (le titulaire est exclu après la
+   * saisie). Liste vide si personne n'est désigné : le circuit est alors
+   * bloqué à cette étape, ce que l'appelant signale.
+   */
+  async destinataires(
+    client: PrismaService | Prisma.TransactionClient,
+    lot: LotContexte,
+    etape: EtapeDecisionnelle,
+  ): Promise<string[]> {
+    const filiere = lot.coursClasse.classe.filiere;
+    const departementId = filiere.departementId ?? filiere.section?.departementId ?? null;
+    const sectionId = filiere.section?.id ?? null;
+    const titulaireId = titulaireDuLot(lot);
+
+    const conditions: Prisma.UtilisateurWhereInput[] = [];
+    for (const role of this.rolesEtape(etape)) {
+      const aLeRole: Prisma.UtilisateurWhereInput = { roles: { some: { role: { nomRole: role } } } };
+      switch (role) {
+        case 'ENSEIGNANT':
+          conditions.push({ ...aLeRole, id: titulaireId });
+          break;
+        case 'CHEF_DEPARTEMENT':
+          if (departementId) {
+            conditions.push({
+              ...aLeRole,
+              personnel: { actif: true, departementDirige: { id: departementId } },
+            });
+          }
+          break;
+        case 'CHEF_SECTION':
+          if (sectionId) {
+            conditions.push({
+              ...aLeRole,
+              personnel: { actif: true, sectionsDirigees: { some: { id: sectionId, actif: true } } },
+            });
+          }
+          break;
+        case 'SECRETAIRE_DEPARTEMENT':
+          if (departementId) {
+            conditions.push({ ...aLeRole, personnel: { actif: true, departementId } });
+          }
+          break;
+        default:
+          conditions.push(aLeRole);
+      }
+    }
+    if (conditions.length === 0) return [];
+
+    const comptes = await client.utilisateur.findMany({
+      where: {
+        estActif: true,
+        AND: [
+          { OR: conditions },
+          ...(etape !== EtapeCircuitNotes.SAISIE_ENSEIGNANT ? [{ NOT: { id: titulaireId } }] : []),
+        ],
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: DESTINATAIRES_MAX,
+    });
+    return comptes.map((compte) => compte.id);
+  }
+
+  /**
+   * Filtre des lots sur lesquels l'appelant peut décider maintenant (route
+   * `GET /lots-notes/a-decider`), ou `null` s'il ne peut décider sur aucun.
+   * Union, pour chaque étape et chaque rôle habilité de l'appelant, des lots
+   * à cette étape couverts par ce rôle.
+   */
+  async filtreADecider(user: Appelant): Promise<Prisma.LotNotesWhereInput | null> {
+    const pasSesPropresCours: Prisma.CoursClasseWhereInput = {
+      NOT: { cours: { enseignant: { personnel: { userId: user.id } } } },
+    };
+    const couverturesParRole = new Map<string, Prisma.CoursClasseWhereInput | null>();
+    const branches: Prisma.LotNotesWhereInput[] = [];
+
+    for (const etape of ETAPES_DECISIONNELLES) {
+      for (const role of this.rolesEtape(etape).filter((r) => user.roles.includes(r))) {
+        if (!couverturesParRole.has(role)) {
+          couverturesParRole.set(role, await this.couverture(user, role));
+        }
+        const couverture = couverturesParRole.get(role);
+        if (!couverture) continue;
+
+        const coursClasse =
+          etape === EtapeCircuitNotes.SAISIE_ENSEIGNANT
+            ? couverture
+            : { AND: [couverture, pasSesPropresCours] };
+        branches.push({ etapeCourante: etape, coursClasse });
+      }
+    }
+
+    return branches.length > 0 ? { OR: branches } : null;
+  }
+
+  /** Cours-classes couverts par un rôle de l'appelant ; `null` = aucun. */
+  private async couverture(
+    user: Appelant,
+    role: string,
+  ): Promise<Prisma.CoursClasseWhereInput | null> {
+    if (role === 'ENSEIGNANT') {
+      return { cours: { enseignant: { personnel: { userId: user.id } } } };
+    }
+    if (estRoleAPerimetre(role)) {
+      const perimetre = await this.perimetres.pour({ id: user.id, roles: [role] }, []);
+      if (!perimetre || perimetre.filiereIds.length === 0) return null;
+      return { classe: { filiereId: { in: perimetre.filiereIds } } };
+    }
+    return {};
+  }
+}
+
+/** Compte de l'enseignant titulaire du cours du lot. */
+export function titulaireDuLot(lot: LotContexte): string {
+  return lot.coursClasse.cours.enseignant.personnel.userId;
+}

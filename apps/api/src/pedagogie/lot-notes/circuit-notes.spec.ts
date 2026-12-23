@@ -2,8 +2,10 @@ import { DecisionCircuitNotes, EtapeCircuitNotes, SessionNotes, TypeEpreuve } fr
 import {
   ETAPE_FINALE_CIRCUIT_NOTES,
   ETAPE_INITIALE_CIRCUIT_NOTES,
+  LIBELLES_ETAPES_CIRCUIT_NOTES,
   ORDRE_ETAPES_CIRCUIT_NOTES,
   estEtapeFinale,
+  etapeApresDecision,
   etapePrecedente,
   etapeSuivante,
   motifObligatoire,
@@ -107,5 +109,59 @@ describe('circuit-notes — session d’une épreuve', () => {
     [TypeEpreuve.RATTRAPAGE, SessionNotes.RATTRAPAGE],
   ])('sessionDuTypeEpreuve(%s) = %s', (type, session) => {
     expect(sessionDuTypeEpreuve(type)).toBe(session);
+  });
+});
+
+describe('etapeApresDecision (N-03)', () => {
+  const { APPROUVE, REJETE, RENVOYE } = DecisionCircuitNotes;
+  const E = EtapeCircuitNotes;
+
+  it.each([
+    [E.SAISIE_ENSEIGNANT, E.SECTION],
+    [E.SECTION, E.COMITE_PROGRAMME],
+    [E.COMITE_PROGRAMME, E.CONSEIL_DEPARTEMENT],
+    [E.CONSEIL_DEPARTEMENT, E.COMMISSION_PEDAGOGIQUE],
+    [E.COMMISSION_PEDAGOGIQUE, E.GRAND_CONSEIL],
+  ])('APPROUVE à %s → %s', (etape, attendue) => {
+    expect(etapeApresDecision(etape, APPROUVE)).toEqual({ recevable: true, etapeResultante: attendue });
+  });
+
+  it('APPROUVE au Grand Conseil : non recevable (publication = N-04)', () => {
+    const resultat = etapeApresDecision(E.GRAND_CONSEIL, APPROUVE);
+    expect(resultat.recevable).toBe(false);
+  });
+
+  it.each([E.SECTION, E.COMITE_PROGRAMME, E.CONSEIL_DEPARTEMENT, E.COMMISSION_PEDAGOGIQUE, E.GRAND_CONSEIL])(
+    'REJETE à %s → retour à la saisie enseignant',
+    (etape) => {
+      expect(etapeApresDecision(etape, REJETE)).toEqual({
+        recevable: true,
+        etapeResultante: E.SAISIE_ENSEIGNANT,
+      });
+    },
+  );
+
+  it.each([
+    [E.SECTION, E.SAISIE_ENSEIGNANT],
+    [E.COMITE_PROGRAMME, E.SECTION],
+    [E.CONSEIL_DEPARTEMENT, E.COMITE_PROGRAMME],
+    [E.COMMISSION_PEDAGOGIQUE, E.CONSEIL_DEPARTEMENT],
+    [E.GRAND_CONSEIL, E.COMMISSION_PEDAGOGIQUE],
+  ])('RENVOYE à %s → %s (étape précédente)', (etape, attendue) => {
+    expect(etapeApresDecision(etape, RENVOYE)).toEqual({ recevable: true, etapeResultante: attendue });
+  });
+
+  it.each([REJETE, RENVOYE])('%s en saisie enseignant : non recevable', (decision) => {
+    expect(etapeApresDecision(E.SAISIE_ENSEIGNANT, decision).recevable).toBe(false);
+  });
+
+  it.each([APPROUVE, REJETE, RENVOYE])('%s sur un lot publié : non recevable', (decision) => {
+    expect(etapeApresDecision(E.PUBLIE, decision).recevable).toBe(false);
+  });
+
+  it('chaque étape a un libellé', () => {
+    for (const etape of Object.values(E)) {
+      expect(LIBELLES_ETAPES_CIRCUIT_NOTES[etape]).toBeTruthy();
+    }
   });
 });
