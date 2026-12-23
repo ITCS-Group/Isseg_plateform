@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
@@ -19,11 +20,12 @@ import {
   type AccesContenu,
   CONFIG_STOCKAGE,
   ContenuIntrouvableError,
-  PILOTE_STOCKAGE,
+  PILOTES_DISPONIBLES,
   type PiloteStockage,
+  type PilotesDisponibles,
 } from './pilotes/pilote-stockage';
 import { assainirNomFichier, detecterType, normaliserTypeMime } from './signature-fichier';
-import type { ConfigStockage } from './storage.config';
+import { type ConfigStockage, estNomPiloteStockage } from './storage.config';
 import type { FichierRecu, RegleAccesFichier } from './storage.types';
 
 /** Champs renvoyés au client : jamais la clé de stockage. */
@@ -41,7 +43,16 @@ const FICHIER_SELECT = {
 
 const MESSAGE_INTROUVABLE = 'Fichier introuvable';
 
-type FichierCharge = FichierResponseDto & { cle: string };
+/** Le pilote de STORAGE_DRIVER n'est pas utilisable : aucun dépôt possible. */
+export const MESSAGE_DEPOT_NON_CONFIGURE =
+  'Stockage de fichiers non configuré : dépôt impossible pour le moment, contacter l’administrateur';
+
+/** Le pilote qui a écrit ce fichier n'est plus configuré. */
+export const MESSAGE_LECTURE_NON_CONFIGUREE =
+  'Stockage de fichiers non configuré pour ce fichier : contenu inaccessible pour le moment, contacter l’administrateur';
+
+/** Champs internes, jamais renvoyés : emplacement et pilote du contenu. */
+type FichierCharge = FichierResponseDto & { cle: string; pilote: string };
 
 @Injectable()
 export class StorageService {
@@ -51,7 +62,7 @@ export class StorageService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    @Inject(PILOTE_STOCKAGE) private readonly pilote: PiloteStockage,
+    @Inject(PILOTES_DISPONIBLES) private readonly pilotes: PilotesDisponibles,
     @Inject(CONFIG_STOCKAGE) private readonly config: ConfigStockage,
   ) {}
 
@@ -74,8 +85,9 @@ export class StorageService {
   /**
    * Contrôle puis stocke un fichier, et enregistre ses métadonnées.
    *
-   * Ordre : contrôles (taille, type autorisé, signature binaire) → empreinte
-   * → écriture chez le pilote → ligne en base + audit `CREATE` dans une même
+   * Ordre : pilote de dépôt utilisable (sinon 503) → contrôles (taille, type
+   * autorisé, signature binaire) → empreinte → écriture chez le pilote →
+   * ligne en base (avec le nom du pilote) + audit `CREATE` dans une même
    * transaction. Si la transaction échoue, le contenu déjà écrit est supprimé
    * pour ne pas laisser de fichier orphelin.
    */
@@ -91,19 +103,27 @@ export class StorageService {
       throw new BadRequestException('entity et entityId se renseignent ensemble');
     }
 
+    // Pas de repli silencieux sur un autre pilote : le contenu finirait là
+    // où l'exploitant ne l'attend pas (et hors de sa sauvegarde).
+    const pilote = this.pilotes.get(this.config.pilote);
+    if (!pilote) {
+      throw new ServiceUnavailableException(MESSAGE_DEPOT_NON_CONFIGURE);
+    }
+
     const contenu = fichier.buffer;
     const typeMime = this.controlerContenu(contenu, fichier.mimetype);
     const sha256 = createHash('sha256').update(contenu).digest('hex');
     const cle = this.genererCle(typeMime.extension);
     const nomOriginal = assainirNomFichier(fichier.originalname);
 
-    await this.pilote.ecrire(cle, contenu, typeMime.typeMime);
+    await pilote.ecrire(cle, contenu, typeMime.typeMime);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
         const cree = await tx.fichierStocke.create({
           data: {
             cle,
+            pilote: pilote.nom,
             nomOriginal,
             typeMime: typeMime.typeMime,
             taille: contenu.length,
@@ -126,13 +146,13 @@ export class StorageService {
             sha256,
             objetEntity: cree.entity,
             objetEntityId: cree.entityId,
-            pilote: this.pilote.nom,
+            pilote: pilote.nom,
           },
         });
         return cree;
       });
     } catch (erreur) {
-      await this.pilote.supprimer(cle).catch(() => {
+      await pilote.supprimer(cle).catch(() => {
         this.logger.error(`Dépôt annulé : contenu orphelin non supprimé (clé ${cle})`);
       });
       throw erreur;
@@ -185,13 +205,19 @@ export class StorageService {
 
   /** Métadonnées d'un fichier accessible à l'utilisateur, sinon 404. */
   async trouver(id: string, utilisateur: AuthenticatedUser): Promise<FichierResponseDto> {
-    const { cle: _cle, ...fichier } = await this.chargerAccessible(id, utilisateur);
+    const { cle: _cle, pilote: _pilote, ...fichier } = await this.chargerAccessible(
+      id,
+      utilisateur,
+    );
     return fichier;
   }
 
   /**
    * Accès au contenu (flux ou URL signée) d'un fichier accessible à
-   * l'utilisateur, sinon 404. Chaque accès est journalisé (`READ`) après
+   * l'utilisateur, sinon 404. Le contenu est demandé au pilote enregistré
+   * sur la ligne, pas au pilote courant : un changement de STORAGE_DRIVER ne
+   * coupe pas l'accès aux fichiers déjà déposés. Si ce pilote n'est plus
+   * configuré, 503 (la cause est journalisée). Chaque accès est journalisé (`READ`) après
    * l'obtention de l'accès et avant de le rendre : un accès non tracé n'est
    * jamais servi.
    */
@@ -199,16 +225,17 @@ export class StorageService {
     id: string,
     utilisateur: AuthenticatedUser,
   ): Promise<{ fichier: FichierResponseDto; acces: AccesContenu }> {
-    const { cle, ...fichier } = await this.chargerAccessible(id, utilisateur);
+    const { cle, pilote: nomPilote, ...fichier } = await this.chargerAccessible(id, utilisateur);
+    const pilote = this.piloteDuFichier(id, nomPilote);
 
     let acces: AccesContenu;
     try {
-      acces = await this.pilote.ouvrir(cle, { nomTelechargement: fichier.nomOriginal });
+      acces = await pilote.ouvrir(cle, { nomTelechargement: fichier.nomOriginal });
     } catch (erreur) {
       if (erreur instanceof ContenuIntrouvableError) {
         // La ligne existe mais le contenu a disparu : incident d'intégrité
         // (restauration partielle, suppression manuelle) à signaler.
-        this.logger.error(`Contenu absent chez le pilote ${this.pilote.nom} pour le fichier ${id}`);
+        this.logger.error(`Contenu absent chez le pilote ${pilote.nom} pour le fichier ${id}`);
         throw new NotFoundException(MESSAGE_INTROUVABLE);
       }
       throw erreur;
@@ -221,6 +248,7 @@ export class StorageService {
         actorId: utilisateur.id,
         details: {
           mode: acces.mode,
+          pilote: pilote.nom,
           objetEntity: fichier.entity,
           objetEntityId: fichier.entityId,
         },
@@ -234,6 +262,23 @@ export class StorageService {
   }
 
   /**
+   * Pilote qui a écrit le fichier. Absent : ses variables ont été retirées
+   * (ou n'ont jamais été posées sur ce serveur) ; le contenu existe sans
+   * doute toujours chez lui, il suffit de les rétablir.
+   */
+  private piloteDuFichier(id: string, nomPilote: string): PiloteStockage {
+    const pilote = estNomPiloteStockage(nomPilote) ? this.pilotes.get(nomPilote) : undefined;
+    if (!pilote) {
+      this.logger.error(
+        `Fichier ${id} écrit par le pilote « ${nomPilote} », non configuré sur ce serveur : ` +
+          'contenu inaccessible tant que ses variables ne sont pas rétablies',
+      );
+      throw new ServiceUnavailableException(MESSAGE_LECTURE_NON_CONFIGUREE);
+    }
+    return pilote;
+  }
+
+  /**
    * Charge un fichier si l'utilisateur y a droit. Un refus répond 404 comme
    * une absence : l'existence d'un fichier d'autrui n'est pas révélée.
    */
@@ -243,7 +288,7 @@ export class StorageService {
   ): Promise<FichierCharge> {
     const fichier = await this.prisma.fichierStocke.findUnique({
       where: { id },
-      select: { ...FICHIER_SELECT, cle: true },
+      select: { ...FICHIER_SELECT, cle: true, pilote: true },
     });
     if (!fichier || !(await this.peutAcceder(utilisateur, fichier))) {
       throw new NotFoundException(MESSAGE_INTROUVABLE);

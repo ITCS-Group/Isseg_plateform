@@ -5,15 +5,25 @@ import {
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { AuditAction } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { AuditService } from '../common/audit/audit.service';
 import type { PrismaService } from '../database/prisma/prisma.service';
-import { ContenuIntrouvableError, type PiloteStockage } from './pilotes/pilote-stockage';
-import { lireConfigStockage } from './storage.config';
-import { StorageService } from './storage.service';
+import {
+  ContenuIntrouvableError,
+  type PiloteStockage,
+  type PilotesDisponibles,
+} from './pilotes/pilote-stockage';
+import { lireConfigStockage, type NomPiloteStockage } from './storage.config';
+import { creerPilotesDisponibles } from './storage.module';
+import {
+  MESSAGE_DEPOT_NON_CONFIGURE,
+  MESSAGE_LECTURE_NON_CONFIGUREE,
+  StorageService,
+} from './storage.service';
 import type { FichierRecu } from './storage.types';
 
 const PDF = Buffer.from('%PDF-1.7\nun relevé de notes\n', 'latin1');
@@ -46,6 +56,7 @@ function ligne(overrides: Record<string, unknown> = {}) {
   return {
     id: ID_FICHIER,
     cle: '2026/12/0f8fad5b-d9cb-469f-a165-70867728950e.pdf',
+    pilote: 'local',
     nomOriginal: 'relevé.pdf',
     typeMime: 'application/pdf',
     taille: PDF.length,
@@ -69,11 +80,23 @@ describe('StorageService', () => {
   let pilote: jest.Mocked<PiloteStockage>;
   let service: StorageService;
 
-  function creerService(env: Record<string, unknown> = {}): StorageService {
+  function fauxPilote(nom: NomPiloteStockage): jest.Mocked<PiloteStockage> {
+    return {
+      nom,
+      ecrire: jest.fn().mockResolvedValue(undefined),
+      supprimer: jest.fn().mockResolvedValue(undefined),
+      ouvrir: jest.fn().mockResolvedValue({ mode: 'flux', flux: Readable.from([PDF]) }),
+    };
+  }
+
+  function creerService(
+    env: Record<string, unknown> = {},
+    pilotes: PilotesDisponibles = new Map([['local', pilote]]),
+  ): StorageService {
     return new StorageService(
       prisma as unknown as PrismaService,
       new AuditService(),
-      pilote,
+      pilotes,
       lireConfigStockage(env),
     );
   }
@@ -83,7 +106,7 @@ describe('StorageService', () => {
       fichierStocke: {
         // Comme Prisma avec le `select` du service : la clé n'est pas renvoyée.
         create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
-          const { cle: _cle, ...cree } = { ...ligne(), ...data, id: ID_FICHIER };
+          const { cle: _cle, pilote: _pilote, ...cree } = { ...ligne(), ...data, id: ID_FICHIER };
           return Promise.resolve(cree);
         }),
         findUnique: jest.fn().mockResolvedValue(ligne()),
@@ -91,12 +114,7 @@ describe('StorageService', () => {
       auditLog: { create: jest.fn().mockResolvedValue({}) },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
-    pilote = {
-      nom: 'local',
-      ecrire: jest.fn().mockResolvedValue(undefined),
-      supprimer: jest.fn().mockResolvedValue(undefined),
-      ouvrir: jest.fn().mockResolvedValue({ mode: 'flux', flux: Readable.from([PDF]) }),
-    };
+    pilote = fauxPilote('local');
     service = creerService();
   });
 
@@ -119,6 +137,7 @@ describe('StorageService', () => {
       const data = prisma.fichierStocke.create.mock.calls[0][0].data;
       expect(data).toMatchObject({
         cle,
+        pilote: 'local',
         nomOriginal: 'relevé.pdf',
         typeMime: 'application/pdf',
         taille: PDF.length,
@@ -128,6 +147,7 @@ describe('StorageService', () => {
         entityId: null,
       });
       expect(resultat).not.toHaveProperty('cle');
+      expect(resultat).not.toHaveProperty('pilote');
     });
 
     it('ne laisse pas le client contrôler la clé (nom hostile, champs supplémentaires ignorés)', async () => {
@@ -215,6 +235,43 @@ describe('StorageService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
+    it('écrit avec le pilote de STORAGE_DRIVER et enregistre son nom', async () => {
+      const s3 = fauxPilote('s3');
+      service = creerService({ STORAGE_DRIVER: 's3' }, new Map([['local', pilote], ['s3', s3]]));
+
+      await service.deposer(recu(), {}, DEPOSANT);
+
+      expect(s3.ecrire).toHaveBeenCalledTimes(1);
+      expect(pilote.ecrire).not.toHaveBeenCalled();
+      expect(prisma.fichierStocke.create.mock.calls[0][0].data.pilote).toBe('s3');
+      expect(auditData().details).toMatchObject({ pilote: 's3' });
+    });
+
+    it.each([['supabase'], ['s3']])(
+      'répond 503 « non configuré » si le pilote %s choisi n’est pas configuré, sans repli local',
+      async (nom) => {
+        service = creerService(
+          { STORAGE_DRIVER: nom },
+          creerPilotesDisponibles(lireConfigStockage({ STORAGE_DRIVER: nom })),
+        );
+
+        const depot = service.deposer(recu(), {}, DEPOSANT);
+        await expect(depot).rejects.toBeInstanceOf(ServiceUnavailableException);
+        await expect(service.deposer(recu(), {}, DEPOSANT)).rejects.toThrow(
+          MESSAGE_DEPOT_NON_CONFIGURE,
+        );
+        expect(MESSAGE_DEPOT_NON_CONFIGURE).toMatch(/^Stockage de fichiers non configuré/);
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('dépose en local quand STORAGE_DRIVER est inconnu (repli)', async () => {
+      service = creerService({ STORAGE_DRIVER: 'ftp' });
+      await service.deposer(recu(), {}, DEPOSANT);
+      expect(pilote.ecrire).toHaveBeenCalledTimes(1);
+      expect(prisma.fichierStocke.create.mock.calls[0][0].data.pilote).toBe('local');
+    });
+
     // ── Refus ─────────────────────────────────────────────────────────────
 
     it('refuse une requête sans fichier', async () => {
@@ -291,6 +348,7 @@ describe('StorageService', () => {
       const resultat = await service.trouver(ID_FICHIER, DEPOSANT);
       expect(resultat.id).toBe(ID_FICHIER);
       expect(resultat).not.toHaveProperty('cle');
+      expect(resultat).not.toHaveProperty('pilote');
     });
 
     it('répond 404 à ADMIN : aucun passe-droit implicite', async () => {
@@ -321,8 +379,62 @@ describe('StorageService', () => {
         entity: 'FichierStocke',
         entityId: ID_FICHIER,
         utilisateurId: DEPOSANT.id,
-        details: { mode: 'flux' },
+        details: { mode: 'flux', pilote: 'local' },
       });
+    });
+
+    it('lit par le pilote enregistré sur la ligne après un changement de STORAGE_DRIVER', async () => {
+      const supabase = fauxPilote('supabase');
+      supabase.ouvrir.mockResolvedValue({ mode: 'redirection', url: 'https://x/signee' });
+      const s3 = fauxPilote('s3');
+      const pilotes = new Map<NomPiloteStockage, PiloteStockage>([
+        ['local', pilote],
+        ['supabase', supabase],
+        ['s3', s3],
+      ]);
+      // Dépôts désormais vers S3, fichier écrit autrefois par Supabase.
+      service = creerService({ STORAGE_DRIVER: 's3' }, pilotes);
+      prisma.fichierStocke.findUnique.mockResolvedValue(ligne({ pilote: 'supabase' }));
+
+      const { acces, fichier } = await service.ouvrirContenu(ID_FICHIER, DEPOSANT);
+
+      expect(supabase.ouvrir).toHaveBeenCalledWith(ligne().cle, { nomTelechargement: 'relevé.pdf' });
+      expect(s3.ouvrir).not.toHaveBeenCalled();
+      expect(pilote.ouvrir).not.toHaveBeenCalled();
+      expect(acces).toEqual({ mode: 'redirection', url: 'https://x/signee' });
+      expect(fichier).not.toHaveProperty('pilote');
+    });
+
+    it('lit encore un fichier local après le passage à un pilote distant non configuré', async () => {
+      service = creerService({ STORAGE_DRIVER: 'supabase' });
+      const { acces } = await service.ouvrirContenu(ID_FICHIER, DEPOSANT);
+      expect(acces.mode).toBe('flux');
+      expect(pilote.ouvrir).toHaveBeenCalled();
+    });
+
+    it.each([['supabase'], ['s3'], ['pilote-retire']])(
+      'répond 503 si le pilote du fichier (%s) n’est plus configuré, et journalise la cause',
+      async (nom) => {
+        const journal = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        prisma.fichierStocke.findUnique.mockResolvedValue(ligne({ pilote: nom }));
+
+        await expect(service.ouvrirContenu(ID_FICHIER, DEPOSANT)).rejects.toThrow(
+          new ServiceUnavailableException(MESSAGE_LECTURE_NON_CONFIGUREE),
+        );
+        expect(journal).toHaveBeenCalledWith(
+          expect.stringContaining(`écrit par le pilote « ${nom} », non configuré`),
+        );
+        expect(pilote.ouvrir).not.toHaveBeenCalled();
+        expect(prisma.auditLog.create).not.toHaveBeenCalled();
+        journal.mockRestore();
+      },
+    );
+
+    it('répond 404 (et non 503) à un tiers même si le pilote du fichier n’est plus configuré', async () => {
+      prisma.fichierStocke.findUnique.mockResolvedValue(ligne({ pilote: 'supabase' }));
+      await expect(service.ouvrirContenu(ID_FICHIER, TIERS)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     it('répond 404 à un tiers, sans ouvrir le contenu ni journaliser', async () => {

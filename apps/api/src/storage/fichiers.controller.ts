@@ -75,7 +75,12 @@ export class FichiersController {
   @ApiResponse({ status: 400, description: 'Fichier absent ou vide, champs invalides' })
   @ApiResponse({ status: 413, description: 'Fichier trop volumineux' })
   @ApiResponse({ status: 415, description: 'Type non autorisé ou contenu non conforme au type' })
-  @ApiResponse({ status: 503, description: 'Stockage momentanément indisponible' })
+  @ApiResponse({
+    status: 503,
+    description:
+      'Stockage non configuré (pilote de STORAGE_DRIVER inutilisable), mal configuré (clé ' +
+      'refusée par le fournisseur) ou momentanément indisponible',
+  })
   deposer(
     @UploadedFile() fichier: FichierRecu | undefined,
     @Body() dto: DepotFichierDto,
@@ -104,13 +109,20 @@ export class FichiersController {
   @ApiOperation({
     summary: 'Télécharger le contenu d’un fichier',
     description:
-      'Pilote local : le contenu est transmis directement. Pilote Supabase : redirection 302 ' +
-      'vers une URL signée de courte durée. Chaque accès est journalisé.',
+      'Le contenu est lu par le pilote qui l’a écrit (enregistré au dépôt), quel que soit ' +
+      'STORAGE_DRIVER. Pilote local : le contenu est transmis directement. Pilotes Supabase et S3 : ' +
+      'redirection 302 vers une URL signée de courte durée. Chaque accès est journalisé.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, description: 'Contenu du fichier' })
   @ApiResponse({ status: 302, description: 'Redirection vers une URL signée' })
   @ApiResponse({ status: 404, description: 'Fichier introuvable ou non accessible' })
+  @ApiResponse({
+    status: 503,
+    description:
+      'Pilote qui a écrit le fichier non configuré sur ce serveur, mal configuré ou ' +
+      'momentanément indisponible',
+  })
   async contenu(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
