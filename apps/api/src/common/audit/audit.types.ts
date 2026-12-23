@@ -95,7 +95,9 @@ export type AuditEntity =
   | 'OutboxEvent'
   // Numérotation contrôlée et documents générés (B-06)
   | 'RegistreNumerotation'
-  | 'DocumentGenere';
+  | 'DocumentGenere'
+  // Preuves de paiement Parcoursup des dossiers d'inscription (S-01b)
+  | 'PreuvePaiementParcoursup';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

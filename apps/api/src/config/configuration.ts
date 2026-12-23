@@ -7,6 +7,7 @@ import { lireConfigCorrectionNotes } from '../pedagogie/correction-notes/correct
 import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
+import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -79,4 +80,9 @@ export default () => ({
   // Documents générés (chantier B-06a) : secret partagé avec le worker,
   // facultatif (routes internes en 503 sans lui). Contrôlé par env.validation.ts.
   documents: lireConfigDocuments(process.env),
+  // Régularité et preuve de paiement Parcoursup (chantier S-01b, hypothèses
+  // débrayables) : SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE,
+  // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT ;
+  // contrôlées par env.validation.ts.
+  regularite: lireConfigRegularite(process.env),
 });

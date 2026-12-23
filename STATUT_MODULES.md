@@ -34,7 +34,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
@@ -424,6 +424,51 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   n'exige pas une fiche du personnel active (contrairement au chef de section) ;
   une fiche désactivée ne donne de toute façon aucun périmètre.
 
+## Points ouverts — preuve de paiement Parcoursup et régularité (S-01b)
+
+Backend livré (S-01b, `apps/api/src/scolarite/preuves-paiement/` et
+`scolarite/regularity/`). Les frais d'inscription et de réinscription sont
+payés exclusivement sur parcoursupguinee.org : l'ISSEG n'encaisse rien, la
+Scolarité constate le reçu sur le dossier d'inscription.
+
+- **Routes** (`SCOLARITE` en écriture, `SCOLARITE` et `ADMIN` en lecture) :
+  `POST /dossiers-inscription/:id/preuves-paiement` (référence, date, montant
+  facultatif ; idempotent sur le même reçu), `POST
+  /dossiers-inscription/:id/preuves-paiement/:preuveId/annulation` (motif
+  obligatoire), `GET /dossiers-inscription/:id/preuves-paiement` (paginé,
+  consultation journalisée).
+- **Garanties** : une référence n'est en vigueur que sur un seul dossier, un
+  dossier n'a qu'une preuve en vigueur (index uniques en base, y compris sous
+  concurrence) ; aucune preuve n'est modifiée ni supprimée, une erreur se
+  corrige par annulation motivée puis nouvelle saisie ; chaque saisie et
+  annulation est auditée.
+- **Régularité recalculée** : inscription active + preuve en vigueur sur le
+  dossier de la même année + aucun abandon sans reprise accordée. Les frais
+  de scolarité (`FraisScolarite`, `Transaction`) ne sont plus lus ; ces
+  tables restent sans route.
+- **Hypothèses de première version (à confirmer avec la Scolarité)**, chacune
+  débrayable par variable d'environnement (`.env.example`) :
+  1. un dossier ne passe à `INSCRIT` qu'avec une preuve en vigueur
+     (`SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE`) ; aucun cas
+     d'exonération n'est modélisé ;
+  2. la preuve se saisit sur un dossier `EN_TRAITEMENT` (validation physique)
+     ou déjà `INSCRIT` (régularisation) ;
+  3. référence normalisée (espaces retirés, majuscules ; lettres, chiffres
+     et `- _ / .`) : le format réel des reçus Parcoursup n'est pas connu ;
+     date de paiement non postérieure au jour de saisie ; montant en GNF
+     facultatif, non contrôlé contre un barème ;
+  4. preuve en vigueur exigée pour la régularité
+     (`SCOLARITE_REGULARITE_PREUVE_PAIEMENT`) et abandon bloquant
+     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congés académiques non
+     modélisés (S-06).
+- **Écart constaté, hors périmètre** : le passage d'un dossier à `INSCRIT`
+  ne crée aucune ligne `Inscription` (rattachement de l'étudiant à sa classe
+  pour l'année) ; seules les données du seed en ont. Or la régularité, les
+  notes et les relevés partent de l'inscription. À traiter dans un chantier
+  dédié.
+- **Seed** : les trois étudiants de démonstration reçoivent un dossier
+  `INSCRIT` avec une preuve fictive (`DEMO-<matricule>`).
+
 ## Points ouverts — relevés de notes (N-08)
 
 - **Livré le 24/12/2026, côté API (N-08a, backend seul, aucun écran)** :
@@ -460,8 +505,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
      attente sur ses notes (N-06), aucun rattrapage en cours de validation
      sur une de ses dettes. Les réclamations des autres étudiants ne
      bloquent pas ;
-  3. étudiant **régulier** au sens de `RegularityService` (frais de
-     l'inscription active) et doté d'un matricule ISSEG, que la demande
+  3. étudiant **régulier** au sens de `RegularityService` (preuve de
+     paiement Parcoursup, aucun abandon : voir S-01b) et doté d'un matricule ISSEG, que la demande
      vienne de lui ou de la Scolarité ; aucun frais de délivrance (les
      « 2 000 GNF » de `agent-scolarite.md` ne sont pas sourcés) ; pas de
      distinction relevé provisoire / officiel ;

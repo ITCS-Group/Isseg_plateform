@@ -10,6 +10,7 @@ import {
 } from '../../../test/prisma-test-client';
 import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
+import { CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION } from '../../../test/regularite-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { RegistrationWorkflowService } from './registration-workflow.service';
@@ -91,6 +92,7 @@ beforeAll(() => {
     new AuditService(),
     makeLoanRulesService(),
     makeMoodleSyncInactif(),
+    CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION,
   );
 });
 

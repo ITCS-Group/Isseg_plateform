@@ -8,12 +8,12 @@ import {
   PrismaClient,
   RegleRattrapage,
   SessionNotes,
-  StatutPaiement,
   StatutValidation,
   TraitementNoteManquante,
   TypeEpreuve,
 } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { CONFIG_REGULARITE_TEST, constaterPaiementTest } from '../../../test/regularite-test';
 import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { DocumentsService } from '../../documents/documents.service';
@@ -127,18 +127,14 @@ async function scenario(options: { regulier?: boolean; matricule?: boolean } = {
   const alpha = await etudiant('Alpha');
   const bah = await etudiant('Bah');
 
-  // Régularité : frais de scolarité de l'inscription active.
-  const agent = await fiche((await compte(['COMPTABLE'])).id);
-  await prisma.fraisScolarite.create({
-    data: {
-      inscriptionId: alpha.inscription.id,
-      enregistreParId: agent.id,
-      anneeId: annee.id,
-      montantTotal: 1_000_000,
-      montantPaye: options.regulier === false ? 0 : 1_000_000,
-      statutPaiement: options.regulier === false ? StatutPaiement.EN_ATTENTE : StatutPaiement.PAYE,
-    },
-  });
+  // Régularité (S-01b) : preuve de paiement Parcoursup sur le dossier de l'année.
+  if (options.regulier !== false) {
+    await constaterPaiementTest(
+      prisma,
+      { etudiantId: alpha.etudiant.id, anneeId: annee.id, classeId: classe.id },
+      scolarite.id,
+    );
+  }
 
   const noter = (epreuveId: string, inscriptionId: string, noteBrute: number) =>
     prisma.noteEtudiant.create({ data: { epreuveId, inscriptionId, noteBrute } });
@@ -220,7 +216,7 @@ beforeAll(() => {
     audit,
     resultats,
     parametres,
-    new RegularityService(prisma as never, audit),
+    new RegularityService(prisma as never, audit, CONFIG_REGULARITE_TEST),
     documents,
     { dureeJours: 15 },
   );

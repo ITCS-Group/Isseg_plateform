@@ -37,12 +37,12 @@ export class RegularityController {
 
   @Get(':matricule/statut-regularite')
   @ApiOperation({
-    summary: "Vérifier la régularité (frais de scolarité) d'un étudiant",
+    summary: "Vérifier la régularité (preuve de paiement Parcoursup, abandon) d'un étudiant",
   })
   @ApiParam({ name: 'matricule', description: 'Matricule ISSEG de l’étudiant' })
   @ApiOkResponse({
     description:
-      'ADMIN et SCOLARITE : réponse complète (motif, date du dernier paiement). ' +
+      'ADMIN et SCOLARITE : réponse complète (motif, date de paiement du reçu Parcoursup). ' +
       'Autres rôles autorisés (BIBLIOTHECAIRE) : `{ isRegular }` uniquement.',
     schema: {
       oneOf: [

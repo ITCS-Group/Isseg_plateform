@@ -2,17 +2,17 @@ import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 
 /**
  * Réponse complète — réservée à la Scolarité et à l'administration
- * (`ROLES_REPONSE_COMPLETE` dans `regularity.service.ts`). Le motif peut
- * contenir le montant restant dû : donnée financière du dossier étudiant.
+ * (`ROLES_REPONSE_COMPLETE` dans `regularity.service.ts`). Le motif et la
+ * date de paiement sont des données du dossier étudiant.
  */
 export class RegularityStatusResponseDto {
-  @ApiProperty({ description: 'Étudiant régulier (frais de scolarité soldés) ou non' })
+  @ApiProperty({ description: 'Étudiant régulier (preuve de paiement Parcoursup, aucun abandon) ou non' })
   isRegular: boolean;
 
   @ApiPropertyOptional({ description: 'Motif si non régulier', nullable: true })
   reason?: string;
 
-  @ApiPropertyOptional({ description: 'Date de la dernière transaction complétée', nullable: true })
+  @ApiPropertyOptional({ description: 'Date de paiement figurant sur le reçu Parcoursup constaté', nullable: true })
   lastPaymentDate?: Date;
 }
 

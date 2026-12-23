@@ -1,6 +1,7 @@
 import { StatutAbandon, StatutDossier, StatutValidation } from '@prisma/client';
 import { makeLoanRulesService } from '../../test/loan-rules-test';
 import { AuditService } from '../common/audit/audit.service';
+import { CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION } from '../../test/regularite-test';
 import { UsersService } from '../identity/users/users.service';
 import { CoursClasseService } from '../pedagogie/cours-classe/cours-classe.service';
 import { AbandonService } from '../scolarite/abandon/abandon.service';
@@ -220,6 +221,7 @@ describe('déclencheur Moodle — inscription validée', () => {
       new AuditService(),
       makeLoanRulesService(),
       moodle as never,
+      CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION,
     );
     return { tx, moodle, service };
   }

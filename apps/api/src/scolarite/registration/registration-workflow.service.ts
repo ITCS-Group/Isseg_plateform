@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,6 +12,7 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { LoanRulesService } from '../../bibliotheque/common/loan-rules.service';
 import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { typeAbonneFromNiveau } from '../../bibliotheque/common/type-abonne';
+import { CONFIG_REGULARITE, type ConfigRegularite } from '../regularity/regularite.config';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { TransitionDto } from './dto/transition.dto';
 import { RegistrationOutboxPayload, TransitionOptions, TransitionResult } from './registration.types';
@@ -36,6 +38,9 @@ const DOSSIER_INCLUDE = {
  * l'audit), toute la transaction est annulée : 0 mutation, 0 history, 0 outbox,
  * 0 audit.
  *
+ * Le passage à INSCRIT exige une preuve de paiement Parcoursup en vigueur
+ * (S-01b), sauf si `SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE=false`.
+ *
  * Aucune règle RBAC ici : `actorId` est fourni par l'appelant authentifié et
  * ne doit jamais être NULL (= changedBy).
  */
@@ -48,6 +53,7 @@ export class RegistrationWorkflowService {
     private readonly audit: AuditService,
     private readonly loanRules: LoanRulesService,
     private readonly moodle: MoodleSyncService,
+    @Inject(CONFIG_REGULARITE) private readonly regularite: ConfigRegularite,
   ) {}
 
   // ── Use-cases publics ───────────────────────────────────────────────────────
@@ -131,7 +137,22 @@ export class RegistrationWorkflowService {
           );
         }
 
-        // 3. Construction du patch (champs conditionnels par transition)
+        // 3 bis. Preuve de paiement Parcoursup (S-01b, paramétrable) : la
+        //    Scolarité valide le dossier après avoir constaté le reçu. FOR
+        //    SHARE : une annulation concurrente de la preuve attend la fin de
+        //    la transition, ou la transition voit la preuve annulée.
+        if (target === StatutDossier.INSCRIT && this.regularite.inscriptionExigePreuvePaiement) {
+          const preuves = await tx.$queryRaw<Array<{ id: string }>>`
+            SELECT id FROM "PreuvePaiementParcoursup"
+            WHERE "dossierEnVigueurId" = ${dossierId} FOR SHARE`;
+          if (preuves.length === 0) {
+            throw new UnprocessableEntityException(
+              'Preuve de paiement Parcoursup non constatée : la saisir sur le dossier avant de l’inscrire',
+            );
+          }
+        }
+
+        // 3 ter. Construction du patch (champs conditionnels par transition)
         const now = new Date();
         const data: Prisma.DossierInscriptionUncheckedUpdateManyInput = {
           statutDossier: target,

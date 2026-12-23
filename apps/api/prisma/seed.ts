@@ -1,4 +1,4 @@
-import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
+import { PrismaClient, StatutDossier, StatutValidation, TypeEpreuve } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 // ── Exécution sur une base distante lente (ex. Supabase depuis la Guinée) ──
@@ -691,6 +691,11 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
       { localPart: 'etudiant.demo3', nom: 'Démo', prenom: 'Trois', matricule: 'ISSEG-DEMO-0003', note: 17 },
     ].map(({ localPart, ...e }) => ({ ...e, email: testEmail(localPart, comptesTest.emailDomain) }));
     const demoStudentPasswordHash = await bcrypt.hash(comptesTest.password, 10);
+    // Auteur des preuves de paiement de démonstration (S-01b) : le compte de
+    // test de la Scolarité, créé plus haut.
+    const scolariteDemo = await prisma.utilisateur.findUniqueOrThrow({
+      where: { email: testEmail('SCOLARITE', comptesTest.emailDomain) },
+    });
 
     for (const e of etudiantsDemo) {
       let etudiantUser = await prisma.utilisateur.findUnique({ where: { email: e.email } });
@@ -730,6 +735,37 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
           estActive: true,
         },
       });
+
+      // Régularité (S-01b) : dossier inscrit portant une preuve de paiement
+      // Parcoursup FICTIVE (référence DEMO-…), pour que les étudiants de
+      // démonstration puissent emprunter ou demander un relevé.
+      const dossierDemo = await prisma.dossierInscription.upsert({
+        where: { etudiantId_anneeId: { etudiantId: etudiantDemo.id, anneeId: anneeDemo.id } },
+        update: {},
+        create: {
+          etudiantId: etudiantDemo.id,
+          anneeId: anneeDemo.id,
+          classeId: classeDemo.id,
+          documentsFournis: [],
+          statutDossier: StatutDossier.INSCRIT,
+        },
+      });
+      const referenceDemo = `DEMO-${e.matricule}`;
+      const preuveDemo = await prisma.preuvePaiementParcoursup.findFirst({
+        where: { dossierId: dossierDemo.id, annuleeLe: null },
+      });
+      if (!preuveDemo) {
+        await prisma.preuvePaiementParcoursup.create({
+          data: {
+            dossierId: dossierDemo.id,
+            referenceRecu: referenceDemo,
+            datePaiement: anneeDemo.dateDebut,
+            saisieParId: scolariteDemo.id,
+            referenceEnVigueur: referenceDemo,
+            dossierEnVigueurId: dossierDemo.id,
+          },
+        });
+      }
 
       await prisma.noteEtudiant.upsert({
         where: {

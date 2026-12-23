@@ -127,6 +127,9 @@ model Utilisateur {
   fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
 
   documentsDemandes DocumentGenere[] @relation("DocumentDemandePar")
+
+  preuvesPaiementSaisies  PreuvePaiementParcoursup[] @relation("PreuvePaiementSaisiePar")
+  preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
 model Role {
@@ -437,13 +440,52 @@ model DossierInscription {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  etudiant           Etudiant              @relation(fields: [etudiantId], references: [id])
-  anneeUniversitaire AnneeUniversitaire    @relation(fields: [anneeId], references: [id])
-  classe             Classe                @relation(fields: [classeId], references: [id])
-  validateur         Utilisateur?          @relation("DossierValidateur", fields: [validePar], references: [id])
+  etudiant           Etudiant                   @relation(fields: [etudiantId], references: [id])
+  anneeUniversitaire AnneeUniversitaire         @relation(fields: [anneeId], references: [id])
+  classe             Classe                     @relation(fields: [classeId], references: [id])
+  validateur         Utilisateur?               @relation("DossierValidateur", fields: [validePar], references: [id])
   history            RegistrationHistory[]
+  preuvesPaiement    PreuvePaiementParcoursup[]
 
   @@unique([etudiantId, anneeId])
+}
+
+/// Preuve du paiement des frais d'inscription ou de réinscription sur
+/// parcoursupguinee.org (chantier S-01b). L'ISSEG n'encaisse rien : la
+/// Scolarité constate le reçu lors de la validation physique du dossier.
+/// Jamais supprimée : une erreur se corrige par annulation motivée, puis
+/// nouvelle saisie.
+model PreuvePaiementParcoursup {
+  id            String   @id @default(uuid())
+  dossierId     String
+  /// Référence du reçu, normalisée (espaces retirés, majuscules).
+  referenceRecu String
+  datePaiement  DateTime @db.Date
+  /// Montant en francs guinéens, s'il figure sur le reçu.
+  montant       Int?
+  saisieParId   String
+  saisieLe      DateTime @default(now())
+
+  /// Unicité des preuves EN VIGUEUR (non annulées) : copies de
+  /// `referenceRecu` et `dossierId` tant que la preuve est en vigueur, remises
+  /// à NULL à l'annulation. PostgreSQL admet plusieurs NULL dans un index
+  /// unique : une référence annulée peut être ressaisie, et un dossier n'a
+  /// qu'une preuve en vigueur.
+  referenceEnVigueur String? @unique
+  dossierEnVigueurId String? @unique
+
+  annuleeLe       DateTime?
+  annuleeParId    String?
+  motifAnnulation String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dossier    DossierInscription @relation(fields: [dossierId], references: [id])
+  saisiePar  Utilisateur        @relation("PreuvePaiementSaisiePar", fields: [saisieParId], references: [id])
+  annuleePar Utilisateur?       @relation("PreuvePaiementAnnuleePar", fields: [annuleeParId], references: [id])
+
+  @@index([dossierId, saisieLe])
 }
 
 model RegistrationHistory {

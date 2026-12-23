@@ -6,6 +6,7 @@ import {
 import { StatutDossier } from '@prisma/client';
 import { makeLoanRulesService } from '../../../test/loan-rules-test';
 import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
+import { CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION } from '../../../test/regularite-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { RegistrationWorkflowService } from './registration-workflow.service';
 
@@ -70,6 +71,7 @@ describe('RegistrationWorkflowService', () => {
       audit,
       makeLoanRulesService(),
       makeMoodleSyncInactif(),
+      CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION,
     );
   });
 
@@ -347,6 +349,7 @@ describe('RegistrationWorkflowService', () => {
           BIBLIOTHEQUE_PRET_ETUDIANT_L1_L2_DUREE_JOURS: '7',
         }),
         makeMoodleSyncInactif(),
+        CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION,
       );
       tx.dossierInscription.findUnique.mockResolvedValue(
         makeDossier({

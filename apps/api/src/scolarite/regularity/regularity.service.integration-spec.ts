@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
-import { PrismaClient, StatutPaiement, StatutTransaction } from '@prisma/client';
+import { PrismaClient, StatutAbandon } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { CONFIG_REGULARITE_TEST, constaterPaiementTest } from '../../../test/regularite-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { RegularityService } from './regularity.service';
 
@@ -10,16 +11,14 @@ const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
 let prisma: PrismaClient;
 let service: RegularityService;
 
-interface FraisOpts {
-  montantTotal?: number;
-  montantPaye?: number;
-  statutPaiement?: StatutPaiement;
-}
-
-async function makeEtudiantAvecInscription(fraisOpts?: FraisOpts | null) {
+/** Étudiant avec une inscription active (sans preuve de paiement). */
+async function makeEtudiantInscrit() {
   const matricule = uid('ISSEG-2026');
   const user = await prisma.utilisateur.create({
     data: { nom: 'Etu', prenom: 'Diant', email: uid('etu') + '@t.local', motDePasseHash: 'x' },
+  });
+  const agent = await prisma.utilisateur.create({
+    data: { nom: 'Agent', prenom: 'Scol', email: uid('scol') + '@t.local', motDePasseHash: 'x' },
   });
   const etudiant = await prisma.etudiant.create({
     data: { userId: user.id, dateNaissance: new Date(Date.UTC(2000, 0, 1)), matriculeUnique: matricule },
@@ -38,46 +37,13 @@ async function makeEtudiantAvecInscription(fraisOpts?: FraisOpts | null) {
   const inscription = await prisma.inscription.create({
     data: { etudiantId: etudiant.id, classeId: classe.id, anneeId: annee.id, estActive: true },
   });
-
-  if (fraisOpts === null) {
-    return { matricule, etudiant, inscription };
-  }
-
-  const {
-    montantTotal = 1_000_000,
-    montantPaye = 1_000_000,
-    statutPaiement = StatutPaiement.PAYE,
-  } = fraisOpts ?? {};
-
-  const agentUser = await prisma.utilisateur.create({
-    data: { nom: 'Agent', prenom: 'Compta', email: uid('agent') + '@t.local', motDePasseHash: 'x' },
-  });
-  const agent = await prisma.personnel.create({
-    data: {
-      userId: agentUser.id,
-      matricule: uid('PERS'),
-      poste: 'Comptable',
-      dateEmbauche: new Date(Date.UTC(2020, 0, 1)),
-      salaire: 0,
-    },
-  });
-  const frais = await prisma.fraisScolarite.create({
-    data: {
-      inscriptionId: inscription.id,
-      enregistreParId: agent.id,
-      anneeId: annee.id,
-      montantTotal,
-      montantPaye,
-      statutPaiement,
-    },
-  });
-
-  return { matricule, etudiant, inscription, frais };
+  const cle = { etudiantId: etudiant.id, anneeId: annee.id, classeId: classe.id };
+  return { matricule, etudiant, annee, classe, inscription, agent, cle };
 }
 
 beforeAll(() => {
   prisma = createTestPrisma();
-  service = new RegularityService(prisma as never, new AuditService());
+  service = new RegularityService(prisma as never, new AuditService(), CONFIG_REGULARITE_TEST);
 });
 
 afterAll(async () => {
@@ -88,72 +54,85 @@ beforeEach(async () => {
   await truncateAll(prisma);
 });
 
-describe('Intégration — RegularityService (isseg_test)', () => {
+describe('Intégration — RegularityService (isseg_test, S-01b)', () => {
   it('étudiant introuvable → NotFoundException', async () => {
-    await expect(service.checkRegularity('MATRICULE-INEXISTANT')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.checkRegularity('ISSEG-INCONNU')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('étudiant régulier (frais PAYE + transaction COMPLETEE) → isRegular true + lastPaymentDate', async () => {
-    const { matricule, frais } = await makeEtudiantAvecInscription({ statutPaiement: StatutPaiement.PAYE });
-    const dateTransaction = new Date(Date.UTC(2026, 8, 15));
-    await prisma.transaction.create({
+  it('preuve de paiement en vigueur → régulier, date de paiement du reçu', async () => {
+    const e = await makeEtudiantInscrit();
+    await constaterPaiementTest(prisma, e.cle, e.agent.id, new Date(Date.UTC(2026, 9, 5)));
+
+    expect(await service.checkRegularity(e.matricule)).toEqual({
+      isRegular: true,
+      lastPaymentDate: new Date(Date.UTC(2026, 9, 5)),
+    });
+  });
+
+  it('sans preuve, ou preuve annulée → non régulier', async () => {
+    const e = await makeEtudiantInscrit();
+    expect((await service.checkRegularity(e.matricule)).isRegular).toBe(false);
+
+    const { preuveId } = await constaterPaiementTest(prisma, e.cle, e.agent.id);
+    expect((await service.checkRegularity(e.matricule)).isRegular).toBe(true);
+
+    await prisma.preuvePaiementParcoursup.update({
+      where: { id: preuveId },
       data: {
-        fraisId: frais!.id,
-        referenceUnique: uid('TX'),
-        montant: 1_000_000,
-        dateTransaction,
-        modePaiement: 'MOBILE_MONEY',
-        statut: StatutTransaction.COMPLETEE,
+        annuleeLe: new Date(),
+        annuleeParId: e.agent.id,
+        motifAnnulation: 'Reçu mal saisi',
+        referenceEnVigueur: null,
+        dossierEnVigueurId: null,
       },
     });
-    // Transaction ECHOUEE plus récente : ne doit pas être retenue comme dernier paiement.
-    await prisma.transaction.create({
+    expect(await service.checkRegularity(e.matricule)).toMatchObject({
+      isRegular: false,
+      reason: expect.stringContaining('Aucune preuve de paiement Parcoursup'),
+    });
+  });
+
+  it("la preuve d'une autre année ne compte pas", async () => {
+    const e = await makeEtudiantInscrit();
+    const autreAnnee = await prisma.anneeUniversitaire.create({
       data: {
-        fraisId: frais!.id,
-        referenceUnique: uid('TX'),
-        montant: 1_000_000,
-        dateTransaction: new Date(Date.UTC(2026, 8, 20)),
-        modePaiement: 'MOBILE_MONEY',
-        statut: StatutTransaction.ECHOUEE,
+        libelle: uid('AU'),
+        dateDebut: new Date(Date.UTC(2025, 8, 1)),
+        dateFin: new Date(Date.UTC(2026, 5, 1)),
       },
     });
+    await constaterPaiementTest(prisma, { ...e.cle, anneeId: autreAnnee.id }, e.agent.id);
 
-    const result = await service.checkRegularity(matricule);
-
-    expect(result.isRegular).toBe(true);
-    expect(result.lastPaymentDate).toEqual(dateTransaction);
+    expect((await service.checkRegularity(e.matricule)).isRegular).toBe(false);
   });
 
-  it('étudiant non régulier (frais PARTIEL) → isRegular false, motif avec montant restant', async () => {
-    const { matricule } = await makeEtudiantAvecInscription({
-      montantTotal: 1_000_000,
-      montantPaye: 300_000,
-      statutPaiement: StatutPaiement.PARTIEL,
+  it('abandon constaté sur l’année → non régulier ; reprise accordée → régulier', async () => {
+    const e = await makeEtudiantInscrit();
+    await constaterPaiementTest(prisma, e.cle, e.agent.id);
+    const abandon = await prisma.abandon.create({
+      data: { etudiantId: e.etudiant.id, anneeId: e.annee.id, signaleParId: e.agent.id },
     });
 
-    const result = await service.checkRegularity(matricule);
+    expect(await service.checkRegularity(e.matricule)).toMatchObject({
+      isRegular: false,
+      reason: expect.stringContaining('CONSTATE'),
+    });
 
-    expect(result.isRegular).toBe(false);
-    expect(result.reason).toContain('700000');
-    expect(result.reason).toContain('PARTIEL');
+    await prisma.abandon.update({
+      where: { id: abandon.id },
+      data: { statut: StatutAbandon.REPRISE_ACCORDEE },
+    });
+    expect((await service.checkRegularity(e.matricule)).isRegular).toBe(true);
   });
 
-  it('étudiant sans dossier FraisScolarite → isRegular false', async () => {
-    const { matricule } = await makeEtudiantAvecInscription(null);
+  it('inscription non active ignorée → non régulier (aucune inscription active)', async () => {
+    const e = await makeEtudiantInscrit();
+    await constaterPaiementTest(prisma, e.cle, e.agent.id);
+    await prisma.inscription.update({ where: { id: e.inscription.id }, data: { estActive: false } });
 
-    const result = await service.checkRegularity(matricule);
-
-    expect(result.isRegular).toBe(false);
-    expect(result.reason).toContain('Aucun dossier de frais');
-  });
-
-  it('inscription non active ignorée → isRegular false (aucune inscription active)', async () => {
-    const { matricule, inscription } = await makeEtudiantAvecInscription({ statutPaiement: StatutPaiement.PAYE });
-    await prisma.inscription.update({ where: { id: inscription.id }, data: { estActive: false } });
-
-    const result = await service.checkRegularity(matricule);
-
-    expect(result.isRegular).toBe(false);
-    expect(result.reason).toBe('Aucune inscription active trouvée pour cet étudiant.');
+    expect(await service.checkRegularity(e.matricule)).toEqual({
+      isRegular: false,
+      reason: 'Aucune inscription active trouvée pour cet étudiant.',
+    });
   });
 });
