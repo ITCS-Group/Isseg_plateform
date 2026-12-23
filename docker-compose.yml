@@ -171,6 +171,11 @@ services:
       # bas) : il se joint donc par le nom « moodle ». Utilisé seulement si
       # MOODLE_SYNC_ACTIF=true.
       MOODLE_SERVICE_URL: http://moodle:3003
+      # Documents PDF (file documents-pdf, B-06b), générés seulement si
+      # DOCUMENTS_ACTIFS=true : l'API se joint par son nom de service, sur son
+      # port interne. DOCUMENTS_URL_VERIFICATION (lien du QR code, vu par le
+      # navigateur) reste à l'adresse de l'hôte, défaut du worker ou .env.
+      DOCUMENTS_API_URL: http://api:3000/api/v1
       # E-mails de la plateforme (file notifications-email), envoyés seulement
       # si EMAILS_ACTIFS=true : Mailpit par défaut, ou le serveur de .env.
       SMTP_HOST: ${SMTP_HOST:-mailpit}
