@@ -27,6 +27,7 @@ import {
 import { DeciderLotNotesDto } from './dto/decider-lot-notes.dto';
 import type { LotNotesDetailResponseDto } from './dto/lot-notes.response.dto';
 import { LotNotesService } from './lot-notes.service';
+import { PresentationNotesService, type ResumePresentation } from './presentation-notes.service';
 import { filtreNotesDuLot } from './verrou-notes';
 
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
@@ -59,6 +60,11 @@ const DELAI_TRANSACTION_DECISION_MS = 20_000;
  * étudiants et adresse le dépôt unique au département, à la Scolarité et à la
  * DGA Études — dans la même transaction.
  *
+ * Présentation aux étudiants (N-02b) : la soumission ouvre la présentation
+ * (étudiants notifiés) ; la transmission à la section la clôt sous conditions
+ * (`PresentationNotesService`) ; un rejet ou un renvoi en saisie depuis la
+ * présentation l'interrompt.
+ *
  * Aucun réessai automatique (validation de notes : opération strictement une
  * fois). Les règles d'étape sont dans `circuit-notes.ts`, les habilitations
  * dans `DecideursCircuitNotesService`.
@@ -73,6 +79,7 @@ export class TransitionsLotNotesService {
     private readonly notifications: NotificationsService,
     private readonly decideurs: DecideursCircuitNotesService,
     private readonly lots: LotNotesService,
+    private readonly presentations: PresentationNotesService,
   ) {}
 
   async decider(
@@ -125,6 +132,18 @@ export class TransitionsLotNotesService {
         }
       }
 
+      // 2 bis. Présentation aux étudiants (N-02b) : ouverture à la soumission,
+      //        clôture (ou refus, 409) à la transmission, interruption au
+      //        retour en saisie.
+      const presentation = await this.presentationDansDecision(
+        tx,
+        lot,
+        dto.decision,
+        etape,
+        maintenant,
+        user.id,
+      );
+
       // 3. Historique (motif obligatoire aussi garanti par une contrainte CHECK).
       const decision = await tx.decisionLotNotes.create({
         data: {
@@ -155,8 +174,15 @@ export class TransitionsLotNotesService {
           role: habilitation.role,
           version: dto.version + 1,
           ...(publication ? { publication: { nombreEtudiants: etudiants.length } } : {}),
+          ...(presentation ? { presentation } : {}),
         },
       });
+
+      // Soumission : les étudiants, notifiés à l'ouverture de la présentation,
+      // sont les seuls destinataires (le titulaire vient de décider).
+      if (dto.decision === DecisionCircuitNotes.APPROUVE && etape === EtapeCircuitNotes.SAISIE_ENSEIGNANT) {
+        return decision.id;
+      }
 
       // 6. Notifications : étudiants et dépôt à la publication ; sinon, comptes
       //    du niveau suivant (ou de celui où le lot revient).
@@ -193,6 +219,30 @@ export class TransitionsLotNotesService {
         `(décision ${decisionId}) par ${user.id}`,
     );
     return this.lots.lireDetail(id);
+  }
+
+  /** Effet d'une décision sur la présentation aux étudiants (N-02b). */
+  private presentationDansDecision(
+    tx: Prisma.TransactionClient,
+    lot: LotContexte,
+    decision: DecisionCircuitNotes,
+    etape: EtapeCircuitNotes,
+    maintenant: Date,
+    acteurId: string,
+  ): Promise<ResumePresentation | null> {
+    if (decision === DecisionCircuitNotes.APPROUVE) {
+      if (etape === EtapeCircuitNotes.SAISIE_ENSEIGNANT) {
+        return this.presentations.ouvrir(tx, lot, maintenant, acteurId);
+      }
+      if (etape === EtapeCircuitNotes.PRESENTATION_ETUDIANTS) {
+        return this.presentations.cloturerPourTransmission(tx, lot, maintenant);
+      }
+      return Promise.resolve(null);
+    }
+    // Rejet ou renvoi depuis la présentation : retour en saisie.
+    return etape === EtapeCircuitNotes.PRESENTATION_ETUDIANTS
+      ? this.presentations.interrompre(tx, lot, maintenant)
+      : Promise.resolve(null);
   }
 
   /**

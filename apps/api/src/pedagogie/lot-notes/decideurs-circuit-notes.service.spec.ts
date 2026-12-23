@@ -72,6 +72,19 @@ describe('DecideursCircuitNotesService (N-03)', () => {
       ).resolves.toEqual({ habilite: true, role: 'ENSEIGNANT' });
     });
 
+    it('présentation aux étudiants (N-02b) : le titulaire est habilité, un autre enseignant non', async () => {
+      const { service } = makeService();
+      await expect(
+        service.habilitation({ id: TITULAIRE, roles: ['ENSEIGNANT'] }, makeLot(), 'PRESENTATION_ETUDIANTS'),
+      ).resolves.toEqual({ habilite: true, role: 'ENSEIGNANT' });
+      const autre = await service.habilitation(
+        { id: 'autre', roles: ['ENSEIGNANT'] },
+        makeLot(),
+        'PRESENTATION_ETUDIANTS',
+      );
+      expect(autre.habilite).toBe(false);
+    });
+
     it('saisie enseignant : un autre enseignant n’est pas habilité', async () => {
       const { service } = makeService();
       const resultat = await service.habilitation(
@@ -195,6 +208,16 @@ describe('DecideursCircuitNotesService (N-03)', () => {
       ]);
     });
 
+    it('retour à la présentation (N-02b) : le titulaire seul, sans exclusion', async () => {
+      const { service, prisma } = makeService();
+      await service.destinataires(prisma as never, makeLot(), 'PRESENTATION_ETUDIANTS');
+
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        estActif: true,
+        AND: [{ OR: [{ roles: { some: { role: { nomRole: 'ENSEIGNANT' } } }, id: TITULAIRE }] }],
+      });
+    });
+
     it('retour à la saisie : le titulaire seul, sans exclusion', async () => {
       const { service, prisma } = makeService();
       await service.destinataires(prisma as never, makeLot(), 'SAISIE_ENSEIGNANT');
@@ -299,14 +322,13 @@ describe('DecideursCircuitNotesService (N-03)', () => {
       await expect(service.filtreADecider({ id: 'chef', roles: ['CHEF_SECTION'] })).resolves.toBeNull();
     });
 
-    it('enseignant : ses lots en saisie', async () => {
+    it('enseignant : ses lots en saisie et en présentation aux étudiants (N-02b)', async () => {
       const { service } = makeService();
+      const duTitulaire = { cours: { enseignant: { personnel: { userId: TITULAIRE } } } };
       await expect(service.filtreADecider({ id: TITULAIRE, roles: ['ENSEIGNANT'] })).resolves.toEqual({
         OR: [
-          {
-            etapeCourante: 'SAISIE_ENSEIGNANT',
-            coursClasse: { cours: { enseignant: { personnel: { userId: TITULAIRE } } } },
-          },
+          { etapeCourante: 'SAISIE_ENSEIGNANT', coursClasse: duTitulaire },
+          { etapeCourante: 'PRESENTATION_ETUDIANTS', coursClasse: duTitulaire },
         ],
       });
     });

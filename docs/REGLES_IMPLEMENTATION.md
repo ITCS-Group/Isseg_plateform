@@ -202,6 +202,18 @@ reste applicable.
   la Scolarité et la DGA Études (`GET /lots-notes/:id/depot`), dans la même
   transaction ; consultations journalisées. Réclamations (N-05) et correction
   après publication (N-06) restent à faire.
+- **23/12/2026 (N-02b)** : présentation des notes aux étudiants insérée entre
+  la saisie et la section (étape `PRESENTATION_ETUDIANTS`). La soumission du
+  titulaire ouvre la présentation et notifie les étudiants ; chacun consulte
+  ses notes et les valide ou les conteste (motif obligatoire), une fois, avant
+  l'échéance ; le titulaire répond par écrit à chaque contestation ou renvoie
+  le lot en saisie pour corriger. La transmission à la section est refusée
+  tant qu'une contestation n'est pas traitée, et avant l'échéance si un
+  étudiant n'a pas répondu ; à la transmission, l'absence de réaction est
+  tracée par étudiant (`SANS_REACTION`, datée). Le chef de section n'intervient
+  qu'après la transmission. Délai de réaction en configuration
+  (`CIRCUIT_NOTES_DELAI_PRESENTATION_JOURS`, 7 jours par défaut, hypothèse à
+  confirmer) ; réponses, traitements et consultations journalisés.
 
 ### 6.2 Scolarité et parcours étudiant — P1 (§ 4.4.1)
 - La Scolarité est le **pivot du référentiel étudiant** : statut d'inscription,
@@ -386,7 +398,7 @@ réaligné sur le § 1.
 
 | Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
 |---|---|---|---|
-| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12). Pas de réclamation | ⚠️ Partiel |
+| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12). Pas de réclamation | ⚠️ Partiel |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises, contrôle de régularité. **Aucune route de création** d'étudiant ou de dossier, **pas de champ INE**, aucun import Parcoursup, pièces fournies en texte libre (`documentsFournis`) | ⚠️ Partiel |
 | Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Rien côté Scolarité (`DocumentAcademique` = thèses et mémoires de la bibliothèque) ; seule une attestation provisoire Support IT existe | ❌ Non fait |
 | Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route : la régularité lit des données qu'aucune route ne permet de saisir | ❌ Non fait |

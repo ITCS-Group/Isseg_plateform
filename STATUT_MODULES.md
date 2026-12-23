@@ -44,7 +44,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
-| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
+| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 
@@ -98,7 +98,8 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   `DecisionLotNotes`, audit `UPDATE`, notification des comptes habilités à
   l'étape résultante. Soumission (approbation à la saisie) refusée pour un lot
   sans note. Séparation des rôles : le titulaire du cours ne décide qu'à la
-  saisie. ADMIN ne décide que s'il est configuré.
+  saisie et à la présentation aux étudiants (N-02b). ADMIN ne décide que s'il
+  est configuré.
 - **Publication (N-04, livrée le 23/12/2026)** : l'approbation au Grand Conseil
   fait passer le lot à `PUBLIE` et date `publieLe` (contrainte CHECK : date
   renseignée si et seulement si le lot est publié). Dans la même transaction
@@ -144,10 +145,56 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
     département, tous les comptes actifs `DGA_ETUDES` ou `DIRECTEUR_GENERAL`. Sans compte
     désigné, la décision est enregistrée, un avertissement est journalisé et le
     lot attend à cette étape ;
-  - la présentation des notes aux étudiants avant la section (N-02b) n'est pas
-    encore insérée dans le circuit.
-- **Étapes** : l'enum `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic
-  + `PUBLIE` ; modifier la liste impose une migration de l'enum.
+  - la présentation des notes aux étudiants avant la section est insérée dans
+    le circuit depuis N-02b (voir ci-dessous).
+- **Présentation aux étudiants (N-02b, livrée le 23/12/2026)** : étape
+  `PRESENTATION_ETUDIANTS` entre la saisie et la section (entretien Groupe 3,
+  REGLES § 6.1). La soumission du lot par le titulaire l'y fait passer et ouvre
+  une présentation (`PresentationLotNotes`, numérotée) : une réponse
+  `EN_ATTENTE` par étudiant noté (`ReponsePresentationEtudiant`), échéance au
+  délai configuré, étudiants notifiés (lien `/etudiant/presentations-notes`).
+  Les notes restent verrouillées (N-02). Routes :
+  - `GET /presentations-notes` (`ETUDIANT`) : ses présentations ouvertes, avec
+    ses notes du lot et sa réponse, paginées ; consultation journalisée ;
+  - `POST /presentations-notes/:reponseId/reponse` (`ETUDIANT`) : `VALIDE`, ou
+    `CONTESTE` avec un motif ; une seule réponse, avant l'échéance ; le
+    titulaire est notifié d'une contestation (sans le motif) ;
+  - `GET /lots-notes/:id/presentation` : état de la dernière présentation et
+    réponses (paginées par nom, filtre `reponse`, motifs compris, sans les
+    notes) ; `ADMIN`, `DGA_ETUDES`, `DIRECTEUR_GENERAL` pour tout lot,
+    `CHEF_DEPARTEMENT`, `SECRETAIRE_DEPARTEMENT`, `CHEF_SECTION` dans leur
+    périmètre, `ENSEIGNANT` pour ses cours ; consultation journalisée ;
+  - `POST /lots-notes/:id/presentation/contestations/:reponseId/traitement`
+    (`ENSEIGNANT` titulaire seulement) : réponse écrite à une contestation,
+    étudiant notifié.
+  La transmission à la section est l'approbation du titulaire à l'étape
+  `PRESENTATION_ETUDIANTS` (`POST /lots-notes/:id/decisions`). Elle est refusée
+  (`409`) tant qu'une contestation n'est pas traitée, et avant l'échéance si un
+  étudiant n'a pas répondu. À la transmission, les réponses encore en attente
+  passent à `SANS_REACTION`, datées : c'est la trace de l'absence de réaction.
+  Un rejet ou un renvoi en saisie depuis la présentation l'interrompt (close,
+  non transmise) ; la soumission suivante en ouvre une nouvelle. Contraintes
+  CHECK sur la cohérence des compteurs, des dates et des réponses.
+- **Hypothèses N-02b (à confirmer avec les chefs de département)** :
+  - délai de réaction : **7 jours** par défaut, en configuration
+    (`CIRCUIT_NOTES_DELAI_PRESENTATION_JOURS`, entier de 1 à 60) ; aucune
+    durée n'est donnée par l'entretien ;
+  - à l'échéance, l'absence de réaction vaut acceptation ; aucune réponse
+    n'est reçue après l'échéance ;
+  - une contestation se règle par une réponse écrite du titulaire, ou par le
+    renvoi du lot en saisie pour corriger ; une contestation traitée ne bloque
+    plus la transmission et l'étudiant n'a pas de second recours à ce stade
+    (la réclamation après publication relève de N-05) ;
+  - la décision de l'étape est prise par le titulaire (`ENSEIGNANT`,
+    `CIRCUIT_NOTES_ROLES_PRESENTATION_ETUDIANTS`) ; le chef de section n'y a
+    pas de rôle ;
+  - un lot renvoyé de la section à la présentation n'est pas présenté de
+    nouveau (ses notes n'ont pas changé) : le titulaire le retransmet ;
+  - un lot déjà dans le circuit avant N-02b, sans présentation, est
+    transmissible tel quel (trace `presentation: null` dans l'audit).
+- **Étapes** : l'enum `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic,
+  la présentation aux étudiants (N-02b) et `PUBLIE` ; modifier la liste impose
+  une migration de l'enum.
 - **Verrouillage des notes (N-02, livré le 23/12/2026)** : une note n'est
   créée, modifiée ou supprimée que si le lot dont elle relève (cours-classe de
   l'épreuve, année de l'inscription, session déduite du type d'épreuve) est à

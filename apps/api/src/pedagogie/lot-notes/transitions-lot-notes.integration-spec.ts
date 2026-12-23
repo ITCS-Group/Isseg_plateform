@@ -14,11 +14,14 @@ import { NoteEtudiantService } from '../note-etudiant/note-etudiant.service';
 import { lireConfigCircuitNotes } from './circuit-notes.config';
 import { DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
 import { LotNotesService } from './lot-notes.service';
+import { PresentationNotesService } from './presentation-notes.service';
 import { PublicationNotesService } from './publication-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 
 /**
- * Circuit des notes (N-03) et publication (N-04) sur une vraie base :
+ * Circuit des notes (N-03) et publication (N-04) sur une vraie base, en
+ * passant par la présentation aux étudiants (N-02b, détaillée dans
+ * `presentation-notes.integration-spec.ts`) :
  * périmètres calculés par `PerimetreService`, destinataires lus en base,
  * notifications, audit et verrou optimiste réels, interaction avec le
  * verrouillage des notes (N-02), preuve de communication aux étudiants.
@@ -32,6 +35,7 @@ let transitions: TransitionsLotNotesService;
 let lots: LotNotesService;
 let notes: NoteEtudiantService;
 let publication: PublicationNotesService;
+let presentations: PresentationNotesService;
 
 type Compte = { id: string; roles: string[] };
 
@@ -144,6 +148,22 @@ async function scenario() {
 
 const approuver = (version: number) => ({ decision: DecisionCircuitNotes.APPROUVE, version });
 
+/**
+ * Soumission par le titulaire, validation par l'étudiant, transmission à la
+ * section (N-02b) ; renvoie le lot à l'étape SECTION.
+ */
+async function jusquALaSection(s: Awaited<ReturnType<typeof scenario>>) {
+  const soumis = await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+  expect(soumis.etapeCourante).toBe(EtapeCircuitNotes.PRESENTATION_ETUDIANTS);
+  const reponse = await prisma.reponsePresentationEtudiant.findFirstOrThrow({
+    where: { etudiantId: s.etudiant.id, presentation: { lotId: s.lot.id } },
+  });
+  await presentations.repondre(reponse.id, { reponse: 'VALIDE' }, s.compteEtudiant);
+  const lot = await transitions.decider(s.lot.id, approuver(soumis.version), s.titulaire);
+  expect(lot.etapeCourante).toBe(EtapeCircuitNotes.SECTION);
+  return lot;
+}
+
 async function notifiesDe(lotId: string): Promise<string[]> {
   const lignes = await prisma.notification.findMany({
     where: { entity: 'LotNotes', entityId: lotId },
@@ -163,12 +183,21 @@ beforeAll(() => {
     lireConfigCircuitNotes({}),
   );
   lots = new LotNotesService(prisma as never, audit, perimetres, decideurs);
+  const notifications = new NotificationsService(prisma as never, audit);
+  presentations = new PresentationNotesService(
+    prisma as never,
+    audit,
+    notifications,
+    lots,
+    lireConfigCircuitNotes({}),
+  );
   transitions = new TransitionsLotNotesService(
     prisma as never,
     audit,
-    new NotificationsService(prisma as never, audit),
+    notifications,
     decideurs,
     lots,
+    presentations,
   );
   notes = new NoteEtudiantService(prisma as never, audit, perimetres);
   publication = new PublicationNotesService(prisma as never, audit, lots);
@@ -186,9 +215,9 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
   it('parcours complet jusqu’au Grand Conseil, chaque niveau notifié, historique et audit', async () => {
     const s = await scenario();
 
-    let lot = await transitions.decider(s.lot.id, approuver(1), s.titulaire);
-    expect(lot.etapeCourante).toBe(EtapeCircuitNotes.SECTION);
-    expect(await notifiesDe(s.lot.id)).toEqual([s.chefSec.id]);
+    let lot = await jusquALaSection(s);
+    // Étudiant notifié à la soumission (présentation), section à la transmission.
+    expect(await notifiesDe(s.lot.id)).toEqual([s.compteEtudiant.id, s.chefSec.id]);
 
     lot = await transitions.decider(s.lot.id, approuver(lot.version), s.chefSec);
     expect(lot.etapeCourante).toBe(EtapeCircuitNotes.COMITE_PROGRAMME);
@@ -198,9 +227,10 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
     expect(lot.etapeCourante).toBe(EtapeCircuitNotes.COMMISSION_PEDAGOGIQUE);
     lot = await transitions.decider(s.lot.id, approuver(lot.version), s.dga);
     expect(lot.etapeCourante).toBe(EtapeCircuitNotes.GRAND_CONSEIL);
-    expect(lot.version).toBe(6);
+    expect(lot.version).toBe(7);
 
     expect(await notifiesDe(s.lot.id)).toEqual([
+      s.compteEtudiant.id,
       s.chefSec.id,
       s.chefSec.id,
       s.chefDep.id,
@@ -209,6 +239,7 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
     ]);
     expect(lot.decisions.map((d) => [d.etape, d.approbateurId])).toEqual([
       ['SAISIE_ENSEIGNANT', s.titulaire.id],
+      ['PRESENTATION_ETUDIANTS', s.titulaire.id],
       ['SECTION', s.chefSec.id],
       ['COMITE_PROGRAMME', s.chefSec.id],
       ['CONSEIL_DEPARTEMENT', s.chefDep.id],
@@ -216,7 +247,7 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
     ]);
     expect(
       await prisma.auditLog.count({ where: { entity: 'LotNotes', entityId: s.lot.id, action: 'UPDATE' } }),
-    ).toBe(5);
+    ).toBe(6);
 
     // Approbation au Grand Conseil : publication (N-04).
     lot = await transitions.decider(s.lot.id, approuver(lot.version), s.dg);
@@ -225,7 +256,7 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
 
   it('rejet motivé : retour à la saisie, notes de nouveau modifiables, titulaire notifié', async () => {
     const s = await scenario();
-    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+    const section = await jusquALaSection(s);
 
     // Lot soumis : la note est verrouillée (N-02).
     await expect(
@@ -234,7 +265,7 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
 
     const lot = await transitions.decider(
       s.lot.id,
-      { decision: DecisionCircuitNotes.REJETE, motif: 'Barème non appliqué', version: 2 },
+      { decision: DecisionCircuitNotes.REJETE, motif: 'Barème non appliqué', version: section.version },
       s.chefSec,
     );
     expect(lot.etapeCourante).toBe(EtapeCircuitNotes.SAISIE_ENSEIGNANT);
@@ -250,35 +281,35 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
 
   it('verrou optimiste : une décision sur une version périmée est refusée, rien n’est écrit', async () => {
     const s = await scenario();
-    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+    await jusquALaSection(s);
 
-    await expect(transitions.decider(s.lot.id, approuver(1), s.chefSec)).rejects.toBeInstanceOf(
+    await expect(transitions.decider(s.lot.id, approuver(2), s.chefSec)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(1);
+    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(2);
   });
 
   it('décisions simultanées sur la même version : une seule réussit', async () => {
     const s = await scenario();
-    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+    await jusquALaSection(s);
 
     const resultats = await Promise.allSettled([
-      transitions.decider(s.lot.id, approuver(2), s.chefSec),
+      transitions.decider(s.lot.id, approuver(3), s.chefSec),
       transitions.decider(
         s.lot.id,
-        { decision: DecisionCircuitNotes.RENVOYE, motif: 'À revoir', version: 2 },
+        { decision: DecisionCircuitNotes.RENVOYE, motif: 'À revoir', version: 3 },
         s.chefSec,
       ),
     ]);
 
     expect(resultats.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(2);
-    expect((await prisma.lotNotes.findUniqueOrThrow({ where: { id: s.lot.id } })).version).toBe(3);
+    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(3);
+    expect((await prisma.lotNotes.findUniqueOrThrow({ where: { id: s.lot.id } })).version).toBe(4);
   });
 
   it('habilitations : chef de section d’une autre section, titulaire chef de section, ADMIN → 403', async () => {
     const s = await scenario();
-    await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+    await jusquALaSection(s);
 
     const autreChef = await compte(['CHEF_SECTION']);
     const ficheAutre = await fiche(autreChef.id);
@@ -289,16 +320,16 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
       data: { code: uid('S'), libelle: 'Autre', departementId: autreDep.id, chefSectionId: ficheAutre.id },
     });
 
-    await expect(transitions.decider(s.lot.id, approuver(2), autreChef)).rejects.toBeInstanceOf(
+    await expect(transitions.decider(s.lot.id, approuver(3), autreChef)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
     await expect(
-      transitions.decider(s.lot.id, approuver(2), { id: s.titulaire.id, roles: ['ENSEIGNANT', 'CHEF_SECTION'] }),
+      transitions.decider(s.lot.id, approuver(3), { id: s.titulaire.id, roles: ['ENSEIGNANT', 'CHEF_SECTION'] }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
-      transitions.decider(s.lot.id, approuver(2), { id: (await compte(['ADMIN'])).id, roles: ['ADMIN'] }),
+      transitions.decider(s.lot.id, approuver(3), { id: (await compte(['ADMIN'])).id, roles: ['ADMIN'] }),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(1);
+    expect(await prisma.decisionLotNotes.count({ where: { lotId: s.lot.id } })).toBe(2);
   });
 
   it('soumission d’un lot sans note : refusée, lot resté en saisie à sa version', async () => {
@@ -319,7 +350,16 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
     expect((await lots.findADecider(page, s.titulaire)).data.map((l) => l.id)).toEqual([s.lot.id]);
     expect((await lots.findADecider(page, s.chefSec)).data).toEqual([]);
 
+    // En présentation aux étudiants (N-02b), le lot reste à décider par le titulaire.
     await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+    expect((await lots.findADecider(page, s.titulaire)).data.map((l) => l.id)).toEqual([s.lot.id]);
+    expect((await lots.findADecider(page, s.chefSec)).data).toEqual([]);
+
+    const reponse = await prisma.reponsePresentationEtudiant.findFirstOrThrow({
+      where: { etudiantId: s.etudiant.id },
+    });
+    await presentations.repondre(reponse.id, { reponse: 'VALIDE' }, s.compteEtudiant);
+    await transitions.decider(s.lot.id, approuver(2), s.titulaire);
 
     expect((await lots.findADecider(page, s.titulaire)).data).toEqual([]);
     expect((await lots.findADecider(page, s.chefSec)).data.map((l) => l.id)).toEqual([s.lot.id]);
@@ -330,7 +370,7 @@ describe('Intégration — circuit de validation des notes (N-03)', () => {
 
 /** Fait passer le lot du scénario jusqu'au Grand Conseil ; renvoie sa version. */
 async function jusquAuGrandConseil(s: Awaited<ReturnType<typeof scenario>>): Promise<number> {
-  let lot = await transitions.decider(s.lot.id, approuver(1), s.titulaire);
+  let lot = await jusquALaSection(s);
   for (const decideur of [s.chefSec, s.chefSec, s.chefDep, s.dga]) {
     lot = await transitions.decider(s.lot.id, approuver(lot.version), decideur);
   }

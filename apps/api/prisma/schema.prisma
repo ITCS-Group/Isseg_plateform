@@ -116,6 +116,7 @@ model Utilisateur {
   notifications              Notification[]
 
   decisionsLotsNotes DecisionLotNotes[] @relation("DecisionLotNotesApprobateur")
+  contestationsNotesTraitees ReponsePresentationEtudiant[] @relation("ContestationPresentationTraiteePar")
 
   fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
 }
@@ -395,6 +396,8 @@ model Etudiant {
   inscriptions        Inscription[]
   /// Preuves de communication des notes publiées (N-04).
   communicationsNotes CommunicationNotesEtudiant[]
+  /// Réponses aux présentations de notes avant la section (N-02b).
+  reponsesPresentationNotes ReponsePresentationEtudiant[]
   carnetSuivi         CarnetSuivi?
   abandons            Abandon[]
 
@@ -726,6 +729,9 @@ model Evaluation {
 /// liste après D-02 impose une migration de cet enum.
 enum EtapeCircuitNotes {
   SAISIE_ENSEIGNANT
+  /// Présentation des notes aux étudiants (N-02b) : après la soumission par
+  /// l'enseignant, avant la section (REGLES_IMPLEMENTATION § 6.1).
+  PRESENTATION_ETUDIANTS
   SECTION
   COMITE_PROGRAMME
   CONSEIL_DEPARTEMENT
@@ -796,6 +802,7 @@ model LotNotes {
   anneeUniversitaire AnneeUniversitaire           @relation(fields: [anneeId], references: [id])
   decisions          DecisionLotNotes[]
   communications     CommunicationNotesEtudiant[]
+  presentations      PresentationLotNotes[]
 
   @@unique([coursClasseId, anneeId, session])
   @@index([etapeCourante])
@@ -845,6 +852,74 @@ model CommunicationNotesEtudiant {
 
   @@unique([lotId, etudiantId])
   @@index([etudiantId, misADispositionLe])
+}
+
+/// Réponse d'un étudiant à la présentation des notes d'un lot (N-02b).
+/// - EN_ATTENTE : présentation ouverte, l'étudiant n'a pas encore répondu ;
+/// - VALIDE : l'étudiant valide ses notes ;
+/// - CONTESTE : il les conteste, motif obligatoire ;
+/// - SANS_REACTION : aucune réponse à l'échéance, consignée à la transmission
+///   du lot à la section.
+enum ReponsePresentationNotes {
+  EN_ATTENTE
+  VALIDE
+  CONTESTE
+  SANS_REACTION
+}
+
+/// Présentation des notes d'un lot aux étudiants avant la section (N-02b,
+/// REGLES_IMPLEMENTATION § 6.1). Une ligne par soumission du lot : un lot
+/// rejeté puis soumis de nouveau est présenté de nouveau (`numero` 2, 3…).
+/// - `echeance` : fin du délai de réaction (paramétrable) ;
+/// - compteurs tenus dans la transaction de chaque réponse ;
+/// - `clotureeLe`, `nombreSansReaction` : renseignés à la clôture, une seule
+///   fois : transmission à la section (`transmise`), ou interruption par un
+///   rejet ou un renvoi du lot en saisie (`transmise` faux, les réponses en
+///   attente le restent).
+/// Aucune suppression : la clé étrangère vers le lot est en `Restrict`.
+model PresentationLotNotes {
+  id                 String    @id @default(uuid())
+  lotId              String
+  numero             Int
+  ouverteLe          DateTime  @default(now())
+  echeance           DateTime
+  nombreEtudiants    Int
+  nombreValidees     Int       @default(0)
+  nombreContestees   Int       @default(0)
+  clotureeLe         DateTime?
+  nombreSansReaction Int?
+  transmise          Boolean   @default(false)
+
+  lot      LotNotes                      @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  reponses ReponsePresentationEtudiant[]
+
+  @@unique([lotId, numero])
+}
+
+/// Réponse d'un étudiant à une présentation (N-02b) : une ligne par étudiant
+/// noté du lot, créée EN_ATTENTE à l'ouverture. L'étudiant y répond une seule
+/// fois ; seul le traitement d'une contestation par l'enseignant
+/// (`traiteeLe`, `traitement`, `traiteParId`) la modifie ensuite.
+model ReponsePresentationEtudiant {
+  id             String                   @id @default(uuid())
+  presentationId String
+  etudiantId     String
+  reponse        ReponsePresentationNotes @default(EN_ATTENTE)
+  /// Obligatoire pour une contestation (contrainte CHECK), nul sinon.
+  motif          String?
+  /// Date de la réponse, ou de la clôture pour SANS_REACTION ; nulle en attente.
+  reponduLe      DateTime?
+  traiteeLe      DateTime?
+  traitement     String?
+  traiteParId    String?
+
+  presentation PresentationLotNotes @relation(fields: [presentationId], references: [id], onDelete: Restrict)
+  etudiant     Etudiant             @relation(fields: [etudiantId], references: [id])
+  traitePar    Utilisateur?         @relation("ContestationPresentationTraiteePar", fields: [traiteParId], references: [id])
+
+  @@unique([presentationId, etudiantId])
+  @@index([etudiantId])
+  @@index([presentationId, reponse])
 }
 
 // ----------------------------------------------------
