@@ -24,13 +24,15 @@
 # Ce fichier sert au développement (code monté, rechargement à chaud). En
 # production, construire les cibles « runner » des Dockerfiles de docker/.
 
+# Pas d'env_file ici : chaque service qui a besoin de .env le déclare
+# lui-même (api, worker, moodle-service). Un « env_file: !reset [] » posé sur
+# le service web ne l'en retirait pas avec Docker Compose v5 : tout .env
+# (secrets compris, et PORT=3001, celui de l'API) arrivait dans le conteneur
+# du frontend, dont Next.js écoutait alors sur 3001 au lieu de 3000.
 x-node-dev: &node-dev
   restart: unless-stopped
   networks:
     - isseg-network
-  env_file:
-    - path: .env
-      required: false
 
 services:
 
@@ -75,6 +77,9 @@ services:
   api:
     <<: *node-dev
     container_name: isseg-api
+    env_file:
+      - path: .env
+        required: false
     build:
       context: .
       dockerfile: docker/api.Dockerfile
@@ -123,8 +128,8 @@ services:
       context: .
       dockerfile: docker/web.Dockerfile
       target: dev
-    # Le frontend ne lit que NEXT_PUBLIC_API_URL : pas besoin de tout .env.
-    env_file: !reset []
+    # Le frontend ne lit que NEXT_PUBLIC_API_URL : pas de .env (aucun secret
+    # dans ce conteneur).
     ports:
       - "${WEB_PORT:-3000}:3000"
     volumes:
@@ -140,6 +145,8 @@ services:
     environment:
       # URL vue par le navigateur, donc celle de l'hôte.
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
+      # Port d'écoute de « next dev », aligné sur la cible publiée ci-dessus.
+      PORT: 3000
       NEXT_TELEMETRY_DISABLED: 1
       WATCHPACK_POLLING: "true"
     depends_on:
@@ -148,6 +155,9 @@ services:
   worker:
     <<: *node-dev
     container_name: isseg-worker
+    env_file:
+      - path: .env
+        required: false
     build:
       context: .
       dockerfile: docker/worker.Dockerfile
