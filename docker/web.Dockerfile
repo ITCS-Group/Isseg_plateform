@@ -1,33 +1,54 @@
-# --- Stage 1: Base ---
-FROM node:20-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+# Image du frontend (apps/web) : Next.js 14.
+#
+# Cibles :
+#   dev     : utilisée par docker-compose.yml, apps/web et packages/ sont
+#             montés par-dessus pour le rechargement à chaud ;
+#   runner  : image de production (next start, utilisateur non root).
+#
+# Contexte de build : la racine du dépôt (monorepo pnpm, un seul lockfile ;
+# dépendances internes @isseg/ui et @isseg/config).
+
+ARG NODE_VERSION=22
+
+# --- Base : Node + pnpm (version imposée par packageManager) ---
+FROM node:${NODE_VERSION}-alpine AS base
+RUN apk add --no-cache libc6-compat \
+ && npm install -g pnpm@9.0.0
+ENV CI=true NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
-# --- Stage 2: Dependencies (workspace complet, requis par le lockfile pnpm
-# unique et par les dépendances internes @isseg/ui, @isseg/config — utilisé
-# tel quel comme cible "dev" par docker-compose.yml, avec le code source de
-# apps/web et packages/ montés par-dessus pour le hot-reload) ---
-FROM base AS dependencies
+# --- Dépendances (couche « pnpm fetch » en cache tant que le lockfile ne
+# change pas) ---
+FROM base AS dev
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --offline --filter "web..."
+WORKDIR /app/apps/web
+EXPOSE 3000
+CMD ["pnpm", "run", "dev"]
 
-# --- Stage 3: Build (production) ---
-FROM dependencies AS builder
-RUN pnpm --filter web run build
+# --- Build (production) ---
+FROM dev AS builder
+# NEXT_PUBLIC_* est figé dans le code client au moment du build : l'URL
+# publique de l'API doit donc être passée ici (--build-arg), pas au runtime.
+ARG NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+RUN pnpm run build
 
-# --- Stage 4: Runner (production) ---
-FROM node:20-alpine AS runner
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+# --- Runner (production) ---
+FROM node:${NODE_VERSION}-alpine AS runner
+RUN apk add --no-cache libc6-compat \
+ && addgroup -S -g 1001 nodejs \
+ && adduser -S -u 1001 -G nodejs nextjs
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
-ENV NODE_ENV=production
-
-RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 nextjs
-
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages ./packages
-COPY --from=builder /app/apps/web ./apps/web
-
+COPY --from=builder /app/apps/web/node_modules ./apps/web/node_modules
+COPY --from=builder /app/apps/web/package.json /app/apps/web/next.config.mjs ./apps/web/
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next ./apps/web/.next
+WORKDIR /app/apps/web
 USER nextjs
 EXPOSE 3000
-
-CMD ["pnpm", "--filter", "web", "start"]
+CMD ["node", "node_modules/next/dist/bin/next", "start"]

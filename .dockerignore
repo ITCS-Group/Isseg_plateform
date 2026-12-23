@@ -32,6 +32,13 @@
 ..claudecode
 backups
 
+# Fichiers déposés par le pilote de stockage local (pièces d'inscription,
+# scans de courrier : données personnelles) et code source Moodle cloné
+# (plusieurs centaines de Mo, servi par le conteneur moodle, jamais construit)
+apps/api/storage
+**/moodle-src
+**/*.tsbuildinfo
+
 # Git
 .git
 .gitignore

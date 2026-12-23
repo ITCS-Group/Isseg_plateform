@@ -1,30 +1,46 @@
-# --- Stage 1: Base ---
-FROM node:20-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+# Image du worker (apps/worker) : consommateurs BullMQ (e-mails, Moodle…).
+#
+# Cibles :
+#   dev     : utilisée par docker-compose.yml, src/ est monté par-dessus ;
+#   runner  : image de production (code compilé, utilisateur non root).
+#
+# Contexte de build : la racine du dépôt (monorepo pnpm, un seul lockfile).
+
+ARG NODE_VERSION=22
+
+# --- Base : Node + pnpm (version imposée par packageManager) ---
+FROM node:${NODE_VERSION}-alpine AS base
+RUN apk add --no-cache libc6-compat \
+ && npm install -g pnpm@9.0.0
+ENV CI=true
 WORKDIR /app
 
-# --- Stage 2: Dependencies (workspace complet, requis par le lockfile pnpm
-# unique — utilisé tel quel comme cible "dev" par docker-compose.yml, avec le
-# code source de apps/worker monté par-dessus pour le hot-reload) ---
-FROM base AS dependencies
+# --- Dépendances (couche « pnpm fetch » en cache tant que le lockfile ne
+# change pas) ---
+FROM base AS dev
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --offline --filter "worker..."
+WORKDIR /app/apps/worker
+CMD ["pnpm", "run", "dev"]
 
-# --- Stage 3: Build (production) ---
-FROM dependencies AS builder
-RUN pnpm --filter worker run build
+# --- Build (production) ---
+FROM dev AS builder
+RUN pnpm run build \
+ && pnpm --filter worker deploy --prod --prefer-offline /out
 
-# --- Stage 4: Runner (production) ---
-FROM node:20-alpine AS runner
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
-WORKDIR /app
+# --- Runner (production) ---
+FROM node:${NODE_VERSION}-alpine AS runner
+RUN apk add --no-cache libc6-compat \
+ && addgroup -S -g 1001 nodejs \
+ && adduser -S -u 1001 -G nodejs worker
 ENV NODE_ENV=production
-
-RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 worker
-
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/apps/worker ./apps/worker
-
+WORKDIR /app
+# « pnpm deploy » : le seul worker et ses dépendances de production (sans le
+# reste du monorepo). dist/ est copié à part : deploy suit le .gitignore.
+COPY --from=builder /out/package.json ./package.json
+COPY --from=builder /out/node_modules ./node_modules
+COPY --from=builder /app/apps/worker/dist ./dist
 USER worker
-
-CMD ["node", "apps/worker/dist/index.js"]
+CMD ["node", "dist/index.js"]

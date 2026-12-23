@@ -1,3 +1,30 @@
+# Environnement Docker de développement de la plateforme ISSEG.
+#
+# Toutes les valeurs viennent du fichier .env à la racine du dépôt (copie de
+# .env.example, ignoré par git) : aucun secret n'est écrit ici. Docker Compose
+# le lit pour les ${…} ci-dessous, et les services api, worker et
+# moodle-service le reçoivent aussi tel quel (env_file). Seules les adresses
+# propres au réseau Docker (base, Redis, microservice) sont imposées par
+# « environment », qui l'emporte sur .env.
+#
+# Services lancés par « docker compose up -d » : postgres, redis, api, web,
+# worker. Les autres sont rangés dans des profils, à activer au besoin :
+#   --profile moodle       application Moodle (LMS) + sa tâche cron
+#   --profile moodle-sync  idem + microservice moodle-service (exige le jeton
+#                          Moodle, MOODLE_API_KEY, donc une fois Moodle installé)
+#   --profile mail         Mailpit, serveur SMTP de test (http://localhost:8025)
+# Procédure Moodle complète : services/moodle-service/SETUP.md.
+#
+# Ce fichier sert au développement (code monté, rechargement à chaud). En
+# production, construire les cibles « runner » des Dockerfiles de docker/.
+
+x-node-dev: &node-dev
+  restart: unless-stopped
+  networks:
+    - isseg-network
+  env_file:
+    - path: .env
+      required: false
 
 services:
 
@@ -5,15 +32,17 @@ services:
     image: postgres:16-alpine
     container_name: isseg-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-abdoul}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-azerty}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant - copier .env.example en .env et le renseigner}
       POSTGRES_DB: ${POSTGRES_DB:-isseg}
     ports:
-      - "5432:5432"
+      # Publié sur la boucle locale seulement : la base n'est pas exposée au
+      # réseau de la machine.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-abdoul} -d ${POSTGRES_DB:-isseg}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -21,12 +50,13 @@ services:
     networks:
       - isseg-network
 
-
   redis:
     image: redis:7
     container_name: isseg-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${REDIS_PORT_HOTE:-6379}:6379"
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -36,88 +66,194 @@ services:
     networks:
       - isseg-network
 
-
   api:
+    <<: *node-dev
     container_name: isseg-api
     build:
       context: .
       dockerfile: docker/api.Dockerfile
-      target: dependencies
+      target: dev
     ports:
-      - "3001:3000"
+      - "${API_PORT:-3001}:3000"
     volumes:
-      - ./apps/api:/app/apps/api
-      - /app/apps/api/node_modules
+      # Seuls le code et le schéma sont montés : ni node_modules ni le
+      # apps/api/.env de l'hôte (qui pointe souvent vers une autre base)
+      # n'entrent dans le conteneur.
+      - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/prisma:/app/apps/api/prisma
+      - api_storage:/app/apps/api/storage
     environment:
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-abdoul}:${POSTGRES_PASSWORD:-azerty}@postgres:5432/${POSTGRES_DB:-isseg}?schema=public
-      # REDIS_HOST: redis
-      # REDIS_PORT: 6379
-      CORS_ORIGIN: http://localhost:3000
-      JWT_SECRET: ${JWT_SECRET:-CHANGE_ME_IN_PRODUCTION}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-CHANGE_ME_REFRESH_IN_PRODUCTION}
-      NODE_ENV: ${NODE_ENV:-development}
+      # Toujours la base du conteneur postgres. Pour une base distante
+      # (Supabase), lancer l'API hors Docker avec apps/api/.env.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-isseg}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      STORAGE_LOCAL_DIR: /app/apps/api/storage
+      # Surveillance par scrutation : les événements de fichiers d'un dossier
+      # Windows monté n'atteignent pas toujours le conteneur.
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: RecursiveDirectoryUsingDynamicPriorityPolling
     depends_on:
       postgres:
         condition: service_healthy
-      # redis:
-      #   condition: service_healthy
-      # Désactivé pour l'instant : l'API ne consomme pas encore Redis en
-      # pratique (aucun ioredis/bullmq dans apps/api, seul apps/worker
-      # l'utilise) — à réactiver si l'API pousse un jour des jobs en queue.
-    restart: unless-stopped
-    networks:
-      - isseg-network
-    command: pnpm --filter api dev
-
+      redis:
+        condition: service_healthy
+    # Le schéma monté peut être plus récent que l'image : client Prisma
+    # régénéré, puis migrations appliquées (migrate deploy, jamais migrate dev)
+    # sur la base du conteneur, sauf PRISMA_MIGRATE_AU_DEMARRAGE=false.
+    command:
+      - sh
+      - -c
+      - >-
+        pnpm exec prisma generate &&
+        if [ "$${PRISMA_MIGRATE_AU_DEMARRAGE:-true}" = "true" ]; then pnpm exec prisma migrate deploy; fi &&
+        exec pnpm run dev
 
   web:
+    <<: *node-dev
     container_name: isseg-web
     build:
       context: .
       dockerfile: docker/web.Dockerfile
-      target: dependencies
+      target: dev
+    # Le frontend ne lit que NEXT_PUBLIC_API_URL : pas besoin de tout .env.
+    env_file: !reset []
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     volumes:
       - ./apps/web:/app/apps/web
-      - /app/apps/web/node_modules
       - ./packages:/app/packages
+      # Gardés dans le conteneur : node_modules installés par l'image, et .next
+      # (partagé avec un « next dev » lancé sur l'hôte, il se corromprait).
+      - /app/apps/web/node_modules
+      - /app/apps/web/.next
       - /app/packages/ui/node_modules
       - /app/packages/config/node_modules
       - /app/packages/shared/node_modules
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
-      NODE_ENV: ${NODE_ENV:-development}
+      # URL vue par le navigateur, donc celle de l'hôte.
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
+      NEXT_TELEMETRY_DISABLED: 1
+      WATCHPACK_POLLING: "true"
     depends_on:
       - api
-    restart: unless-stopped
-    networks:
-      - isseg-network
-    command: pnpm --filter web dev
-
 
   worker:
+    <<: *node-dev
     container_name: isseg-worker
     build:
       context: .
       dockerfile: docker/worker.Dockerfile
-      target: dependencies
+      target: dev
     volumes:
-      - ./apps/worker:/app/apps/worker
-      - /app/apps/worker/node_modules
+      - ./apps/worker/src:/app/apps/worker/src
     environment:
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      NODE_ENV: ${NODE_ENV:-development}
+      # moodle-service partage l'espace réseau du conteneur moodle (voir plus
+      # bas) : il se joint donc par le nom « moodle ». Utilisé seulement si
+      # MOODLE_SYNC_ACTIF=true.
+      MOODLE_SERVICE_URL: http://moodle:3003
     depends_on:
       redis:
         condition: service_healthy
+
+  # ── Application Moodle (LMS) ───────────────────────────────────────────
+  # Image officielle Moodle HQ (PHP + Apache seulement) ; le code Moodle est
+  # cloné à part dans MOODLE_SRC_DIR, et la base est externe (projet Supabase
+  # dédié, via le pooler en mode session). Voir services/moodle-service/SETUP.md.
+  moodle:
+    image: moodlehq/moodle-php-apache:8.2
+    platform: linux/amd64
+    container_name: isseg-moodle
+    profiles: ["moodle", "moodle-sync"]
+    ports:
+      # Même port dans et hors du conteneur (voir docker/moodle/entrypoint.d).
+      - "${MOODLE_APP_PORT:-8090}:${MOODLE_APP_PORT:-8090}"
+      # Port de moodle-service (profil moodle-sync), qui partage ce réseau.
+      - "127.0.0.1:${MOODLE_SERVICE_PORT:-3003}:3003"
+    environment: &moodle-env
+      MOODLE_APP_PORT: ${MOODLE_APP_PORT:-8090}
+      MOODLE_SITE_URL: ${MOODLE_SITE_URL:-http://localhost:8090}
+      MOODLE_DB_HOST: ${MOODLE_DB_HOST:-}
+      MOODLE_DB_PORT: ${MOODLE_DB_PORT:-5432}
+      MOODLE_DB_NAME: ${MOODLE_DB_NAME:-postgres}
+      MOODLE_DB_USER: ${MOODLE_DB_USER:-}
+      MOODLE_DB_PASSWORD: ${MOODLE_DB_PASSWORD:-}
+    volumes: &moodle-volumes
+      # Code source Moodle (MOODLE_405_STABLE), docroot d'Apache.
+      - ${MOODLE_SRC_DIR:-./services/moodle-service/moodle-app/moodle-src}:/var/www/html
+      # Notre config.php, monté par-dessus celui du code source.
+      - ./services/moodle-service/moodle-app/config.php:/var/www/html/config.php:ro
+      # moodledata, hors du docroot (exigence de sécurité de Moodle).
+      - moodledata:/var/www/moodledata
+      - ./docker/moodle/entrypoint.d:/docker-entrypoint.d:ro
     restart: unless-stopped
     networks:
       - isseg-network
-    command: pnpm --filter worker dev
 
+  # Tâche planifiée de Moodle (admin/cli/cron.php chaque minute). Échoue
+  # sans conséquence tant que Moodle n'est pas installé.
+  moodle-cron:
+    image: moodlehq/moodle-php-apache:8.2
+    platform: linux/amd64
+    container_name: isseg-moodle-cron
+    profiles: ["moodle", "moodle-sync"]
+    environment: *moodle-env
+    volumes: *moodle-volumes
+    entrypoint:
+      - bash
+      - -c
+      - while true; do runuser -u www-data -- php /var/www/html/admin/cli/cron.php; sleep 60; done
+    depends_on:
+      - moodle
+    restart: unless-stopped
+    networks:
+      - isseg-network
+
+  # ── Microservice de synchronisation Moodle (NestJS) ────────────────────
+  # Partage l'espace réseau du conteneur moodle : il appelle Moodle à la même
+  # adresse que le navigateur (http://localhost:MOODLE_APP_PORT), seule
+  # acceptée par Moodle. Joignable par le worker à http://moodle:3003 et
+  # depuis l'hôte à http://localhost:MOODLE_SERVICE_PORT.
+  moodle-service:
+    container_name: isseg-moodle-service
+    profiles: ["moodle-sync"]
+    build:
+      context: .
+      dockerfile: docker/moodle-service.Dockerfile
+      target: dev
+    network_mode: "service:moodle"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./services/moodle-service/src:/app/services/moodle-service/src
+    environment:
+      PORT: 3003
+      MOODLE_BASE_URL: ${MOODLE_BASE_URL:-${MOODLE_SITE_URL:-http://localhost:8090}}
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: RecursiveDirectoryUsingDynamicPriorityPolling
+    depends_on:
+      moodle:
+        condition: service_started
+        restart: true
+    restart: unless-stopped
+
+  # ── Serveur SMTP de test ───────────────────────────────────────────────
+  # Reçoit les e-mails du worker sans rien envoyer : interface sur
+  # http://localhost:8025. Dans .env : EMAILS_ACTIFS=true, SMTP_HOST=mailpit,
+  # SMTP_PORT=1025, SMTP_FROM renseigné.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: isseg-mailpit
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    restart: unless-stopped
+    networks:
+      - isseg-network
 
 networks:
   isseg-network:
@@ -125,3 +261,6 @@ networks:
 
 volumes:
   postgres_data:
+  redis_data:
+  api_storage:
+  moodledata:
