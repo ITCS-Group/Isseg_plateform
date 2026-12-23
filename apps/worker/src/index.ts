@@ -4,28 +4,61 @@ import {
   ConfigEmailInvalideError,
   chargerConfigEmail,
 } from './config/email.config';
+import {
+  ConfigMoodleSync,
+  ConfigMoodleSyncInvalideError,
+  chargerConfigMoodleSync,
+} from './config/moodle-sync.config';
 import { createMoodleSyncWorker } from './moodle-sync/moodle-sync.worker';
 import { createNotificationsEmailWorker } from './notifications-email/notifications-email.worker';
 
 // Configuration contrôlée avant de démarrer quoi que ce soit : une erreur
 // arrête le worker immédiatement, avec la liste des variables fautives (sans
-// leur valeur).
-let configEmail: ConfigEmail;
+// leur valeur). Les deux configurations sont lues avant de conclure, pour
+// signaler tous les problèmes d'un coup.
+let configEmail: ConfigEmail | undefined;
+let configMoodleSync: ConfigMoodleSync | undefined;
+const erreursConfig: string[] = [];
 try {
   configEmail = chargerConfigEmail();
 } catch (erreur) {
-  console.error(
+  erreursConfig.push(
     erreur instanceof ConfigEmailInvalideError
       ? erreur.message
       : 'Configuration e-mail illisible',
   );
+}
+try {
+  configMoodleSync = chargerConfigMoodleSync();
+} catch (erreur) {
+  erreursConfig.push(
+    erreur instanceof ConfigMoodleSyncInvalideError
+      ? erreur.message
+      : 'Configuration moodle-sync illisible',
+  );
+}
+if (!configEmail || !configMoodleSync) {
+  for (const message of erreursConfig) console.error(message);
   process.exit(1);
 }
 
 console.log('Worker initialisé');
 
-const moodleSyncWorker = createMoodleSyncWorker();
+const moodleSync = createMoodleSyncWorker(configMoodleSync);
 const notificationsEmail = createNotificationsEmailWorker(configEmail);
+
+// Sans consommateur actif, rien ne maintiendrait le processus en vie : il
+// s'arrêterait aussitôt et Docker (restart: unless-stopped) le relancerait en
+// boucle. On le garde donc en attente jusqu'au signal d'arrêt.
+const veille =
+  !moodleSync && !notificationsEmail
+    ? setInterval(() => undefined, 2 ** 30)
+    : undefined;
+if (veille) {
+  console.log(
+    'Aucun consommateur actif (EMAILS_ACTIFS et MOODLE_SYNC_ACTIF à false) : worker en attente',
+  );
+}
 
 let arretEnCours = false;
 
@@ -33,11 +66,12 @@ const shutdown = async (signal: NodeJS.Signals) => {
   if (arretEnCours) return;
   arretEnCours = true;
   console.log(`Arrêt du worker (${signal})...`);
+  if (veille) clearInterval(veille);
 
   // Chaque consommateur termine son job en cours puis se ferme ; l'échec de
   // l'un n'empêche pas la fermeture des autres.
   const fermetures = await Promise.allSettled([
-    moodleSyncWorker.close(),
+    ...(moodleSync ? [moodleSync.fermer()] : []),
     ...(notificationsEmail ? [notificationsEmail.fermer()] : []),
   ]);
   const echecs = fermetures.filter(
