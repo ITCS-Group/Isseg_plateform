@@ -20,15 +20,24 @@ $CFG->dbname    = getenv('MOODLE_DB_NAME');
 $CFG->dbuser    = getenv('MOODLE_DB_USER');
 $CFG->dbpass    = getenv('MOODLE_DB_PASSWORD');
 $CFG->prefix    = 'mdl_';
+// Chiffrement de la connexion (sslmode PostgreSQL) : MOODLE_DB_SSLMODE parmi
+// disable, prefer, require, verify-full (liste acceptée par le pilote pgsql de
+// Moodle). Sans valeur : 'disable' pour le conteneur local « moodle-db » de
+// docker-compose.yml (réseau Docker interne, sans SSL), 'require' pour toute
+// autre base (Supabase, Neon : SSL forcé sans vérification de la CA, valeur
+// documentée dans config-dist.php). Une valeur inconnue retombe sur 'require'.
+// PAS de dbcollation ici : ce réglage est spécifique à MySQL, config-dist.php
+// dit explicitement de le retirer pour les autres bases.
+$isseg_sslmode = getenv('MOODLE_DB_SSLMODE')
+    ?: ($CFG->dbhost === 'moodle-db' ? 'disable' : 'require');
+if (!in_array($isseg_sslmode, ['disable', 'prefer', 'require', 'verify-full'], true)) {
+    $isseg_sslmode = 'require';
+}
 $CFG->dboptions = [
     'dbport' => getenv('MOODLE_DB_PORT') ?: '5432',
-    // Neon exige une connexion chiffrée. 'require' = SSL forcé sans
-    // vérification de la CA (valeur officiellement documentée dans
-    // config-dist.php, section dboptions/ssl). PAS de dbcollation ici :
-    // ce réglage est spécifique à MySQL, config-dist.php dit
-    // explicitement de le retirer pour les autres bases.
-    'ssl' => 'require',
+    'ssl' => $isseg_sslmode,
 ];
+unset($isseg_sslmode);
 
 // ── 2. Adresse du site ──────────────────────────────────────────────────
 // URL complète (avec schéma et port) — voir MOODLE_SITE_URL dans .env.example.

@@ -62,7 +62,27 @@ pas une erreur de manipulation.
 ## 1. Base de données de Moodle
 
 Moodle a **sa propre base**, distincte de celle de la plateforme (jamais le
-schéma `isseg` ni la base de l'API). Deux options sont documentées.
+schéma `isseg` ni la base de l'API).
+
+### 1.0 En développement : base locale (par défaut)
+
+Le profil `moodle` de `docker-compose.yml` démarre un PostgreSQL dédié,
+`moodle-db`, sur le réseau Docker. C'est la base utilisée tant que
+`MOODLE_DB_HOST` n'est pas renseigné dans le `.env` racine : seul
+`MOODLE_DB_LOCALE_PASSWORD` est à définir. Rien d'autre à faire ici.
+
+**Pourquoi pas Supabase en développement** : une page Moodle envoie des
+dizaines de requêtes, l'installation des dizaines de milliers, une à une.
+Mesuré le 23/12/2026 depuis un poste de Conakry vers un projet Supabase en
+Irlande : **136 à 142 ms par requête**, soit environ 25 minutes pour le seul
+noyau, environ 15 s par plugin (448 plugins) et plusieurs secondes par page.
+Avec `moodle-db`, la latence est nulle.
+
+Les options ci-dessous concernent la **production**, où le serveur Moodle
+doit être hébergé dans la même région que la base. Pour les utiliser en
+local, renseigner les `MOODLE_DB_*` dans `.env` **et**
+`MOODLE_DATA_VOLUME=moodledata` (un volume `moodledata` par base : les
+fichiers d'une installation ne doivent pas servir à une autre).
 
 ### 1.1 Projet Supabase dédié (option retenue le 22/12/2026)
 
@@ -100,7 +120,8 @@ chaque page lente).
    - `MOODLE_DB_PASSWORD` : le mot de passe de la base du projet Moodle
      (secret, jamais committé ; s'il contient `@`, `:` ou `/`, aucun
      encodage n'est nécessaire ici, la valeur n'étant pas une URL).
-   La connexion est chiffrée par `config.php` (`ssl => require`).
+   La connexion est chiffrée (`config.php` : `require` par défaut pour toute
+   base autre que `moodle-db`, voir `MOODLE_DB_SSLMODE`).
 
 ### 1.2 Neon (option d'origine)
 
@@ -115,7 +136,8 @@ Toutes les variables sont dans le `.env` **à la racine du dépôt** (copie de
 
 ```bash
 cp .env.example .env   # si ce n'est pas déjà fait
-# Renseigner MOODLE_DB_HOST, MOODLE_DB_USER, MOODLE_DB_PASSWORD (étape 1),
+# Renseigner MOODLE_DB_LOCALE_PASSWORD (base locale), ou les MOODLE_DB_* et
+# MOODLE_DATA_VOLUME pour une base externe (étape 1), ainsi que
 # MOODLE_ADMIN_USERNAME (en minuscules) et MOODLE_ADMIN_EMAIL.
 ```
 
@@ -144,9 +166,12 @@ Depuis la racine du dépôt :
 
 ```bash
 docker pull --platform linux/amd64 moodlehq/moodle-php-apache:8.2   # une fois
-docker compose --profile moodle up -d moodle moodle-cron
+docker compose --profile moodle up -d moodle-db moodle moodle-cron
 docker compose logs -f moodle
 ```
+
+- `moodle-db` : base locale de Moodle (voir § 1.0), publiée sur
+  `127.0.0.1:5433` pour l'inspecter avec un client PostgreSQL.
 
 - `moodle` sert le code (Apache + PHP), sur
   `http://localhost:${MOODLE_APP_PORT:-8090}` ; il ne contient **aucune

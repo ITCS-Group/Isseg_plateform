@@ -9,7 +9,8 @@
 #
 # Services lancés par « docker compose up -d » : postgres, redis, api, web,
 # worker. Les autres sont rangés dans des profils, à activer au besoin :
-#   --profile moodle       application Moodle (LMS) + sa tâche cron
+#   --profile moodle       application Moodle (LMS) + sa tâche cron + sa base
+#                          PostgreSQL locale (moodle-db, utilisée par défaut)
 #   --profile moodle-sync  idem + microservice moodle-service (exige le jeton
 #                          Moodle, MOODLE_API_KEY, donc une fois Moodle installé)
 #   --profile mail         Mailpit, serveur SMTP de test (http://localhost:8025)
@@ -159,10 +160,38 @@ services:
       redis:
         condition: service_healthy
 
+  # ── Base de Moodle en local (développement) ────────────────────────────
+  # Base par défaut de Moodle : même réseau Docker, latence nulle (une page
+  # Moodle envoie des dizaines de requêtes ; vers une base distante, chacune
+  # coûte un aller-retour réseau). Distincte de la base de la plateforme.
+  # Pour une base externe (Supabase, production), renseigner les MOODLE_DB_*
+  # dans .env : ce conteneur tourne alors sans servir.
+  moodle-db:
+    image: postgres:16-alpine
+    container_name: isseg-moodle-db
+    profiles: ["moodle", "moodle-sync"]
+    environment:
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: ${MOODLE_DB_LOCALE_PASSWORD:-}
+      POSTGRES_DB: moodle
+    ports:
+      - "127.0.0.1:${MOODLE_DB_LOCALE_PORT:-5433}:5432"
+    volumes:
+      - moodle_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moodle -d moodle"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - isseg-network
+
   # ── Application Moodle (LMS) ───────────────────────────────────────────
   # Image officielle Moodle HQ (PHP + Apache seulement) ; le code Moodle est
-  # cloné à part dans MOODLE_SRC_DIR, et la base est externe (projet Supabase
-  # dédié, via le pooler en mode session). Voir services/moodle-service/SETUP.md.
+  # cloné à part dans MOODLE_SRC_DIR. Base : moodle-db par défaut, ou base
+  # externe (projet Supabase dédié, pooler en mode session) si MOODLE_DB_HOST
+  # est renseigné. Voir services/moodle-service/SETUP.md.
   moodle:
     image: moodlehq/moodle-php-apache:8.2
     platform: linux/amd64
@@ -176,19 +205,27 @@ services:
     environment: &moodle-env
       MOODLE_APP_PORT: ${MOODLE_APP_PORT:-8090}
       MOODLE_SITE_URL: ${MOODLE_SITE_URL:-http://localhost:8090}
-      MOODLE_DB_HOST: ${MOODLE_DB_HOST:-}
+      # Sans MOODLE_DB_HOST : base locale moodle-db (identifiants ci-dessus).
+      MOODLE_DB_HOST: ${MOODLE_DB_HOST:-moodle-db}
       MOODLE_DB_PORT: ${MOODLE_DB_PORT:-5432}
-      MOODLE_DB_NAME: ${MOODLE_DB_NAME:-postgres}
-      MOODLE_DB_USER: ${MOODLE_DB_USER:-}
-      MOODLE_DB_PASSWORD: ${MOODLE_DB_PASSWORD:-}
+      MOODLE_DB_NAME: ${MOODLE_DB_NAME:-moodle}
+      MOODLE_DB_USER: ${MOODLE_DB_USER:-moodle}
+      MOODLE_DB_PASSWORD: ${MOODLE_DB_PASSWORD:-${MOODLE_DB_LOCALE_PASSWORD:-}}
+      # Vide : disable pour moodle-db, require sinon (voir config.php).
+      MOODLE_DB_SSLMODE: ${MOODLE_DB_SSLMODE:-}
     volumes: &moodle-volumes
       # Code source Moodle (MOODLE_405_STABLE), docroot d'Apache.
       - ${MOODLE_SRC_DIR:-./services/moodle-service/moodle-app/moodle-src}:/var/www/html
       # Notre config.php, monté par-dessus celui du code source.
       - ./services/moodle-service/moodle-app/config.php:/var/www/html/config.php:ro
-      # moodledata, hors du docroot (exigence de sécurité de Moodle).
-      - moodledata:/var/www/moodledata
+      # moodledata, hors du docroot (exigence de sécurité de Moodle). Un
+      # volume par base : moodledata va avec l'installation qui l'a créé.
+      # MOODLE_DATA_VOLUME=moodledata pour l'installation sur base externe.
+      - ${MOODLE_DATA_VOLUME:-moodledata_locale}:/var/www/moodledata
       - ./docker/moodle/entrypoint.d:/docker-entrypoint.d:ro
+    depends_on:
+      moodle-db:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - isseg-network
@@ -263,4 +300,6 @@ volumes:
   postgres_data:
   redis_data:
   api_storage:
+  moodle_db_data:
+  moodledata_locale:
   moodledata:
