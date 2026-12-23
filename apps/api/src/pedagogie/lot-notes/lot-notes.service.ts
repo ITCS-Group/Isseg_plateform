@@ -98,8 +98,8 @@ type PerimetreLecture =
  *
  * Aucune transition n'est exposée ici : les décisions (approbation, rejet,
  * renvoi) relèvent de N-03 et attendent la confirmation du circuit et des
- * rôles par étape (D-02). La saisie des notes (`NoteEtudiantService`) n'est
- * pas modifiée.
+ * rôles par étape (D-02). Les notes d'un lot qui a quitté SAISIE_ENSEIGNANT
+ * ne sont plus modifiables directement (N-02, voir `verrou-notes.ts`).
  *
  * Les lectures ne sont pas journalisées comme consultations sensibles : un lot
  * ne contient aucune valeur de note ni donnée d'étudiant, seulement son état

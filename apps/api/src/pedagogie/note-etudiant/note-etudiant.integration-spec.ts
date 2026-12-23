@@ -1,5 +1,11 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
+import {
+  EtapeCircuitNotes,
+  PrismaClient,
+  SessionNotes,
+  StatutValidation,
+  TypeEpreuve,
+} from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { AuditService } from '../../common/audit/audit.service';
 import { NoteEtudiantService } from './note-etudiant.service';
@@ -400,6 +406,75 @@ describe('Intégration — NoteEtudiantService (isseg_test)', () => {
 
       const history = await prisma.noteEtudiantHistory.findMany({ where: { noteEtudiantId: created.id } });
       expect(history[0].motif).toBeNull();
+    });
+  });
+
+  // ── Verrouillage (N-02) ───────────────────────────────────────────────────
+  describe('verrouillage (N-02)', () => {
+    /** Note saisie, puis lot de la note constitué et placé à `etape`. */
+    async function noteDansLot(etape: EtapeCircuitNotes) {
+      const { coursClasse, epreuve } = await makeScenario();
+      const inscription = await makeInscription();
+      const note = await service.create(
+        { epreuveId: epreuve.id, inscriptionId: inscription.id, noteBrute: 10 },
+        ADMIN,
+      );
+      await prisma.lotNotes.create({
+        data: {
+          coursClasseId: coursClasse.id,
+          anneeId: inscription.anneeId,
+          session: SessionNotes.NORMALE,
+          etapeCourante: etape,
+        },
+      });
+      return { note, epreuve, inscription };
+    }
+
+    it('lot à SAISIE_ENSEIGNANT : modification autorisée', async () => {
+      const { note } = await noteDansLot(EtapeCircuitNotes.SAISIE_ENSEIGNANT);
+
+      await expect(service.update(note.id, { noteBrute: 12 }, ADMIN)).resolves.toMatchObject({
+        noteBrute: 12,
+      });
+    });
+
+    it('lot soumis : modification et suppression refusées (409), même pour ADMIN, note intacte', async () => {
+      const { note } = await noteDansLot(EtapeCircuitNotes.SECTION);
+
+      await expect(service.update(note.id, { noteBrute: 12 }, ADMIN)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      await expect(service.remove(note.id, acteurId)).rejects.toBeInstanceOf(ConflictException);
+
+      const persisted = await prisma.noteEtudiant.findUnique({ where: { id: note.id } });
+      expect(Number(persisted!.noteBrute)).toBe(10);
+      expect(await prisma.noteEtudiantHistory.count({ where: { noteEtudiantId: note.id } })).toBe(0);
+    });
+
+    it('lot soumis : aucune nouvelle note sur une autre épreuve du même cours-classe', async () => {
+      const { epreuve, inscription } = await noteDansLot(EtapeCircuitNotes.GRAND_CONSEIL);
+      const examen = await prisma.epreuve.create({
+        data: { coursClasseId: epreuve.coursClasseId, type: TypeEpreuve.EXAMEN },
+      });
+
+      await expect(
+        service.create({ epreuveId: examen.id, inscriptionId: inscription.id, noteBrute: 9 }, ADMIN),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(await prisma.noteEtudiant.count({ where: { epreuveId: examen.id } })).toBe(0);
+    });
+
+    it('lot de la session NORMALE soumis : la session RATTRAPAGE reste ouverte', async () => {
+      const { epreuve, inscription } = await noteDansLot(EtapeCircuitNotes.PUBLIE);
+      const rattrapage = await prisma.epreuve.create({
+        data: { coursClasseId: epreuve.coursClasseId, type: TypeEpreuve.RATTRAPAGE },
+      });
+
+      await expect(
+        service.create(
+          { epreuveId: rattrapage.id, inscriptionId: inscription.id, noteBrute: 11 },
+          ADMIN,
+        ),
+      ).resolves.toMatchObject({ noteBrute: 11 });
     });
   });
 

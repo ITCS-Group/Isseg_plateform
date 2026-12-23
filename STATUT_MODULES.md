@@ -99,9 +99,16 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   rejet et d'un renvoi. Le `CHEF_DEPARTEMENT` ne voit plus que les lots des
   filières de son périmètre (B-03). Modifier la liste des étapes impose une
   migration de l'enum.
-- **Hors périmètre de N-01** : verrouillage des notes d'un lot engagé dans le
-  circuit (N-02 — la saisie reste aujourd'hui modifiable à tout moment),
-  calcul des moyennes (D-03).
+- **Verrouillage des notes (N-02, livré le 23/12/2026)** : une note n'est
+  créée, modifiée ou supprimée que si le lot dont elle relève (cours-classe de
+  l'épreuve, année de l'inscription, session déduite du type d'épreuve) est à
+  `SAISIE_ENSEIGNANT` ou n'existe pas encore ; sinon `409`, pour tous les rôles,
+  ADMIN compris. Le lot est lu `FOR SHARE` dans la transaction de la note, ce
+  qui la sérialise avec une transition concurrente du lot (N-03). Limite
+  acceptée : un lot créé puis soumis pendant la transaction d'une note ne la
+  bloque pas. Une modification après soumission passe par un retour du lot à la
+  saisie (N-03) ou une correction formelle (N-06), ni l'un ni l'autre livré.
+- **Hors périmètre** : transitions (N-03), calcul des moyennes (D-03).
 
 ## Points ouverts — règles de prêt de la Bibliothèque
 
