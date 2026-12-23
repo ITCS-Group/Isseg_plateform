@@ -8,11 +8,12 @@ import {
 import { Prisma, SessionNotes, StatutValidation } from '@prisma/client';
 import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
-import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { resoudrePorteeLecture } from '../portee-lecture';
 import { ETAPE_INITIALE_CIRCUIT_NOTES } from './circuit-notes';
+import { DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
 import { CreateLotNotesDto } from './dto/create-lot-notes.dto';
 import { ListLotNotesQueryDto } from './dto/list-lot-notes-query.dto';
 import {
@@ -94,12 +95,13 @@ type PerimetreLecture =
 
 /**
  * Lots de notes du circuit de validation (N-01) : création à l'étape
- * SAISIE_ENSEIGNANT et lecture.
+ * SAISIE_ENSEIGNANT et lecture, dont la liste des lots sur lesquels
+ * l'appelant peut décider (N-03).
  *
- * Aucune transition n'est exposée ici : les décisions (approbation, rejet,
- * renvoi) relèvent de N-03 et attendent la confirmation du circuit et des
- * rôles par étape (D-02). Les notes d'un lot qui a quitté SAISIE_ENSEIGNANT
- * ne sont plus modifiables directement (N-02, voir `verrou-notes.ts`).
+ * Les décisions (approbation, rejet, renvoi) sont dans
+ * `TransitionsLotNotesService` (N-03). Les notes d'un lot qui a quitté
+ * SAISIE_ENSEIGNANT ne sont plus modifiables directement (N-02, voir
+ * `verrou-notes.ts`).
  *
  * Les lectures ne sont pas journalisées comme consultations sensibles : un lot
  * ne contient aucune valeur de note ni donnée d'étudiant, seulement son état
@@ -113,6 +115,7 @@ export class LotNotesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly perimetres: PerimetreService,
+    private readonly decideurs: DecideursCircuitNotesService,
   ) {}
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -279,6 +282,46 @@ export class LotNotesService {
     return this.toDetailDto(row);
   }
 
+  /**
+   * Lots sur lesquels l'appelant peut décider maintenant (N-03) : à une étape
+   * où l'un de ses rôles est habilité et couvert par ce rôle (voir
+   * `DecideursCircuitNotesService.filtreADecider`). Les plus anciens d'abord.
+   */
+  async findADecider(
+    query: PaginationDto,
+    user: Appelant,
+  ): Promise<PaginatedLotNotesResponseDto> {
+    const where = await this.decideurs.filtreADecider(user);
+    if (!where) return { data: [], meta: this.buildMeta(0, query) };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.lotNotes.findMany({
+        where,
+        select: LOT_NOTES_SELECT,
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.lotNotes.count({ where }),
+    ]);
+
+    return { data: rows.map((row) => this.toDto(row)), meta: this.buildMeta(total, query) };
+  }
+
+  /**
+   * Détail d'un lot SANS contrôle de périmètre de lecture : réservé aux
+   * appelants qui ont déjà vérifié le droit de l'utilisateur sur ce lot (la
+   * réponse à une décision, N-03).
+   */
+  async lireDetail(id: string): Promise<LotNotesDetailResponseDto> {
+    const row = await this.prisma.lotNotes.findUnique({
+      where: { id },
+      select: LOT_NOTES_DETAIL_SELECT,
+    });
+    if (!row) throw this.lotIntrouvable(id);
+    return this.toDetailDto(row);
+  }
+
   // ── Helpers privés ────────────────────────────────────────────────────────
 
   /**
@@ -306,7 +349,7 @@ export class LotNotesService {
     };
   }
 
-  private buildMeta(total: number, query: ListLotNotesQueryDto): PaginationMetaDto {
+  private buildMeta(total: number, query: PaginationDto): PaginationMetaDto {
     return {
       total,
       page: query.page,

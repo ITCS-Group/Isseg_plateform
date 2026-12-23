@@ -36,11 +36,11 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
 | `SCOLARITE` | Scolarité (inscription) | Backend livré, aucun écran frontend. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
-| `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture seule) | Backend livré (lecture), aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
-| `CHEF_SECTION` | Sections académiques (lecture) | Backend livré en lecture seulement (B-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef. Aucun accès aux autres lectures (filières, classes, pédagogie, personnel) : à ouvrir avec N-03 et S-04. Aucun écran. |
+| `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
+| `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) | Backend livré en lecture seulement (B-03) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03). Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture seule) | Backend livré en lecture seulement (N-01) : `GET /lots-notes`, `GET /lots-notes/:id`. Aucune décision possible : les transitions du circuit (N-03) attendent la confirmation des étapes et des rôles par étape (D-02). Aucun écran. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (rejet ou renvoi ; l'approbation, qui vaut publication, attend N-04). Aucune lecture du détail des notes. Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
@@ -86,19 +86,39 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
 
 ## Points ouverts — circuit de validation des notes
 
-- **Modèle posé (N-01), transitions absentes** : `LotNotes` (un lot par
-  cours-classe, année universitaire et session) et `DecisionLotNotes`
-  (historique : étape, décision, approbateur, date, motif). Routes
-  `POST /lots-notes` (enseignant titulaire ou ADMIN), `GET /lots-notes`,
-  `GET /lots-notes/:id`. Les lots sont créés à `SAISIE_ENSEIGNANT` et n'en
-  bougent pas tant que N-03 n'est pas livré.
-- **D-02 à trancher par l'ISSEG** : liste définitive des étapes (l'enum
-  `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic + `PUBLIE`), rôles
-  habilités à chaque étape (aucun n'est rattaché pour l'instant ; la Section et
-  le Comité de Programme n'ont pas de rôle dans le RBAC), portée exacte d'un
-  rejet et d'un renvoi. Le `CHEF_DEPARTEMENT` ne voit plus que les lots des
-  filières de son périmètre (B-03). Modifier la liste des étapes impose une
-  migration de l'enum.
+- **Modèle (N-01)** : `LotNotes` (un lot par cours-classe, année universitaire
+  et session) et `DecisionLotNotes` (historique : étape, décision, approbateur,
+  date, motif). Routes `POST /lots-notes` (enseignant titulaire ou ADMIN),
+  `GET /lots-notes`, `GET /lots-notes/:id`.
+- **Transitions (N-03, livrées le 23/12/2026)** :
+  `POST /lots-notes/:id/decisions` (`APPROUVE`, `REJETE`, `RENVOYE`, motif
+  obligatoire pour les deux derniers, version du lot exigée) et
+  `GET /lots-notes/a-decider` (lots sur lesquels l'appelant peut décider).
+  En une transaction : étape suivante sous verrou optimiste, ligne
+  `DecisionLotNotes`, audit `UPDATE`, notification des comptes habilités à
+  l'étape résultante. Soumission (approbation à la saisie) refusée pour un lot
+  sans note. Séparation des rôles : le titulaire du cours ne décide qu'à la
+  saisie. ADMIN ne décide que s'il est configuré. **L'approbation au Grand
+  Conseil, qui vaut publication, n'est pas recevable avant N-04.**
+- **Hypothèses de première version (D-02 à trancher par l'ISSEG)** :
+  - rôles par étape, **en configuration** (`CIRCUIT_NOTES_ROLES_<ETAPE>`,
+    `apps/api/src/pedagogie/lot-notes/circuit-notes.config.ts`), par défaut :
+    saisie → `ENSEIGNANT` titulaire ; section et comité de programme →
+    `CHEF_SECTION` (le même chef décide donc deux fois) ; conseil de
+    département → `CHEF_DEPARTEMENT` ; commission pédagogique → `DGA_ETUDES` ;
+    Grand Conseil → `DIRECTEUR_GENERAL`. Un rôle ajouté par configuration
+    décide, mais n'obtient pas la lecture générale des lots et des notes sans
+    modification du code ;
+  - un rejet renvoie à la saisie enseignant, un renvoi à l'étape précédente
+    (dans le code, `circuit-notes.ts`) ;
+  - destinataires : chef de la section de la filière, directeur du département,
+    tous les comptes actifs `DGA_ETUDES` ou `DIRECTEUR_GENERAL`. Sans compte
+    désigné, la décision est enregistrée, un avertissement est journalisé et le
+    lot attend à cette étape ;
+  - la présentation des notes aux étudiants avant la section (N-02b) n'est pas
+    encore insérée dans le circuit.
+- **Étapes** : l'enum `EtapeCircuitNotes` reprend les 6 niveaux du diagnostic
+  + `PUBLIE` ; modifier la liste impose une migration de l'enum.
 - **Verrouillage des notes (N-02, livré le 23/12/2026)** : une note n'est
   créée, modifiée ou supprimée que si le lot dont elle relève (cours-classe de
   l'épreuve, année de l'inscription, session déduite du type d'épreuve) est à
@@ -106,9 +126,11 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   ADMIN compris. Le lot est lu `FOR SHARE` dans la transaction de la note, ce
   qui la sérialise avec une transition concurrente du lot (N-03). Limite
   acceptée : un lot créé puis soumis pendant la transaction d'une note ne la
-  bloque pas. Une modification après soumission passe par un retour du lot à la
-  saisie (N-03) ou une correction formelle (N-06), ni l'un ni l'autre livré.
-- **Hors périmètre** : transitions (N-03), calcul des moyennes (D-03).
+  bloque pas. Une modification après soumission passe par un rejet du lot
+  (retour à la saisie, N-03) ou, après publication, une correction formelle
+  (N-06, non livrée).
+- **Hors périmètre** : publication (N-04), réclamations (N-05), calcul des
+  moyennes (D-03).
 
 ## Points ouverts — règles de prêt de la Bibliothèque
 

@@ -179,6 +179,18 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('rôles du circuit des notes (N-03, tous environnements)', () => {
+    it('accepte une surcharge bien formée', () => {
+      const env = { CIRCUIT_NOTES_ROLES_SECTION: 'CHEF_SECTION,SECRETAIRE_DEPARTEMENT' };
+      expect(listConfigIssues(env)).toEqual([]);
+    });
+
+    it('refuse le démarrage sur une valeur vide ou mal formée, même hors production', () => {
+      const env = { NODE_ENV: 'development', CIRCUIT_NOTES_ROLES_GRAND_CONSEIL: 'dg' };
+      expect(() => validateEnv(env)).toThrow(/CIRCUIT_NOTES_ROLES_GRAND_CONSEIL/);
+    });
+  });
+
   describe('règles de prêt Bibliothèque (tous environnements)', () => {
     it.each([undefined, 'development', 'test'])(
       'accepte des valeurs surchargées valides avec NODE_ENV = %p',

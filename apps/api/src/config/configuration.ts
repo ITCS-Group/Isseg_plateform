@@ -1,5 +1,6 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
 import { lireConfigMoodle } from '../lms-moodle/moodle.config';
+import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 
@@ -55,6 +56,9 @@ export default () => ({
   // Intégration Moodle (chantier B-10b) : désactivée par défaut
   // (LMS_MOODLE_ACTIF=false) ; contrôlée au démarrage par env.validation.ts.
   lms: lireConfigMoodle(process.env),
+  // Rôles habilités par étape du circuit des notes (chantier N-03, hypothèse
+  // D-02) : CIRCUIT_NOTES_ROLES_<ETAPE> ; contrôlés par env.validation.ts.
+  circuitNotes: lireConfigCircuitNotes(process.env),
   // Relais d'outbox (chantier B-05a) : désactivé par défaut, l'API démarre
   // alors sans Redis. Contrôlé au démarrage par env.validation.ts.
   outbox: lireConfigOutbox(process.env),

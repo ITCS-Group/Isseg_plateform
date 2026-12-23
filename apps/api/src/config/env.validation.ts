@@ -1,6 +1,7 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
+import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -21,7 +22,10 @@ import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
  *   tous les environnements ; `MOODLE_URL_PUBLIQUE` est obligatoire dès que
  *   `LMS_MOODLE_ACTIF=true` ;
  * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
- *   tous les environnements, pour la même raison que les règles de prêt.
+ *   tous les environnements, pour la même raison que les règles de prêt ;
+ * - **rôles du circuit des notes** (`pedagogie/lot-notes/circuit-notes.config.ts`,
+ *   N-03) : une variable `CIRCUIT_NOTES_ROLES_<ETAPE>` présente mais vide ou
+ *   mal formée est refusée dans tous les environnements.
  *
  * Le **stockage de fichiers** n'est volontairement PAS contrôlé ici : aucune
  * de ses variables (STORAGE_*, SUPABASE_*, S3_*) ne doit empêcher l'API de
@@ -91,6 +95,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...readLoanRules(config).issues,
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
+    ...listerAnomaliesConfigCircuitNotes(config),
   ];
 }
 

@@ -41,13 +41,13 @@ export class NoteEtudiantController {
   // ── GET /api/v1/notes-etudiant ───────────────────────────────────────────
 
   @Get()
-  @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'CHEF_SECTION', 'ENSEIGNANT')
   @ApiOperation({
     summary: 'Lister les notes, filtrables par épreuve et/ou inscription',
     description:
       "Un appelant ENSEIGNANT ne voit que les notes de ses propres cours, quel que soit le " +
       "filtre `enseignantId` fourni (ignoré et remplacé par son propre id). Un " +
-      'CHEF_DEPARTEMENT ne voit que les notes des filières de son périmètre (B-03).',
+      'CHEF_DEPARTEMENT ou un CHEF_SECTION ne voit que les notes des filières de son périmètre (B-03).',
   })
   @ApiResponse({ status: 200, type: PaginatedNoteEtudiantResponseDto })
   findAll(
@@ -81,7 +81,7 @@ export class NoteEtudiantController {
   // ── GET /api/v1/notes-etudiant/:id ───────────────────────────────────────
 
   @Get(':id')
-  @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'CHEF_SECTION', 'ENSEIGNANT')
   @ApiOperation({ summary: 'Récupérer une note par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: NoteEtudiantResponseDto })
