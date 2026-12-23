@@ -174,14 +174,15 @@ moodle-service.
 # Démarrer l'infrastructure (PostgreSQL + Redis)
 docker compose up -d postgres redis
 
-# Démarrer la plateforme (postgres, redis, api, web, worker) ; l'API applique
-# les migrations (migrate deploy) sur la base du conteneur au démarrage
+# Démarrer la plateforme (postgres, redis, mailpit, api, web, worker). L'API
+# applique les migrations (migrate deploy) sur la base du conteneur au
+# démarrage ; tous les e-mails (worker et Moodle) partent vers Mailpit, lisibles
+# sur http://localhost:8025
 docker compose up -d
 
 # Profils facultatifs
 docker compose --profile moodle up -d       # Moodle (LMS) + cron, http://localhost:8090
 docker compose --profile moodle-sync up -d  # idem + microservice moodle-service
-docker compose --profile mail up -d mailpit # SMTP de test, http://localhost:8025
 
 # Voir les logs
 docker compose logs -f api

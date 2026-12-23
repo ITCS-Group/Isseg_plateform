@@ -299,6 +299,28 @@ Puis relancer `admin/cli/reset_password.php --username=<username minuscule>
 --password=... --ignore-password-policy` pour fixer un mot de passe
 fonctionnel, et se reconnecter normalement (étape 6).
 
+## 6 bis. Serveur d'e-mail (obligatoire avant la synchronisation)
+
+Moodle envoie un message de bienvenue à chaque inscription manuelle. S'il ne
+peut pas l'envoyer, **l'inscription elle-même échoue** (« Message was not
+sent ») : la synchronisation ISSEG inscrit donc des comptes et crée des cours,
+mais n'inscrit personne. Constaté le 23/12/2026 sur une installation sans
+SMTP.
+
+- **Docker (développement)** : rien à faire. `docker-compose.yml` démarre
+  Mailpit et `config.php` y envoie les e-mails de Moodle (`mailpit:1025`).
+  Ils se lisent sur http://localhost:8025, rien ne sort de la machine.
+- **Production** : renseigner `MOODLE_SMTP_HOSTS` (hôte:port),
+  `MOODLE_SMTP_SECURE` (`tls` ou `ssl`), `MOODLE_SMTP_USER`,
+  `MOODLE_SMTP_PASSWORD` et `MOODLE_NOREPLY_ADDRESS`. Renseignées,
+  ces valeurs s'imposent : l'écran *Server → Email → Outgoing mail
+  configuration* ne les modifie plus. Laisser `MOODLE_SMTP_HOSTS` vide pour
+  régler le serveur dans cet écran à la place.
+
+Vérification : *Site administration → Server → Email → Test outgoing mail
+configuration*, puis lire le message dans Mailpit (ou la boîte du
+destinataire).
+
 ## 7. Activer les Web Services REST + générer un token API
 
 > **Mise à jour du 22/12/2026 (B-10a)** : le microservice synchronise

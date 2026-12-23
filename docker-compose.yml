@@ -7,14 +7,19 @@
 # propres au réseau Docker (base, Redis, microservice) sont imposées par
 # « environment », qui l'emporte sur .env.
 #
-# Services lancés par « docker compose up -d » : postgres, redis, api, web,
-# worker. Les autres sont rangés dans des profils, à activer au besoin :
+# Services lancés par « docker compose up -d » : postgres, redis, mailpit,
+# api, web, worker. Les autres sont rangés dans des profils, à activer au
+# besoin :
 #   --profile moodle       application Moodle (LMS) + sa tâche cron + sa base
 #                          PostgreSQL locale (moodle-db, utilisée par défaut)
 #   --profile moodle-sync  idem + microservice moodle-service (exige le jeton
 #                          Moodle, MOODLE_API_KEY, donc une fois Moodle installé)
-#   --profile mail         Mailpit, serveur SMTP de test (http://localhost:8025)
 # Procédure Moodle complète : services/moodle-service/SETUP.md.
+#
+# E-mails : en développement, tout part vers Mailpit (serveur SMTP de test,
+# rien ne sort de la machine, lecture sur http://localhost:8025), pour le
+# worker comme pour Moodle. Renseigner SMTP_* et MOODLE_SMTP_* dans .env pour
+# un vrai serveur.
 #
 # Ce fichier sert au développement (code monté, rechargement à chaud). En
 # production, construire les cibles « runner » des Dockerfiles de docker/.
@@ -156,9 +161,16 @@ services:
       # bas) : il se joint donc par le nom « moodle ». Utilisé seulement si
       # MOODLE_SYNC_ACTIF=true.
       MOODLE_SERVICE_URL: http://moodle:3003
+      # E-mails de la plateforme (file notifications-email), envoyés seulement
+      # si EMAILS_ACTIFS=true : Mailpit par défaut, ou le serveur de .env.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-ISSEG <no-reply@isseg.local>}
     depends_on:
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   # ── Base de Moodle en local (développement) ────────────────────────────
   # Base par défaut de Moodle : même réseau Docker, latence nulle (une page
@@ -258,6 +270,14 @@ services:
       MOODLE_DB_PASSWORD: ${MOODLE_DB_PASSWORD:-${MOODLE_DB_LOCALE_PASSWORD:-}}
       # Vide : disable pour moodle-db, require sinon (voir config.php).
       MOODLE_DB_SSLMODE: ${MOODLE_DB_SSLMODE:-}
+      # Serveur d'e-mail de Moodle, exigé même pour inscrire quelqu'un à un
+      # cours (message de bienvenue) : Mailpit par défaut. Imposé par
+      # config.php, donc non modifiable dans l'administration de Moodle.
+      MOODLE_SMTP_HOSTS: ${MOODLE_SMTP_HOSTS:-mailpit:1025}
+      MOODLE_SMTP_SECURE: ${MOODLE_SMTP_SECURE:-}
+      MOODLE_SMTP_USER: ${MOODLE_SMTP_USER:-}
+      MOODLE_SMTP_PASSWORD: ${MOODLE_SMTP_PASSWORD:-}
+      MOODLE_NOREPLY_ADDRESS: ${MOODLE_NOREPLY_ADDRESS:-noreply@isseg.local}
     volumes: &moodle-volumes
       # Code source Moodle (MOODLE_405_STABLE), copié par moodle-src-init.
       - moodle_src:/var/www/html
@@ -273,6 +293,8 @@ services:
         condition: service_healthy
       moodle-src-init:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
     restart: unless-stopped
     networks:
       - isseg-network
@@ -326,13 +348,12 @@ services:
     restart: unless-stopped
 
   # ── Serveur SMTP de test ───────────────────────────────────────────────
-  # Reçoit les e-mails du worker sans rien envoyer : interface sur
-  # http://localhost:8025. Dans .env : EMAILS_ACTIFS=true, SMTP_HOST=mailpit,
-  # SMTP_PORT=1025, SMTP_FROM renseigné.
+  # Reçoit tous les e-mails (worker et Moodle) sans rien envoyer à
+  # l'extérieur : interface sur http://localhost:8025. SMTP sur mailpit:1025,
+  # dans le réseau Docker seulement.
   mailpit:
     image: axllent/mailpit:v1.27
     container_name: isseg-mailpit
-    profiles: ["mail"]
     ports:
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
     restart: unless-stopped
