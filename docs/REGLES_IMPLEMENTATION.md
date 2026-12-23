@@ -279,6 +279,9 @@ reste applicable.
   du numéro `<préfixe>-<année>-<séquence>` : **hypothèse V1 paramétrable**
   par registre, à confirmer (§ 7). Aucun relevé, attestation ni diplôme
   n'utilise encore ce socle (relevés : N-08) ; signature numérique non traitée.
+  Générateur (B-06b, `apps/worker/src/documents-pdf/`) : modèles versionnés
+  (`DEMONSTRATION_V1` seul), rendu PDFKit déterministe, tout échec définitif
+  signalé à l'API (`ECHEC`, relançable), jamais silencieux.
 
 ### 6.3 Finance et marchés — P1 (§ 4.1)
 - Chaîne de dépense : la **DAF** constitue le dossier → le **Contrôle

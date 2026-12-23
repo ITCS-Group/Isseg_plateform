@@ -427,8 +427,10 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
 ## Points ouverts — numérotation et documents générés (B-06)
 
 Backend livré (B-06a, `apps/api/src/documents/`) : registres de numérotation,
-documents numérotés générés en PDF par le worker (B-06b), archivés par le stockage
-(B-04) et vérifiables publiquement. Aucun écran ; aucun module métier ne
+documents numérotés générés en PDF par le worker, archivés par le stockage
+(B-04) et vérifiables publiquement. Générateur livré (B-06b,
+`apps/worker/src/documents-pdf/`) : consommateur de la file `documents-pdf`,
+désactivé par défaut (`DOCUMENTS_ACTIFS=false`). Aucun écran ; aucun module métier ne
 demande encore de document (premier consommateur prévu : relevés de notes,
 N-08).
 
@@ -463,6 +465,22 @@ N-08).
   (transitions conditionnelles `DEMANDE → GENERE / ECHEC`) et non par la table
   `ProcessedJob`, le worker n'ayant pas accès à la base. Un document en `ECHEC`
   se relance avec le même numéro ; un numéro attribué n'est jamais réattribué.
+- **Générateur PDF (B-06b)** : PDFKit et qrcode (JavaScript pur, sans binaire
+  natif ni navigateur headless). Mise en page commune : en-tête de
+  l'établissement, intitulé, numéro et date ; QR code de vérification,
+  adresse et pagination sur chaque page. Rendu déterministe (même document,
+  mêmes octets) : un rejeu produit la même empreinte. Polices standard
+  (Helvetica) : français couvert, écritures non latines non prises en
+  charge. Mise en page provisoire, à remplacer par les modèles officiels de
+  l'ISSEG (REGLES § 7) ; aucun logo ni cachet.
+- **Échecs du worker** : modèle inconnu, données non conformes, requête
+  refusée par l'API ou tentatives épuisées (3) → document signalé `ECHEC`
+  avec motif, relançable par `ADMIN`. Si l'API est injoignable jusqu'au bout,
+  le document reste `DEMANDE` (visible par `GET /documents?statut=DEMANDE`) et
+  l'événement `FAILED` dans BullMQ ; aucune relance automatique.
+- **Docker** : `docker-compose.yml` ne fixe pas encore
+  `DOCUMENTS_API_URL=http://api:3001/api/v1` pour le conteneur worker (hors
+  périmètre du chantier) : à renseigner dans `.env` en attendant.
 - **Signature numérique** (exigée par `CLAUDE.md` pour les documents
   officiels) : non traitée ; l'empreinte archivée et la vérification par QR
   code en tiennent lieu en V1.
