@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { detailsModification, metaPagination } from '../academic/academic.helpers';
+import { PerimetreService } from '../academic/perimetre/perimetre.service';
+import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { AuditService } from '../common/audit/audit.service';
 import { PrismaService } from '../database/prisma/prisma.service';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
@@ -10,6 +12,7 @@ import {
   PersonnelResponseDto,
 } from './dto/personnel.response.dto';
 import { UpdatePersonnelDto } from './dto/update-personnel.dto';
+import { ROLES_LECTURE_SANS_PERIMETRE_PERSONNEL } from './personnel.roles';
 
 // ── Sélection Prisma ─────────────────────────────────────────────────────────
 
@@ -70,6 +73,8 @@ function versReponse(row: PersonnelRow): PersonnelResponseDto {
  *   violation concurrente (P2002) est traduite en 409 ;
  * - aucune suppression physique : un départ se traduit par `actif = false` ;
  * - le salaire n'est jamais lu, écrit, renvoyé ni journalisé par ce module ;
+ * - lecture filtrée par périmètre (B-03) : un CHEF_DEPARTEMENT ne voit que le
+ *   personnel de son département ; une autre fiche répond 404 ;
  * - chaque création ou modification est journalisée dans la même transaction,
  *   la modification avec l'avant et l'après des champs fournis.
  */
@@ -80,13 +85,16 @@ export class PersonnelService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
 
-  // TODO(B-03) : restreindre la liste et la fiche au département du
-  // CHEF_DEPARTEMENT appelant (filtre de périmètre) ; il voit tout pour l'instant.
-  async findAll(query: ListPersonnelQueryDto): Promise<PaginatedPersonnelResponseDto> {
+  async findAll(
+    query: ListPersonnelQueryDto,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<PaginatedPersonnelResponseDto> {
+    const restriction = await this.restriction(user);
     const where: Prisma.PersonnelWhereInput = {
       departementId: query.departementId,
       statutEmploi: query.statutEmploi,
@@ -99,6 +107,7 @@ export class PersonnelService {
           { poste: { contains: query.q, mode: 'insensitive' } },
         ],
       }),
+      ...(restriction && { AND: [restriction] }),
     };
 
     const [rows, total] = await Promise.all([
@@ -119,8 +128,11 @@ export class PersonnelService {
     return { data: rows.map(versReponse), meta: metaPagination(total, query.page, query.limit) };
   }
 
-  async findOne(id: string): Promise<PersonnelResponseDto> {
-    return versReponse(await this.findRowOrThrow(id));
+  async findOne(
+    id: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<PersonnelResponseDto> {
+    return versReponse(await this.findRowOrThrow(id, await this.restriction(user)));
   }
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -176,7 +188,7 @@ export class PersonnelService {
     dto: UpdatePersonnelDto,
     actorId: string,
   ): Promise<PersonnelResponseDto> {
-    const avant = await this.findRowOrThrow(id);
+    const avant = await this.findRowOrThrow(id, null);
 
     const modifications = {
       matricule: dto.matricule,
@@ -221,9 +233,21 @@ export class PersonnelService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
-  private async findRowOrThrow(id: string): Promise<PersonnelRow> {
+  /** Restriction Prisma de l'appelant ; `null` = aucune (lecture complète). */
+  private async restriction(
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<Prisma.PersonnelWhereInput | null> {
+    const perimetre = await this.perimetres.pour(user, ROLES_LECTURE_SANS_PERIMETRE_PERSONNEL);
+    return perimetre === null ? null : { departementId: { in: perimetre.departementIds } };
+  }
+
+  /** Hors périmètre ou inexistante : même 404, l'existence n'est pas révélée. */
+  private async findRowOrThrow(
+    id: string,
+    restriction: Prisma.PersonnelWhereInput | null,
+  ): Promise<PersonnelRow> {
     const personnel = await this.prisma.personnel.findUnique({
-      where: { id },
+      where: { id, ...(restriction && { AND: [restriction] }) },
       select: PERSONNEL_SELECT,
     });
     if (!personnel) throw new NotFoundException(`Fiche du personnel introuvable (id: ${id})`);

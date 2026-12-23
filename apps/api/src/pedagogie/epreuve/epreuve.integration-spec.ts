@@ -3,6 +3,7 @@ import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { AuditService } from '../../common/audit/audit.service';
 import { EpreuveService } from './epreuve.service';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 
 // ── Utilitaires ──────────────────────────────────────────────────────────────
 let seq = 0;
@@ -10,6 +11,8 @@ const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
 
 /** Pagination par défaut (cf. PaginationDto) — page 1, 20 éléments. */
 const PAGE_DEFAUT = { page: 1, limit: 20 };
+/** Appelant sans restriction de périmètre (rôle ADMIN). */
+const ADMIN = { id: 'admin-1', roles: ['ADMIN'] };
 
 let prisma: PrismaClient;
 /**
@@ -84,7 +87,7 @@ async function makeInscription() {
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new EpreuveService(prisma as never, new AuditService());
+  service = new EpreuveService(prisma as never, new AuditService(), new PerimetreService(prisma as never));
 });
 
 afterAll(async () => {
@@ -164,7 +167,7 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       await service.create({ coursClasseId: cc1.id, type: TypeEpreuve.CC }, acteurId);
       await service.create({ coursClasseId: cc2.id, type: TypeEpreuve.EXAMEN }, acteurId);
 
-      const result = await service.findAll({ ...PAGE_DEFAUT });
+      const result = await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
 
       expect(result.data).toHaveLength(2);
       expect(result.meta).toEqual({ total: 2, page: 1, limit: 20, totalPages: 1 });
@@ -176,7 +179,7 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       const e1 = await service.create({ coursClasseId: cc1.id, type: TypeEpreuve.CC }, acteurId);
       await service.create({ coursClasseId: cc2.id, type: TypeEpreuve.CC }, acteurId);
 
-      const result = await service.findAll({ ...PAGE_DEFAUT, coursClasseId: cc1.id });
+      const result = await service.findAll({ ...PAGE_DEFAUT, coursClasseId: cc1.id }, ADMIN);
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].id).toBe(e1.id);
@@ -188,7 +191,7 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
       const tp = await service.create({ coursClasseId: cc.id, type: TypeEpreuve.TP }, acteurId);
 
-      const result = await service.findAll({ ...PAGE_DEFAUT, type: TypeEpreuve.TP });
+      const result = await service.findAll({ ...PAGE_DEFAUT, type: TypeEpreuve.TP }, ADMIN);
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].id).toBe(tp.id);
@@ -202,11 +205,10 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       await service.create({ coursClasseId: cc1.id, type: TypeEpreuve.CC }, acteurId);
       await service.create({ coursClasseId: cc2.id, type: TypeEpreuve.EXAMEN }, acteurId);
 
-      const result = await service.findAll({
-        ...PAGE_DEFAUT,
-        coursClasseId: cc1.id,
-        type: TypeEpreuve.EXAMEN,
-      });
+      const result = await service.findAll(
+        { ...PAGE_DEFAUT, coursClasseId: cc1.id, type: TypeEpreuve.EXAMEN },
+        ADMIN,
+      );
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].id).toBe(target.id);
@@ -221,7 +223,7 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
         await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
       }
 
-      const result = await service.findAll({ ...PAGE_DEFAUT });
+      const result = await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
 
       expect(result.data).toHaveLength(3);
       expect(result.meta).toEqual({ total: 3, page: 1, limit: 20, totalPages: 1 });
@@ -233,8 +235,8 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
         await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
       }
 
-      const page1 = await service.findAll({ page: 1, limit: 2 });
-      const page3 = await service.findAll({ page: 3, limit: 2 });
+      const page1 = await service.findAll({ page: 1, limit: 2 }, ADMIN);
+      const page3 = await service.findAll({ page: 3, limit: 2 }, ADMIN);
 
       expect(page1.data).toHaveLength(2);
       expect(page3.data).toHaveLength(1); // 5 = 2 + 2 + 1
@@ -248,7 +250,7 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       const cc = await makeCoursClasse();
       await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
 
-      const result = await service.findAll({ page: 5, limit: 20 });
+      const result = await service.findAll({ page: 5, limit: 20 }, ADMIN);
 
       expect(result.data).toEqual([]);
       expect(result.meta.total).toBe(1);
@@ -260,7 +262,7 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       await service.create({ coursClasseId: cc.id, type: TypeEpreuve.TP }, acteurId);
       await service.create({ coursClasseId: cc.id, type: TypeEpreuve.EXAMEN }, acteurId);
 
-      const result = await service.findAll({ page: 1, limit: 1, type: TypeEpreuve.TP });
+      const result = await service.findAll({ page: 1, limit: 1, type: TypeEpreuve.TP }, ADMIN);
 
       expect(result.data).toHaveLength(1);
       expect(result.meta).toEqual({ total: 2, page: 1, limit: 1, totalPages: 2 });
@@ -273,13 +275,13 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
       const cc = await makeCoursClasse();
       const created = await service.create({ coursClasseId: cc.id, type: TypeEpreuve.RATTRAPAGE }, acteurId);
 
-      const result = await service.findOne(created.id);
+      const result = await service.findOne(created.id, ADMIN);
 
       expect(result).toMatchObject({ id: created.id, coursClasseId: cc.id, type: TypeEpreuve.RATTRAPAGE });
     });
 
     it('C2 — Epreuve inexistante : NotFoundException', async () => {
-      await expect(service.findOne('00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(
+      await expect(service.findOne('00000000-0000-4000-8000-000000000000', ADMIN)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

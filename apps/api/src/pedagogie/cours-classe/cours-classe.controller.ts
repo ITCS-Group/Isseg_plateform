@@ -44,7 +44,8 @@ export class CoursClasseController {
     summary: 'Lister les associations CoursClasse, filtrables par cours et/ou classe',
     description:
       "Un appelant ENSEIGNANT ne voit que ses propres cours, quel que soit le filtre " +
-      "`enseignantId` fourni (ignoré et remplacé par son propre id).",
+      "`enseignantId` fourni (ignoré et remplacé par son propre id). Un CHEF_DEPARTEMENT ne " +
+      'voit que les cours-classes des filières de son périmètre (B-03).',
   })
   @ApiResponse({ status: 200, type: PaginatedCoursClasseResponseDto })
   findAll(
@@ -77,9 +78,12 @@ export class CoursClasseController {
   @ApiOperation({ summary: 'Récupérer une association CoursClasse par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: CoursClasseResponseDto })
-  @ApiResponse({ status: 404, description: 'Association introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<CoursClasseResponseDto> {
-    return this.coursClasseService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Association introuvable ou hors périmètre' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<CoursClasseResponseDto> {
+    return this.coursClasseService.findOne(id, user);
   }
 
   // ── DELETE /api/v1/cours-classes/:id ─────────────────────────────────────

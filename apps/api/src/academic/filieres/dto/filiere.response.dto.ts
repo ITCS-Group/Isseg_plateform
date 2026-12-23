@@ -9,6 +9,14 @@ export class FiliereDepartementDto {
   nom: string;
 }
 
+export class FiliereSectionDto {
+  @ApiProperty({ example: 'SEC-TEST-01' })
+  code: string;
+
+  @ApiProperty({ example: 'Section de test' })
+  libelle: string;
+}
+
 export class FiliereResponseDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   id: string;
@@ -27,6 +35,12 @@ export class FiliereResponseDto {
 
   @ApiProperty({ type: FiliereDepartementDto, nullable: true })
   departement: FiliereDepartementDto | null;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  sectionId: string | null;
+
+  @ApiProperty({ type: FiliereSectionDto, nullable: true })
+  section: FiliereSectionDto | null;
 
   @ApiProperty()
   createdAt: Date;

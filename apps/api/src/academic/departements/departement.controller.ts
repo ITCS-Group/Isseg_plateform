@@ -19,6 +19,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ROLE_ECRITURE_REFERENTIELS, ROLES_LECTURE_REFERENTIELS } from '../academic.roles';
@@ -41,10 +42,16 @@ export class DepartementController {
   // ── GET /api/v1/departements ─────────────────────────────────────────────
 
   @Get()
-  @ApiOperation({ summary: 'Lister les départements (paginé)' })
+  @ApiOperation({
+    summary: 'Lister les départements (paginé)',
+    description: 'Un CHEF_DEPARTEMENT ne voit que le département qu\'il dirige (périmètre B-03).',
+  })
   @ApiResponse({ status: 200, type: PaginatedDepartementResponseDto })
-  findAll(@Query() query: ListDepartementQueryDto): Promise<PaginatedDepartementResponseDto> {
-    return this.departementService.findAll(query);
+  findAll(
+    @Query() query: ListDepartementQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedDepartementResponseDto> {
+    return this.departementService.findAll(query, user);
   }
 
   // ── GET /api/v1/departements/:id ─────────────────────────────────────────
@@ -53,9 +60,12 @@ export class DepartementController {
   @ApiOperation({ summary: 'Récupérer un département par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: DepartementResponseDto })
-  @ApiResponse({ status: 404, description: 'Département introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<DepartementResponseDto> {
-    return this.departementService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Département introuvable ou hors périmètre' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<DepartementResponseDto> {
+    return this.departementService.findOne(id, user);
   }
 
   // ── POST /api/v1/departements ────────────────────────────────────────────

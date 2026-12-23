@@ -8,6 +8,7 @@ import { DecisionReprise } from '../scolarite/abandon/dto/decider-reprise.dto';
 import { RegistrationWorkflowService } from '../scolarite/registration/registration-workflow.service';
 import { MOODLE_UTILISATEUR_SYNC } from './moodle-sync.events';
 import { MoodleSyncService } from './moodle-sync.service';
+import { makePerimetre } from '../../test/perimetre-test';
 
 /**
  * Déclencheurs de la synchronisation Moodle dans les services métier
@@ -177,7 +178,7 @@ describe('déclencheur Moodle — cours-classe rattaché', () => {
       $transaction: jest.fn((callback: (client: unknown) => unknown) => callback(tx)),
     };
     const moodle = makeMoodleEspion();
-    const service = new CoursClasseService(prisma as never, new AuditService(), moodle as never);
+    const service = new CoursClasseService(prisma as never, new AuditService(), moodle as never, makePerimetre({}));
 
     await service.create({ coursId: 'cours-1', classeId: 'classe-1' }, ACTEUR);
 

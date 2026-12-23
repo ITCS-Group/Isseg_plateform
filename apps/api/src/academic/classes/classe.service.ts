@@ -1,8 +1,11 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { detailsModification, metaPagination } from '../academic.helpers';
+import { ROLES_LECTURE_SANS_PERIMETRE_REFERENTIELS } from '../academic.roles';
+import { PerimetreService } from '../perimetre/perimetre.service';
 import { ClasseResponseDto, PaginatedClasseResponseDto } from './dto/classe.response.dto';
 import { CreateClasseDto } from './dto/create-classe.dto';
 import { ListClasseQueryDto } from './dto/list-classe-query.dto';
@@ -31,6 +34,9 @@ type ClasseRow = Prisma.ClasseGetPayload<{ select: typeof CLASSE_SELECT }>;
  * Une classe appartient obligatoirement à une filière. Elle ne peut pas être
  * supprimée tant qu'elle porte des inscriptions, des dossiers d'inscription ou
  * des cours (`CoursClasse`) : 409.
+ *
+ * Lecture filtrée par périmètre (B-03) : un CHEF_DEPARTEMENT ne voit que les
+ * classes des filières de son périmètre ; une autre classe répond 404.
  */
 @Injectable()
 export class ClasseService {
@@ -39,11 +45,16 @@ export class ClasseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
 
-  async findAll(query: ListClasseQueryDto): Promise<PaginatedClasseResponseDto> {
+  async findAll(
+    query: ListClasseQueryDto,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<PaginatedClasseResponseDto> {
+    const restriction = await this.restriction(user);
     const where: Prisma.ClasseWhereInput = {
       filiereId: query.filiereId,
       niveau: query.niveau,
@@ -55,6 +66,7 @@ export class ClasseService {
             ],
           }
         : {}),
+      ...(restriction && { AND: [restriction] }),
     };
 
     const [rows, total] = await Promise.all([
@@ -71,8 +83,11 @@ export class ClasseService {
     return { data: rows, meta: metaPagination(total, query.page, query.limit) };
   }
 
-  async findOne(id: string): Promise<ClasseResponseDto> {
-    return this.findRowOrThrow(id);
+  async findOne(
+    id: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<ClasseResponseDto> {
+    return this.findRowOrThrow(id, await this.restriction(user));
   }
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -114,7 +129,7 @@ export class ClasseService {
   // ── Mise à jour ───────────────────────────────────────────────────────────
 
   async update(id: string, dto: UpdateClasseDto, actorId: string): Promise<ClasseResponseDto> {
-    const avant = await this.findRowOrThrow(id);
+    const avant = await this.findRowOrThrow(id, null);
 
     if (dto.codeClasse !== undefined) await this.assertCodeLibre(dto.codeClasse, id);
     if (dto.filiereId !== undefined) await this.assertFiliereExiste(dto.filiereId);
@@ -186,8 +201,23 @@ export class ClasseService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
-  private async findRowOrThrow(id: string): Promise<ClasseRow> {
-    const classe = await this.prisma.classe.findUnique({ where: { id }, select: CLASSE_SELECT });
+  /** Restriction Prisma de l'appelant ; `null` = aucune (lecture complète). */
+  private async restriction(
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<Prisma.ClasseWhereInput | null> {
+    const perimetre = await this.perimetres.pour(user, ROLES_LECTURE_SANS_PERIMETRE_REFERENTIELS);
+    return perimetre === null ? null : { filiereId: { in: perimetre.filiereIds } };
+  }
+
+  /** Hors périmètre ou inexistante : même 404, l'existence n'est pas révélée. */
+  private async findRowOrThrow(
+    id: string,
+    restriction: Prisma.ClasseWhereInput | null,
+  ): Promise<ClasseRow> {
+    const classe = await this.prisma.classe.findUnique({
+      where: { id, ...(restriction && { AND: [restriction] }) },
+      select: CLASSE_SELECT,
+    });
     if (!classe) throw new NotFoundException(`Classe introuvable (id: ${id})`);
     return classe;
   }

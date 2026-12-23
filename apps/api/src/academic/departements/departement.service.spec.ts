@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { DepartementService } from './departement.service';
+import { makePerimetre } from '../../../test/perimetre-test';
 
 interface PrismaMock {
   departement: {
@@ -28,6 +29,8 @@ const DEPARTEMENT = {
 };
 
 const PAGE_DEFAUT = { page: 1, limit: 20 };
+/** Appelant sans restriction de périmètre (rôle ADMIN). */
+const ADMIN = { id: 'admin-1', roles: ['ADMIN'] };
 const acteurId = 'acteur-1';
 
 describe('DepartementService', () => {
@@ -51,7 +54,7 @@ describe('DepartementService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new DepartementService(prisma as never, audit);
+    service = new DepartementService(prisma as never, audit, makePerimetre({}));
   });
 
   function dernierAudit() {
@@ -73,7 +76,7 @@ describe('DepartementService', () => {
   it('findAll : pagine, trie par code et renvoie {data, meta}', async () => {
     prisma.departement.count.mockResolvedValue(41);
 
-    const result = await service.findAll({ page: 3, limit: 20 });
+    const result = await service.findAll({ page: 3, limit: 20 }, ADMIN);
 
     expect(prisma.departement.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ orderBy: { code: 'asc' }, skip: 40, take: 20 }),
@@ -83,7 +86,7 @@ describe('DepartementService', () => {
   });
 
   it('findAll : la recherche q filtre code et nom, et count reçoit le même where', async () => {
-    await service.findAll({ ...PAGE_DEFAUT, q: 'sedu' });
+    await service.findAll({ ...PAGE_DEFAUT, q: 'sedu' }, ADMIN);
 
     const where = prisma.departement.findMany.mock.calls[0][0].where;
     expect(where.OR).toEqual([
@@ -97,7 +100,7 @@ describe('DepartementService', () => {
     prisma.departement.findMany.mockResolvedValue([]);
     prisma.departement.count.mockResolvedValue(0);
 
-    const result = await service.findAll({ ...PAGE_DEFAUT });
+    const result = await service.findAll({ ...PAGE_DEFAUT }, ADMIN);
 
     expect(result.meta).toEqual({ total: 0, page: 1, limit: 20, totalPages: 1 });
   });
@@ -105,7 +108,7 @@ describe('DepartementService', () => {
   it('findOne : introuvable → NotFoundException', async () => {
     prisma.departement.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('absent')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('absent', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   // ── Création ──────────────────────────────────────────────────────────────

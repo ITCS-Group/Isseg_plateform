@@ -9,8 +9,9 @@
  * Le `RolesGuard` applique une logique OU et `ADMIN` n'y bénéficie d'aucun
  * passe-droit implicite : il figure donc explicitement dans les deux listes.
  *
- * TODO(B-03) : `CHEF_DEPARTEMENT` voit aujourd'hui tout le personnel ; le
- * filtre de périmètre (son seul département) arrive avec B-03.
+ * Périmètre (chantier B-03) : `CHEF_DEPARTEMENT` ne lit que le personnel
+ * rattaché au département qu'il dirige (`Personnel.departementId`) ; les
+ * autres rôles de lecture voient tout (`ROLES_LECTURE_SANS_PERIMETRE_PERSONNEL`).
  */
 export const ROLES_ECRITURE_PERSONNEL = ['ADMIN', 'RH'] as const;
 
@@ -20,4 +21,12 @@ export const ROLES_LECTURE_PERSONNEL = [
   'DGA_ETUDES',
   'DIRECTEUR_GENERAL',
   'CHEF_DEPARTEMENT',
+] as const;
+
+/** Rôles de lecture du personnel non restreints par le périmètre (B-03). */
+export const ROLES_LECTURE_SANS_PERIMETRE_PERSONNEL = [
+  'ADMIN',
+  'RH',
+  'DGA_ETUDES',
+  'DIRECTEUR_GENERAL',
 ] as const;

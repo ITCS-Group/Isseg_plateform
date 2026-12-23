@@ -54,6 +54,7 @@ export type AuditEntity =
   | 'RegulariteEtudiant'
   // Référentiels académiques
   | 'Departement'
+  | 'SectionAcademique'
   | 'Filiere'
   | 'Classe'
   | 'AnneeUniversitaire'

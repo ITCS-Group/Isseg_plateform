@@ -29,4 +29,14 @@ export class CreateFiliereDto {
   @IsOptional()
   @IsUUID('4')
   departementId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'UUID de la section académique de rattachement (facultatif) ; elle doit appartenir au ' +
+      'département indiqué dans departementId',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  sectionId?: string;
 }

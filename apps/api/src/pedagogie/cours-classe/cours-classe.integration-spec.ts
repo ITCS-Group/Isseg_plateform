@@ -4,6 +4,7 @@ import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client'
 import { makeMoodleSyncInactif } from '../../../test/moodle-sync-test';
 import { AuditService } from '../../common/audit/audit.service';
 import { CoursClasseService } from './cours-classe.service';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 
 // ── Utilitaires ──────────────────────────────────────────────────────────────
 let seq = 0;
@@ -60,7 +61,7 @@ async function makeClasse() {
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new CoursClasseService(prisma as never, new AuditService(), makeMoodleSyncInactif());
+  service = new CoursClasseService(prisma as never, new AuditService(), makeMoodleSyncInactif(), new PerimetreService(prisma as never));
 });
 
 afterAll(async () => {
@@ -230,13 +231,13 @@ describe('Intégration — CoursClasseService (isseg_test)', () => {
       const classe = await makeClasse();
       const cc = await prisma.coursClasse.create({ data: { coursId: cours.id, classeId: classe.id } });
 
-      const result = await service.findOne(cc.id);
+      const result = await service.findOne(cc.id, ADMIN);
 
       expect(result).toMatchObject({ id: cc.id, coursId: cours.id, classeId: classe.id });
     });
 
     it('lève NotFoundException si absente', async () => {
-      await expect(service.findOne('00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(
+      await expect(service.findOne('00000000-0000-4000-8000-000000000000', ADMIN)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

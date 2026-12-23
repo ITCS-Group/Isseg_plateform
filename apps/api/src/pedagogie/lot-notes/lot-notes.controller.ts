@@ -26,8 +26,9 @@ import {
  *
  * Lecture ouverte aux rôles qui interviennent (ou interviendront) dans le
  * circuit d'après le diagnostic : ENSEIGNANT (ses lots seulement),
- * CHEF_DEPARTEMENT, DGA_ETUDES, DIRECTEUR_GENERAL, ADMIN. Choix provisoire, à
- * revoir avec les rôles par étape (D-02).
+ * CHEF_DEPARTEMENT (lots des filières de son périmètre, B-03), DGA_ETUDES,
+ * DIRECTEUR_GENERAL, ADMIN. Choix provisoire, à revoir avec les rôles par
+ * étape (D-02).
  */
 @ApiTags('Pédagogie — Lots de notes (circuit de validation)')
 @ApiBearerAuth('JWT')
@@ -67,7 +68,9 @@ export class LotNotesController {
   @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'DIRECTEUR_GENERAL', 'ENSEIGNANT')
   @ApiOperation({
     summary: 'Lister les lots de notes, filtrables par étape, cours-classe, département, année, session',
-    description: 'Un appelant ENSEIGNANT ne voit que les lots de ses propres cours.',
+    description:
+      'Un appelant ENSEIGNANT ne voit que les lots de ses propres cours ; un CHEF_DEPARTEMENT, ' +
+      'que ceux des filières de son périmètre (B-03).',
   })
   @ApiResponse({ status: 200, type: PaginatedLotNotesResponseDto })
   findAll(
@@ -84,7 +87,10 @@ export class LotNotesController {
   @ApiOperation({ summary: 'Récupérer un lot de notes avec l’historique de ses décisions' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: LotNotesDetailResponseDto })
-  @ApiResponse({ status: 404, description: 'Lot introuvable (ou lot d’un autre enseignant)' })
+  @ApiResponse({
+    status: 404,
+    description: 'Lot introuvable (ou lot d’un autre enseignant, ou hors périmètre)',
+  })
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,

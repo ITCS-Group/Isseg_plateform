@@ -18,6 +18,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { EpreuveService } from './epreuve.service';
@@ -36,10 +37,18 @@ export class EpreuveController {
 
   @Get()
   @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT')
-  @ApiOperation({ summary: 'Lister les épreuves, filtrables par cours/classe et/ou type' })
+  @ApiOperation({
+    summary: 'Lister les épreuves, filtrables par cours/classe et/ou type',
+    description:
+      'Un CHEF_DEPARTEMENT ne voit que les épreuves des cours-classes des filières de son ' +
+      'périmètre (B-03).',
+  })
   @ApiResponse({ status: 200, type: PaginatedEpreuveResponseDto })
-  findAll(@Query() query: ListEpreuveQueryDto): Promise<PaginatedEpreuveResponseDto> {
-    return this.epreuveService.findAll(query);
+  findAll(
+    @Query() query: ListEpreuveQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedEpreuveResponseDto> {
+    return this.epreuveService.findAll(query, user);
   }
 
   // ── POST /api/v1/epreuves ────────────────────────────────────────────────
@@ -65,9 +74,12 @@ export class EpreuveController {
   @ApiOperation({ summary: 'Récupérer une épreuve par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: EpreuveResponseDto })
-  @ApiResponse({ status: 404, description: 'Épreuve introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<EpreuveResponseDto> {
-    return this.epreuveService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Épreuve introuvable ou hors périmètre' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<EpreuveResponseDto> {
+    return this.epreuveService.findOne(id, user);
   }
 
   // ── DELETE /api/v1/epreuves/:id ──────────────────────────────────────────

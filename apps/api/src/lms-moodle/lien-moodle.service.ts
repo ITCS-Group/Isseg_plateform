@@ -8,9 +8,12 @@ import { CONFIG_MOODLE, filtreEtudiantsActifsDeClasse } from './moodle-sync.serv
 import type { LienMoodleResponseDto } from './dto/lien-moodle.response.dto';
 
 /**
- * Rôles pédagogiques de lecture qui voient tous les cours-classes : ceux
- * auxquels `pedagogie/cours-classe` ouvre déjà la lecture sans restriction
- * (`UNSCOPED_ROLES` de `cours-classe.service.ts`).
+ * Rôles pédagogiques de lecture qui obtiennent le lien de tout cours-classe.
+ *
+ * Écart connu depuis B-03 : `pedagogie/cours-classe` restreint désormais
+ * CHEF_DEPARTEMENT aux cours-classes des filières de son périmètre, mais ce
+ * lien ne l'est pas encore (il ne révèle que l'adresse du cours Moodle, dont
+ * Moodle contrôle lui-même l'accès). Point ouvert dans `STATUT_MODULES.md`.
  */
 export const ROLES_LECTURE_PEDAGOGIQUE: readonly string[] = ['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT'];
 

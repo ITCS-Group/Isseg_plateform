@@ -8,6 +8,11 @@ export class ListFiliereQueryDto extends PaginationDto {
   @IsUUID('4')
   departementId?: string;
 
+  @ApiPropertyOptional({ format: 'uuid', description: 'Filtrer par section académique' })
+  @IsOptional()
+  @IsUUID('4')
+  sectionId?: string;
+
   @ApiPropertyOptional({ description: 'Recherche partielle sur le code ou le nom' })
   @IsOptional()
   @IsString()

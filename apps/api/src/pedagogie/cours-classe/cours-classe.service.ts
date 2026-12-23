@@ -2,9 +2,11 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { Prisma, StatutValidation } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
+import { PorteeLecture, resoudrePorteeLecture } from '../portee-lecture';
 import { CreateCoursClasseDto } from './dto/create-cours-classe.dto';
 import { ListCoursClasseQueryDto } from './dto/list-cours-classe-query.dto';
 import {
@@ -12,8 +14,12 @@ import {
   PaginatedCoursClasseResponseDto,
 } from './dto/cours-classe.response.dto';
 
-/** Rôles qui voient toutes les associations, sans restriction à leurs propres cours. */
-const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT'];
+/**
+ * Rôles qui voient toutes les associations. Depuis B-03, CHEF_DEPARTEMENT n'en
+ * fait plus partie : il ne voit que les cours-classes des filières de son
+ * périmètre (voir `../portee-lecture.ts`).
+ */
+const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES'];
 
 const COURS_CLASSE_SELECT = {
   id: true,
@@ -26,6 +32,22 @@ const COURS_CLASSE_SELECT = {
 
 type CoursClasseRow = Prisma.CoursClasseGetPayload<{ select: typeof COURS_CLASSE_SELECT }>;
 
+/**
+ * Restriction de périmètre (B-03) d'un rôle à périmètre : cours-classes des
+ * filières de son périmètre, plus ses propres cours s'il est aussi
+ * ENSEIGNANT. `null` pour les autres portées (la restriction enseignant seule
+ * est portée par le filtre `enseignantId`).
+ */
+function restrictionCoursClasse(portee: PorteeLecture): Prisma.CoursClasseWhereInput | null {
+  if (portee.type !== 'perimetre') return null;
+  return {
+    OR: [
+      { classe: { filiereId: { in: portee.filiereIds } } },
+      ...(portee.enseignantId ? [{ cours: { enseignantId: portee.enseignantId } }] : []),
+    ],
+  };
+}
+
 @Injectable()
 export class CoursClasseService {
   private readonly logger = new Logger(CoursClasseService.name);
@@ -34,6 +56,7 @@ export class CoursClasseService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly moodle: MoodleSyncService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -42,17 +65,21 @@ export class CoursClasseService {
     query: ListCoursClasseQueryDto,
     user: Pick<AuthenticatedUser, 'id' | 'roles'>,
   ): Promise<PaginatedCoursClasseResponseDto> {
-    const scope = await this.resolveForcedEnseignantId(user);
-    if (scope.forced && scope.enseignantId === null) {
+    const portee = await this.portee(user);
+    if (portee.type === 'enseignant' && portee.enseignantId === null) {
       // ENSEIGNANT sans fiche Enseignant liée à son compte : aucun cours à afficher.
       return { data: [], meta: this.buildMeta(0, query) };
     }
-    const enseignantId = scope.forced ? scope.enseignantId : query.enseignantId;
+    // Un ENSEIGNANT sans autre rôle est forcé sur ses propres cours : le filtre
+    // `enseignantId` fourni est ignoré. Dans les autres cas, c'est un simple filtre.
+    const enseignantId = portee.type === 'enseignant' ? portee.enseignantId : query.enseignantId;
+    const restriction = restrictionCoursClasse(portee);
 
     const where: Prisma.CoursClasseWhereInput = {
       coursId: query.coursId,
       classeId: query.classeId,
       ...(enseignantId ? { cours: { enseignantId } } : {}),
+      ...(restriction && { AND: [restriction] }),
     };
 
     const [rows, total] = await Promise.all([
@@ -79,29 +106,27 @@ export class CoursClasseService {
   }
 
   /**
-   * Détermine si la liste doit être restreinte de force aux cours d'un seul
-   * enseignant (l'appelant lui-même) : le cas ENSEIGNANT sans rôle
-   * dispensé (ADMIN/DGA_ETUDES/CHEF_DEPARTEMENT). Empêche un
-   * enseignant de consulter les cours d'un collègue via `?enseignantId=`.
+   * Portée de lecture de l'appelant : ADMIN et DGA_ETUDES voient tout ; un
+   * ENSEIGNANT seul est restreint à ses cours (il ne peut pas consulter ceux
+   * d'un collègue via `?enseignantId=`) ; un rôle à périmètre (B-03) voit les
+   * cours-classes des filières de son périmètre, plus ses propres cours s'il
+   * est aussi ENSEIGNANT.
    */
-  private async resolveForcedEnseignantId(
-    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
-  ): Promise<{ forced: true; enseignantId: string | null } | { forced: false }> {
-    if (user.roles.some((role) => UNSCOPED_ROLES.includes(role))) {
-      return { forced: false };
-    }
-    if (!user.roles.includes('ENSEIGNANT')) {
-      return { forced: false };
-    }
-    const enseignant = await this.prisma.enseignant.findFirst({
-      where: { personnel: { userId: user.id } },
-      select: { id: true },
-    });
-    return { forced: true, enseignantId: enseignant?.id ?? null };
+  private portee(user: Pick<AuthenticatedUser, 'id' | 'roles'>): Promise<PorteeLecture> {
+    return resoudrePorteeLecture(this.perimetres, this.prisma, user, UNSCOPED_ROLES);
   }
 
-  async findOne(id: string): Promise<CoursClasseResponseDto> {
-    return this.toDto(await this.findRowOrThrow(id));
+  /**
+   * Détail d'une association. Hors périmètre (rôle à périmètre, B-03) : 404,
+   * l'existence n'est pas révélée. Un ENSEIGNANT seul n'est pas restreint
+   * ici (comportement antérieur à B-03, conservé).
+   */
+  async findOne(
+    id: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<CoursClasseResponseDto> {
+    const restriction = restrictionCoursClasse(await this.portee(user));
+    return this.toDto(await this.findRowOrThrow(id, restriction));
   }
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -161,7 +186,7 @@ export class CoursClasseService {
   async remove(id: string, actorId: string): Promise<void> {
     // Cours et classe capturés AVANT la suppression : la trace doit rester
     // lisible une fois l'association effacée.
-    const association = await this.findRowOrThrow(id);
+    const association = await this.findRowOrThrow(id, null);
 
     const epreuvesCount = await this.prisma.epreuve.count({ where: { coursClasseId: id } });
     if (epreuvesCount > 0) {
@@ -187,9 +212,12 @@ export class CoursClasseService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
-  private async findRowOrThrow(id: string): Promise<CoursClasseRow> {
+  private async findRowOrThrow(
+    id: string,
+    restriction: Prisma.CoursClasseWhereInput | null,
+  ): Promise<CoursClasseRow> {
     const row = await this.prisma.coursClasse.findUnique({
-      where: { id },
+      where: { id, ...(restriction && { AND: [restriction] }) },
       select: COURS_CLASSE_SELECT,
     });
     if (!row) throw new NotFoundException(`Association CoursClasse introuvable (id: ${id})`);

@@ -6,10 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, SessionNotes, StatutValidation } from '@prisma/client';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { resoudrePorteeLecture } from '../portee-lecture';
 import { ETAPE_INITIALE_CIRCUIT_NOTES } from './circuit-notes';
 import { CreateLotNotesDto } from './dto/create-lot-notes.dto';
 import { ListLotNotesQueryDto } from './dto/list-lot-notes-query.dto';
@@ -30,11 +32,11 @@ const CREATION_OWNERSHIP_EXEMPT_ROLES = ['ADMIN'];
 
 /**
  * Rôles qui voient tous les lots. Un ENSEIGNANT sans aucun de ces rôles ne
- * voit que les lots de ses propres cours. Le CHEF_DEPARTEMENT n'est pas
- * restreint à son département (même choix que pour la lecture des notes) :
- * à revoir avec les rôles par étape (D-02).
+ * voit que les lots de ses propres cours. Depuis B-03, le CHEF_DEPARTEMENT
+ * est restreint aux lots des filières de son périmètre (même règle que pour
+ * la lecture des notes) ; les rôles par étape restent à revoir (D-02).
  */
-const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'DIRECTEUR_GENERAL'];
+const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES', 'DIRECTEUR_GENERAL'];
 
 const LOT_NOTES_SELECT = {
   id: true,
@@ -79,12 +81,15 @@ type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
 /**
  * Périmètre de lecture de l'appelant :
  * - `tous` : rôle de lecture globale ;
- * - `enseignant` : ENSEIGNANT restreint aux lots de ses cours ;
+ * - `restreint` : restriction Prisma sur le cours-classe du lot — ENSEIGNANT
+ *   restreint aux lots de ses cours, ou rôle à périmètre (B-03) restreint aux
+ *   filières de son périmètre (plus ses propres cours s'il est aussi
+ *   ENSEIGNANT) ;
  * - `aucun` : ENSEIGNANT sans fiche `Enseignant` liée à son compte.
  */
 type PerimetreLecture =
   | { type: 'tous' }
-  | { type: 'enseignant'; enseignantId: string }
+  | { type: 'restreint'; coursClasse: Prisma.CoursClasseWhereInput }
   | { type: 'aucun' };
 
 /**
@@ -107,6 +112,7 @@ export class LotNotesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -224,9 +230,7 @@ export class LotNotesService {
     }
 
     const coursClasseWhere: Prisma.CoursClasseWhereInput = {
-      ...(perimetre.type === 'enseignant'
-        ? { cours: { enseignantId: perimetre.enseignantId } }
-        : {}),
+      ...(perimetre.type === 'restreint' ? perimetre.coursClasse : {}),
       ...(query.departementId
         ? { classe: { filiere: { departementId: query.departementId } } }
         : {}),
@@ -256,7 +260,8 @@ export class LotNotesService {
 
   /**
    * Détail d'un lot avec l'historique de ses décisions. Pour un ENSEIGNANT, le
-   * lot d'un collègue répond 404 (son existence n'est pas révélée).
+   * lot d'un collègue répond 404, comme pour un rôle à périmètre un lot hors de
+   * son périmètre (son existence n'est pas révélée).
    */
   async findOne(id: string, user: Appelant): Promise<LotNotesDetailResponseDto> {
     const perimetre = await this.resolvePerimetre(user);
@@ -265,9 +270,7 @@ export class LotNotesService {
     const row = await this.prisma.lotNotes.findFirst({
       where: {
         id,
-        ...(perimetre.type === 'enseignant'
-          ? { coursClasse: { cours: { enseignantId: perimetre.enseignantId } } }
-          : {}),
+        ...(perimetre.type === 'restreint' ? { coursClasse: perimetre.coursClasse } : {}),
       },
       select: LOT_NOTES_DETAIL_SELECT,
     });
@@ -281,22 +284,26 @@ export class LotNotesService {
   /**
    * Restreint de force la lecture aux lots des cours de l'appelant quand il est
    * ENSEIGNANT sans rôle de lecture globale (même règle que la lecture des
-   * notes, cf. NoteEtudiantService).
+   * notes, cf. NoteEtudiantService), et aux lots des filières de son périmètre
+   * pour un rôle à périmètre (B-03). Refus par défaut pour tout autre cas.
    */
   private async resolvePerimetre(user: Appelant): Promise<PerimetreLecture> {
-    if (user.roles.some((role) => UNSCOPED_ROLES.includes(role))) {
-      return { type: 'tous' };
+    const portee = await resoudrePorteeLecture(this.perimetres, this.prisma, user, UNSCOPED_ROLES);
+    if (portee.type === 'tous') return { type: 'tous' };
+    if (portee.type === 'enseignant') {
+      return portee.enseignantId
+        ? { type: 'restreint', coursClasse: { cours: { enseignantId: portee.enseignantId } } }
+        : { type: 'aucun' };
     }
-    if (!user.roles.includes('ENSEIGNANT')) {
-      // Inatteignable derrière @Roles() : tout rôle autorisé autre
-      // qu'ENSEIGNANT figure dans UNSCOPED_ROLES. Refus par défaut.
-      return { type: 'aucun' };
-    }
-    const enseignant = await this.prisma.enseignant.findFirst({
-      where: { personnel: { userId: user.id } },
-      select: { id: true },
-    });
-    return enseignant ? { type: 'enseignant', enseignantId: enseignant.id } : { type: 'aucun' };
+    return {
+      type: 'restreint',
+      coursClasse: {
+        OR: [
+          { classe: { filiereId: { in: portee.filiereIds } } },
+          ...(portee.enseignantId ? [{ cours: { enseignantId: portee.enseignantId } }] : []),
+        ],
+      },
+    };
   }
 
   private buildMeta(total: number, query: ListLotNotesQueryDto): PaginationMetaDto {

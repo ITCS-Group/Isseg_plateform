@@ -114,7 +114,7 @@ describe('PersonnelController — délégation au service', () => {
     expect(serviceMock.update).toHaveBeenCalledWith('pers-1', { actif: false }, 'acteur-1');
   });
 
-  it('findAll et findOne transmettent la requête et l\'id', async () => {
+  it('findAll et findOne transmettent la requête, l\'id et l\'appelant (périmètre B-03)', async () => {
     const page = { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1 } };
     const serviceMock = {
       findAll: jest.fn().mockResolvedValue(page),
@@ -122,10 +122,19 @@ describe('PersonnelController — délégation au service', () => {
     };
     const controller = new PersonnelController(serviceMock as unknown as PersonnelService);
     const query = { page: 1, limit: 20, actif: false };
+    const user = {
+      id: 'chef-1',
+      email: 'chef@isseg.local',
+      nom: 'N',
+      prenom: 'P',
+      estActif: true,
+      roles: ['CHEF_DEPARTEMENT'],
+      permissions: [],
+    };
 
-    await expect(controller.findAll(query)).resolves.toBe(page);
-    expect(serviceMock.findAll).toHaveBeenCalledWith(query);
-    await controller.findOne('pers-1');
-    expect(serviceMock.findOne).toHaveBeenCalledWith('pers-1');
+    await expect(controller.findAll(query, user)).resolves.toBe(page);
+    expect(serviceMock.findAll).toHaveBeenCalledWith(query, user);
+    await controller.findOne('pers-1', user);
+    expect(serviceMock.findOne).toHaveBeenCalledWith('pers-1', user);
   });
 });

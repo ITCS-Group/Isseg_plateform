@@ -19,6 +19,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ROLE_ECRITURE_REFERENTIELS, ROLES_LECTURE_REFERENTIELS } from '../academic.roles';
@@ -38,10 +39,18 @@ export class FiliereController {
   // ── GET /api/v1/filieres ─────────────────────────────────────────────────
 
   @Get()
-  @ApiOperation({ summary: 'Lister les filières (paginé, filtrable par département)' })
+  @ApiOperation({
+    summary: 'Lister les filières (paginé, filtrable par département ou section)',
+    description:
+      'Un CHEF_DEPARTEMENT ne voit que les filières de son département ou de ses sections ' +
+      '(périmètre B-03).',
+  })
   @ApiResponse({ status: 200, type: PaginatedFiliereResponseDto })
-  findAll(@Query() query: ListFiliereQueryDto): Promise<PaginatedFiliereResponseDto> {
-    return this.filiereService.findAll(query);
+  findAll(
+    @Query() query: ListFiliereQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedFiliereResponseDto> {
+    return this.filiereService.findAll(query, user);
   }
 
   // ── GET /api/v1/filieres/:id ─────────────────────────────────────────────
@@ -50,9 +59,12 @@ export class FiliereController {
   @ApiOperation({ summary: 'Récupérer une filière par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: FiliereResponseDto })
-  @ApiResponse({ status: 404, description: 'Filière introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<FiliereResponseDto> {
-    return this.filiereService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Filière introuvable ou hors périmètre' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<FiliereResponseDto> {
+    return this.filiereService.findOne(id, user);
   }
 
   // ── POST /api/v1/filieres ────────────────────────────────────────────────
@@ -62,8 +74,11 @@ export class FiliereController {
   @ApiOperation({ summary: 'Créer une filière' })
   @ApiBody({ type: CreateFiliereDto })
   @ApiResponse({ status: 201, type: FiliereResponseDto })
-  @ApiResponse({ status: 404, description: 'Département introuvable' })
-  @ApiResponse({ status: 409, description: 'Code de filière déjà utilisé' })
+  @ApiResponse({ status: 404, description: 'Département ou section introuvable' })
+  @ApiResponse({
+    status: 409,
+    description: 'Code de filière déjà utilisé, ou section désactivée ou d\'un autre département',
+  })
   create(
     @Body() dto: CreateFiliereDto,
     @CurrentUser('id') actorId: string,
@@ -79,8 +94,11 @@ export class FiliereController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: UpdateFiliereDto })
   @ApiResponse({ status: 200, type: FiliereResponseDto })
-  @ApiResponse({ status: 404, description: 'Filière ou département introuvable' })
-  @ApiResponse({ status: 409, description: 'Code de filière déjà utilisé' })
+  @ApiResponse({ status: 404, description: 'Filière, département ou section introuvable' })
+  @ApiResponse({
+    status: 409,
+    description: 'Code de filière déjà utilisé, ou section désactivée ou d\'un autre département',
+  })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateFiliereDto,

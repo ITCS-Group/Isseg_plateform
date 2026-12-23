@@ -1,8 +1,11 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { detailsModification, metaPagination } from '../academic.helpers';
+import { ROLES_LECTURE_SANS_PERIMETRE_REFERENTIELS } from '../academic.roles';
+import { PerimetreService } from '../perimetre/perimetre.service';
 import { CreateDepartementDto } from './dto/create-departement.dto';
 import {
   DepartementResponseDto,
@@ -34,6 +37,9 @@ type DepartementRow = Prisma.DepartementGetPayload<{ select: typeof DEPARTEMENT_
  * encore référencé — filières rattachées ou personnels affectés — ne peut pas
  * être supprimé : on refuse en 409 plutôt que de laisser des rattachements
  * orphelins.
+ *
+ * Lecture filtrée par périmètre (B-03) : un CHEF_DEPARTEMENT ne voit que le
+ * département qu'il dirige ; un autre département répond 404.
  */
 @Injectable()
 export class DepartementService {
@@ -42,19 +48,25 @@ export class DepartementService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
 
-  async findAll(query: ListDepartementQueryDto): Promise<PaginatedDepartementResponseDto> {
-    const where: Prisma.DepartementWhereInput = query.q
-      ? {
-          OR: [
-            { code: { contains: query.q, mode: 'insensitive' } },
-            { nom: { contains: query.q, mode: 'insensitive' } },
-          ],
-        }
-      : {};
+  async findAll(
+    query: ListDepartementQueryDto,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<PaginatedDepartementResponseDto> {
+    const restriction = await this.restriction(user);
+    const where: Prisma.DepartementWhereInput = {
+      ...(query.q && {
+        OR: [
+          { code: { contains: query.q, mode: 'insensitive' } },
+          { nom: { contains: query.q, mode: 'insensitive' } },
+        ],
+      }),
+      ...(restriction && { AND: [restriction] }),
+    };
 
     const [rows, total] = await Promise.all([
       this.prisma.departement.findMany({
@@ -70,8 +82,11 @@ export class DepartementService {
     return { data: rows, meta: metaPagination(total, query.page, query.limit) };
   }
 
-  async findOne(id: string): Promise<DepartementResponseDto> {
-    return this.findRowOrThrow(id);
+  async findOne(
+    id: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<DepartementResponseDto> {
+    return this.findRowOrThrow(id, await this.restriction(user));
   }
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -113,7 +128,7 @@ export class DepartementService {
     dto: UpdateDepartementDto,
     actorId: string,
   ): Promise<DepartementResponseDto> {
-    const avant = await this.findRowOrThrow(id);
+    const avant = await this.findRowOrThrow(id, null);
 
     if (dto.code !== undefined) await this.assertCodeLibre(dto.code, id);
     if (dto.directeurId) await this.assertDirecteurDisponible(dto.directeurId, id);
@@ -153,16 +168,16 @@ export class DepartementService {
       select: {
         code: true,
         nom: true,
-        _count: { select: { filieres: true, personnels: true } },
+        _count: { select: { filieres: true, personnels: true, sections: true } },
       },
     });
     if (!departement) throw new NotFoundException(`Département introuvable (id: ${id})`);
 
-    const { filieres, personnels } = departement._count;
-    if (filieres > 0 || personnels > 0) {
+    const { filieres, personnels, sections } = departement._count;
+    if (filieres > 0 || personnels > 0 || sections > 0) {
       throw new ConflictException(
         `Impossible de supprimer : ce département est encore référencé ` +
-          `(${filieres} filière(s), ${personnels} personnel(s))`,
+          `(${filieres} filière(s), ${personnels} personnel(s), ${sections} section(s))`,
       );
     }
 
@@ -183,9 +198,21 @@ export class DepartementService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
-  private async findRowOrThrow(id: string): Promise<DepartementRow> {
+  /** Restriction Prisma de l'appelant ; `null` = aucune (lecture complète). */
+  private async restriction(
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<Prisma.DepartementWhereInput | null> {
+    const perimetre = await this.perimetres.pour(user, ROLES_LECTURE_SANS_PERIMETRE_REFERENTIELS);
+    return perimetre === null ? null : { id: { in: perimetre.departementIds } };
+  }
+
+  /** Hors périmètre ou inexistant : même 404, l'existence n'est pas révélée. */
+  private async findRowOrThrow(
+    id: string,
+    restriction: Prisma.DepartementWhereInput | null,
+  ): Promise<DepartementRow> {
     const departement = await this.prisma.departement.findUnique({
-      where: { id },
+      where: { id, ...(restriction && { AND: [restriction] }) },
       select: DEPARTEMENT_SELECT,
     });
     if (!departement) throw new NotFoundException(`Département introuvable (id: ${id})`);

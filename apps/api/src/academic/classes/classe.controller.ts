@@ -19,6 +19,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ROLE_ECRITURE_REFERENTIELS, ROLES_LECTURE_REFERENTIELS } from '../academic.roles';
@@ -38,10 +39,16 @@ export class ClasseController {
   // ── GET /api/v1/classes ──────────────────────────────────────────────────
 
   @Get()
-  @ApiOperation({ summary: 'Lister les classes (paginé, filtrable par filière et niveau)' })
+  @ApiOperation({
+    summary: 'Lister les classes (paginé, filtrable par filière et niveau)',
+    description: 'Un CHEF_DEPARTEMENT ne voit que les classes des filières de son périmètre (B-03).',
+  })
   @ApiResponse({ status: 200, type: PaginatedClasseResponseDto })
-  findAll(@Query() query: ListClasseQueryDto): Promise<PaginatedClasseResponseDto> {
-    return this.classeService.findAll(query);
+  findAll(
+    @Query() query: ListClasseQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedClasseResponseDto> {
+    return this.classeService.findAll(query, user);
   }
 
   // ── GET /api/v1/classes/:id ──────────────────────────────────────────────
@@ -50,9 +57,12 @@ export class ClasseController {
   @ApiOperation({ summary: 'Récupérer une classe par UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: ClasseResponseDto })
-  @ApiResponse({ status: 404, description: 'Classe introuvable' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<ClasseResponseDto> {
-    return this.classeService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Classe introuvable ou hors périmètre' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ClasseResponseDto> {
+    return this.classeService.findOne(id, user);
   }
 
   // ── POST /api/v1/classes ─────────────────────────────────────────────────

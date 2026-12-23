@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, NotFoundException } from '@nestj
 import { StatutValidation } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { NoteEtudiantService } from './note-etudiant.service';
+import { makePerimetre } from '../../../test/perimetre-test';
 
 // ── Mock Prisma ───────────────────────────────────────────────────────────────
 interface PrismaMock {
@@ -133,7 +134,7 @@ describe('NoteEtudiantService — create', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new NoteEtudiantService(prisma as never, audit);
+    service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
   });
 
   it('1 — création réussie par l’enseignant propriétaire', async () => {
@@ -272,7 +273,7 @@ describe('NoteEtudiantService — findAll', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new NoteEtudiantService(prisma as never, audit);
+    service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
   });
 
   it('1 — ADMIN, liste sans filtre : findMany appelé, résultats enrichis mappés via toDto', async () => {
@@ -634,13 +635,13 @@ describe('NoteEtudiantService — findOne', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new NoteEtudiantService(prisma as never, audit);
+    service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
   });
 
   it('1 — récupération réussie : DTO complet enrichi retourné', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    const result = await service.findOne(NOTE_ID, ADMIN_USER.id);
+    const result = await service.findOne(NOTE_ID, ADMIN_USER);
 
     expect(result).toEqual(makeDto({ id: NOTE_ID }));
   });
@@ -648,7 +649,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('2 — note inexistante → NotFoundException, aucune autre action', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('absent', ADMIN_USER.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('absent', ADMIN_USER)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
     expect(prisma.noteEtudiant.delete).not.toHaveBeenCalled();
   });
@@ -656,7 +657,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('3 — l’UUID reçu est transmis tel quel à Prisma', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID, ADMIN_USER.id);
+    await service.findOne(NOTE_ID, ADMIN_USER);
 
     expect(prisma.noteEtudiant.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: NOTE_ID } }),
@@ -666,7 +667,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('4 — requête Prisma structurellement conforme (where + select enrichi)', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID, ADMIN_USER.id);
+    await service.findOne(NOTE_ID, ADMIN_USER);
 
     expect(prisma.noteEtudiant.findUnique).toHaveBeenCalledWith({
       where: { id: NOTE_ID },
@@ -705,7 +706,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('5 — Decimal converti en number dans le DTO retourné', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID, noteBrute: 8 }));
 
-    const result = await service.findOne(NOTE_ID, ADMIN_USER.id);
+    const result = await service.findOne(NOTE_ID, ADMIN_USER);
 
     expect(result.noteBrute).toBe(8);
     expect(typeof result.noteBrute).toBe('number');
@@ -714,7 +715,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('6 — aucune opération d’écriture déclenchée', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID, ADMIN_USER.id);
+    await service.findOne(NOTE_ID, ADMIN_USER);
 
     expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
     expect(prisma.noteEtudiant.delete).not.toHaveBeenCalled();
@@ -725,7 +726,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('7 — consultation journalisée : UNE entrée READ, entityId = id de la note, hors transaction', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    await service.findOne(NOTE_ID, ADMIN_USER.id);
+    await service.findOne(NOTE_ID, ADMIN_USER);
 
     expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -741,7 +742,7 @@ describe('NoteEtudiantService — findOne', () => {
   it('8 — ni la valeur de la note ni l’identité de l’étudiant dans le journal', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
 
-    const result = await service.findOne(NOTE_ID, ADMIN_USER.id);
+    const result = await service.findOne(NOTE_ID, ADMIN_USER);
 
     const serialise = JSON.stringify(prisma.auditLog.create.mock.calls[0][0].data);
     expect(serialise).not.toContain(result.etudiantNom);
@@ -752,13 +753,13 @@ describe('NoteEtudiantService — findOne', () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow({ id: NOTE_ID }));
     prisma.auditLog.create.mockRejectedValue(new Error('boom audit'));
 
-    await expect(service.findOne(NOTE_ID, ADMIN_USER.id)).rejects.toThrow('boom audit');
+    await expect(service.findOne(NOTE_ID, ADMIN_USER)).rejects.toThrow('boom audit');
   });
 
   it('10 — note inexistante : aucun audit de consultation', async () => {
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('absent', ADMIN_USER.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('absent', ADMIN_USER)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });
@@ -827,7 +828,7 @@ describe('NoteEtudiantService — update', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new NoteEtudiantService(prisma as never, audit);
+    service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
   });
 
   it('1 — modification réussie par l’enseignant propriétaire', async () => {
@@ -1011,7 +1012,7 @@ describe('NoteEtudiantService — remove', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new NoteEtudiantService(prisma as never, audit);
+    service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
   });
 
   it('1 — suppression réussie : note existante, aucun historique', async () => {

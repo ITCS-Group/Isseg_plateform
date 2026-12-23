@@ -6,11 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, StatutValidation } from '@prisma/client';
+import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { CONSULTATION_SANS_PERIMETRE } from '../../common/audit/audit.types';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { PorteeLecture, resoudrePorteeLecture } from '../portee-lecture';
 import { CreateNoteEtudiantDto } from './dto/create-note-etudiant.dto';
 import { ListNoteEtudiantQueryDto } from './dto/list-note-etudiant-query.dto';
 import { UpdateNoteEtudiantDto } from './dto/update-note-etudiant.dto';
@@ -22,8 +24,29 @@ import {
 /** Rôles dispensés de la vérification de propriété enseignant (§7 spécification). */
 const OWNERSHIP_EXEMPT_ROLES = ['ADMIN', 'DGA_ETUDES'];
 
-/** Rôles qui voient toutes les notes, sans restriction à leurs propres cours. */
-const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT'];
+/**
+ * Rôles qui voient toutes les notes. Depuis B-03, CHEF_DEPARTEMENT n'en fait
+ * plus partie : il ne voit que les notes des cours-classes des filières de son
+ * périmètre (voir `../portee-lecture.ts`).
+ */
+const UNSCOPED_ROLES = ['ADMIN', 'DGA_ETUDES'];
+
+/**
+ * Restriction de périmètre (B-03) d'un rôle à périmètre : notes des
+ * cours-classes des filières de son périmètre, plus celles de ses propres
+ * cours s'il est aussi ENSEIGNANT. `null` pour les autres portées.
+ */
+function restrictionNotes(portee: PorteeLecture): Prisma.NoteEtudiantWhereInput | null {
+  if (portee.type !== 'perimetre') return null;
+  return {
+    OR: [
+      { epreuve: { coursClasse: { classe: { filiereId: { in: portee.filiereIds } } } } },
+      ...(portee.enseignantId
+        ? [{ epreuve: { coursClasse: { cours: { enseignantId: portee.enseignantId } } } }]
+        : []),
+    ],
+  };
+}
 
 const NOTE_ETUDIANT_SELECT = {
   id: true,
@@ -116,6 +139,7 @@ export class NoteEtudiantService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly perimetres: PerimetreService,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -133,18 +157,26 @@ export class NoteEtudiantService {
     query: ListNoteEtudiantQueryDto,
     user: Pick<AuthenticatedUser, 'id' | 'roles'>,
   ): Promise<PaginatedNoteEtudiantResponseDto> {
-    const scope = await this.resolveForcedEnseignantId(user);
-    if (scope.forced && scope.enseignantId === null) {
+    const portee = await this.portee(user);
+    const forced = portee.type === 'enseignant';
+    if (portee.type === 'enseignant' && portee.enseignantId === null) {
       // ENSEIGNANT sans fiche Enseignant liée à son compte : aucune note à afficher.
-      await this.auditConsultationListe(query, user.id, { enseignantId: null, forced: true }, 0);
+      await this.auditConsultationListe(
+        query,
+        user.id,
+        { enseignantId: null, forced: true, perimetreAcademique: false },
+        0,
+      );
       return { data: [], meta: this.buildMeta(0, query) };
     }
-    const enseignantId = scope.forced ? scope.enseignantId : query.enseignantId;
+    const enseignantId = portee.type === 'enseignant' ? portee.enseignantId : query.enseignantId;
+    const restriction = restrictionNotes(portee);
 
     const where: Prisma.NoteEtudiantWhereInput = {
       epreuveId: query.epreuveId,
       inscriptionId: query.inscriptionId,
       ...(enseignantId ? { epreuve: { coursClasse: { cours: { enseignantId } } } } : {}),
+      ...(restriction && { AND: [restriction] }),
     };
 
     const [rows, total] = await Promise.all([
@@ -161,7 +193,7 @@ export class NoteEtudiantService {
     await this.auditConsultationListe(
       query,
       user.id,
-      { enseignantId: enseignantId ?? null, forced: scope.forced },
+      { enseignantId: enseignantId ?? null, forced, perimetreAcademique: restriction !== null },
       rows.length,
     );
 
@@ -178,7 +210,7 @@ export class NoteEtudiantService {
   private async auditConsultationListe(
     query: ListNoteEtudiantQueryDto,
     actorId: string,
-    scope: { enseignantId: string | null; forced: boolean },
+    scope: { enseignantId: string | null; forced: boolean; perimetreAcademique: boolean },
     nombreLignes: number,
   ): Promise<void> {
     const perimetres: Array<[string, string | null | undefined]> = [
@@ -199,6 +231,9 @@ export class NoteEtudiantService {
           inscriptionId: query.inscriptionId ?? null,
           enseignantId: scope.enseignantId,
           enseignantImpose: scope.forced,
+          // Présent seulement pour un rôle à périmètre (B-03) : la liste a été
+          // restreinte aux filières de son périmètre.
+          ...(scope.perimetreAcademique && { perimetreAcademique: true }),
           page: query.page,
           limit: query.limit,
         },
@@ -217,35 +252,33 @@ export class NoteEtudiantService {
   }
 
   /**
-   * Détermine si la liste doit être restreinte de force aux notes des cours
-   * d'un seul enseignant (l'appelant lui-même) : le cas ENSEIGNANT sans rôle
-   * dispensé. Empêche un enseignant de consulter les notes des cours d'un
-   * collègue via `?enseignantId=` — c'est une restriction d'autorisation,
-   * pas juste un filtre d'affichage (les notes sont une donnée sensible).
+   * Portée de lecture de l'appelant. Un ENSEIGNANT seul est restreint de force
+   * aux notes de ses cours : il ne peut pas consulter celles d'un collègue via
+   * `?enseignantId=` — c'est une restriction d'autorisation, pas juste un
+   * filtre d'affichage (les notes sont une donnée sensible). Un rôle à
+   * périmètre (B-03) voit les notes des filières de son périmètre, plus celles
+   * de ses propres cours s'il est aussi ENSEIGNANT.
    */
-  private async resolveForcedEnseignantId(
-    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
-  ): Promise<{ forced: true; enseignantId: string | null } | { forced: false }> {
-    if (user.roles.some((role) => UNSCOPED_ROLES.includes(role))) {
-      return { forced: false };
-    }
-    if (!user.roles.includes('ENSEIGNANT')) {
-      return { forced: false };
-    }
-    const enseignant = await this.prisma.enseignant.findFirst({
-      where: { personnel: { userId: user.id } },
-      select: { id: true },
-    });
-    return { forced: true, enseignantId: enseignant?.id ?? null };
+  private portee(user: Pick<AuthenticatedUser, 'id' | 'roles'>): Promise<PorteeLecture> {
+    return resoudrePorteeLecture(this.perimetres, this.prisma, user, UNSCOPED_ROLES);
   }
 
-  async findOne(id: string, actorId: string): Promise<NoteEtudiantResponseDto> {
-    const row = await this.findRowOrThrow(id);
+  /**
+   * Détail d'une note. Hors périmètre (rôle à périmètre, B-03) : 404, sans
+   * journal de consultation puisque rien n'est rendu. Un ENSEIGNANT seul n'est
+   * pas restreint ici (comportement antérieur à B-03, conservé).
+   */
+  async findOne(
+    id: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<NoteEtudiantResponseDto> {
+    const restriction = restrictionNotes(await this.portee(user));
+    const row = await this.findRowOrThrow(id, restriction);
 
     await this.audit.recordConsultation(this.prisma, {
       entity: 'NoteEtudiant',
       entityId: id,
-      actorId,
+      actorId: user.id,
     });
 
     return this.toDto(row);
@@ -390,7 +423,7 @@ export class NoteEtudiantService {
 
   async remove(id: string, actorId: string): Promise<void> {
     // Épreuve et inscription capturées avant la suppression, sans la valeur.
-    const note = await this.findRowOrThrow(id);
+    const note = await this.findRowOrThrow(id, null);
 
     const historyCount = await this.prisma.noteEtudiantHistory.count({
       where: { noteEtudiantId: id },
@@ -418,9 +451,12 @@ export class NoteEtudiantService {
 
   // ── Helpers privés ────────────────────────────────────────────────────────
 
-  private async findRowOrThrow(id: string): Promise<NoteEtudiantRow> {
+  private async findRowOrThrow(
+    id: string,
+    restriction: Prisma.NoteEtudiantWhereInput | null,
+  ): Promise<NoteEtudiantRow> {
     const row = await this.prisma.noteEtudiant.findUnique({
-      where: { id },
+      where: { id, ...(restriction && { AND: [restriction] }) },
       select: NOTE_ETUDIANT_SELECT,
     });
     if (!row) throw new NotFoundException(`NoteEtudiant introuvable (id: ${id})`);
