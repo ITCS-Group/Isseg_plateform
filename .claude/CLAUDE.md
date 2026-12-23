@@ -165,16 +165,31 @@ pnpm lint
 
 ### Environnement Docker
 
+Prérequis : un `.env` à la racine (copie de `.env.example`, ignoré par git) ;
+`POSTGRES_PASSWORD` y est obligatoire. `docker-compose.yml` ne contient aucun
+secret : il lit ce `.env` et le transmet aux conteneurs api, worker et
+moodle-service.
+
 ```bash
 # Démarrer l'infrastructure (PostgreSQL + Redis)
-docker-compose up -d postgres redis
+docker compose up -d postgres redis
 
-# Démarrer tous les services
-docker-compose up -d
+# Démarrer la plateforme (postgres, redis, api, web, worker) ; l'API applique
+# les migrations (migrate deploy) sur la base du conteneur au démarrage
+docker compose up -d
+
+# Profils facultatifs
+docker compose --profile moodle up -d       # Moodle (LMS) + cron, http://localhost:8090
+docker compose --profile moodle-sync up -d  # idem + microservice moodle-service
+docker compose --profile mail up -d mailpit # SMTP de test, http://localhost:8025
 
 # Voir les logs
-docker-compose logs -f api
+docker compose logs -f api
 ```
+
+Installation de Moodle (code source, base Supabase dédiée, jeton) :
+`services/moodle-service/SETUP.md`. Les Dockerfiles de `docker/` ont deux
+cibles : `dev` (compose, code monté) et `runner` (production).
 
 ## Workflow Git
 

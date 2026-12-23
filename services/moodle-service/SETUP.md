@@ -2,10 +2,12 @@
 
 Ce document couvre l'installation de **l'application Moodle elle-même**
 (le LMS) — à ne pas confondre avec `services/moodle-service/`, notre
-microservice NestJS de synchronisation qui s'y connectera plus tard. Les
-fichiers vivent dans `services/moodle-service/moodle-app/` pour rester
-groupés logiquement, sans mélanger le code du microservice avec l'infra de
-l'application Moodle.
+microservice NestJS de synchronisation qui s'y connectera plus tard. Le
+`config.php` de Moodle vit dans `services/moodle-service/moodle-app/`, le
+code source cloné dans `moodle-app/moodle-src/` (ignoré par git). Les
+conteneurs sont décrits dans le `docker-compose.yml` **racine** (services
+`moodle`, `moodle-cron` et `moodle-service`, rangés dans des profils), avec
+les autres services de la plateforme : un seul fichier, un seul `.env`.
 
 Chantier purement infrastructure : aucune donnée métier, aucun mapping
 Moodle↔ISSEG, aucun cours ni donnée de test ne sont créés ici. L'objectif est
@@ -60,7 +62,27 @@ pas une erreur de manipulation.
 ## 1. Base de données de Moodle
 
 Moodle a **sa propre base**, distincte de celle de la plateforme (jamais le
-schéma `isseg` ni la base de l'API). Deux options sont documentées.
+schéma `isseg` ni la base de l'API).
+
+### 1.0 En développement : base locale (par défaut)
+
+Le profil `moodle` de `docker-compose.yml` démarre un PostgreSQL dédié,
+`moodle-db`, sur le réseau Docker. C'est la base utilisée tant que
+`MOODLE_DB_HOST` n'est pas renseigné dans le `.env` racine : seul
+`MOODLE_DB_LOCALE_PASSWORD` est à définir. Rien d'autre à faire ici.
+
+**Pourquoi pas Supabase en développement** : une page Moodle envoie des
+dizaines de requêtes, l'installation des dizaines de milliers, une à une.
+Mesuré le 23/12/2026 depuis un poste de Conakry vers un projet Supabase en
+Irlande : **136 à 142 ms par requête**, soit environ 25 minutes pour le seul
+noyau, environ 15 s par plugin (448 plugins) et plusieurs secondes par page.
+Avec `moodle-db`, la latence est nulle.
+
+Les options ci-dessous concernent la **production**, où le serveur Moodle
+doit être hébergé dans la même région que la base. Pour les utiliser en
+local, renseigner les `MOODLE_DB_*` dans `.env` **et**
+`MOODLE_DATA_VOLUME=moodledata` (un volume `moodledata` par base : les
+fichiers d'une installation ne doivent pas servir à une autre).
 
 ### 1.1 Projet Supabase dédié (option retenue le 22/12/2026)
 
@@ -89,7 +111,7 @@ chaque page lente).
      IPv6, que Docker Desktop sous Windows ne gère généralement pas ;
    - le *Transaction pooler* (port 6543), qui casse les connexions
      persistantes que Moodle ouvre.
-3. Reporter les valeurs **séparément** dans `.env` (étape 2) :
+3. Reporter les valeurs **séparément** dans le `.env` racine (étape 2) :
    - `MOODLE_DB_HOST` : l'hôte seul, ex. `aws-0-eu-central-1.pooler.supabase.com`
      (sans `postgresql://`, sans identifiants, sans paramètres) ;
    - `MOODLE_DB_PORT=5432`, `MOODLE_DB_NAME=postgres` ;
@@ -98,49 +120,89 @@ chaque page lente).
    - `MOODLE_DB_PASSWORD` : le mot de passe de la base du projet Moodle
      (secret, jamais committé ; s'il contient `@`, `:` ou `/`, aucun
      encodage n'est nécessaire ici, la valeur n'étant pas une URL).
-   La connexion est chiffrée par `config.php` (`ssl => require`).
+   La connexion est chiffrée (`config.php` : `require` par défaut pour toute
+   base autre que `moodle-db`, voir `MOODLE_DB_SSLMODE`).
 
 ### 1.2 Neon (option d'origine)
 
 Dans la console Neon, prendre la **Direct connection** (hôte sans
 `-pooler`), base `moodleDb`, et reporter hôte, port, base, utilisateur et
-mot de passe séparément dans `.env`, comme ci-dessus.
+mot de passe séparément dans le `.env` racine, comme ci-dessus.
 
 ## 2. Configurer l'environnement
 
+Toutes les variables sont dans le `.env` **à la racine du dépôt** (copie de
+`.env.example`, section « Application Moodle en conteneur ») :
+
 ```bash
-cd services/moodle-service/moodle-app
-cp .env.example .env
-# Éditer .env avec les vraies valeurs récupérées à l'étape 1
+cp .env.example .env   # si ce n'est pas déjà fait
+# Renseigner MOODLE_DB_LOCALE_PASSWORD (base locale), ou les MOODLE_DB_* et
+# MOODLE_DATA_VOLUME pour une base externe (étape 1), ainsi que
+# MOODLE_ADMIN_USERNAME (en minuscules) et MOODLE_ADMIN_EMAIL.
 ```
 
-Ne jamais committer ce `.env` (déjà couvert par la règle générique `.env`
-du `.gitignore` racine, vérifié explicitement à ce chemin).
+Ne jamais committer ce `.env` (règle `.env` du `.gitignore` racine).
+`MOODLE_APP_PORT` (8090 par défaut) et `MOODLE_SITE_URL`
+(`http://localhost:8090`) doivent désigner le même port : Moodle n'accepte
+que l'adresse de son `wwwroot`, il redirige toute autre requête (appels du
+microservice compris).
 
 ## 3. Cloner le code source Moodle
 
 ```bash
 cd services/moodle-service/moodle-app
-git clone -b MOODLE_405_STABLE https://github.com/moodle/moodle.git moodle-src
+git clone --depth 1 -b MOODLE_405_STABLE https://github.com/moodle/moodle.git moodle-src
 ```
 
 `moodle-src/` (ou la valeur de `MOODLE_SRC_DIR` dans `.env` si différente)
-est **volontairement ignoré par git** (`.gitignore` local à ce dossier) —
-c'est ~200 Mo de code dont le vrai dépôt `moodle/moodle` est la source de
-vérité, pas nous.
+est **volontairement ignoré par git** (`.gitignore` local à ce dossier) et par
+Docker (`.dockerignore`) — c'est ~300 Mo de code dont le vrai dépôt
+`moodle/moodle` est la source de vérité, pas nous. Moodle 4.5 accepte
+PHP 8.1 à 8.3 : l'image `moodlehq/moodle-php-apache:8.2` convient.
+
+Le conteneur ne lit pas ce dossier directement : servir les ~29 000 fichiers
+de Moodle depuis un dossier Windows monté est très lent (mesuré le
+23/12/2026 : environ 9 s par plugin à l'installation, contre 1 min 55 au
+total depuis un volume Docker). Le service `moodle-src-init` reconstruit le
+code dans le volume `moodle_src` à partir du seul `.git` du clone (12 s),
+puis ne refait rien tant que le commit du clone ne change pas.
+
+**Mise à jour de Moodle** : `git pull` dans `moodle-src`, puis recréer le
+volume pour ne pas garder les fichiers retirés par la nouvelle version :
+
+```bash
+docker compose --profile moodle down
+docker volume rm isseg_platform_moodle_src
+docker compose --profile moodle up -d
+docker compose exec -u www-data moodle php admin/cli/upgrade.php
+```
 
 ## 4. Lancer le conteneur
 
+Depuis la racine du dépôt :
+
 ```bash
-cd services/moodle-service/moodle-app
-docker compose up -d
+docker pull --platform linux/amd64 moodlehq/moodle-php-apache:8.2   # une fois
+docker compose --profile moodle up -d
 docker compose logs -f moodle
 ```
 
-Ce conteneur ne fait que servir le code (Apache + PHP) — il ne contient
-**aucune logique d'installation automatique** (contrairement à bitnami).
-Le site est accessible sur `http://localhost:${MOODLE_APP_PORT:-8090}` mais
-affichera une erreur tant que le schéma n'est pas installé (étape suivante).
+- `moodle-src-init` : copie le code dans le volume `moodle_src` (voir § 3),
+  puis s'arrête ; `moodle` attend qu'il ait réussi.
+- `moodle-db` : base locale de Moodle (voir § 1.0), publiée sur
+  `127.0.0.1:5433` pour l'inspecter avec un client PostgreSQL.
+
+- `moodle` sert le code (Apache + PHP), sur
+  `http://localhost:${MOODLE_APP_PORT:-8090}` ; il ne contient **aucune
+  logique d'installation automatique** (contrairement à bitnami) et affiche
+  une erreur tant que le schéma n'est pas installé (étape suivante).
+- `moodle-cron` lance `admin/cli/cron.php` chaque minute (exigé par Moodle) ;
+  ses erreurs avant l'installation sont sans conséquence.
+- L'image est en `linux/amd64` : sur un Mac Apple Silicon, elle tourne en
+  émulation, plus lentement.
+- Apache écoute, dans le conteneur, sur le port publié
+  (`docker/moodle/entrypoint.d/10-isseg-port.sh`) : c'est ce qui permet au
+  microservice d'appeler Moodle à la même adresse que le navigateur.
 
 ## 5. Installer le schéma + créer le compte admin (CLI, mot de passe jetable)
 
@@ -154,15 +216,15 @@ mot de passe admin QUE via l'argument `--adminpass` (vérifié dans son code
 source — pas de lecture de variable d'environnement en alternative). Or
 tout argument de ligne de commande est visible en clair, pendant
 l'exécution du process, via `ps aux` / `/proc/<pid>/cmdline` /
-`docker top isseg-moodle-app` — propriété inhérente à `execve()`, aucun
+`docker top isseg-moodle` — propriété inhérente à `execve()`, aucun
 contournement possible côté script. On utilise donc ici un mot de passe
-**jetable**, sans rapport avec `MOODLE_ADMIN_PASSWORD` du `.env` — son
+**jetable** — son
 exposition transitoire est sans conséquence puisqu'il est immédiatement
 remplacé à l'étape 6. Le vrai mot de passe définitif, lui, n'est **jamais**
 passé en argument CLI.
 
 ```bash
-cd services/moodle-service/moodle-app
+# Depuis la racine du dépôt
 set -a; source .env; set +a
 docker compose exec -T -u www-data moodle php admin/cli/install_database.php \
   --agree-license \
@@ -191,10 +253,10 @@ psql "postgresql://<user>:<password>@<hôte>:5432/<base>?sslmode=require" \
 
 1. `http://localhost:${MOODLE_APP_PORT:-8090}` — connexion avec
    `MOODLE_ADMIN_USERNAME` et le mot de passe **jetable** utilisé à
-   l'étape 5 (celui qui apparaît dans la commande, pas `MOODLE_ADMIN_PASSWORD`).
-2. **Préférences → Changer le mot de passe** : définir ici
-   `MOODLE_ADMIN_PASSWORD` (la vraie valeur du `.env`) — c'est le seul
-   endroit où ce mot de passe définitif doit être saisi, jamais dans une
+   l'étape 5 (celui qui apparaît dans la commande).
+2. **Préférences → Changer le mot de passe** : définir ici le mot de passe
+   définitif (à conserver dans un gestionnaire de mots de passe, pas dans
+   `.env`) — c'est le seul endroit où il doit être saisi, jamais dans une
    commande CLI. Le mot de passe jetable devient alors invalide.
 
 ### ⚠️ Bug rencontré : nom d'utilisateur en majuscule = connexion impossible
@@ -320,8 +382,26 @@ token.** User = l'utilisateur de service (7.2), Service = le service dédié
 contraire — **noter la date d'expiration quelque part** (voir
 `STATUT_MODULES.md`), le token n'est affiché qu'une seule fois à l'écran.
 
-Reporter la valeur dans `services/moodle-service/.env` (`MOODLE_API_KEY`) —
-jamais committé, jamais en dur dans un fichier suivi par git.
+Reporter la valeur dans `MOODLE_API_KEY` : dans le `.env` racine si le
+microservice tourne en conteneur, dans `services/moodle-service/.env` s'il est
+lancé hors Docker — jamais committé, jamais en dur dans un fichier suivi par
+git.
+
+### 7.7 Lancer le microservice en conteneur
+
+Une fois le jeton créé, et `MOODLE_SERVICE_SECRET` renseigné dans le `.env`
+racine (même valeur pour le worker et le microservice) :
+
+```bash
+docker compose --profile moodle-sync up -d
+```
+
+Le conteneur `moodle-service` partage l'espace réseau du conteneur `moodle` :
+il appelle Moodle à `MOODLE_SITE_URL` (la seule adresse acceptée par
+Moodle), il est joint par le worker à `http://moodle:3003` et depuis l'hôte à
+`http://localhost:3003`. Pour activer la chaîne complète : `LMS_MOODLE_ACTIF`,
+`OUTBOX_RELAIS_ACTIF` et `MOODLE_SYNC_ACTIF` à `true` dans `.env`, puis
+`docker compose up -d api worker`.
 
 ### 7.6 Autoriser `core_webservice_get_site_info` (requis pour `ping()`)
 
