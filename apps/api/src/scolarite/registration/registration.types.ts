@@ -21,6 +21,8 @@ export interface RegistrationOutboxPayload {
   eventType: string;
   /** Présent uniquement pour EN_TRAITEMENT → INSCRIT. */
   matricule?: string;
+  /** Inscription de l'année créée ou reprise — uniquement pour INSCRIT. */
+  inscriptionId?: string;
   /** Présent uniquement pour EN_TRAITEMENT → REJETE. */
   motifRejet?: string;
 }
@@ -36,6 +38,8 @@ export interface TransitionResult {
   version: number;
   /** Matricule (nouveau ou conservé) — uniquement lors du passage à INSCRIT. */
   matricule?: string;
+  /** Inscription de l'année (créée ou reprise) — uniquement lors du passage à INSCRIT. */
+  inscriptionId?: string;
 }
 
 /**

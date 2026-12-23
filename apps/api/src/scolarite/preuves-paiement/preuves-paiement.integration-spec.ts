@@ -246,9 +246,12 @@ describe('Intégration — INSCRIT exige une preuve en vigueur (S-01b)', () => {
     const res = await workflow.register(d.id, agent.id, { expectedVersion: 1 });
     expect(res.toStatus).toBe(StatutDossier.INSCRIT);
 
-    // Régularité de bout en bout (l'inscription n'est pas encore créée par la transition).
-    await prisma.inscription.create({
-      data: { etudiantId: etudiant.id, classeId: classe.id, anneeId: annee.id },
+    // Régularité de bout en bout : la transition a créé l'inscription de l'année.
+    expect(await prisma.inscription.findUniqueOrThrow({ where: { id: res.inscriptionId } })).toMatchObject({
+      etudiantId: etudiant.id,
+      classeId: classe.id,
+      anneeId: annee.id,
+      estActive: true,
     });
     expect(await regularite.checkRegularity(res.matricule as string)).toEqual({
       isRegular: true,

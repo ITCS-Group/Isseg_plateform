@@ -24,4 +24,11 @@ export class TransitionResultResponseDto {
     nullable: true,
   })
   matricule?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: "Inscription de l'année (créée ou reprise), uniquement lors du passage à INSCRIT",
+    nullable: true,
+  })
+  inscriptionId?: string;
 }

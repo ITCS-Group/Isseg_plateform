@@ -191,6 +191,17 @@ describe('Intégration — RegistrationWorkflowService (isseg_test)', () => {
     const etu = await prisma.etudiant.findUniqueOrThrow({ where: { id: etudiant.id } });
     expect(etu.matriculeUnique).toBe('ISSEG-2026-0001');
 
+    // Inscription de l'année : classe du dossier, active, datée de la validation.
+    const inscriptions = await prisma.inscription.findMany({ where: { etudiantId: etudiant.id } });
+    expect(inscriptions).toHaveLength(1);
+    expect(inscriptions[0]).toMatchObject({
+      id: res.inscriptionId,
+      classeId: dossier.classeId,
+      anneeId: dossier.anneeId,
+      estActive: true,
+      dateInscription: d.dateValidation,
+    });
+
     const o = await outbox(dossier.id);
     expect(o).toHaveLength(1);
     expect(o[0].eventType).toBe('DossierInscriptionRegistered');
@@ -254,6 +265,15 @@ describe('Intégration — RegistrationWorkflowService (isseg_test)', () => {
     const r2 = await service.register(dossier2.id, actor.id, { expectedVersion: 1 });
 
     expect(r2.matricule).toBe('ISSEG-2026-0001'); // conservé (année de 1ʳᵉ inscription)
+    // Une inscription par année, chacune dans la classe de son dossier.
+    const inscriptions = await prisma.inscription.findMany({
+      where: { etudiantId: etudiant.id },
+      orderBy: { dateInscription: 'asc' },
+    });
+    expect(inscriptions.map((i) => [i.anneeId, i.classeId])).toEqual([
+      [dossier.anneeId, dossier.classeId],
+      [annee2.id, classe2.id],
+    ]);
     const seqAfterSecond = await readMatriculeSeq(prisma);
     expect(seqAfterSecond.lastValue).toBe(seqAfterFirst.lastValue); // pas de nouveau nextval
 
@@ -375,6 +395,7 @@ describe('Intégration — RegistrationWorkflowService (isseg_test)', () => {
     expect(etu.matriculeUnique).toBeNull();
     expect(await history(dossier.id)).toHaveLength(0);
     expect(await outbox(dossier.id)).toHaveLength(0);
+    expect(await prisma.inscription.count({ where: { etudiantId: etudiant.id } })).toBe(0);
 
     // MAIS la séquence a avancé malgré le rollback (nextval non transactionnel) → GAP documenté.
     const seqAfter = await readMatriculeSeq(prisma);
@@ -397,6 +418,31 @@ describe('Intégration — RegistrationWorkflowService (isseg_test)', () => {
     });
     const rOk = await service.register(dossierOk.id, actor.id, { expectedVersion: 1 });
     expect(rOk.matricule).toBe('ISSEG-2026-0002'); // 0001 perdu (gap)
+  });
+
+  // ── Inscription préexistante (reprise de données) ─────────────────────────
+  it('Inscription préexistante : même classe reprise ; autre classe → 409 sans écriture', async () => {
+    const meme = await makeFixtures({ statut: StatutDossier.EN_TRAITEMENT });
+    const existante = await prisma.inscription.create({
+      data: { etudiantId: meme.etudiant.id, classeId: meme.classe.id, anneeId: meme.annee.id },
+    });
+    const r = await service.register(meme.dossier.id, meme.actor.id, { expectedVersion: 1 });
+    expect(r.inscriptionId).toBe(existante.id);
+    expect(await prisma.inscription.count({ where: { etudiantId: meme.etudiant.id } })).toBe(1);
+
+    const autre = await makeFixtures({ statut: StatutDossier.EN_TRAITEMENT });
+    const autreClasse = await prisma.classe.create({
+      data: { codeClasse: uid('C'), libelle: 'Autre', niveau: 'L1', filiereId: autre.filiere.id },
+    });
+    await prisma.inscription.create({
+      data: { etudiantId: autre.etudiant.id, classeId: autreClasse.id, anneeId: autre.annee.id },
+    });
+    await expect(
+      service.register(autre.dossier.id, autre.actor.id, { expectedVersion: 1 }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect((await reload(autre.dossier.id)).statutDossier).toBe(StatutDossier.EN_TRAITEMENT);
+    expect(await history(autre.dossier.id)).toHaveLength(0);
+    expect(await outbox(autre.dossier.id)).toHaveLength(0);
   });
 
   // ── 8. États terminaux ───────────────────────────────────────────────────────

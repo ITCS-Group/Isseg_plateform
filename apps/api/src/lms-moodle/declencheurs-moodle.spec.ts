@@ -210,6 +210,10 @@ describe('déclencheur Moodle — inscription validée', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       abonne: { upsert: jest.fn().mockResolvedValue({}) },
+      inscription: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'insc-1' }),
+      },
       registrationHistory: { create: jest.fn().mockResolvedValue({}) },
       outboxEvent: { create: jest.fn().mockResolvedValue({}) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
@@ -232,6 +236,10 @@ describe('déclencheur Moodle — inscription validée', () => {
     expect(moodle.etudiantActiveDansAnnee).toHaveBeenCalledWith(tx, 'etu-1', 'annee-1');
     expect(moodle.etudiantActiveDansAnnee.mock.invocationCallOrder[0]).toBeGreaterThan(
       tx.dossierInscription.updateMany.mock.invocationCallOrder[0],
+    );
+    // Moodle lit l'inscription de l'année : elle existe déjà.
+    expect(moodle.etudiantActiveDansAnnee.mock.invocationCallOrder[0]).toBeGreaterThan(
+      tx.inscription.create.mock.invocationCallOrder[0],
     );
   });
 
