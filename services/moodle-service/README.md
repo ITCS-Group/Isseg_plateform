@@ -50,8 +50,9 @@ valeur.
 | `MOODLE_CATEGORIE_RACINE_ID` | non | `0` | Catégorie parente des catégories de filière ; 0 = racine du site (hypothèse V1) |
 | `PORT` | non | `3003` | Port d'écoute |
 
-Côté worker (B-10c), il faudra la même valeur de `MOODLE_SERVICE_SECRET` et
-l'URL du service (`MOODLE_SERVICE_URL`, déjà lue par `apps/worker`).
+Côté worker (B-10c), la même valeur de `MOODLE_SERVICE_SECRET` est requise,
+ainsi que l'URL du service (`MOODLE_SERVICE_URL`) : voir « Comportement du
+worker (B-10c) » ci-dessous.
 
 ## Sécurité
 
@@ -213,6 +214,53 @@ comptes, puis inscriptions. Le délai d'attente du worker vers ce service doit
 dépasser `MOODLE_TIMEOUT_MS` multiplié par le nombre d'appels Moodle d'une
 route : quatre au plus (recherche, création, relecture après une création
 concurrente, mise à jour), soit 60 secondes avec le délai par défaut.
+
+### Comportement du worker (B-10c)
+
+Consommateur de la file `moodle-sync` :
+`apps/worker/src/moodle-sync/` (configuration dans
+`apps/worker/src/config/moodle-sync.config.ts`).
+
+- **Correspondance** : le type de l'événement (`eventType`, aussi nom du
+  job) choisit la route ; le `payload` est envoyé tel quel comme corps JSON,
+  avec l'en-tête `X-Service-Token`.
+
+  | `eventType` | Route |
+  |---|---|
+  | `MOODLE_UTILISATEUR_SYNC` | `POST /sync/utilisateurs` |
+  | `MOODLE_CATEGORIE_SYNC` | `POST /sync/categories` |
+  | `MOODLE_COURS_SYNC` | `POST /sync/cours` |
+  | `MOODLE_INSCRIPTION_SYNC` | `POST /sync/inscriptions` |
+  | `MOODLE_DESINSCRIPTION_SYNC` | `POST /sync/desinscriptions` |
+
+  Un type inconnu ou un payload qui n'est pas un objet fait échouer le job
+  sans réessai (`UnrecoverableError`), sans appeler ce service.
+- **Réessais** : 5 tentatives, backoff exponentiel à partir de 60 s (60, 120,
+  240, 480 s), options posées par le relais d'outbox de l'API.
+  - **Réessayé** (erreur ordinaire) : 503, autre 5xx, 408, 425, 429, délai
+    dépassé, erreur réseau, réponse non JSON (proxy, portail captif) et
+    **422 `DEPENDANCE_ABSENTE`**. Le worker ne synchronise pas lui-même la
+    dépendance (il n'a pas ses données) : il compte sur l'événement de la
+    dépendance, émis avant dans la même transaction, et réessaie plus tard.
+    Le nombre de tentatives borné évite toute boucle.
+  - **Échec définitif** (`UnrecoverableError`) : 422 `MOODLE_REJET` (code
+    Moodle repris dans le message), autre 422, 400 (contrat du payload non
+    respecté : à corriger côté `apps/api`), 401 (`MOODLE_SERVICE_SECRET`
+    différent des deux côtés), redirection 3xx (non suivie, pour que le
+    secret ne parte jamais vers une autre adresse) et autre 4xx.
+- **Ordre** : concurrence de 1 par défaut (`MOODLE_SYNC_CONCURRENCE`), pour
+  traiter les événements dans l'ordre où ils sont publiés (compte,
+  catégorie, cours, inscriptions).
+- **Délai** : chaque appel est borné par `MOODLE_SERVICE_TIMEOUT_MS` (défaut
+  70 000 ms, `AbortSignal.timeout`), qui doit dépasser
+  4 × `MOODLE_TIMEOUT_MS` de ce service, avec une marge. Si l'on augmente
+  `MOODLE_TIMEOUT_MS` ici, augmenter aussi ce délai côté worker.
+- **Journaux et erreurs** : l'id de l'événement, le type, la route, le statut
+  HTTP, l'`operation`, la tentative et la durée. Jamais le payload, l'e-mail,
+  le nom ni le secret ; le `message` des réponses d'erreur de ce service
+  n'est jamais lu ni recopié.
+- **Activation** : `MOODLE_SYNC_ACTIF=true` dans l'environnement du worker
+  (défaut `false` : consommateur non démarré).
 
 ## Configuration de Moodle à prévoir
 

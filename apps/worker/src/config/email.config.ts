@@ -28,6 +28,7 @@
  */
 
 import { estAdresseEmailValide } from '../notifications-email/adresse-email';
+import { lire, lireBooleen, lireEntier } from './lecture-env';
 
 export const SMTP_TIMEOUT_MS_DEFAUT = 15_000;
 export const SMTP_TIMEOUT_MS_MIN = 1_000;
@@ -73,44 +74,6 @@ export function extraireAdresseExpediteur(from: string): string | undefined {
   const avecNom = MOTIF_NOM_ADRESSE.exec(from);
   const adresse = (avecNom ? avecNom[1] : from).trim();
   return estAdresseEmailValide(adresse) ? adresse : undefined;
-}
-
-function lire(env: NodeJS.ProcessEnv, nom: string): string | undefined {
-  const valeur = env[nom]?.trim();
-  return valeur ? valeur : undefined;
-}
-
-function lireBooleen(
-  env: NodeJS.ProcessEnv,
-  nom: string,
-  defaut: boolean,
-  problemes: string[],
-): boolean {
-  const valeur = lire(env, nom);
-  if (valeur === undefined) return defaut;
-  const normalisee = valeur.toLowerCase();
-  if (normalisee === 'true') return true;
-  if (normalisee === 'false') return false;
-  problemes.push(`${nom} doit valoir true ou false`);
-  return defaut;
-}
-
-function lireEntier(
-  env: NodeJS.ProcessEnv,
-  nom: string,
-  defaut: number,
-  min: number,
-  max: number,
-  problemes: string[],
-): number {
-  const valeur = lire(env, nom);
-  if (valeur === undefined) return defaut;
-  const nombre = /^\d+$/.test(valeur) ? Number(valeur) : Number.NaN;
-  if (!Number.isSafeInteger(nombre) || nombre < min || nombre > max) {
-    problemes.push(`${nom} doit être un entier entre ${min} et ${max}`);
-    return defaut;
-  }
-  return nombre;
 }
 
 /**
