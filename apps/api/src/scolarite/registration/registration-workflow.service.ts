@@ -39,7 +39,9 @@ const DOSSIER_INCLUDE = {
  * 0 audit.
  *
  * Le passage à INSCRIT exige une preuve de paiement Parcoursup en vigueur
- * (S-01b), sauf si `SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE=false`.
+ * (S-01b), sauf si `SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE=false`,
+ * et crée l'`Inscription` de l'année (rattachement de l'étudiant à la classe
+ * du dossier), dont partent régularité, notes et relevés.
  *
  * Aucune règle RBAC ici : `actorId` est fourni par l'appelant authentifié et
  * ne doit jamais être NULL (= changedBy).
@@ -217,6 +219,32 @@ export class RegistrationWorkflowService {
           });
         }
 
+        // 5 bis. Inscription de l'année : l'étudiant est rattaché à la classe
+        //    du dossier. Une inscription préexistante (reprise de données)
+        //    est conservée si elle porte la même classe ; une autre classe
+        //    est un conflit à résoudre par la Scolarité, jamais écrasé.
+        let inscriptionId: string | undefined;
+        if (target === StatutDossier.INSCRIT) {
+          const cle = { etudiantId: dossier.etudiantId, anneeId: dossier.anneeId };
+          const existante = await tx.inscription.findUnique({
+            where: { etudiantId_anneeId: cle },
+            select: { id: true, classeId: true },
+          });
+          if (existante && existante.classeId !== dossier.classeId) {
+            throw new ConflictException(
+              "Une inscription existe déjà pour cet étudiant et cette année dans une autre classe que celle du dossier",
+            );
+          }
+          inscriptionId =
+            existante?.id ??
+            (
+              await tx.inscription.create({
+                data: { ...cle, classeId: dossier.classeId, dateInscription: now },
+                select: { id: true },
+              })
+            ).id;
+        }
+
         // 6. RegistrationHistory : exactement 1 entrée
         const comment =
           target === StatutDossier.REJETE ? options.motifRejet ?? null : options.comment ?? null;
@@ -249,6 +277,7 @@ export class RegistrationWorkflowService {
           changedAt: now.toISOString(),
           eventType,
           ...(matricule ? { matricule } : {}),
+          ...(inscriptionId ? { inscriptionId } : {}),
           ...(target === StatutDossier.REJETE ? { motifRejet: options.motifRejet } : {}),
         };
         await tx.outboxEvent.create({
@@ -268,8 +297,8 @@ export class RegistrationWorkflowService {
         }
 
         // 8. AuditLog : exactement 1 entrée, via `tx` pour rester atomique avec
-        //    la transition. Uniquement le changement d'état et le motif de
-        //    rejet : aucune donnée personnelle de l'étudiant (ni identité, ni
+        //    la transition. Uniquement le changement d'état, l'inscription
+        //    créée et le motif de rejet : aucune donnée personnelle de l'étudiant (ni identité, ni
         //    matricule), RegistrationHistory et l'outbox portant déjà le détail.
         await this.audit.record(tx, {
           action: 'UPDATE',
@@ -279,6 +308,7 @@ export class RegistrationWorkflowService {
           details: {
             de: from,
             vers: target,
+            ...(inscriptionId ? { inscriptionId } : {}),
             ...(target === StatutDossier.REJETE ? { motifRejet: options.motifRejet } : {}),
           },
         });
@@ -287,7 +317,14 @@ export class RegistrationWorkflowService {
           `Transition ${from} → ${target} sur dossier ${dossierId} (v${newVersion}) par ${actorId}`,
         );
 
-        return { dossierId, fromStatus: from, toStatus: target, version: newVersion, matricule };
+        return {
+          dossierId,
+          fromStatus: from,
+          toStatus: target,
+          version: newVersion,
+          matricule,
+          ...(inscriptionId ? { inscriptionId } : {}),
+        };
       },
       {
         timeout: 10_000,

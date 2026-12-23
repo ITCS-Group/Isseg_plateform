@@ -15,6 +15,7 @@ interface TxMock {
   dossierInscription: { findUnique: jest.Mock; updateMany: jest.Mock };
   etudiant: { update: jest.Mock };
   abonne: { upsert: jest.Mock };
+  inscription: { findUnique: jest.Mock; create: jest.Mock };
   registrationHistory: { create: jest.Mock };
   outboxEvent: { create: jest.Mock };
   auditLog: { create: jest.Mock };
@@ -49,6 +50,10 @@ describe('RegistrationWorkflowService', () => {
       dossierInscription: { findUnique: jest.fn(), updateMany: jest.fn() },
       etudiant: { update: jest.fn() },
       abonne: { upsert: jest.fn() },
+      inscription: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'insc-1' }),
+      },
       registrationHistory: { create: jest.fn() },
       outboxEvent: { create: jest.fn() },
       auditLog: { create: jest.fn() },
@@ -398,6 +403,68 @@ describe('RegistrationWorkflowService', () => {
     });
   });
 
+  // ── Inscription de l'année créée au passage à INSCRIT ─────────────────────
+  describe("INSCRIT — Inscription de l'année", () => {
+    const enTraitement = () =>
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.EN_TRAITEMENT, version: 4 }),
+      );
+
+    it('créée dans la classe du dossier, datée de la validation, rendue et tracée', async () => {
+      enTraitement();
+      const res = await service.register('dossier-1', ACTOR, { expectedVersion: 4 });
+
+      expect(tx.inscription.findUnique).toHaveBeenCalledWith({
+        where: { etudiantId_anneeId: { etudiantId: 'etu-1', anneeId: 'annee-1' } },
+        select: { id: true, classeId: true },
+      });
+      const donnees = tx.inscription.create.mock.calls[0][0].data;
+      expect(donnees).toEqual({
+        etudiantId: 'etu-1',
+        anneeId: 'annee-1',
+        classeId: 'classe-1',
+        dateInscription: updateData().dateValidation,
+      });
+      expect(res.inscriptionId).toBe('insc-1');
+      expect(outboxData().payload).toMatchObject({ inscriptionId: 'insc-1' });
+    });
+
+    it('inscription préexistante dans la même classe : reprise, rien de créé', async () => {
+      enTraitement();
+      tx.inscription.findUnique.mockResolvedValue({ id: 'insc-ancienne', classeId: 'classe-1' });
+
+      const res = await service.register('dossier-1', ACTOR, { expectedVersion: 4 });
+
+      expect(tx.inscription.create).not.toHaveBeenCalled();
+      expect(res.inscriptionId).toBe('insc-ancienne');
+    });
+
+    it('inscription préexistante dans une autre classe : 409, ni history ni outbox', async () => {
+      enTraitement();
+      tx.inscription.findUnique.mockResolvedValue({ id: 'insc-ancienne', classeId: 'classe-autre' });
+
+      await expect(service.register('dossier-1', ACTOR, { expectedVersion: 4 })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(tx.inscription.create).not.toHaveBeenCalled();
+      expect(tx.registrationHistory.create).not.toHaveBeenCalled();
+      expect(tx.outboxEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('autres transitions (soumission, rejet) : aucune inscription', async () => {
+      tx.dossierInscription.findUnique.mockResolvedValue(makeDossier({ version: 1 }));
+      const res = await service.submit('dossier-1', ACTOR, { expectedVersion: 1 });
+      tx.dossierInscription.findUnique.mockResolvedValue(
+        makeDossier({ statutDossier: StatutDossier.EN_TRAITEMENT, version: 1 }),
+      );
+      await service.reject('dossier-1', ACTOR, { expectedVersion: 1, motifRejet: 'Pièces manquantes' });
+
+      expect(tx.inscription.findUnique).not.toHaveBeenCalled();
+      expect(tx.inscription.create).not.toHaveBeenCalled();
+      expect(res).not.toHaveProperty('inscriptionId');
+    });
+  });
+
   // ── T4 : EN_TRAITEMENT → REJETE ───────────────────────────────────────────
   describe('T4 — EN_TRAITEMENT → REJETE', () => {
     it('motif enregistré sur le dossier + repris dans history.comment', async () => {
@@ -517,6 +584,7 @@ describe('RegistrationWorkflowService', () => {
       expect(auditData().details).toEqual({
         de: StatutDossier.EN_TRAITEMENT,
         vers: StatutDossier.INSCRIT,
+        inscriptionId: 'insc-1',
       });
       const serialise = JSON.stringify(auditData());
       expect(serialise).not.toContain('ISSEG-2026-0001');
