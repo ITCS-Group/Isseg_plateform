@@ -170,6 +170,7 @@ second sur le `main` à jour).
 | Pièces d'inscription 2026-2027 | Notes n° 24/016 et 24/017 | Scolarité (D-06) |
 | Modèles et format des numéros des documents officiels | Modèle générique, numéro `REGISTRE/AAAA/NNNNN` | Scolarité, Direction générale (D-07) |
 | Pièces par type de dépense, seuils | Référentiel vide à remplir, aucun seuil | DAF, contrôle financier (D-08) |
+| Liquidation et mandats (F-04) | La DAF établit la liquidation (`LIQUIDATION_ROLES_CREATION`), l'agence comptable suit le mandat (`LIQUIDATION_ROLES_MANDAT`), lecture DAF, contrôle financier, ADMIN ; liquidations partielles plafonnées au montant engagé ; registre `LIQUIDATIONS` créé par l'ADMIN ; pas de PDF du bon en V1 | DAF, agence comptable |
 | Format du numéro de courrier | `ARR/AAAA/NNNNN`, `DEP/…` ou `ACT/…`, remise à zéro en janvier | Secrétariat Central (D-09) |
 | Décideur de la reprise après abandon | DGA Études | Direction générale |
 | Ce qui rend un étudiant « régulier » | Inscription active + preuve de paiement Parcoursup + ni abandon ni congé | Scolarité |

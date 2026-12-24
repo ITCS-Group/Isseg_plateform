@@ -21,6 +21,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { DiffusionsModule } from './notifications/diffusions/diffusions.module';
 import { CourrierModule } from './courrier/courrier.module';
 import { EngagementsModule } from './finance/engagements/engagements.module';
+import { LiquidationsModule } from './finance/liquidations/liquidations.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { TravauxModule } from './travaux/travaux.module';
 import { EnergieModule } from './energie/energie.module';
@@ -107,6 +108,7 @@ import { SupportItModule } from './support-it/support-it.module';
     DiffusionsModule,
     CourrierModule,
     EngagementsModule,
+    LiquidationsModule,
     CircuitsModule,
     TravauxModule,
     EnergieModule,

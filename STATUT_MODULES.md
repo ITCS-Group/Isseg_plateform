@@ -48,9 +48,9 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Projets d'actes (C-03) : `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`, `POST/GET /projets-actes`, `GET/PATCH /projets-actes/:id`, `GET /projets-actes/:id/revisions/:numero`, `POST /projets-actes/:id/soumission`, `POST /projets-actes/:id/abandon` (rôle configurable `PROJETS_ACTES_ROLES_REDACTION`). Aucun écran. |
-| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
-| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Aucun écran. |
-| `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Aucun écran. |
+| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Bon de liquidation d'un engagement pris en charge (F-04, `POST /liquidations-depense`, rôle configurable `LIQUIDATION_ROLES_CREATION`), lecture des liquidations et mandats ; notifiée du paiement et de l'annulation des mandats. Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
+| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04, lecture) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Lecture des liquidations et mandats (F-04, `GET /liquidations-depense`, `LIQUIDATION_ROLES_LECTURE`). Aucun écran. |
+| `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02), mandats (F-04) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Suivi des mandats (F-04) : `POST /liquidations-depense/:id/mandat/pret-a-payer`, `.../paiement`, `.../annulation` (motivée), lecture ; jamais le paiement d'une liquidation qu'il a établie. Rôle configurable (`LIQUIDATION_ROLES_MANDAT`). Aucun écran. |
 | `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) ; énergie (MB-02) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Énergie (MB-02) : relevés de carburant et coupures (`POST /groupes-electrogenes/:id/releves`, `POST /coupures-courant`), gestion des groupes électrogènes, alerte de niveau bas ; rôles configurables (`ENERGIE_ROLES_*`). Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
@@ -871,6 +871,59 @@ Aucun écran.
   parmi les acteurs de la constitution (séparation des rôles).
 - **Hors périmètre** : nombre d'exemplaires, seuils de montant par type,
   liaison du type à une ligne budgétaire, modèle de bordereau.
+
+## Points ouverts — liquidation et mandats (F-04)
+
+Backend livré (F-04, `apps/api/src/finance/liquidations/`) : bon de
+liquidation établi depuis un engagement pris en charge (F-02) et suivi du
+mandat de paiement par l'agence comptable. Aucun écran.
+
+- **Routes** : `POST /liquidations-depense` (établir une liquidation, clé
+  d'idempotence facultative), `GET /liquidations-depense` (filtres
+  `engagementId`, `statutMandat`, `aTraiter`, recherche `q` dans le numéro de
+  liquidation, le numéro et le bénéficiaire de l'engagement ; paginé), `GET
+  /liquidations-depense/:id` (mandat, historique, situation de l'engagement :
+  engagé, liquidé, reste), `POST /liquidations-depense/:id/mandat/pret-a-payer`,
+  `POST /liquidations-depense/:id/mandat/paiement` (référence du règlement
+  facultative), `POST /liquidations-depense/:id/mandat/annulation` (motivée).
+  Version du mandat exigée sur chaque transition.
+- **Liquidation** : seulement depuis un engagement `PRIS_EN_CHARGE` (409
+  sinon) ; montant strictement positif ; liquidations partielles admises, le
+  cumul des liquidations dont le mandat n'est pas annulé ne dépasse jamais le
+  montant engagé (422), contrôlé sous verrou de la ligne de l'engagement
+  (deux liquidations simultanées ne passent pas ensemble). Une liquidation
+  n'est pas modifiable : une erreur se corrige en annulant son mandat, ce qui
+  libère le montant, puis en établissant une nouvelle liquidation.
+- **Numérotation** : numéro attribué à la création par la numérotation
+  contrôlée (B-06a), registre `LIQUIDATIONS` **à créer par l'ADMIN** (`POST
+  /registres-numerotation`, préfixe au choix, ex. LIQ) ; sans lui, la
+  liquidation est refusée (409) sans rien consommer.
+- **Mandat** : créé avec la liquidation (`EN_PREPARATION`) → `PRET_A_PAYER` →
+  `PAYE` (date d'enregistrement et référence du règlement), ou `ANNULE` avec
+  motif depuis les deux premiers statuts. Chaque transition est historisée
+  (acteur, horodatage, statuts avant / après, motif), journalisée dans la même
+  transaction, conditionnée à la version et au statut lus.
+- **Paiement strictement unique** (REGLES § 6.3) : une requête rejouée (réseau
+  coupé, double clic) échoue en 409 sans rien écrire ; aucun réessai
+  automatique.
+- **Séparation des tâches** : le compte qui a établi la liquidation ne peut
+  pas en enregistrer le paiement (403), même s'il détient le rôle de
+  l'agence comptable.
+- **Rôles (hypothèse V1, configurable)** : `LIQUIDATION_ROLES_CREATION`
+  (défaut `DAF`), `LIQUIDATION_ROLES_MANDAT` (`AGENT_COMPTABLE`),
+  `LIQUIDATION_ROLES_LECTURE` (`DAF`, `CONTROLEUR_FINANCIER`, `ADMIN`, en plus
+  des deux précédents). À confirmer : qui établit la liquidation (DAF ou
+  agence comptable) et si la Direction doit la lire.
+- **Notifications** (catégorie `FINANCE`, lien `/liquidations-depense/<id>`) :
+  à la création, les comptes de l'agence comptable (« mandat à préparer ») ;
+  au paiement et à l'annulation, les comptes des rôles de liquidation (DAF)
+  et l'auteur de la liquidation, jamais l'auteur de l'action.
+- **Hors périmètre** : PDF du bon de liquidation (il faudrait un modèle
+  `LIQUIDATION_V1` dans le worker, B-06b — chantier worker distinct), numéro
+  propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
+  lien avec le Trésor ou la banque, mode dégradé hors ligne.
+- Contraintes CHECK en base en second rideau (montant, version, motif
+  d'annulation, date et référence de paiement, motif de l'historique).
 
 ## Points ouverts — installation en section (S-04)
 

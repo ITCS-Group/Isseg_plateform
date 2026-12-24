@@ -106,6 +106,9 @@ export type AuditEntity =
   | 'Courrier'
   // Engagements de dépense (F-02)
   | 'EngagementDepense'
+  // Liquidations et mandats de paiement (F-04)
+  | 'LiquidationDepense'
+  | 'MandatPaiement'
   // Types de dépense et pièces exigées (F-03)
   | 'TypeDepense'
   // Installation des étudiants en section (S-04)
