@@ -169,6 +169,10 @@ model Utilisateur {
   congesDecides           CongeAcademique[]          @relation("CongeDecidePar")
   congesAnnules           CongeAcademique[]          @relation("CongeAnnulePar")
   piecesCongeAjoutees     PieceConge[]               @relation("PieceCongeAjoutePar")
+  // Signalements d'état civil et de bourse (S-09)
+  signalementsSignales    SignalementScolarite[]     @relation("SignalementSignalePar")
+  signalementsTransmis    SignalementScolarite[]     @relation("SignalementTransmisPar")
+  signalementsClos        SignalementScolarite[]     @relation("SignalementClosPar")
 }
 
 model Role {
@@ -461,6 +465,8 @@ model Etudiant {
   abandons                  Abandon[]
   /// Congés académiques demandés et accordés (S-06).
   congesAcademiques         CongeAcademique[]
+  /// Signalements d'état civil et de bourse (S-09).
+  signalementsScolarite     SignalementScolarite[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -2760,6 +2766,61 @@ model PieceConge {
   ajoutePar Utilisateur     @relation("PieceCongeAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([congeId, createdAt])
+}
+
+// ─── Signalements à la Scolarité : état civil et bourses (S-09) ─────────────
+
+/// Nature d'un signalement (entretiens : incidents d'état civil renvoyés au
+/// service des examens ; signalement déclaratif des problèmes de bourse).
+enum TypeSignalementScolarite {
+  ETAT_CIVIL
+  BOURSE
+}
+
+/// Cycle d'un signalement : ouvert, éventuellement transmis à un service
+/// extérieur à la plateforme (service des examens pour l'état civil), clos
+/// avec un motif.
+enum StatutSignalementScolarite {
+  OUVERT
+  TRANSMIS
+  CLOS
+}
+
+/// Signalement déposé par l'étudiant (pour lui-même) ou par la Scolarité,
+/// instruit par la Scolarité. Purement déclaratif : aucune modification de
+/// l'état civil de l'étudiant, aucun calcul ni paiement de bourse.
+model SignalementScolarite {
+  id                      String                     @id @default(uuid())
+  etudiantId              String
+  type                    TypeSignalementScolarite
+  /// État civil : code du champ concerné (SIGNALEMENT_ETAT_CIVIL_CHAMPS) ;
+  /// NULL pour une bourse, comme les deux valeurs.
+  champ                   String?
+  valeurConstatee         String?
+  valeurAttendue          String?
+  description             String
+  statut                  StatutSignalementScolarite @default(OUVERT)
+  signaleParId            String
+  transmisLe              DateTime?
+  transmisParId           String?
+  /// Destinataire de la transmission, en texte libre (aucun rôle RBAC).
+  transmisA               String?
+  commentaireTransmission String?
+  closLe                  DateTime?
+  closParId               String?
+  motifCloture            String?
+  /// Verrou optimiste des transitions.
+  version                 Int                        @default(1)
+  createdAt               DateTime                   @default(now())
+  updatedAt               DateTime                   @updatedAt
+
+  etudiant    Etudiant     @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  signalePar  Utilisateur  @relation("SignalementSignalePar", fields: [signaleParId], references: [id], onDelete: Restrict)
+  transmisPar Utilisateur? @relation("SignalementTransmisPar", fields: [transmisParId], references: [id], onDelete: Restrict)
+  closPar     Utilisateur? @relation("SignalementClosPar", fields: [closParId], references: [id], onDelete: Restrict)
+
+  @@index([etudiantId, createdAt])
+  @@index([statut, type, createdAt])
 }
 
 // ─── Secrétariat central : projets d'actes (C-03) ───────────────────────────

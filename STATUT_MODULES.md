@@ -34,7 +34,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite`, `GET /signalements-scolarite/:id`, `POST .../:id/transmission`, `POST .../:id/cloture` (rôles configurables `SIGNALEMENT_ROLES_*`, lecture aussi pour `ADMIN`). |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
@@ -44,7 +44,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
-| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
+| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite/mes-signalements`, `GET /signalements-scolarite/:id` (les siens). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Projets d'actes (C-03) : `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`, `POST/GET /projets-actes`, `GET/PATCH /projets-actes/:id`, `GET /projets-actes/:id/revisions/:numero`, `POST /projets-actes/:id/soumission`, `POST /projets-actes/:id/abandon` (rôle configurable `PROJETS_ACTES_ROLES_REDACTION`). Aucun écran. |
@@ -527,6 +527,49 @@ académique constituée par la Scolarité, instruite par le moteur de circuits
   soumis (règle du moteur C-04) ; pas de retour anticipé ni de prolongation
   d'un congé accordé ; effets du congé au-delà de la régularité (accès
   Moodle, prêts à rendre, réinscription au retour) non traités.
+
+## Points ouverts — signalements d'état civil et de bourse (S-09)
+
+Backend livré (S-09, `apps/api/src/scolarite/signalements/`) : signalement
+déposé par l'étudiant ou par la Scolarité, instruit par la Scolarité. Aucun
+écran.
+
+- **Sources** : analyse des entretiens (§ 4.2, domaines absents du plan) —
+  « signalement des problèmes de bourse (déclaratif) ; incidents d'état civil,
+  renvoyés au service des examens » ; plan backend (S-09). Rien d'autre n'est
+  sourcé.
+- **Routes** : `POST /signalements-scolarite` (Scolarité, par matricule ;
+  l'étudiant est notifié), `GET /signalements-scolarite` (filtres `statut`,
+  `type`, `etudiantId`, recherche `q` ; paginé ; lignes sans exposé ni
+  valeurs), `POST /signalements-scolarite/mes-signalements` (étudiant, pour
+  lui-même ; la Scolarité est notifiée), `GET
+  /signalements-scolarite/mes-signalements` (signalements le concernant, qu'il
+  les ait déposés ou non), `GET /signalements-scolarite/:id` (rôles de
+  lecture ou étudiant concerné, 404 sinon), `POST .../:id/transmission`
+  (destinataire en texte libre, commentaire), `POST .../:id/cloture` (motif).
+  Verrou optimiste (`version`) sur les transitions.
+- **Cycle** : `OUVERT` → `TRANSMIS` → `CLOS`, ou `OUVERT` → `CLOS` ; aucune
+  réouverture (un nouveau signalement se dépose). État civil : champ
+  concerné, valeurs constatée et attendue obligatoires. Bourse : exposé seul,
+  ni champ ni valeur. Contraintes CHECK : contenu cohérent avec le type,
+  transmission et clôture complètes.
+- **Règles** : purement déclaratif — l'état civil de l'étudiant n'est jamais
+  modifié, aucune bourse n'est calculée ni payée. Le service des examens n'a
+  pas de rôle : la transmission est tracée (date, auteur, destinataire), sans
+  notification hors plateforme. L'exposé et les valeurs ne sont copiés ni
+  dans le journal d'audit ni dans les notifications.
+- **Hypothèses V1 (configurables)** : `SIGNALEMENT_ROLES_INSTRUCTION`
+  (`SCOLARITE`), `SIGNALEMENT_ROLES_LECTURE` (`ADMIN`, `SCOLARITE`),
+  `SIGNALEMENT_ETAT_CIVIL_CHAMPS` (nom, prénom, date et lieu de naissance,
+  sexe, nationalité), `SIGNALEMENT_ETAT_CIVIL_DESTINATAIRE` (« Service des
+  examens »), `SIGNALEMENT_BOURSE_DESTINATAIRE` (aucun : saisi à la
+  transmission), `SIGNALEMENT_MAX_OUVERTS_ETUDIANT` (5 signalements non clos
+  déposés par l'étudiant lui-même).
+- **À confirmer avec la Scolarité** : champs d'état civil concernés ; à qui
+  s'adressent les problèmes de bourse (service, organisme) et qui les traite ;
+  pièces justificatives (extrait d'acte de naissance…) à joindre, non
+  prévues ; retour du service des examens (aujourd'hui saisi comme motif de
+  clôture) ; correction effective de l'état civil, hors de ce module.
 
 ## Points ouverts — relevés de notes (N-08)
 
