@@ -724,6 +724,80 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
   });
   console.log(`✅ Classe démo: ${classeDemo.codeClasse}`);
 
+  // Structure académique de démonstration — DONNÉES DE TEST, pas un
+  // département ni une section de l'ISSEG. Sans elle, ni les périmètres B-03
+  // (chef de section, chef de département) ni les étapes locales des circuits
+  // C-04 (avis du chef de section puis du chef de département, ex. reprise
+  // après abandon S-07) ne peuvent être exercés avec les comptes de test.
+  // Création seulement : un rattachement ou une désignation faits ensuite à la
+  // main survivent à une relance du seed.
+  const departementDemo = await prisma.departement.upsert({
+    where: { code: 'DEMO-DEP' },
+    update: {},
+    create: {
+      code: 'DEMO-DEP',
+      nom: 'Département de démonstration (test)',
+      description: "Donnée de test du seed, pas un département de l'ISSEG",
+    },
+  });
+  const sectionDemo = await prisma.sectionAcademique.upsert({
+    where: { code: 'DEMO-SEC' },
+    update: {},
+    create: {
+      code: 'DEMO-SEC',
+      libelle: 'Section de démonstration (test)',
+      departementId: departementDemo.id,
+    },
+  });
+  if (!filiereSedu.departementId && !filiereSedu.sectionId) {
+    await prisma.filiere.update({
+      where: { id: filiereSedu.id },
+      data: { departementId: departementDemo.id, sectionId: sectionDemo.id },
+    });
+    console.log(`✅ Filière ${filiereSedu.code} rattachée à ${departementDemo.code} / ${sectionDemo.code}`);
+  }
+  // Fiches du personnel des comptes de test à périmètre, rattachées au
+  // département de démonstration.
+  const fichesPerimetre: Record<string, string> = {};
+  for (const [nomRole, matricule] of [
+    ['CHEF_SECTION', 'PERS-CS-DEMO'],
+    ['CHEF_DEPARTEMENT', 'PERS-CD-DEMO'],
+    ['SECRETAIRE_DEPARTEMENT', 'PERS-SD-DEMO'],
+  ] as const) {
+    const compte = await prisma.utilisateur.findUnique({
+      where: { email: testEmail(nomRole, comptesTest.emailDomain) },
+    });
+    if (!compte) continue;
+    const fiche = await prisma.personnel.upsert({
+      where: { userId: compte.id },
+      update: {},
+      create: {
+        userId: compte.id,
+        matricule,
+        poste: 'Personnel de démonstration (test)',
+        dateEmbauche: new Date('2020-09-01'),
+        departementId: departementDemo.id,
+      },
+    });
+    fichesPerimetre[nomRole] = fiche.id;
+  }
+  if (fichesPerimetre.CHEF_SECTION && !sectionDemo.chefSectionId) {
+    await prisma.sectionAcademique.update({
+      where: { id: sectionDemo.id },
+      data: { chefSectionId: fichesPerimetre.CHEF_SECTION },
+    });
+  }
+  const dejaDirecteur = fichesPerimetre.CHEF_DEPARTEMENT
+    ? await prisma.departement.findUnique({ where: { directeurId: fichesPerimetre.CHEF_DEPARTEMENT } })
+    : null;
+  if (fichesPerimetre.CHEF_DEPARTEMENT && !departementDemo.directeurId && !dejaDirecteur) {
+    await prisma.departement.update({
+      where: { id: departementDemo.id },
+      data: { directeurId: fichesPerimetre.CHEF_DEPARTEMENT },
+    });
+  }
+  console.log(`✅ Structure de démonstration : ${departementDemo.code} / ${sectionDemo.code}`);
+
   const enseignantEmail = testEmail('ENSEIGNANT', comptesTest.emailDomain);
   const enseignantTestUser = await prisma.utilisateur.findUnique({
     where: { email: enseignantEmail },
@@ -804,6 +878,7 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
       where: { email: testEmail('SCOLARITE', comptesTest.emailDomain) },
     });
 
+    const roleEtudiant = await prisma.role.findUniqueOrThrow({ where: { nomRole: 'ETUDIANT' } });
     for (const e of etudiantsDemo) {
       let etudiantUser = await prisma.utilisateur.findUnique({ where: { email: e.email } });
       if (!etudiantUser) {
@@ -821,6 +896,13 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
         });
         console.log(`✅ Utilisateur étudiant démo créé: ${e.email}`);
       }
+      // Rôle ETUDIANT : sans lui, le compte se connecte mais reçoit 403 sur
+      // toutes les routes réservées aux étudiants.
+      await prisma.utilisateurRole.upsert({
+        where: { utilisateurId_roleId: { utilisateurId: etudiantUser.id, roleId: roleEtudiant.id } },
+        update: {},
+        create: { utilisateurId: etudiantUser.id, roleId: roleEtudiant.id },
+      });
 
       const etudiantDemo = await prisma.etudiant.upsert({
         where: { userId: etudiantUser.id },
