@@ -260,17 +260,20 @@ describe('Intégration — abandon et reprise (isseg_test)', () => {
     expect(await prisma.instanceCircuit.count()).toBe(0);
   });
 
-  it('section fermée : le circuit est rattaché au département de la filière', async () => {
+  it('section fermée : la reprise est refusée au lancement (aucun chef de section), abandon intact', async () => {
+    // Sans section active, l'étape « Avis du chef de section » n'aurait aucun
+    // responsable : le circuit resterait bloqué. Le moteur refuse donc le
+    // lancement (422) plutôt que de créer une instance que personne ne peut
+    // faire avancer.
     const f = await makeFixtures({ sectionActive: false });
     const abandon = await signaler(f);
 
-    const result = await service.demanderReprise(abandon.id, f.sc);
-
-    const instance = await prisma.instanceCircuit.findUniqueOrThrow({
-      where: { id: result.instanceCircuitId! },
-    });
-    expect(instance.sectionId).toBeNull();
-    expect(instance.departementId).toBe(f.dep.id);
+    await expect(service.demanderReprise(abandon.id, f.sc)).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+    await expect(service.demanderReprise(abandon.id, f.sc)).rejects.toThrow(/Avis du chef de section/);
+    expect((await reloadAbandon(abandon.id)).statut).toBe(StatutAbandon.CONSTATE);
+    expect(await prisma.instanceCircuit.count()).toBe(0);
   });
 
   // ── Issue du circuit ────────────────────────────────────────────────────────

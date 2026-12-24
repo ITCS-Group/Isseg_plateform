@@ -184,6 +184,50 @@ describe('CircuitsService — lancement (C-04)', () => {
     await expect(lancer(s, circuits, 'abandon-1')).resolves.toMatchObject({ statut: 'EN_COURS' });
   });
 
+  it('étape locale sans responsable : 422 au lancement, aucune instance créée', async () => {
+    const s = await scenario();
+    const sansChef = await prisma.sectionAcademique.create({
+      data: { code: uid('S3'), libelle: 'Sec sans chef', departementId: s.dep1.id },
+    });
+    const depSansDirecteur = await prisma.departement.create({
+      data: { code: uid('D3'), nom: 'Dép sans directeur', description: 'd' },
+    });
+    const sansContexte = (entityId: string, ctx: { sectionId?: string; departementId?: string }) =>
+      circuits.demarrer(prisma as never, {
+        circuit: 'REPRISE_COURS',
+        objet: 'Reprise',
+        entity: 'Abandon',
+        entityId,
+        ...ctx,
+        initiateurId: s.etudiant.id,
+      });
+
+    // Ni section ni département : avis de section et de département impossibles.
+    const aucun = sansContexte(uid('a'), {});
+    await expect(aucun).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(sansContexte(uid('a'), {})).rejects.toThrow(
+      /Avis du chef de section, Avis du chef de département/,
+    );
+    // Section sans chef désigné : seul l'avis de section est en cause.
+    await expect(sansContexte(uid('a'), { sectionId: sansChef.id })).rejects.toThrow(
+      /aucun responsable désigné pour Avis du chef de section\. /,
+    );
+    // Département sans directeur, sans section.
+    await expect(sansContexte(uid('a'), { departementId: depSansDirecteur.id })).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+    // Chef de section désactivé (fiche du personnel inactive).
+    const fichesChef = await prisma.personnel.findFirstOrThrow({ where: { userId: s.chefSec2.id } });
+    await prisma.personnel.update({ where: { id: fichesChef.id }, data: { actif: false } });
+    await expect(sansContexte(uid('a'), { sectionId: s.sec2.id })).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+
+    expect(await prisma.instanceCircuit.count()).toBe(0);
+    // Contexte complet : lancement normal.
+    await expect(lancer(s)).resolves.toMatchObject({ statut: 'EN_COURS' });
+  });
+
   it('contexte : section inconnue 404, fermée 422, département incohérent 400', async () => {
     const s = await scenario();
     await expect(
@@ -399,10 +443,12 @@ describe('CircuitsService — décisions (C-04)', () => {
     await decider(avant.id, s.sc, DecisionEtapeCircuit.FAIT, undefined, svc);
   });
 
-  it('chef de section dont la fiche du personnel est inactive : ni notifié ni responsable', async () => {
+  it('chef de section dont la fiche devient inactive en cours de circuit : ni notifié ni responsable', async () => {
+    // Inactive dès le lancement, le circuit serait refusé (étape sans
+    // responsable) : la fiche est désactivée après le lancement.
     const s = await scenario();
-    await prisma.personnel.update({ where: { userId: s.chefSec1.id }, data: { actif: false } });
     const i = await lancer(s);
+    await prisma.personnel.update({ where: { userId: s.chefSec1.id }, data: { actif: false } });
     await decider(i.id, s.sc, DecisionEtapeCircuit.FAIT);
     expect(await notifsDe(s.chefSec1.id, i.id)).toHaveLength(0);
     await expect(decider(i.id, s.chefSec1, DecisionEtapeCircuit.FAVORABLE)).rejects.toBeInstanceOf(
