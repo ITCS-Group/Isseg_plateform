@@ -10,6 +10,7 @@ import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
+import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -93,4 +94,7 @@ export default () => ({
   // Registres du Secrétariat central (chantier C-01, hypothèses) :
   // COURRIER_ROLES_ECRITURE, COURRIER_ROLES_LECTURE, COURRIER_RUBRIQUES.
   courrier: lireConfigCourrier(process.env),
+  // Engagement de dépense (chantier F-02, hypothèses) : ENGAGEMENT_ROLES_*,
+  // ENGAGEMENT_PIECE_OBLIGATOIRE.
+  engagements: lireConfigEngagements(process.env),
 });

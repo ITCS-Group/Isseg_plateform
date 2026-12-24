@@ -101,7 +101,9 @@ export type AuditEntity =
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)
-  | 'Courrier';
+  | 'Courrier'
+  // Engagements de dépense (F-02)
+  | 'EngagementDepense';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

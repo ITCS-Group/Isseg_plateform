@@ -321,7 +321,14 @@ reste applicable.
   de retry).
 - Passation des marchés : cycle planification → passation → exécution →
   contrôle → liquidation, avec alertes d'échéance.
-- **État au 18/12/2026** : dossiers `apps/api/src/finance/*` vides, aucun code.
+- **État au 24/12/2026 (F-02)** : engagement de dépense livré
+  (`apps/api/src/finance/engagements`) — constitution par la DAF, visa ou rejet
+  motivé du Contrôle Financier, signature de la Direction, prise en charge par
+  l'Agence Comptable ; rôles configurables, séparation des rôles (le
+  constituant ne décide pas, un compte ne décide qu'à une étape), numéro
+  contrôlé à la première transmission, pièces justificatives (B-04),
+  historique et notifications. Pas encore de liste des pièces par type de
+  dépense (F-03), de relances, de paiement ni de marchés.
 
 ### 6.4 Secrétariat Central — courrier et actes — P1 (§ 4.2)
 - Registre électronique des arrivées et départs, avec **numérotation contrôlée

@@ -134,6 +134,9 @@ model Utilisateur {
   courriersAnnules        Courrier[]                 @relation("CourrierAnnulePar")
   correctionsCourrier     CorrectionCourrier[]       @relation("CorrectionCourrierAuteur")
   piecesCourrierAjoutees  PieceCourrier[]            @relation("PieceCourrierAjoutePar")
+  engagementsConstitues   EngagementDepense[]        @relation("EngagementCreateur")
+  actionsEngagement       HistoriqueEngagement[]     @relation("HistoriqueEngagementActeur")
+  piecesDepenseAjoutees   PieceDepense[]             @relation("PieceDepenseAjoutePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
@@ -1758,6 +1761,8 @@ model FichierStocke {
   document      DocumentGenere?
   /// Pièce (scan) d'un courrier ou d'un acte enregistré (C-01).
   pieceCourrier PieceCourrier?
+  /// Pièce justificative d'un engagement de dépense (F-02).
+  justificatif  PieceDepense?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -1875,6 +1880,7 @@ model RegistreNumerotation {
   compteurs CompteurNumerotation[]
   documents DocumentGenere[]
   courriers Courrier[]
+  depenses  EngagementDepense[]
 }
 
 /// Dernier numéro attribué par registre et par année civile : la séquence
@@ -2032,4 +2038,102 @@ model PieceCourrier {
   ajoutePar Utilisateur   @relation("PieceCourrierAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([courrierId, createdAt])
+}
+
+// ─── Finance : engagement de dépense (F-02) ──────────────────────────────────
+
+/// Chaîne de dépense (REGLES § 6.3) : la DAF constitue le dossier, le
+/// contrôle financier le vise ou le rejette, la Direction le signe, l'agence
+/// comptable le prend en charge. Un rejet renvoie le dossier à la DAF.
+enum StatutEngagement {
+  BROUILLON
+  SOUMIS_CONTROLE
+  VISE
+  SIGNE
+  PRIS_EN_CHARGE
+  REJETE
+  ANNULE
+}
+
+enum ActionEngagement {
+  CREATION
+  MODIFICATION
+  TRANSMISSION
+  VISA
+  SIGNATURE
+  PRISE_EN_CHARGE
+  REJET
+  ANNULATION
+}
+
+/// Dossier d'engagement de dépense. Le numéro est attribué à la première
+/// transmission au contrôle financier (numérotation contrôlée B-06a, registre
+/// ENGAGEMENTS_DEPENSE), jamais saisi ; un brouillon n'en a pas.
+model EngagementDepense {
+  id                     String           @id @default(uuid())
+  numero                 String?          @unique
+  registreNumerotationId String?
+  annee                  Int?
+  sequence               Int?
+  objet                  String
+  /// Fournisseur ou prestataire bénéficiaire.
+  beneficiaire           String
+  /// Montant en francs guinéens.
+  montant                Decimal          @db.Decimal(15, 2)
+  /// Ligne budgétaire d'imputation (texte libre en première version).
+  imputationBudgetaire   String?
+  observations           String?
+  statut                 StatutEngagement @default(BROUILLON)
+  /// Motif du dernier rejet (copie de l'historique), effacé à la retransmission.
+  motifRejet             String?
+  createurId             String
+  /// Clé fournie par le client pour rejouer une création sans doublon.
+  cleIdempotence         String?          @unique
+  /// Verrou optimiste de toutes les modifications et transitions.
+  version                Int              @default(1)
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  registreNumerotation RegistreNumerotation?  @relation(fields: [registreNumerotationId], references: [id], onDelete: Restrict)
+  createur             Utilisateur            @relation("EngagementCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  historique           HistoriqueEngagement[]
+  pieces               PieceDepense[]
+
+  @@unique([registreNumerotationId, annee, sequence])
+  @@index([statut, updatedAt])
+  @@index([createurId, createdAt])
+}
+
+/// Historique complet d'un engagement : chaque action, son auteur, son motif.
+model HistoriqueEngagement {
+  id           String            @id @default(uuid())
+  engagementId String
+  action       ActionEngagement
+  statutAvant  StatutEngagement?
+  statutApres  StatutEngagement
+  motif        String?
+  /// Valeurs avant / après d'une modification.
+  details      Json?
+  acteurId     String
+  createdAt    DateTime          @default(now())
+
+  engagement EngagementDepense @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  acteur     Utilisateur       @relation("HistoriqueEngagementActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([engagementId, createdAt])
+}
+
+/// Pièce justificative jointe à un engagement (fichier déposé par B-04).
+model PieceDepense {
+  id           String   @id @default(uuid())
+  engagementId String
+  fichierId    String   @unique
+  ajouteParId  String
+  createdAt    DateTime @default(now())
+
+  engagement EngagementDepense @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  fichier    FichierStocke     @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajoutePar  Utilisateur       @relation("PieceDepenseAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
+
+  @@index([engagementId, createdAt])
 }
