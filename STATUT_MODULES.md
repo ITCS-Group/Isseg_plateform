@@ -37,7 +37,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
-| `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Aucun accès aux filières, classes et personnel : à ouvrir avec S-04. Aucun écran. |
+| `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
 | `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Aucun écran. |
@@ -717,6 +717,44 @@ Aucun écran.
   un acte annulé après diffusion reste lisible par ses destinataires, avec le
   statut `ANNULE`, sans notification d'annulation (à confirmer) ; pas de
   publication publique d'un acte (« parfois publiés » selon l'entretien).
+
+## Points ouverts — installation en section (S-04)
+
+Backend livré (S-04, `apps/api/src/scolarite/installation/`) : fiche
+d'installation établie par le chef de section et écart d'effectifs inscrits /
+installés (entretien Groupe 3, § 4 : exemple cité de 35 absents sur environ
+650). Aucun écran.
+
+- **Routes** : `GET /installations` (inscriptions actives de l'année et leur
+  installation ; filtres `anneeId`, `sectionId`, `classeId`, `statut` =
+  `INSTALLE` ou `NON_INSTALLE` — liste nominative de l'écart —, recherche `q`
+  ; paginé), `POST /installations` (établir, ou réinstaller après
+  annulation), `POST /installations/:id/annulation` (motif, verrou
+  optimiste), `GET /installations/ecarts` (par classe : inscrits, installés,
+  écart, avec totaux ; filtres `anneeId`, `departementId`, `sectionId` ;
+  paginé par classe), `POST /installations/alertes` (signaler l'écart d'une
+  section).
+- **Rôles (hypothèse V1, configurable)** : saisie `INSTALLATION_ROLES_SAISIE`
+  (défaut `CHEF_SECTION`, limité à ses sections) ; lecture sans restriction
+  `INSTALLATION_ROLES_LECTURE` (défaut `ADMIN`, `SCOLARITE`, `DGA_ETUDES`,
+  `DIRECTEUR_GENERAL`) ; les rôles à périmètre (B-03) lisent leur périmètre ;
+  destinataires de l'alerte `INSTALLATION_ROLES_ALERTE` (défaut `SCOLARITE`).
+- **Fiche d'installation** : une par inscription ; inscription active
+  (non abandonnée) de l'année universitaire active (422 sinon) ; date
+  constatée, aujourd'hui par défaut, jamais dans le futur. Le « reçu de la
+  Scolarité » de l'entretien n'est pas saisi : l'inscription créée à la
+  validation du dossier en tient lieu (à confirmer : numéro du reçu à
+  relever ?). Une filière sans section n'a pas de chef de section : ses
+  inscrits ne s'installent que par un rôle de saisie sans périmètre.
+- **Écart** : inscriptions actives de l'année − installations en vigueur
+  (une installation annulée, ou d'une inscription devenue inactive, ne compte
+  plus). Calculé à la demande, rien n'est stocké.
+- **Alerte** : manuelle, par le chef de section (ou un lecteur), refusée sans
+  écart ; une diffusion ciblée (B-07) par rôle destinataire, catégorie
+  `INSCRIPTION`, accusé demandé, lien vers la liste des non-installés.
+  Aucune alerte automatique ni seuil ni échéance (à définir : à partir de
+  quand un écart doit-il être signalé ?), aucun lien avec la régularité ou le
+  paiement des bourses (risque cité par l'entretien).
 
 ## Points techniques à surveiller
 

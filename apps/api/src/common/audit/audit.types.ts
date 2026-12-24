@@ -101,7 +101,9 @@ export type AuditEntity =
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)
-  | 'Courrier';
+  | 'Courrier'
+  // Installation des étudiants en section (S-04)
+  | 'InstallationEtudiant';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

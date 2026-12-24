@@ -134,6 +134,8 @@ model Utilisateur {
   courriersAnnules        Courrier[]                 @relation("CourrierAnnulePar")
   correctionsCourrier     CorrectionCourrier[]       @relation("CorrectionCourrierAuteur")
   piecesCourrierAjoutees  PieceCourrier[]            @relation("PieceCourrierAjoutePar")
+  installationsEtablies   InstallationEtudiant[]     @relation("InstallationEtabliePar")
+  installationsAnnulees   InstallationEtudiant[]     @relation("InstallationAnnuleePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
@@ -575,6 +577,8 @@ model Inscription {
 
   frais FraisScolarite?
   notes NoteEtudiant[]
+  /// Installation de l'étudiant en section pour cette inscription (S-04).
+  installation InstallationEtudiant?
 
   @@unique([etudiantId, anneeId])
 }
@@ -2032,4 +2036,39 @@ model PieceCourrier {
   ajoutePar Utilisateur   @relation("PieceCourrierAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([courrierId, createdAt])
+}
+
+// ─── Installation en section et écarts d'effectifs (S-04) ───────────────────
+
+enum StatutInstallation {
+  INSTALLE
+  /// Installation saisie par erreur : motif obligatoire, ligne conservée.
+  ANNULEE
+}
+
+/// Fiche d'installation d'un étudiant inscrit (entretien Groupe 3) : le chef de
+/// section constate, sur présentation du reçu de la Scolarité, que l'étudiant
+/// de l'inscription s'est présenté en section. Une ligne au plus par
+/// inscription ; l'écart d'effectifs = inscriptions actives − installations.
+model InstallationEtudiant {
+  id               String             @id @default(uuid())
+  inscriptionId    String             @unique
+  /// Date d'installation constatée (jamais dans le futur).
+  dateInstallation DateTime           @db.Date
+  observations     String?
+  statut           StatutInstallation @default(INSTALLE)
+  etablieParId     String
+  motifAnnulation  String?
+  annuleeLe        DateTime?
+  annuleeParId     String?
+  /// Verrou optimiste de l'annulation et de la réinstallation.
+  version          Int                @default(1)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  inscription Inscription  @relation(fields: [inscriptionId], references: [id], onDelete: Restrict)
+  etabliePar  Utilisateur  @relation("InstallationEtabliePar", fields: [etablieParId], references: [id], onDelete: Restrict)
+  annuleePar  Utilisateur? @relation("InstallationAnnuleePar", fields: [annuleeParId], references: [id], onDelete: Restrict)
+
+  @@index([statut])
 }

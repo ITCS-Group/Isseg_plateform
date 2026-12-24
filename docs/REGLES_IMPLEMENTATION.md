@@ -287,6 +287,12 @@ reste applicable.
   métier prévu (statut ou rapprochement), pas une anomalie silencieuse. Pour
   le chantier S-04 : la **fiche d'installation** et l'écart d'effectifs sont
   établis par le **chef de section** (entretien Groupe 3, 05/08/2026).
+- **24/12/2026 (S-04)** : fiche d'installation par le chef de section dans
+  ses sections (inscription active de l'année active), annulation motivée,
+  écart inscrits / installés par classe calculé à la demande, liste nominative
+  des non-installés et alerte manuelle à la Scolarité par diffusion ciblée
+  avec accusé (B-07). Rôles en configuration ; hypothèses dans
+  `STATUT_MODULES.md`.
 - Les documents académiques (attestations, relevés, diplômes) portent un numéro
   unique, une trace de délivrance auditée et une copie archivée.
 - **Socle livré (B-06a, 24/12/2026)** : `apps/api/src/documents/`. Un module
