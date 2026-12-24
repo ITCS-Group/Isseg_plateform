@@ -16,8 +16,16 @@
  * - `ENGAGEMENT_ROLES_PRISE_EN_CHARGE` (défaut AGENT_COMPTABLE) : prise en
  *   charge par l'agence comptable ou rejet ;
  * - `ENGAGEMENT_PIECE_OBLIGATOIRE` (défaut true) : au moins une pièce
- *   justificative avant toute transmission (la liste des pièces par type de
- *   dépense viendra avec F-03).
+ *   justificative avant toute transmission ;
+ * - `ENGAGEMENT_TYPES_ROLES_GESTION` (défaut DAF, CONTROLEUR_FINANCIER,
+ *   chantier F-03) : tenue du référentiel des types de dépense et des pièces
+ *   exigées. Le plan le fait remplir « avec le document de référence du
+ *   contrôle financier » : le contrôle financier en fixe le contenu, la DAF,
+ *   qui constitue les dossiers, en connaît les types ;
+ * - `ENGAGEMENT_TYPE_OBLIGATOIRE` (défaut false, F-03) : un type de dépense
+ *   est exigé avant la transmission. Désactivé tant que le référentiel n'est
+ *   pas rempli (le document de référence n'est pas encore disponible) ; les
+ *   pièces obligatoires du type choisi sont exigées dans tous les cas.
  *
  * Même organisation que les autres configurations : `lireConfigEngagements`
  * (`config/configuration.ts`), `listerAnomaliesConfigEngagements`
@@ -29,18 +37,21 @@ export interface ConfigEngagements {
   rolesControle: string[];
   rolesSignature: string[];
   rolesPriseEnCharge: string[];
+  rolesTypesGestion: string[];
   pieceObligatoire: boolean;
+  typeObligatoire: boolean;
 }
 
 export const CONFIG_ENGAGEMENTS = Symbol('CONFIG_ENGAGEMENTS');
 
-type ListeRoles = Exclude<keyof ConfigEngagements, 'pieceObligatoire'>;
+type ListeRoles = Exclude<keyof ConfigEngagements, 'pieceObligatoire' | 'typeObligatoire'>;
 
 const VARIABLES: Record<ListeRoles, string> = {
   rolesConstitution: 'ENGAGEMENT_ROLES_CONSTITUTION',
   rolesControle: 'ENGAGEMENT_ROLES_CONTROLE',
   rolesSignature: 'ENGAGEMENT_ROLES_SIGNATURE',
   rolesPriseEnCharge: 'ENGAGEMENT_ROLES_PRISE_EN_CHARGE',
+  rolesTypesGestion: 'ENGAGEMENT_TYPES_ROLES_GESTION',
 };
 
 export const DEFAUTS_ENGAGEMENTS: Readonly<Record<ListeRoles, readonly string[]>> = Object.freeze({
@@ -48,9 +59,12 @@ export const DEFAUTS_ENGAGEMENTS: Readonly<Record<ListeRoles, readonly string[]>
   rolesControle: ['CONTROLEUR_FINANCIER'],
   rolesSignature: ['DIRECTEUR_GENERAL'],
   rolesPriseEnCharge: ['AGENT_COMPTABLE'],
+  rolesTypesGestion: ['DAF', 'CONTROLEUR_FINANCIER'],
 });
 
 const VARIABLE_PIECE_OBLIGATOIRE = 'ENGAGEMENT_PIECE_OBLIGATOIRE';
+const VARIABLE_TYPE_OBLIGATOIRE = 'ENGAGEMENT_TYPE_OBLIGATOIRE';
+const BOOLEENS: readonly string[] = [VARIABLE_PIECE_OBLIGATOIRE, VARIABLE_TYPE_OBLIGATOIRE];
 const FORME_ROLE = /^[A-Z][A-Z0-9_]*$/;
 
 function lire(env: Record<string, unknown>, cle: string): string | null {
@@ -80,7 +94,9 @@ export function lireConfigEngagements(env: Record<string, unknown>): ConfigEngag
     rolesControle: liste('rolesControle'),
     rolesSignature: liste('rolesSignature'),
     rolesPriseEnCharge: liste('rolesPriseEnCharge'),
+    rolesTypesGestion: liste('rolesTypesGestion'),
     pieceObligatoire: lire(env, VARIABLE_PIECE_OBLIGATOIRE)?.toLowerCase() !== 'false',
+    typeObligatoire: lire(env, VARIABLE_TYPE_OBLIGATOIRE)?.toLowerCase() === 'true',
   };
 }
 
@@ -97,9 +113,11 @@ export function listerAnomaliesConfigEngagements(env: Record<string, unknown>): 
       anomalies.push(`${variable} : nom de rôle invalide (majuscules, chiffres et « _ » uniquement)`);
     }
   }
-  const piece = lire(env, VARIABLE_PIECE_OBLIGATOIRE);
-  if (piece !== null && !['true', 'false'].includes(piece.toLowerCase())) {
-    anomalies.push(`${VARIABLE_PIECE_OBLIGATOIRE} : true ou false attendu`);
+  for (const variable of BOOLEENS) {
+    const valeur = lire(env, variable);
+    if (valeur !== null && !['true', 'false'].includes(valeur.toLowerCase())) {
+      anomalies.push(`${variable} : true ou false attendu`);
+    }
   }
   return anomalies;
 }

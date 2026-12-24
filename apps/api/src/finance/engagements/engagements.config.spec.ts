@@ -8,7 +8,9 @@ describe('Configuration des engagements de dépense (F-02)', () => {
       rolesControle: ['CONTROLEUR_FINANCIER'],
       rolesSignature: ['DIRECTEUR_GENERAL'],
       rolesPriseEnCharge: ['AGENT_COMPTABLE'],
+      rolesTypesGestion: ['DAF', 'CONTROLEUR_FINANCIER'],
       pieceObligatoire: true,
+      typeObligatoire: false,
     });
   });
 
@@ -18,11 +20,15 @@ describe('Configuration des engagements de dépense (F-02)', () => {
         ENGAGEMENT_ROLES_CONSTITUTION: ' DAF , DAF,COMPTABLE ',
         ENGAGEMENT_ROLES_SIGNATURE: 'DIRECTEUR_GENERAL,DGA_ETUDES',
         ENGAGEMENT_PIECE_OBLIGATOIRE: 'FALSE',
+        ENGAGEMENT_TYPES_ROLES_GESTION: 'CONTROLEUR_FINANCIER',
+        ENGAGEMENT_TYPE_OBLIGATOIRE: 'True',
       }),
     ).toMatchObject({
       rolesConstitution: ['DAF', 'COMPTABLE'],
       rolesSignature: ['DIRECTEUR_GENERAL', 'DGA_ETUDES'],
+      rolesTypesGestion: ['CONTROLEUR_FINANCIER'],
       pieceObligatoire: false,
+      typeObligatoire: true,
     });
   });
 
@@ -35,6 +41,12 @@ describe('Configuration des engagements de dépense (F-02)', () => {
     ['variable vide', { ENGAGEMENT_ROLES_PRISE_EN_CHARGE: '' }, 'ENGAGEMENT_ROLES_PRISE_EN_CHARGE'],
     ['rôle mal formé', { ENGAGEMENT_ROLES_SIGNATURE: 'role-secret' }, 'ENGAGEMENT_ROLES_SIGNATURE'],
     ['booléen invalide', { ENGAGEMENT_PIECE_OBLIGATOIRE: 'role-secret' }, 'ENGAGEMENT_PIECE_OBLIGATOIRE'],
+    [
+      'type obligatoire invalide',
+      { ENGAGEMENT_TYPE_OBLIGATOIRE: 'role-secret' },
+      'ENGAGEMENT_TYPE_OBLIGATOIRE',
+    ],
+    ['gestion des types vide', { ENGAGEMENT_TYPES_ROLES_GESTION: ' ' }, 'ENGAGEMENT_TYPES_ROLES_GESTION'],
   ])('anomalie sans la valeur (%s)', (_cas, env, variable) => {
     const anomalies = listerAnomaliesConfigEngagements(env);
     expect(anomalies).toEqual([expect.stringContaining(variable)]);

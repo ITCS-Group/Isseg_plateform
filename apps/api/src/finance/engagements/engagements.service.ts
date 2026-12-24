@@ -19,6 +19,7 @@ import { CONFIG_ENGAGEMENTS, type ConfigEngagements } from './engagements.config
 import {
   AjouterPieceEngagementDto,
   AnnulerEngagementDto,
+  CompletudeEngagementDto,
   CreerEngagementDto,
   DeciderEngagementDto,
   EngagementDetailDto,
@@ -27,6 +28,7 @@ import {
   ModifierEngagementDto,
   PaginatedEngagementsResponseDto,
   PieceEngagementDto,
+  RattacherPieceEngagementDto,
   VersionEngagementDto,
 } from './dto/engagements.dto';
 
@@ -97,6 +99,7 @@ const ENGAGEMENT_SELECT = {
   montant: true,
   imputationBudgetaire: true,
   observations: true,
+  typeDepenseId: true,
   statut: true,
   motifRejet: true,
   createurId: true,
@@ -113,7 +116,17 @@ const CHAMPS_MODIFIABLES = [
   'montant',
   'imputationBudgetaire',
   'observations',
+  'typeDepenseId',
 ] as const;
+
+const PIECE_SELECT = {
+  pieceExigeeId: true,
+  ajouteParId: true,
+  createdAt: true,
+  fichier: { select: { id: true, nomOriginal: true, typeMime: true, taille: true, sha256: true } },
+} satisfies Prisma.PieceDepenseSelect;
+
+type LignePiece = Prisma.PieceDepenseGetPayload<{ select: typeof PIECE_SELECT }>;
 
 /** Machine chargée ou réseau lent : délais explicites plutôt que les 2 s par défaut de Prisma. */
 const OPTIONS_TX = { timeout: 15_000, maxWait: 5_000 };
@@ -181,6 +194,7 @@ export class EngagementsService implements OnModuleInit {
     }
     try {
       const cree = await this.prisma.$transaction(async (tx) => {
+        if (dto.typeDepenseId) await this.verifierTypeActif(tx, dto.typeDepenseId);
         const engagement = await tx.engagementDepense.create({
           data: {
             objet: dto.objet,
@@ -188,6 +202,7 @@ export class EngagementsService implements OnModuleInit {
             montant: new Prisma.Decimal(dto.montant),
             imputationBudgetaire: dto.imputationBudgetaire ?? null,
             observations: dto.observations ?? null,
+            typeDepenseId: dto.typeDepenseId ?? null,
             createurId: user.id,
             cleIdempotence: dto.cleIdempotence ?? null,
           },
@@ -206,7 +221,11 @@ export class EngagementsService implements OnModuleInit {
           entity: 'EngagementDepense',
           entityId: engagement.id,
           actorId: user.id,
-          details: { montant: engagement.montant.toString(), statut: engagement.statut },
+          details: {
+            montant: engagement.montant.toString(),
+            statut: engagement.statut,
+            typeDepenseId: engagement.typeDepenseId,
+          },
         });
         return engagement;
       }, OPTIONS_TX);
@@ -246,6 +265,7 @@ export class EngagementsService implements OnModuleInit {
       if (champs.length === 0) {
         throw new BadRequestException('Aucune modification par rapport au dossier actuel');
       }
+      if (typeof apres.typeDepenseId === 'string') await this.verifierTypeActif(tx, apres.typeDepenseId);
       await this.transition(tx, id, dto.version, actuel.statut, data);
       await this.historiser(tx, id, ActionEngagement.MODIFICATION, actuel.statut, actuel.statut, user, null, {
         avant,
@@ -273,7 +293,10 @@ export class EngagementsService implements OnModuleInit {
     user: Appelant,
   ): Promise<PieceEngagementDto> {
     const piece = await this.prisma.$transaction(async (tx) => {
-      const engagement = await tx.engagementDepense.findUnique({ where: { id }, select: { statut: true } });
+      const engagement = await tx.engagementDepense.findUnique({
+        where: { id },
+        select: { statut: true, typeDepenseId: true },
+      });
       if (!engagement) throw new NotFoundException(MESSAGE_INTROUVABLE);
       if (!STATUTS_CONSTITUTION.includes(engagement.statut)) {
         throw new ConflictException(
@@ -293,20 +316,22 @@ export class EngagementsService implements OnModuleInit {
         );
       }
       if (fichier.justificatif) throw new ConflictException('Fichier déjà joint à ce dossier');
+      if (dto.pieceExigeeId) await this.verifierPieceExigee(tx, dto.pieceExigeeId, engagement.typeDepenseId);
       const cree = await tx.pieceDepense.create({
-        data: { engagementId: id, fichierId: dto.fichierId, ajouteParId: user.id },
-        select: {
-          ajouteParId: true,
-          createdAt: true,
-          fichier: { select: { id: true, nomOriginal: true, typeMime: true, taille: true, sha256: true } },
+        data: {
+          engagementId: id,
+          fichierId: dto.fichierId,
+          pieceExigeeId: dto.pieceExigeeId ?? null,
+          ajouteParId: user.id,
         },
+        select: PIECE_SELECT,
       });
       await this.audit.record(tx, {
         action: 'UPDATE',
         entity: 'EngagementDepense',
         entityId: id,
         actorId: user.id,
-        details: { operation: 'piece', fichierId: dto.fichierId },
+        details: { operation: 'piece', fichierId: dto.fichierId, pieceExigeeId: cree.pieceExigeeId },
       });
       return cree;
     }, OPTIONS_TX);
@@ -323,6 +348,17 @@ export class EngagementsService implements OnModuleInit {
       ) {
         throw new UnprocessableEntityException(
           'Joindre au moins une pièce justificative avant la transmission',
+        );
+      }
+      if (this.config.typeObligatoire && actuel.typeDepenseId === null) {
+        throw new UnprocessableEntityException('Choisir un type de dépense avant la transmission');
+      }
+      const completude = await this.completude(tx, id, actuel.typeDepenseId);
+      const manquantes = completude.piecesExigees.filter((p) => p.obligatoire && !p.fournie);
+      if (manquantes.length > 0) {
+        throw new UnprocessableEntityException(
+          `Pièces obligatoires manquantes pour le type « ${completude.typeDepense?.libelle} » : ` +
+            manquantes.map((p) => p.libelle).join(', '),
         );
       }
       const data: Prisma.EngagementDepenseUncheckedUpdateManyInput = {
@@ -515,11 +551,7 @@ export class EngagementsService implements OnModuleInit {
       select: {
         ...ENGAGEMENT_SELECT,
         pieces: {
-          select: {
-            ajouteParId: true,
-            createdAt: true,
-            fichier: { select: { id: true, nomOriginal: true, typeMime: true, taille: true, sha256: true } },
-          },
+          select: PIECE_SELECT,
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
         historique: {
@@ -539,7 +571,130 @@ export class EngagementsService implements OnModuleInit {
     });
     if (!engagement) throw new NotFoundException(MESSAGE_INTROUVABLE);
     const { pieces, historique, ...ligne } = engagement;
-    return { ...this.versDto(ligne), pieces: pieces.map((p) => this.versPiece(p)), historique };
+    const completude = await this.completude(this.prisma, id, ligne.typeDepenseId);
+    return {
+      ...this.versDto(ligne),
+      pieces: pieces.map((p) => this.versPiece(p)),
+      historique,
+      completude,
+    };
+  }
+
+  // ── Pièces exigées par type de dépense (F-03) ─────────────────────────────
+
+  /**
+   * Rattache une pièce déjà jointe à une pièce exigée du type du dossier, ou
+   * la déclare complémentaire (`null`). Dossier en brouillon ou rejeté
+   * seulement ; historisé comme une modification (l'auteur compte parmi les
+   * acteurs de la constitution, séparation des rôles).
+   */
+  async rattacherPiece(
+    id: string,
+    fichierId: string,
+    dto: RattacherPieceEngagementDto,
+    user: Appelant,
+  ): Promise<EngagementDetailDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const actuel = await this.charger(tx, id, dto.version, STATUTS_CONSTITUTION, 'modifié');
+      const piece = await tx.pieceDepense.findUnique({
+        where: { fichierId },
+        select: { engagementId: true, pieceExigeeId: true },
+      });
+      if (!piece || piece.engagementId !== id) {
+        throw new NotFoundException('Pièce introuvable dans ce dossier');
+      }
+      if (piece.pieceExigeeId === dto.pieceExigeeId) {
+        throw new BadRequestException('La pièce est déjà rattachée ainsi');
+      }
+      if (dto.pieceExigeeId) await this.verifierPieceExigee(tx, dto.pieceExigeeId, actuel.typeDepenseId);
+      await tx.pieceDepense.update({ where: { fichierId }, data: { pieceExigeeId: dto.pieceExigeeId } });
+      await this.transition(tx, id, dto.version, actuel.statut, {});
+      const details = { fichierId, avant: piece.pieceExigeeId, apres: dto.pieceExigeeId };
+      await this.historiser(tx, id, ActionEngagement.MODIFICATION, actuel.statut, actuel.statut, user, null, {
+        operation: 'rattachement-piece',
+        ...details,
+      });
+      await this.audit.record(tx, {
+        action: 'UPDATE',
+        entity: 'EngagementDepense',
+        entityId: id,
+        actorId: user.id,
+        details: { operation: 'rattachement-piece', ...details },
+      });
+    }, OPTIONS_TX);
+    return this.detail(id);
+  }
+
+  /**
+   * Liste de contrôle : pièces exigées actives du type de dépense et fichiers
+   * joints qui les fournissent. Sans type, la liste est vide et complète.
+   */
+  private async completude(
+    client: Tx,
+    engagementId: string,
+    typeDepenseId: string | null,
+  ): Promise<CompletudeEngagementDto> {
+    if (typeDepenseId === null) return { typeDepense: null, complet: true, piecesExigees: [] };
+    const [type, pieces] = await Promise.all([
+      client.typeDepense.findUniqueOrThrow({
+        where: { id: typeDepenseId },
+        select: {
+          id: true,
+          code: true,
+          libelle: true,
+          actif: true,
+          piecesExigees: {
+            where: { actif: true },
+            select: { id: true, code: true, libelle: true, obligatoire: true },
+            orderBy: [{ ordre: 'asc' }, { code: 'asc' }],
+          },
+        },
+      }),
+      client.pieceDepense.findMany({
+        where: { engagementId, pieceExigeeId: { not: null } },
+        select: { pieceExigeeId: true, fichierId: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+    const { piecesExigees, ...typeDepense } = type;
+    const etats = piecesExigees.map((p) => {
+      const fichierIds = pieces.filter((j) => j.pieceExigeeId === p.id).map((j) => j.fichierId);
+      return { ...p, fichierIds, fournie: fichierIds.length > 0 };
+    });
+    return {
+      typeDepense,
+      complet: etats.every((p) => !p.obligatoire || p.fournie),
+      piecesExigees: etats,
+    };
+  }
+
+  private async verifierTypeActif(tx: Tx, typeDepenseId: string): Promise<void> {
+    const type = await tx.typeDepense.findUnique({ where: { id: typeDepenseId }, select: { actif: true } });
+    if (!type?.actif) {
+      throw new UnprocessableEntityException('Type de dépense inconnu ou désactivé (GET /types-depense)');
+    }
+  }
+
+  /** La pièce exigée doit appartenir au type du dossier et être active. */
+  private async verifierPieceExigee(
+    tx: Tx,
+    pieceExigeeId: string,
+    typeDepenseId: string | null,
+  ): Promise<void> {
+    if (typeDepenseId === null) {
+      throw new UnprocessableEntityException(
+        'Choisir le type de dépense du dossier avant de rattacher une pièce à une pièce exigée',
+      );
+    }
+    const piece = await tx.pieceExigeeDepense.findUnique({
+      where: { id: pieceExigeeId },
+      select: { typeDepenseId: true, actif: true },
+    });
+    if (!piece || piece.typeDepenseId !== typeDepenseId || !piece.actif) {
+      throw new UnprocessableEntityException(
+        'Pièce exigée inconnue, désactivée ou d’un autre type de dépense que celui du dossier',
+      );
+    }
   }
 
   // ── Outils ───────────────────────────────────────────────────────────────
@@ -726,12 +881,14 @@ export class EngagementsService implements OnModuleInit {
     return { ...l, montant: l.montant.toFixed(2) };
   }
 
-  private versPiece(p: {
-    ajouteParId: string;
-    createdAt: Date;
-    fichier: { id: string; nomOriginal: string; typeMime: string; taille: number; sha256: string };
-  }): PieceEngagementDto {
+  private versPiece(p: LignePiece): PieceEngagementDto {
     const { id: fichierId, ...fichier } = p.fichier;
-    return { fichierId, ...fichier, ajouteParId: p.ajouteParId, ajouteLe: p.createdAt };
+    return {
+      fichierId,
+      ...fichier,
+      pieceExigeeId: p.pieceExigeeId,
+      ajouteParId: p.ajouteParId,
+      ajouteLe: p.createdAt,
+    };
   }
 }
