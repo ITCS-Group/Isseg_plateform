@@ -198,6 +198,24 @@ export class CircuitsService {
     });
     if (enCours) throw new ConflictException('Un circuit est déjà en cours pour cet objet');
 
+    // Une étape confiée uniquement à des rôles locaux (chef de section, chef
+    // ou secrétaire de département) n'a aucun responsable si le contexte ne
+    // les désigne pas : filière sans section, section sans chef, département
+    // sans directeur… L'instance resterait bloquée sur cette étape, sans que
+    // personne puisse la décider ni la voir à traiter : refus au lancement,
+    // dans la transaction du module métier (qui est donc annulée).
+    const sansResponsable: string[] = [];
+    for (const etape of definition.etapes) {
+      if (!etape.roles.every(estRoleLocal)) continue;
+      if ((await this.responsables(tx, contexte, etape)).length === 0) sansResponsable.push(etape.libelle);
+    }
+    if (sansResponsable.length > 0) {
+      throw new UnprocessableEntityException(
+        `Circuit impossible à lancer : aucun responsable désigné pour ${sansResponsable.join(', ')}. ` +
+          'Renseigner la section ou le département et leur chef dans les référentiels.',
+      );
+    }
+
     const premiere = definition.etapes[0];
     const maintenant = new Date();
     const instance = await tx.instanceCircuit.create({
