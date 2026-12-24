@@ -176,6 +176,7 @@ second sur le `main` à jour).
 | Plateforme de cours | **Moodle (décidé le 22/12/2026)**. Hypothèses : comptes Moodle créés par la plateforme (authentification manuelle, mot de passe envoyé par Moodle), un cours Moodle par cours-classe, une catégorie par filière ; les notes restent dans la plateforme (circuit à 5 étapes), aucune remontée des notes de Moodle dans la première version | CIP, DGA Études |
 | Instance Moodle de production | Hébergement, base et nouveau jeton du Web Service (l'ancien a expiré le 24/09/2026) à fournir avant la mise en service | ISSEG, équipe projet |
 | Seuil de validation des devis de maintenance | Tous les devis validés par la DAF | DAF |
+| Ordre de recettes et subventions (F-05) | Saisie et émission par la DAF, signataires notifiés : DG et agent comptable, recouvrement constaté par l'agent comptable ; une subvention attendue par exercice et trimestre, échéance au dernier jour du trimestre ; alertes de retard déclenchées par une route (pas de planificateur) | DAF, agence comptable (D-08, fichier de l'ordre de recettes) |
 | Hébergement de production | Supabase (Francfort) pour la première version | ISSEG / MESRSI (D-01) |
 
 ## 11. Risques

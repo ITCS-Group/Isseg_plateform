@@ -13,6 +13,7 @@ import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/dif
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
 import { listerAnomaliesConfigProjetsActes } from '../courrier/projets-actes/projets-actes.config';
 import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagements.config';
+import { listerAnomaliesConfigRecettes } from '../finance/recettes/recettes.config';
 import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
 import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
 import { listerAnomaliesConfigEnergie } from '../energie/energie.config';
@@ -131,6 +132,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigCourrier(config),
     ...listerAnomaliesConfigEngagements(config),
+    ...listerAnomaliesConfigRecettes(config),
     ...listerAnomaliesConfigCircuits(config),
     ...listerAnomaliesConfigTravaux(config),
     ...listerAnomaliesConfigEnergie(config),

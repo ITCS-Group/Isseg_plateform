@@ -108,6 +108,9 @@ export type AuditEntity =
   | 'EngagementDepense'
   // Types de dépense et pièces exigées (F-03)
   | 'TypeDepense'
+  // Ordres de recettes et subventions trimestrielles (F-05)
+  | 'OrdreRecettes'
+  | 'SubventionTrimestrielle'
   // Installation des étudiants en section (S-04)
   | 'InstallationEtudiant'
   // Pièces requises des dossiers d'inscription (S-03)
