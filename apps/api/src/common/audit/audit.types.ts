@@ -98,6 +98,8 @@ export type AuditEntity =
   | 'DocumentGenere'
   // Preuves de paiement Parcoursup des dossiers d'inscription (S-01b)
   | 'PreuvePaiementParcoursup'
+  // Congés académiques (S-06)
+  | 'CongeAcademique'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)
@@ -114,7 +116,11 @@ export type AuditEntity =
   // Instances des circuits paramétrables (C-04)
   | 'InstanceCircuit'
   // Demandes de travaux, maintenance des bâtiments (MB-01)
-  | 'DemandeTravaux';
+  | 'DemandeTravaux'
+  // Énergie : groupes électrogènes, relevés de carburant, coupures (MB-02)
+  | 'GroupeElectrogene'
+  | 'ReleveCarburant'
+  | 'CoupureCourant';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

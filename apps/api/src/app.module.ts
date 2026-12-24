@@ -23,6 +23,7 @@ import { CourrierModule } from './courrier/courrier.module';
 import { EngagementsModule } from './finance/engagements/engagements.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { TravauxModule } from './travaux/travaux.module';
+import { EnergieModule } from './energie/energie.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { PersonnelModule } from './personnel/personnel.module';
@@ -31,6 +32,7 @@ import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
 import { RegistrationModule } from './scolarite/registration/registration.module';
 import { PreuvesPaiementModule } from './scolarite/preuves-paiement/preuves-paiement.module';
+import { CongesModule } from './scolarite/conges/conges.module';
 import { InstallationModule } from './scolarite/installation/installation.module';
 import { PiecesRequisesModule } from './scolarite/pieces-requises/pieces-requises.module';
 import { StorageModule } from './storage/storage.module';
@@ -80,6 +82,7 @@ import { SupportItModule } from './support-it/support-it.module';
     PreuvesPaiementModule,
     InstallationModule,
     PiecesRequisesModule,
+    CongesModule,
 
     // ── Domaine : Scolarité — statut de régularité (contrat inter-modules) ──
     RegularityModule,
@@ -106,6 +109,7 @@ import { SupportItModule } from './support-it/support-it.module';
     EngagementsModule,
     CircuitsModule,
     TravauxModule,
+    EnergieModule,
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,

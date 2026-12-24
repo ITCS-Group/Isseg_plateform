@@ -51,7 +51,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
 | `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Aucun écran. |
 | `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Aucun écran. |
-| `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Aucun écran. |
+| `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) ; énergie (MB-02) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Énergie (MB-02) : relevés de carburant et coupures (`POST /groupes-electrogenes/:id/releves`, `POST /coupures-courant`), gestion des groupes électrogènes, alerte de niveau bas ; rôles configurables (`ENERGIE_ROLES_*`). Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
@@ -464,8 +464,8 @@ Scolarité constate le reçu sur le dossier d'inscription.
      facultatif, non contrôlé contre un barème ;
   4. preuve en vigueur exigée pour la régularité
      (`SCOLARITE_REGULARITE_PREUVE_PAIEMENT`) et abandon bloquant
-     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congés académiques non
-     modélisés (S-06).
+     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congé académique accordé
+     en cours bloquant (`SCOLARITE_REGULARITE_CONGE_BLOQUANT`, S-06).
 - **Inscription de l'année** (branche `feat/api-inscription-a-la-validation`) :
   le passage d'un dossier à `INSCRIT` crée, dans la même transaction,
   l'`Inscription` (rattachement de l'étudiant à la classe du dossier pour
@@ -481,6 +481,52 @@ Scolarité constate le reçu sur le dossier d'inscription.
   d'abandon sans reprise accordée, sans toucher aux inscriptions existantes.
 - **Seed** : les trois étudiants de démonstration reçoivent un dossier
   `INSCRIT` avec une preuve fictive (`DEMO-<matricule>`).
+
+## Points ouverts — congés académiques (S-06)
+
+Backend livré (S-06, `apps/api/src/scolarite/conges/`) : demande de congé
+académique constituée par la Scolarité, instruite par le moteur de circuits
+(C-04), prise en compte par la régularité. Aucun écran.
+
+- **Sources** : analyse des entretiens (§ 4.2) — décision du DG, durée d'un an
+  au plus, pièces exigées selon le motif ; plan backend (S-06) — motifs
+  maladie, voyage, double inscription, accident, avis de la Scolarité.
+- **Routes** : `POST /conges-academiques` (brouillon, par matricule ; étudiant
+  avec une inscription active), `GET /conges-academiques` (filtres `statut`,
+  `etudiantId`, `anneeId`, recherche `q` ; paginé), `GET
+  /conges-academiques/miens` (étudiant connecté, hors brouillons), `GET
+  /conges-academiques/:id` (pièces, étape du circuit ; rôles de lecture ou
+  étudiant concerné, 404 sinon), `PATCH /conges-academiques/:id` (brouillon),
+  `POST .../:id/pieces` (fichier déposé par `POST /fichiers` avec
+  `entity=CongeAcademique`), `POST .../:id/soumission`, `POST
+  .../:id/annulation` (motif). Verrou optimiste (`version`) partout.
+- **Instruction** : la soumission lance le circuit `CONGE_ACADEMIQUE` (C-04)
+  — avis de la Scolarité (5 jours), décision du directeur général
+  (10 jours). La décision se prend par `POST
+  /circuits/instances/:id/decisions` ; l'issue (accordé, refusé, annulé) est
+  appliquée à la demande dans la même transaction, puis notifiée à
+  l'étudiant et à l'agent qui l'a saisie. Le moteur interdit à l'agent qui a
+  soumis la demande d'en prendre la décision. Choix du moteur plutôt qu'un
+  circuit propre : mêmes besoins (étapes, rôles paramétrables, échéances,
+  relances, historique) que la reprise de cours.
+- **Règles** : une seule demande en cours (brouillon ou instruction) par
+  étudiant, garantie en base ; aucune période ne chevauche un congé déjà
+  accordé (409) ; pièces jusqu'à la décision, sans retrait ; un congé
+  accordé qui couvre la date du jour rend l'étudiant irrégulier (bibliothèque,
+  relevés…). Contraintes CHECK : dates ordonnées, copie « en cours »
+  cohérente avec le statut, décision et annulation complètes.
+- **Hypothèses V1 (configurables)** : `CONGE_ROLES_SAISIE` (`SCOLARITE` —
+  l'étudiant ne dépose pas sa demande lui-même), `CONGE_ROLES_LECTURE`
+  (`ADMIN`, `SCOLARITE`, `DGA_ETUDES`, `DIRECTEUR_GENERAL`), `CONGE_MOTIFS`,
+  `CONGE_DUREE_MAX_JOURS` (365), `CONGE_PIECE_OBLIGATOIRE` (au moins une
+  pièce, sans liste par motif) ; avis préalable de la Scolarité et délais du
+  circuit (`CIRCUIT_CONGE_ACADEMIQUE_*`).
+- **À confirmer avec la Scolarité** : pièces exigées par motif ; congé
+  rétroactif admis ou non (aucune borne sur la date de début) ; une
+  annulation pendant l'instruction n'est possible que par l'agent qui a
+  soumis (règle du moteur C-04) ; pas de retour anticipé ni de prolongation
+  d'un congé accordé ; effets du congé au-delà de la régularité (accès
+  Moodle, prêts à rendre, réinscription au retour) non traités.
 
 ## Points ouverts — relevés de notes (N-08)
 
@@ -943,13 +989,9 @@ métier (`entity`, `entityId`), les décisions sont tracées étape par étape
   **paramétrable** (`CIRCUIT_REPRISE_COURS_ROLES_DECISION`, ex.
   `DIRECTEUR_GENERAL` selon l'entretien Groupe 4) : la contradiction reste
   ouverte (`docs/REGLES_IMPLEMENTATION.md` § 7).
-- **Ce qui reste à S-07** : C-04 ne touche pas au dossier d'abandon. S-07
-  lance l'instance par `CircuitsService.demarrer(tx, …)` dans sa transaction
-  (demande de l'étudiant, entité `Abandon`), applique l'issue (reprise
-  accordée ou refusée) par `enregistrerIssue('REPRISE_COURS', …)`, appelée
-  dans la transaction qui clôt l'instance, et retire la décision directe de
-  la Scolarité. Aucune route ne lance une instance : chaque module métier
-  garde la main sur ses propres contrôles.
+- **Branchement sur le dossier d'abandon** : fait par S-07 (voir « Points
+  ouverts — reprise après abandon (S-07) »). Aucune route ne lance une
+  instance : chaque module métier garde la main sur ses propres contrôles.
 - **Routes** (préfixe `/api/v1/circuits`) : `GET definitions` et `GET
   a-traiter` (tout compte authentifié ; « à traiter » = étapes en cours dont
   il est responsable, échéance la plus proche d'abord) ; `GET instances/:id`
@@ -1032,6 +1074,100 @@ service relais (écran à concevoir dans un chantier frontend distinct).
   - module distinct du Support IT (§ 6.9) ; pas de numérotation contrôlée des
     demandes ni de lien avec la comptabilité (engagement, paiement) en V1 ;
     `Local.enChantier` n'est pas mis à jour automatiquement.
+
+## Points ouverts — énergie (MB-02)
+
+Backend livré (MB-02, `apps/api/src/energie/`) : suivi du carburant des groupes
+électrogènes et journal des coupures de courant (entretien Groupe 6). Aucun
+écran : le service n'a ni poste ni Internet sur place, les réponses sont
+gardées légères pour une saisie depuis un téléphone.
+
+- **Routes** : `GET /groupes-electrogenes` (niveau courant et état d'alerte de
+  chaque groupe ; filtres `actif`, `localId` ; paginé), `POST
+  /groupes-electrogenes`, `GET` et `PATCH /groupes-electrogenes/:id` (verrou
+  optimiste ; mise hors service par `actif=false`), `GET` et `POST
+  /groupes-electrogenes/:id/releves` (relevé de niveau ou livraison),
+  `POST /groupes-electrogenes/:id/releves/:releveId/annulation` (motivée),
+  `GET /groupes-electrogenes/:id/bilan?du=&au=` (niveaux, livraisons,
+  consommation estimée, coupures du groupe ; un an au plus) ; `GET` et `POST
+  /coupures-courant` (filtres `du`, `au`, `groupeId`, `enCours`),
+  `POST /coupures-courant/:id/fin`, `POST /coupures-courant/:id/annulation`.
+- **Modèles** : `GroupeElectrogene` (code, local B-08 facultatif, capacité,
+  seuil propre facultatif, état d'alerte), `ReleveCarburant` (`NIVEAU` ou
+  `APPROVISIONNEMENT` : quantité livrée, montant et fournisseur facultatifs),
+  `CoupureCourant` (début, fin, groupe démarré ou non). Aucune suppression ni
+  modification d'un relevé : annulation motivée, relevé conservé. Contraintes
+  CHECK en base (volumes, livraison ↔ quantité, annulation complète, fin après
+  le début, groupe démarré ⇒ groupe indiqué, seuil < capacité).
+- **Alerte de niveau bas** : quand le dernier relevé en vigueur passe sous le
+  seuil, les rôles d'alerte sont notifiés **une seule fois** (catégorie
+  `TRAVAUX`, sauf l'auteur du relevé) ; l'alerte se réarme quand le niveau
+  repasse au-dessus du seuil (livraison, annulation du relevé fautif, seuil
+  modifié). Calcul sous verrou de la ligne du groupe : des relevés simultanés
+  ne produisent qu'une alerte. Un groupe hors service n'alerte pas.
+- **Consommation estimée** : premier niveau de la période + livraisons
+  suivantes − dernier niveau. Elle suppose des relevés réguliers ; aucun
+  compteur horaire du groupe n'est suivi.
+- **Hypothèses V1** (configurables, `.env.example`) :
+  - unité : **litres** ; seuil par défaut à **25 %** de la capacité
+    (`ENERGIE_SEUIL_ALERTE_POURCENT`), surchargeable groupe par groupe ;
+  - saisie : `CHARGE_TRAVAUX` (`ENERGIE_ROLES_SAISIE`) ; gestion des groupes :
+    `ADMIN`, `CHARGE_TRAVAUX` (`ENERGIE_ROLES_GESTION`) ; lecture : `DAF`,
+    `DIRECTEUR_GENERAL` (`ENERGIE_ROLES_LECTURE`) ; alerte : `CHARGE_TRAVAUX`,
+    `DAF` (`ENERGIE_ROLES_ALERTE`) ;
+  - une coupure concerne tout le site : elle n'est rattachée qu'au groupe
+    démarré (ou qui n'a pas pu l'être), pas à un bâtiment ; aucun contrôle de
+    chevauchement entre coupures ;
+  - dates acceptées jusqu'à 5 minutes dans le futur (horloge du téléphone) ;
+  - pas de lien avec l'engagement de dépense (F-02) pour l'achat de carburant,
+    pas de relance automatique en l'absence de relevé.
+
+## Points ouverts — reprise après abandon (S-07)
+
+Backend livré (S-07, `apps/api/src/scolarite/abandon/`) : la demande de
+reprise après abandon circule dans le circuit `REPRISE_COURS` (C-04) au lieu
+d'être décidée directement par la Scolarité. Aucun écran.
+
+- **Routes** (`/api/v1/abandons`) :
+  - `POST /:id/demander-reprise` : rôles de `ABANDON_REPRISE_ROLES_DEMANDE`
+    (défaut `SECRETARIAT_CENTRAL`, `SCOLARITE`) et l'étudiant concerné
+    (`ABANDON_REPRISE_PAR_ETUDIANT`, défaut `true` ; un autre abandon lui
+    répond 404). Passe l'abandon en `REPRISE_DEMANDEE` et lance le circuit
+    dans la même transaction (contexte : section de la filière de la classe
+    de l'année si elle est ouverte, sinon département de la filière) ;
+  - `GET /:id` : Scolarité, ADMIN, rôles de demande, et l'étudiant pour le
+    sien ; renvoie `instanceCircuitId`, la dernière instance du circuit ;
+  - `GET /` et `POST /` (liste et signalement) : inchangés, `SCOLARITE` et
+    `ADMIN` ;
+  - **`POST /:id/decider-reprise` est supprimée** (rupture d'API) : on
+    décide par `POST /circuits/instances/:id/decisions` à l'étape de décision
+    (DGA Études par défaut, `CIRCUIT_REPRISE_COURS_ROLES_DECISION`).
+    Aucun écran ne l'utilisait.
+- **Issue** (dans la transaction qui clôt l'instance, une erreur annule la
+  clôture) :
+  - accord → `REPRISE_ACCORDEE`, inscription réactivée, réinscription Moodle ;
+  - refus → `REPRISE_REFUSEE` (un recours relance une nouvelle instance) ;
+  - instance annulée par son lanceur (demande retirée) → retour à l'état
+    d'avant la demande (`CONSTATE`, ou `REPRISE_REFUSEE` pour un recours) ;
+  - `decideParId` et `dateDecisionReprise` = auteur et date de l'étape de
+    décision ;
+  - l'étudiant est notifié de l'issue quand un agent a déposé la demande à sa
+    place (le lanceur l'est déjà par C-04).
+- **Démarrage** : l'API refuse de démarrer si la configuration du circuit
+  `REPRISE_COURS` n'a plus d'étape de nature décision.
+- **Hypothèses V1, à confirmer** :
+  - la reprise n'est appliquée qu'à la **fin** du circuit (exécution par la
+    Scolarité), pas dès la décision : l'inscription reste inactive entre les
+    deux ;
+  - l'étudiant peut déposer lui-même sa demande en ligne ; l'entretien
+    Groupe 2 décrit un dépôt auprès du Secrétariat central, que celui-ci
+    peut faire en son nom ;
+  - pas de pièce jointe à la demande ni de motif saisi par l'étudiant ;
+  - `ADMIN` ne dépose plus de demande (il en déposait jusqu'ici) sauf à
+    l'ajouter à `ABANDON_REPRISE_ROLES_DEMANDE` ;
+  - aucun délai pour demander une reprise après le constat d'abandon.
+- **Toujours ouvert** : le décideur (DGA Études ou directeur général,
+  `docs/REGLES_IMPLEMENTATION.md` § 7).
 
 ## Points techniques à surveiller
 

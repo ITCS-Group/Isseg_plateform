@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { StatutAbandon } from '@prisma/client';
+import { StatutAbandon, StatutCongeAcademique } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -31,8 +31,9 @@ const ABANDONS_BLOQUANTS: readonly StatutAbandon[] = [
  * 2. le dossier d'inscription de cette année porte une preuve de paiement
  *    Parcoursup en vigueur — les frais d'inscription sont payés sur
  *    parcoursupguinee.org, l'ISSEG n'encaisse rien ;
- * 3. aucun abandon n'est constaté sur cette année sans reprise accordée.
- * Les congés académiques (S-06) ne sont pas encore modélisés. Les frais de
+ * 3. aucun abandon n'est constaté sur cette année sans reprise accordée ;
+ * 4. aucun congé académique accordé ne couvre la date du jour (S-06).
+ * Les frais de
  * scolarité (`FraisScolarite`) ne sont plus lus : aucun frais n'est encaissé
  * par l'ISSEG (F-01 abandonné).
  *
@@ -123,7 +124,8 @@ export class RegularityService {
     }
     const cle = { etudiantId: etudiant.id, anneeId: inscriptionActive.anneeId };
 
-    const [preuve, abandon] = await Promise.all([
+    const aujourdhui = new Date(new Date().toISOString().slice(0, 10));
+    const [preuve, abandon, conge] = await Promise.all([
       this.config.regulariteExigePreuvePaiement
         ? this.prisma.preuvePaiementParcoursup.findFirst({
             where: { annuleeLe: null, dossier: cle },
@@ -134,6 +136,18 @@ export class RegularityService {
         ? this.prisma.abandon.findUnique({
             where: { etudiantId_anneeId: cle },
             select: { statut: true },
+          })
+        : Promise.resolve(null),
+      this.config.regulariteBloqueeParConge
+        ? this.prisma.congeAcademique.findFirst({
+            where: {
+              etudiantId: etudiant.id,
+              statut: StatutCongeAcademique.ACCORDE,
+              dateDebut: { lte: aujourdhui },
+              dateFin: { gte: aujourdhui },
+            },
+            orderBy: { dateFin: 'desc' },
+            select: { dateFin: true },
           })
         : Promise.resolve(null),
     ]);
@@ -149,6 +163,13 @@ export class RegularityService {
       return {
         isRegular: false,
         reason: `Abandon constaté pour l'année de l'inscription active (statut : ${abandon.statut}).`,
+      };
+    }
+
+    if (conge) {
+      return {
+        isRegular: false,
+        reason: `Congé académique en cours jusqu'au ${conge.dateFin.toISOString().slice(0, 10)}.`,
       };
     }
 

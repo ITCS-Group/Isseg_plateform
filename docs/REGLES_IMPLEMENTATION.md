@@ -369,6 +369,12 @@ reste applicable.
   cours (entretien Groupe 2), décideur paramétrable, DGA Études par défaut ;
   le branchement sur le dossier d'abandon revient à S-07. Aucun circuit du
   courrier arrivé n'est encore défini. Hypothèses dans `STATUT_MODULES.md`.
+- **25/12/2026 (S-07)** : la demande de reprise après abandon lance le circuit
+  `REPRISE_COURS` ; l'accord ou le refus est l'issue du circuit, appliquée à
+  l'abandon dans la transaction qui clôt l'instance (inscription réactivée
+  sur accord). La décision directe par la Scolarité est supprimée. L'étudiant
+  peut déposer sa demande lui-même (paramétrable). Hypothèses dans
+  `STATUT_MODULES.md`.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de
@@ -422,6 +428,13 @@ reste applicable.
   reçu joints, registre par local, audit de chaque étape. Saisie relais par
   l'accueil prévue (`signalantExterne`). Hypothèses suivies dans
   `STATUT_MODULES.md`.
+- **24/12/2026 (MB-02)** : suivi de l'énergie livré côté API
+  (`/groupes-electrogenes`, `/coupures-courant`) — relevés de carburant et
+  livraisons par groupe, alerte de niveau bas envoyée une seule fois jusqu'au
+  retour au-dessus du seuil, journal des coupures, bilan par période ;
+  corrections par annulation motivée, audit de chaque écriture. Unité (litres),
+  seuil (25 % de la capacité) et rôles : hypothèses configurables suivies dans
+  `STATUT_MODULES.md`.
 
 ### 6.10 Services non couverts ou peu documentés (§ 0.3, § 8.3)
 - DRH, communication, sécurité, accueil, hygiène : **aucun module** tant que
@@ -464,9 +477,9 @@ paramétrable et le point est suivi dans `STATUT_MODULES.md` :
   directeur général selon l'entretien Groupe 4 (05/08/2026) ; DGA Études, au
   terme d'un circuit Secrétariat Central → chef de section → chef de
   département → DGA Études, selon l'entretien Groupe 2 (Secrétariat Central,
-  21/10/2026). Le code laisse aujourd'hui décider la Scolarité ; le circuit
-  `REPRISE_COURS` (C-04, 24/12/2026) prend le DGA Études par défaut,
-  surchargeable par `CIRCUIT_REPRISE_COURS_ROLES_DECISION`, en attendant S-07 ;
+  21/10/2026). Depuis S-07 (25/12/2026), la décision se prend dans le circuit
+  `REPRISE_COURS` : DGA Études par défaut, surchargeable par
+  `CIRCUIT_REPRISE_COURS_ROLES_DECISION` ; la Scolarité ne décide plus ;
 - **liste des départements et arborescence filières / sections** : cinq
   départements cités par l'entretien Groupe 3 (voir `.claude/CLAUDE.md`,
   « Modules principaux »), rattachement des filières et sections à valider ;
