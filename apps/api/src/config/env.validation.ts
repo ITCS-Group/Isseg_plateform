@@ -11,6 +11,7 @@ import { listerAnomaliesConfigInstallation } from '../scolarite/installation/ins
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
 import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagements.config';
+import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
 import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
 
 /**
@@ -125,6 +126,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigCourrier(config),
     ...listerAnomaliesConfigEngagements(config),
+    ...listerAnomaliesConfigCircuits(config),
     ...listerAnomaliesConfigTravaux(config),
   ];
 }

@@ -109,6 +109,8 @@ export type AuditEntity =
   // Pièces requises des dossiers d'inscription (S-03)
   | 'PieceRequise'
   | 'PieceDossier'
+  // Instances des circuits paramétrables (C-04)
+  | 'InstanceCircuit'
   // Demandes de travaux, maintenance des bâtiments (MB-01)
   | 'DemandeTravaux';
 
