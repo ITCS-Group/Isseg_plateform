@@ -113,6 +113,7 @@ export class NotificationsService {
       entity: input.entity ?? null,
       entityId: input.entityId ?? null,
       requiertAccuse: input.requiertAccuse ?? false,
+      diffusionId: input.diffusionId ?? null,
     }));
 
     await client.notification.createMany({ data: lignes });
@@ -136,6 +137,7 @@ export class NotificationsService {
           objetEntity: ligne.entity,
           objetEntityId: ligne.entityId,
           requiertAccuse: ligne.requiertAccuse,
+          ...(ligne.diffusionId ? { diffusionId: ligne.diffusionId } : {}),
         },
       })),
     );
