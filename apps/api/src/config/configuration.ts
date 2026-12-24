@@ -8,6 +8,7 @@ import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-an
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
 
@@ -87,6 +88,9 @@ export default () => ({
   // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT ;
   // contrôlées par env.validation.ts.
   regularite: lireConfigRegularite(process.env),
+  // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
+  // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
+  installation: lireConfigInstallation(process.env),
   // Diffusions ciblées (chantier B-07, hypothèses) : DIFFUSION_ROLES_EMETTEURS,
   // DIFFUSION_DESTINATAIRES_MAX ; contrôlées par env.validation.ts.
   diffusions: lireConfigDiffusions(process.env),
