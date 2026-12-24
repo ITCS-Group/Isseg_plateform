@@ -16,6 +16,7 @@ import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
+import { lireConfigEnergie } from '../energie/energie.config';
 import { lireConfigAbandon } from '../scolarite/abandon/abandon.config';
 
 export default () => ({
@@ -115,6 +116,8 @@ export default () => ({
   // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
   // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
   travaux: lireConfigTravaux(process.env),
+  // Énergie (chantier MB-02, hypothèses) : ENERGIE_ROLES_*, ENERGIE_SEUIL_ALERTE_POURCENT.
+  energie: lireConfigEnergie(process.env),
   // Reprise après abandon (chantier S-07, hypothèses) : ABANDON_REPRISE_ROLES_DEMANDE,
   // ABANDON_REPRISE_PAR_ETUDIANT ; circulation par le circuit REPRISE_COURS (C-04).
   abandon: lireConfigAbandon(process.env),

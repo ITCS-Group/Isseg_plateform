@@ -23,6 +23,7 @@ import { CourrierModule } from './courrier/courrier.module';
 import { EngagementsModule } from './finance/engagements/engagements.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { TravauxModule } from './travaux/travaux.module';
+import { EnergieModule } from './energie/energie.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { PersonnelModule } from './personnel/personnel.module';
@@ -108,6 +109,7 @@ import { SupportItModule } from './support-it/support-it.module';
     EngagementsModule,
     CircuitsModule,
     TravauxModule,
+    EnergieModule,
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,

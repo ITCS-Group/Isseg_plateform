@@ -432,6 +432,13 @@ reste applicable.
   reçu joints, registre par local, audit de chaque étape. Saisie relais par
   l'accueil prévue (`signalantExterne`). Hypothèses suivies dans
   `STATUT_MODULES.md`.
+- **24/12/2026 (MB-02)** : suivi de l'énergie livré côté API
+  (`/groupes-electrogenes`, `/coupures-courant`) — relevés de carburant et
+  livraisons par groupe, alerte de niveau bas envoyée une seule fois jusqu'au
+  retour au-dessus du seuil, journal des coupures, bilan par période ;
+  corrections par annulation motivée, audit de chaque écriture. Unité (litres),
+  seuil (25 % de la capacité) et rôles : hypothèses configurables suivies dans
+  `STATUT_MODULES.md`.
 
 ### 6.10 Services non couverts ou peu documentés (§ 0.3, § 8.3)
 - DRH, communication, sécurité, accueil, hygiène : **aucun module** tant que

@@ -115,6 +115,10 @@ export type AuditEntity =
   | 'InstanceCircuit'
   // Demandes de travaux, maintenance des bâtiments (MB-01)
   | 'DemandeTravaux'
+  // Énergie : groupes électrogènes, relevés de carburant, coupures (MB-02)
+  | 'GroupeElectrogene'
+  | 'ReleveCarburant'
+  | 'CoupureCourant'
   // Projets d'actes et modèles de rédaction (C-03)
   | 'ProjetActe'
   | 'ModeleActe';
