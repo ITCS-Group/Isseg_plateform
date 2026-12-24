@@ -21,6 +21,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { DiffusionsModule } from './notifications/diffusions/diffusions.module';
 import { CourrierModule } from './courrier/courrier.module';
 import { EngagementsModule } from './finance/engagements/engagements.module';
+import { TravauxModule } from './travaux/travaux.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { PersonnelModule } from './personnel/personnel.module';
@@ -100,6 +101,7 @@ import { SupportItModule } from './support-it/support-it.module';
     DiffusionsModule,
     CourrierModule,
     EngagementsModule,
+    TravauxModule,
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,

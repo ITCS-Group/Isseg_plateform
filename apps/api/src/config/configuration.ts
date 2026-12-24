@@ -12,6 +12,7 @@ import { lireConfigInstallation } from '../scolarite/installation/installation.c
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
+import { lireConfigTravaux } from '../travaux/travaux.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -101,4 +102,7 @@ export default () => ({
   // Engagement de dépense (chantier F-02, hypothèses) : ENGAGEMENT_ROLES_*,
   // ENGAGEMENT_PIECE_OBLIGATOIRE.
   engagements: lireConfigEngagements(process.env),
+  // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
+  // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
+  travaux: lireConfigTravaux(process.env),
 });
