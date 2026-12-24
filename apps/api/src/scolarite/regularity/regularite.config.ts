@@ -19,8 +19,10 @@
  *   constaté sur cette année, sans reprise accordée, rend irrégulier ;
  * - `SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES` (défaut `true`, chantier S-03) :
  *   un dossier ne passe à `SOUMIS` ni à `INSCRIT` tant qu'une pièce
- *   obligatoire du référentiel (`PieceRequise`) n'est pas constatée.
- * Les congés académiques (S-06) ne sont pas encore modélisés.
+ *   obligatoire du référentiel (`PieceRequise`) n'est pas constatée ;
+ * - `SCOLARITE_REGULARITE_CONGE_BLOQUANT` (défaut `true`) : un congé
+ *   académique accordé qui couvre la date du jour rend irrégulier (S-06,
+ *   « ni abandon ni congé en cours », plan backend § 3).
  *
  * Même organisation que les autres configurations : `lireConfigRegularite`
  * construit la configuration (`config/configuration.ts`),
@@ -37,6 +39,8 @@ export interface ConfigRegularite {
   regulariteBloqueeParAbandon: boolean;
   /** Pièces obligatoires constatées exigées pour `SOUMIS` et `INSCRIT` (S-03). */
   dossierExigePiecesCompletes: boolean;
+  /** Congé académique accordé en cours bloquant pour la régularité (S-06). */
+  regulariteBloqueeParConge: boolean;
 }
 
 /** Jeton d'injection de la configuration (fournie par `ConfigService`). */
@@ -47,6 +51,7 @@ const VARIABLES = {
   regulariteExigePreuvePaiement: 'SCOLARITE_REGULARITE_PREUVE_PAIEMENT',
   regulariteBloqueeParAbandon: 'SCOLARITE_REGULARITE_ABANDON_BLOQUANT',
   dossierExigePiecesCompletes: 'SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES',
+  regulariteBloqueeParConge: 'SCOLARITE_REGULARITE_CONGE_BLOQUANT',
 } as const satisfies Record<keyof ConfigRegularite, string>;
 
 const VRAI = ['true', '1', 'oui'];
@@ -68,6 +73,7 @@ export function lireConfigRegularite(env: Record<string, unknown>): ConfigRegula
     regulariteExigePreuvePaiement: booleen(env, VARIABLES.regulariteExigePreuvePaiement),
     regulariteBloqueeParAbandon: booleen(env, VARIABLES.regulariteBloqueeParAbandon),
     dossierExigePiecesCompletes: booleen(env, VARIABLES.dossierExigePiecesCompletes),
+    regulariteBloqueeParConge: booleen(env, VARIABLES.regulariteBloqueeParConge),
   };
 }
 

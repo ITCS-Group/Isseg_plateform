@@ -8,6 +8,7 @@ import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-an
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { lireConfigConges } from '../scolarite/conges/conges.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
@@ -89,9 +90,12 @@ export default () => ({
   documents: lireConfigDocuments(process.env),
   // Régularité et preuve de paiement Parcoursup (chantier S-01b, hypothèses
   // débrayables) : SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE,
-  // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT ;
-  // contrôlées par env.validation.ts.
+  // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT,
+  // SCOLARITE_REGULARITE_CONGE_BLOQUANT (S-06) ; contrôlées par env.validation.ts.
   regularite: lireConfigRegularite(process.env),
+  // Congés académiques (chantier S-06, hypothèses) : CONGE_ROLES_SAISIE,
+  // CONGE_ROLES_LECTURE, CONGE_MOTIFS, CONGE_DUREE_MAX_JOURS, CONGE_PIECE_OBLIGATOIRE.
+  conges: lireConfigConges(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),

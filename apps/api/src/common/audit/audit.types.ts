@@ -98,6 +98,8 @@ export type AuditEntity =
   | 'DocumentGenere'
   // Preuves de paiement Parcoursup des dossiers d'inscription (S-01b)
   | 'PreuvePaiementParcoursup'
+  // Congés académiques (S-06)
+  | 'CongeAcademique'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)

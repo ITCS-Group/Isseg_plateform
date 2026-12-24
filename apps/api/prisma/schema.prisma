@@ -152,6 +152,11 @@ model Utilisateur {
   devisTravauxDecides     DevisTravaux[]             @relation("DevisTravauxDecidePar")
   piecesTravauxAjoutees   PieceTravaux[]             @relation("PieceTravauxAjoutePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
+  // Congés académiques (S-06)
+  congesSaisis            CongeAcademique[]          @relation("CongeSaisiPar")
+  congesDecides           CongeAcademique[]          @relation("CongeDecidePar")
+  congesAnnules           CongeAcademique[]          @relation("CongeAnnulePar")
+  piecesCongeAjoutees     PieceConge[]               @relation("PieceCongeAjoutePar")
 }
 
 model Role {
@@ -376,6 +381,7 @@ model AnneeUniversitaire {
   fraisScolarite            FraisScolarite[]
   dossiersInscription       DossierInscription[]
   abandons                  Abandon[]
+  congesAcademiques         CongeAcademique[]
   lotsNotes                 LotNotes[]
   /// Paramètres de calcul des résultats de l'année, par filière (N-07).
   parametresCalculResultats ParametresCalculResultats[]
@@ -441,6 +447,8 @@ model Etudiant {
   reclamationsNotes         ReclamationNotes[]
   carnetSuivi               CarnetSuivi?
   abandons                  Abandon[]
+  /// Congés académiques demandés et accordés (S-06).
+  congesAcademiques         CongeAcademique[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -1794,6 +1802,8 @@ model FichierStocke {
   pieceDossier  PieceDossier?
   /// Pièce d'une demande de travaux : photo, facture, reçu… (MB-01).
   pieceTravaux  PieceTravaux?
+  /// Pièce justificative d'une demande de congé académique (S-06).
+  pieceConge    PieceConge?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -2338,8 +2348,10 @@ model InstanceCircuit {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
-  initiateur Utilisateur       @relation("InstanceCircuitInitiateur", fields: [initiateurId], references: [id], onDelete: Restrict)
-  decisions  DecisionCircuit[]
+  initiateur      Utilisateur       @relation("InstanceCircuitInitiateur", fields: [initiateurId], references: [id], onDelete: Restrict)
+  decisions       DecisionCircuit[]
+  /// Congé académique instruit par cette instance (S-06).
+  congeAcademique CongeAcademique?
 
   @@index([statut, echeance])
   @@index([circuit, statut, createdAt])
@@ -2510,4 +2522,76 @@ model PieceTravaux {
   ajoutePar Utilisateur    @relation("PieceTravauxAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([demandeId, type])
+}
+
+// ─── Congés académiques (S-06) ───────────────────────────────────────────────
+
+/// Cycle d'une demande de congé académique : constituée par la Scolarité
+/// (brouillon), instruite par le circuit CONGE_ACADEMIQUE (C-04 : avis de la
+/// Scolarité, décision du DG), puis accordée, refusée ou annulée.
+enum StatutCongeAcademique {
+  BROUILLON
+  EN_INSTRUCTION
+  ACCORDE
+  REFUSE
+  ANNULE
+}
+
+/// Demande de congé académique d'un étudiant (entretiens : décision du DG,
+/// durée d'un an au plus, pièces exigées selon le motif). Un congé accordé qui
+/// couvre la date du jour rend l'étudiant irrégulier (S-01b).
+model CongeAcademique {
+  id                  String                @id @default(uuid())
+  etudiantId          String
+  /// Année de l'inscription active au moment de la demande.
+  anneeId             String
+  /// Code du motif, parmi ceux de la configuration (CONGE_MOTIFS).
+  motif               String
+  justification       String
+  dateDebut           DateTime              @db.Date
+  dateFin             DateTime              @db.Date
+  statut              StatutCongeAcademique @default(BROUILLON)
+  /// Copie de `etudiantId` tant que la demande est en cours (brouillon ou en
+  /// instruction), NULL ensuite : une seule demande en cours par étudiant.
+  etudiantEnCoursId   String?               @unique
+  instanceCircuitId   String?               @unique
+  saisieParId         String
+  soumisLe            DateTime?
+  decideLe            DateTime?
+  decideParId         String?
+  /// Commentaire de la décision (obligatoire pour un refus), copié du circuit.
+  commentaireDecision String?
+  annuleLe            DateTime?
+  annuleParId         String?
+  motifAnnulation     String?
+  /// Verrou optimiste de toutes les modifications et transitions.
+  version             Int                   @default(1)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  etudiant        Etudiant           @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  annee           AnneeUniversitaire @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  instanceCircuit InstanceCircuit?   @relation(fields: [instanceCircuitId], references: [id], onDelete: Restrict)
+  saisiePar       Utilisateur        @relation("CongeSaisiPar", fields: [saisieParId], references: [id], onDelete: Restrict)
+  decidePar       Utilisateur?       @relation("CongeDecidePar", fields: [decideParId], references: [id], onDelete: Restrict)
+  annulePar       Utilisateur?       @relation("CongeAnnulePar", fields: [annuleParId], references: [id], onDelete: Restrict)
+  pieces          PieceConge[]
+
+  @@index([etudiantId, statut, dateDebut])
+  @@index([statut, createdAt])
+}
+
+/// Pièce justificative d'une demande de congé (fichier déposé par B-04).
+model PieceConge {
+  id          String   @id @default(uuid())
+  congeId     String
+  fichierId   String   @unique
+  ajouteParId String
+  createdAt   DateTime @default(now())
+
+  conge     CongeAcademique @relation(fields: [congeId], references: [id], onDelete: Restrict)
+  fichier   FichierStocke   @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajoutePar Utilisateur     @relation("PieceCongeAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
+
+  @@index([congeId, createdAt])
 }

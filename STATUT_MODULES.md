@@ -464,8 +464,8 @@ Scolarité constate le reçu sur le dossier d'inscription.
      facultatif, non contrôlé contre un barème ;
   4. preuve en vigueur exigée pour la régularité
      (`SCOLARITE_REGULARITE_PREUVE_PAIEMENT`) et abandon bloquant
-     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congés académiques non
-     modélisés (S-06).
+     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congé académique accordé
+     en cours bloquant (`SCOLARITE_REGULARITE_CONGE_BLOQUANT`, S-06).
 - **Inscription de l'année** (branche `feat/api-inscription-a-la-validation`) :
   le passage d'un dossier à `INSCRIT` crée, dans la même transaction,
   l'`Inscription` (rattachement de l'étudiant à la classe du dossier pour
@@ -481,6 +481,52 @@ Scolarité constate le reçu sur le dossier d'inscription.
   d'abandon sans reprise accordée, sans toucher aux inscriptions existantes.
 - **Seed** : les trois étudiants de démonstration reçoivent un dossier
   `INSCRIT` avec une preuve fictive (`DEMO-<matricule>`).
+
+## Points ouverts — congés académiques (S-06)
+
+Backend livré (S-06, `apps/api/src/scolarite/conges/`) : demande de congé
+académique constituée par la Scolarité, instruite par le moteur de circuits
+(C-04), prise en compte par la régularité. Aucun écran.
+
+- **Sources** : analyse des entretiens (§ 4.2) — décision du DG, durée d'un an
+  au plus, pièces exigées selon le motif ; plan backend (S-06) — motifs
+  maladie, voyage, double inscription, accident, avis de la Scolarité.
+- **Routes** : `POST /conges-academiques` (brouillon, par matricule ; étudiant
+  avec une inscription active), `GET /conges-academiques` (filtres `statut`,
+  `etudiantId`, `anneeId`, recherche `q` ; paginé), `GET
+  /conges-academiques/miens` (étudiant connecté, hors brouillons), `GET
+  /conges-academiques/:id` (pièces, étape du circuit ; rôles de lecture ou
+  étudiant concerné, 404 sinon), `PATCH /conges-academiques/:id` (brouillon),
+  `POST .../:id/pieces` (fichier déposé par `POST /fichiers` avec
+  `entity=CongeAcademique`), `POST .../:id/soumission`, `POST
+  .../:id/annulation` (motif). Verrou optimiste (`version`) partout.
+- **Instruction** : la soumission lance le circuit `CONGE_ACADEMIQUE` (C-04)
+  — avis de la Scolarité (5 jours), décision du directeur général
+  (10 jours). La décision se prend par `POST
+  /circuits/instances/:id/decisions` ; l'issue (accordé, refusé, annulé) est
+  appliquée à la demande dans la même transaction, puis notifiée à
+  l'étudiant et à l'agent qui l'a saisie. Le moteur interdit à l'agent qui a
+  soumis la demande d'en prendre la décision. Choix du moteur plutôt qu'un
+  circuit propre : mêmes besoins (étapes, rôles paramétrables, échéances,
+  relances, historique) que la reprise de cours.
+- **Règles** : une seule demande en cours (brouillon ou instruction) par
+  étudiant, garantie en base ; aucune période ne chevauche un congé déjà
+  accordé (409) ; pièces jusqu'à la décision, sans retrait ; un congé
+  accordé qui couvre la date du jour rend l'étudiant irrégulier (bibliothèque,
+  relevés…). Contraintes CHECK : dates ordonnées, copie « en cours »
+  cohérente avec le statut, décision et annulation complètes.
+- **Hypothèses V1 (configurables)** : `CONGE_ROLES_SAISIE` (`SCOLARITE` —
+  l'étudiant ne dépose pas sa demande lui-même), `CONGE_ROLES_LECTURE`
+  (`ADMIN`, `SCOLARITE`, `DGA_ETUDES`, `DIRECTEUR_GENERAL`), `CONGE_MOTIFS`,
+  `CONGE_DUREE_MAX_JOURS` (365), `CONGE_PIECE_OBLIGATOIRE` (au moins une
+  pièce, sans liste par motif) ; avis préalable de la Scolarité et délais du
+  circuit (`CIRCUIT_CONGE_ACADEMIQUE_*`).
+- **À confirmer avec la Scolarité** : pièces exigées par motif ; congé
+  rétroactif admis ou non (aucune borne sur la date de début) ; une
+  annulation pendant l'instruction n'est possible que par l'agent qui a
+  soumis (règle du moteur C-04) ; pas de retour anticipé ni de prolongation
+  d'un congé accordé ; effets du congé au-delà de la régularité (accès
+  Moodle, prêts à rendre, réinscription au retour) non traités.
 
 ## Points ouverts — relevés de notes (N-08)
 
