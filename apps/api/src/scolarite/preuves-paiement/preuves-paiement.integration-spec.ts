@@ -216,6 +216,25 @@ describe('Intégration — preuves de paiement Parcoursup (S-01b)', () => {
     ).rejects.toThrow();
   });
 
+  it('la base refuse une preuve en vigueur sans copie d’unicité (contrainte CHECK)', async () => {
+    const { agent, dossier: d } = await dossier();
+    const preuve = await service.constater(d.id, RECU, agent.id);
+    const maj = (data: { referenceEnVigueur?: null; dossierEnVigueurId?: null }) =>
+      prisma.preuvePaiementParcoursup.update({ where: { id: preuve.id }, data });
+    await expect(maj({ referenceEnVigueur: null })).rejects.toThrow();
+    await expect(maj({ dossierEnVigueurId: null })).rejects.toThrow();
+    await expect(
+      prisma.preuvePaiementParcoursup.create({
+        data: {
+          dossierId: d.id,
+          referenceRecu: 'PSG-2026-999999',
+          datePaiement: new Date(Date.UTC(2026, 9, 5)),
+          saisieParId: agent.id,
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
   it('liste paginée (en vigueur et annulées), consultation journalisée', async () => {
     const { agent, dossier: d } = await dossier();
     const p1 = await service.constater(d.id, RECU, agent.id);
