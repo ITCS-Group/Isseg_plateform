@@ -13,6 +13,7 @@ import { LoanRulesService } from '../../bibliotheque/common/loan-rules.service';
 import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { typeAbonneFromNiveau } from '../../bibliotheque/common/type-abonne';
 import { CONFIG_REGULARITE, type ConfigRegularite } from '../regularity/regularite.config';
+import { piecesObligatoiresManquantes } from '../pieces-requises/completude';
 import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { TransitionDto } from './dto/transition.dto';
 import { RegistrationOutboxPayload, TransitionOptions, TransitionResult } from './registration.types';
@@ -22,7 +23,7 @@ import { isTransitionAllowed, TRANSITION_EVENT_TYPE } from './state-machine';
 const DOSSIER_INCLUDE = {
   etudiant: { select: { id: true, matriculeUnique: true, userId: true } },
   anneeUniversitaire: { select: { id: true, dateDebut: true } },
-  classe: { select: { niveau: true } },
+  classe: { select: { niveau: true, filiereId: true } },
 } satisfies Prisma.DossierInscriptionInclude;
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -41,7 +42,9 @@ const DOSSIER_INCLUDE = {
  * Le passage à INSCRIT exige une preuve de paiement Parcoursup en vigueur
  * (S-01b), sauf si `SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE=false`,
  * et crée l'`Inscription` de l'année (rattachement de l'étudiant à la classe
- * du dossier), dont partent régularité, notes et relevés.
+ * du dossier), dont partent régularité, notes et relevés. Les passages à
+ * SOUMIS et à INSCRIT exigent les pièces obligatoires constatées (S-03), sauf
+ * si `SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES=false`.
  *
  * Aucune règle RBAC ici : `actorId` est fourni par l'appelant authentifié et
  * ne doit jamais être NULL (= changedBy).
@@ -182,6 +185,28 @@ export class RegistrationWorkflowService {
           );
         }
         const newVersion = expectedVersion + 1;
+
+        // 4 bis. Complétude des pièces (S-03, paramétrable), lue APRÈS le CAS :
+        //    la ligne du dossier est verrouillée, un constat ou un retrait de
+        //    pièce concurrent (qui la verrouille aussi) est donc soit déjà
+        //    validé et visible, soit en attente de cette transaction.
+        if (
+          this.regularite.dossierExigePiecesCompletes &&
+          (target === StatutDossier.SOUMIS || target === StatutDossier.INSCRIT)
+        ) {
+          const manquantes = await piecesObligatoiresManquantes(tx, {
+            id: dossierId,
+            typeDossier: dossier.typeDossier,
+            filiereId: dossier.classe.filiereId,
+          });
+          if (manquantes.length > 0) {
+            throw new UnprocessableEntityException(
+              `Dossier incomplet, pièce(s) obligatoire(s) non constatée(s) : ${manquantes
+                .map((p) => p.libelle)
+                .join(' ; ')}`,
+            );
+          }
+        }
 
         // 5. Matricule à vie — uniquement pour INSCRIT, uniquement si absent
         let matricule: string | undefined;

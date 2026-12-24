@@ -66,6 +66,7 @@ describe('DossierInscriptionCreationService', () => {
       classeId: 'classe-1',
       documentsFournis: DTO.documentsFournis,
       statutDossier: StatutDossier.BROUILLON,
+      typeDossier: 'INSCRIPTION',
     });
     expect(resultat).toEqual({
       id: 'dossier-1',
@@ -74,6 +75,7 @@ describe('DossierInscriptionCreationService', () => {
       classeId: 'classe-1',
       documentsFournis: DTO.documentsFournis,
       statutDossier: StatutDossier.BROUILLON,
+      typeDossier: 'INSCRIPTION',
       version: 1,
       createdAt: CREE_LE,
     });
@@ -117,8 +119,18 @@ describe('DossierInscriptionCreationService', () => {
         classeId: 'classe-1',
         statutDossier: StatutDossier.BROUILLON,
         nombreDocumentsFournis: 2,
+        typeDossier: 'INSCRIPTION',
       },
     });
+  });
+
+  it('type du dossier : réinscription par défaut si l’étudiant a un matricule, valeur explicite respectée', async () => {
+    tx.etudiant.findUnique.mockResolvedValue({ id: 'etu-1', matriculeUnique: 'ISSEG-2025-0001' });
+    await service.create(DTO, ACTEUR);
+    expect(tx.dossierInscription.create.mock.calls[0][0].data.typeDossier).toBe('REINSCRIPTION');
+
+    await service.create({ ...DTO, typeDossier: 'INSCRIPTION' }, ACTEUR);
+    expect(tx.dossierInscription.create.mock.calls[1][0].data.typeDossier).toBe('INSCRIPTION');
   });
 
   it('échec de l’audit : l’erreur remonte (transaction annulée)', async () => {

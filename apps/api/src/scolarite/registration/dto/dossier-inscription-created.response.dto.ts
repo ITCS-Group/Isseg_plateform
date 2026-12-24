@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { StatutDossier } from '@prisma/client';
+import { StatutDossier, TypeDossierInscription } from '@prisma/client';
 
 /** Dossier d'inscription tel que créé (état BROUILLON). */
 export class DossierInscriptionCreatedResponseDto {
@@ -17,6 +17,9 @@ export class DossierInscriptionCreatedResponseDto {
 
   @ApiProperty({ type: [String], example: ['Acte de naissance'] })
   documentsFournis: string[];
+
+  @ApiProperty({ enum: TypeDossierInscription, example: TypeDossierInscription.INSCRIPTION })
+  typeDossier: TypeDossierInscription;
 
   @ApiProperty({ enum: StatutDossier, example: StatutDossier.BROUILLON })
   statutDossier: StatutDossier;
