@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TypeDossierInscription } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -13,9 +15,9 @@ import {
 /**
  * Création d'un dossier d'inscription à l'état BROUILLON.
  *
- * Les pièces fournies restent une liste de libellés libres, comme dans le
- * modèle existant : la liste officielle des pièces requises n'est pas encore
- * paramétrée (REGLES_IMPLEMENTATION § 10.4, point 3).
+ * `documentsFournis` reste une liste de libellés libres (historique) : les
+ * pièces requises sont désormais constatées une à une sur le dossier
+ * (`/dossiers-inscription/:id/pieces`, chantier S-03), selon `typeDossier`.
  */
 export class CreateDossierInscriptionDto {
   @ApiProperty({ format: 'uuid', description: "UUID de l'étudiant" })
@@ -29,6 +31,16 @@ export class CreateDossierInscriptionDto {
   @ApiProperty({ format: 'uuid', description: 'UUID de la classe demandée' })
   @IsUUID('4')
   classeId: string;
+
+  @ApiPropertyOptional({
+    enum: TypeDossierInscription,
+    description:
+      'Première inscription ou réinscription (pièces requises différentes). Par défaut : ' +
+      'REINSCRIPTION si l’étudiant a déjà un matricule ISSEG, INSCRIPTION sinon',
+  })
+  @IsOptional()
+  @IsEnum(TypeDossierInscription)
+  typeDossier?: TypeDossierInscription;
 
   @ApiPropertyOptional({
     type: [String],

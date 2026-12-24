@@ -34,7 +34,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
@@ -863,6 +863,69 @@ installés (entretien Groupe 3, § 4 : exemple cité de 35 absents sur environ
   Aucune alerte automatique ni seuil ni échéance (à définir : à partir de
   quand un écart doit-il être signalé ?), aucun lien avec la régularité ou le
   paiement des bourses (risque cité par l'entretien).
+
+## Points ouverts — pièces requises (S-03)
+
+Backend livré (S-03, `apps/api/src/scolarite/pieces-requises/`) : liste des
+pièces paramétrable par type de dossier, constat des pièces sur le dossier et
+contrôle de complétude avant soumission. Remplace, pour le contrôle,
+`documentsFournis` (texte libre conservé, plus lu par aucune règle). Aucun
+écran.
+
+- **Routes** (`SCOLARITE` et `ADMIN`) :
+  - référentiel : `GET /pieces-requises` (paginé, filtres `typeDossier`,
+    `actif`), `POST /pieces-requises`, `PATCH /pieces-requises/:id`
+    (libellé, caractère obligatoire, scan exigé, exemplaires, ordre, source,
+    désactivation ; type, code et filière immuables, jamais de suppression) ;
+  - dossier : `GET /dossiers-inscription/:id/pieces` (liste de contrôle,
+    `complet`, historique des constats retirés), `POST
+    /dossiers-inscription/:id/pieces` (constat, scan facultatif ou exigé),
+    `POST /dossiers-inscription/:id/pieces/:pieceId/retrait` (motif
+    obligatoire, constat conservé).
+- **Modèles** : `PieceRequise` (type de dossier, code unique par type,
+  filière facultative, `obligatoire`, `fichierExige`, `nombreExemplaires`,
+  `actif`, `source`) ; `PieceDossier` (constat par un agent, scan facultatif,
+  retrait motivé ; un seul constat en vigueur par pièce et par dossier,
+  garanti en base). `DossierInscription.typeDossier` (`INSCRIPTION` ou
+  `REINSCRIPTION`).
+- **Liste initiale** (seed, à chaque exécution, création seulement : une
+  pièce modifiée par la Scolarité n'est jamais écrasée) :
+  - inscription en L1, note n° 24/017 du 12/10/2024 : reçu Parcoursup,
+    copie légalisée de l'extrait d'acte de naissance, copie légalisée du
+    diplôme et de l'attestation de réussite au baccalauréat (scan exigé pour
+    ces trois documents), 4 photos prises à l'ISSEG, enveloppe A4 ;
+  - réinscription, note n° 24/016 : badge de l'année en cours, 2 photos,
+    reçu Parcoursup (scan exigé).
+- **Scans** : déposés par `POST /fichiers` (B-04) avec
+  `entity=DossierInscription` et `entityId=<dossier>` par l'agent qui
+  constate, puis joints au constat ; lisibles par `SCOLARITE` et `ADMIN`
+  seulement, et seulement une fois joints à une pièce du dossier.
+- **Complétude** : `submit` (vers `SOUMIS`) et `register` (vers `INSCRIT`)
+  refusent un dossier dont une pièce obligatoire applicable (type du dossier,
+  pièce commune ou de la filière de la classe, active) n'a pas de constat en
+  vigueur (`422`, libellés cités). Règle débrayable :
+  `SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES` (défaut `true`). Constat et
+  retrait verrouillent le dossier comme les transitions.
+- **Hypothèses V1 à confirmer** :
+  - notes de 2024 reprises pour 2026-2027 (D-06) ;
+  - type du dossier : `REINSCRIPTION` par défaut si l'étudiant a déjà un
+    matricule, sinon `INSCRIPTION`, modifiable à la création seulement ; la
+    migration classe en réinscription les dossiers dont l'étudiant a un
+    dossier `INSCRIT` antérieur ;
+  - liste commune à toutes les filières, masters compris : pour un master,
+    les pièces propres au programme (entretien Groupe 5B) s'ajoutent par
+    filière, mais une pièce commune ne peut pas être écartée pour une seule
+    filière ;
+  - photos, enveloppe et badge : constat physique seul ; scan exigé pour les
+    documents ;
+  - pièces modifiables jusqu'à `INSCRIT` ou `REJETE`, figées ensuite (`409`) ;
+    un retrait après soumission est permis, la complétude est revérifiée à
+    l'inscription ;
+  - le reçu Parcoursup est à la fois une pièce (présence du document) et une
+    preuve de paiement (S-01b, référence et montant) : double saisie à
+    réévaluer ;
+  - aucun dépôt par l'étudiant lui-même, aucune vérification d'authenticité
+    des copies légalisées.
 
 ## Points ouverts — circuits paramétrables (C-04)
 
