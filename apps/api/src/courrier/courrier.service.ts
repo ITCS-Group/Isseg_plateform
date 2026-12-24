@@ -72,6 +72,14 @@ const COURRIER_SELECT = {
 
 type LigneCourrier = Prisma.CourrierGetPayload<{ select: typeof COURRIER_SELECT }>;
 
+/**
+ * Transactions du registre : l'attribution du numéro verrouille la ligne du
+ * compteur jusqu'au commit, et des enregistrements simultanés s'attendent.
+ * Mêmes délais que les autres pièces numérotées (B-06), plus larges que les
+ * 2 s par défaut de Prisma pour obtenir une connexion (réseau lent, charge).
+ */
+const OPTIONS_TX = { timeout: 10_000, maxWait: 5_000 };
+
 const MESSAGE_INTROUVABLE = 'Courrier introuvable';
 const MESSAGE_VERSION = 'Le courrier a été modifié entre-temps : relire puis recommencer';
 
@@ -201,7 +209,7 @@ export class CourrierService implements OnModuleInit {
         details: { registre: courrier.registre, numero: courrier.numero, rubrique: courrier.rubrique },
       });
       return courrier;
-    });
+    }, OPTIONS_TX);
     return this.versDto(cree);
   }
 
@@ -317,7 +325,7 @@ export class CourrierService implements OnModuleInit {
         actorId: user.id,
         details: { operation: 'correction', correctionId: correction.id, champs },
       });
-    });
+    }, OPTIONS_TX);
     return this.detail(id);
   }
 
@@ -338,7 +346,7 @@ export class CourrierService implements OnModuleInit {
         details: { operation: 'annulation', statut: StatutCourrier.ANNULE },
       });
       return tx.courrier.findUniqueOrThrow({ where: { id }, select: COURRIER_SELECT });
-    });
+    }, OPTIONS_TX);
     return this.versDto(annule);
   }
 
@@ -387,7 +395,7 @@ export class CourrierService implements OnModuleInit {
         details: { operation: 'piece', fichierId: dto.fichierId },
       });
       return cree;
-    });
+    }, OPTIONS_TX);
     return this.versPiece(piece);
   }
 

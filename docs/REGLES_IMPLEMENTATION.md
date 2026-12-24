@@ -403,6 +403,13 @@ reste applicable.
   → exécution → clôture) doit tenir compte du fait que ce service **n'a ni poste
   ni accès Internet sur place** : saisie possible depuis un mobile ou par un
   service relais.
+- **24/12/2026 (MB-01)** : circuit des demandes de travaux livré côté API
+  (`/demandes-travaux`) — machine d'états stricte avec verrou optimiste, devis
+  validé par la DAF (rôle configurable, séparation des rôles avec l'auteur du
+  devis et le signalant, seuil de dispense facultatif), clôture sur facture et
+  reçu joints, registre par local, audit de chaque étape. Saisie relais par
+  l'accueil prévue (`signalantExterne`). Hypothèses suivies dans
+  `STATUT_MODULES.md`.
 
 ### 6.10 Services non couverts ou peu documentés (§ 0.3, § 8.3)
 - DRH, communication, sécurité, accueil, hygiène : **aucun module** tant que

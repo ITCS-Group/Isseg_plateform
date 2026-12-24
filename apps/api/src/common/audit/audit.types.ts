@@ -108,7 +108,9 @@ export type AuditEntity =
   | 'InstallationEtudiant'
   // Pièces requises des dossiers d'inscription (S-03)
   | 'PieceRequise'
-  | 'PieceDossier';
+  | 'PieceDossier'
+  // Demandes de travaux, maintenance des bâtiments (MB-01)
+  | 'DemandeTravaux';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {
