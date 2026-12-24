@@ -1,11 +1,11 @@
-import { StatutAbandon, StatutDossier, StatutValidation } from '@prisma/client';
+import { IssueCircuit, StatutAbandon, StatutDossier, StatutValidation } from '@prisma/client';
 import { makeLoanRulesService } from '../../test/loan-rules-test';
 import { AuditService } from '../common/audit/audit.service';
 import { CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION } from '../../test/regularite-test';
 import { UsersService } from '../identity/users/users.service';
 import { CoursClasseService } from '../pedagogie/cours-classe/cours-classe.service';
+import { lireConfigAbandon } from '../scolarite/abandon/abandon.config';
 import { AbandonService } from '../scolarite/abandon/abandon.service';
-import { DecisionReprise } from '../scolarite/abandon/dto/decider-reprise.dto';
 import { RegistrationWorkflowService } from '../scolarite/registration/registration-workflow.service';
 import { MOODLE_UTILISATEUR_SYNC } from './moodle-sync.events';
 import { MoodleSyncService } from './moodle-sync.service';
@@ -258,6 +258,19 @@ describe('déclencheur Moodle — abandon et reprise', () => {
     etudiantId: 'etu-1',
     anneeId: 'annee-1',
     statut,
+    decideParId: null,
+    etudiant: { userId: 'etu-user-1' },
+  });
+
+  /** Fin du circuit REPRISE_COURS (S-07) : la reprise n'est plus décidée directement. */
+  const issue = (decision: IssueCircuit) => ({
+    instanceId: 'instance-1',
+    circuit: 'REPRISE_COURS',
+    entity: 'Abandon',
+    entityId: 'ab-1',
+    statut: 'TERMINE' as const,
+    issue: decision,
+    acteurId: ACTEUR,
   });
 
   function monter(statutCourant: StatutAbandon) {
@@ -272,11 +285,20 @@ describe('déclencheur Moodle — abandon et reprise', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUniqueOrThrow: jest.fn().mockResolvedValue(ligne(statutCourant)),
       },
+      decisionCircuit: { findFirst: jest.fn().mockResolvedValue(null) },
+      instanceCircuit: { findUnique: jest.fn().mockResolvedValue({ initiateurId: 'etu-user-1' }) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
     const prisma = { $transaction: jest.fn((callback: (client: unknown) => unknown) => callback(tx)) };
     const moodle = makeMoodleEspion();
-    const service = new AbandonService(prisma as never, new AuditService(), moodle as never);
+    const service = new AbandonService(
+      prisma as never,
+      new AuditService(),
+      moodle as never,
+      {} as never,
+      { notifier: jest.fn() } as never,
+      lireConfigAbandon({}),
+    );
     return { tx, moodle, service };
   }
 
@@ -289,15 +311,15 @@ describe('déclencheur Moodle — abandon et reprise', () => {
     );
   });
 
-  it('reprise accordée : réinscription (tx, étudiant, année)', async () => {
+  it('reprise accordée (issue du circuit) : réinscription (tx, étudiant, année)', async () => {
     const { tx, moodle, service } = monter(StatutAbandon.REPRISE_DEMANDEE);
-    await service.deciderReprise('ab-1', ACTEUR, { decision: DecisionReprise.ACCORDEE });
+    await service.appliquerIssueReprise(tx as never, issue(IssueCircuit.ACCORDE));
     expect(moodle.etudiantActiveDansAnnee).toHaveBeenCalledWith(tx, 'etu-1', 'annee-1');
   });
 
-  it('reprise refusée : aucun déclenchement', async () => {
-    const { moodle, service } = monter(StatutAbandon.REPRISE_DEMANDEE);
-    await service.deciderReprise('ab-1', ACTEUR, { decision: DecisionReprise.REFUSEE });
+  it('reprise refusée (issue du circuit) : aucun déclenchement', async () => {
+    const { tx, moodle, service } = monter(StatutAbandon.REPRISE_DEMANDEE);
+    await service.appliquerIssueReprise(tx as never, issue(IssueCircuit.REFUSE));
     expect(moodle.etudiantActiveDansAnnee).not.toHaveBeenCalled();
     expect(moodle.etudiantRetireDeAnnee).not.toHaveBeenCalled();
   });

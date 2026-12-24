@@ -103,5 +103,39 @@ export const CIRCUIT_REPRISE_COURS: DefinitionCircuit = {
   ],
 };
 
+/**
+ * Demande de congé académique (chantier S-06). Sourcé (analyse des
+ * entretiens, § 4.2) : **décision du directeur général**. HYPOTHÈSES V1 :
+ * l'avis préalable de la Scolarité (qui constitue le dossier et vérifie les
+ * pièces), la nature des étapes et les délais. Le décideur se change par
+ * configuration (`CIRCUIT_CONGE_ACADEMIQUE_ROLES_DECISION`). L'issue
+ * (accordé, refusé, annulé) est appliquée à la demande par le module des
+ * congés (`apps/api/src/scolarite/conges`).
+ */
+export const CIRCUIT_CONGE_ACADEMIQUE: DefinitionCircuit = {
+  code: 'CONGE_ACADEMIQUE',
+  libelle: 'Demande de congé académique',
+  categorie: 'INSCRIPTION',
+  etapes: [
+    {
+      code: 'AVIS_SCOLARITE',
+      libelle: 'Avis de la Scolarité',
+      nature: 'AVIS',
+      roles: ['SCOLARITE'],
+      delaiJours: 5,
+    },
+    {
+      code: 'DECISION',
+      libelle: 'Décision du directeur général',
+      nature: 'DECISION',
+      roles: ['DIRECTEUR_GENERAL'],
+      delaiJours: 10,
+    },
+  ],
+};
+
 /** Tous les circuits connus. Un module métier ajoute ici sa définition. */
-export const DEFINITIONS_CIRCUITS: readonly DefinitionCircuit[] = [CIRCUIT_REPRISE_COURS];
+export const DEFINITIONS_CIRCUITS: readonly DefinitionCircuit[] = [
+  CIRCUIT_REPRISE_COURS,
+  CIRCUIT_CONGE_ACADEMIQUE,
+];

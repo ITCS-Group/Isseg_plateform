@@ -7,6 +7,7 @@ import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamation
 import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
 import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { listerAnomaliesConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { listerAnomaliesConfigConges } from '../scolarite/conges/conges.config';
 import { listerAnomaliesConfigInstallation } from '../scolarite/installation/installation.config';
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
@@ -14,6 +15,7 @@ import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagem
 import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
 import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
 import { listerAnomaliesConfigEnergie } from '../energie/energie.config';
+import { listerAnomaliesConfigAbandon } from '../scolarite/abandon/abandon.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -123,6 +125,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigResultats(config),
     ...listerAnomaliesConfigDocuments(config),
     ...listerAnomaliesConfigRegularite(config),
+    ...listerAnomaliesConfigConges(config),
     ...listerAnomaliesConfigInstallation(config),
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigCourrier(config),
@@ -130,6 +133,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigCircuits(config),
     ...listerAnomaliesConfigTravaux(config),
     ...listerAnomaliesConfigEnergie(config),
+    ...listerAnomaliesConfigAbandon(config),
   ];
 }
 

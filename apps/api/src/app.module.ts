@@ -32,7 +32,9 @@ import { EtudiantModule } from './scolarite/etudiants/etudiant.module';
 import { RegularityModule } from './scolarite/regularity/regularity.module';
 import { RegistrationModule } from './scolarite/registration/registration.module';
 import { PreuvesPaiementModule } from './scolarite/preuves-paiement/preuves-paiement.module';
+import { CongesModule } from './scolarite/conges/conges.module';
 import { InstallationModule } from './scolarite/installation/installation.module';
+import { PiecesRequisesModule } from './scolarite/pieces-requises/pieces-requises.module';
 import { StorageModule } from './storage/storage.module';
 import { SupportItModule } from './support-it/support-it.module';
 
@@ -79,6 +81,8 @@ import { SupportItModule } from './support-it/support-it.module';
     RegistrationModule,
     PreuvesPaiementModule,
     InstallationModule,
+    PiecesRequisesModule,
+    CongesModule,
 
     // ── Domaine : Scolarité — statut de régularité (contrat inter-modules) ──
     RegularityModule,
