@@ -40,7 +40,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Aucun écran. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
@@ -48,6 +48,9 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Aucun écran. |
+| `DAF` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Aucun écran. |
+| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Aucun écran. |
+| `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
@@ -717,6 +720,64 @@ Aucun écran.
   un acte annulé après diffusion reste lisible par ses destinataires, avec le
   statut `ANNULE`, sans notification d'annulation (à confirmer) ; pas de
   publication publique d'un acte (« parfois publiés » selon l'entretien).
+
+## Points ouverts — engagement de dépense (F-02)
+
+Backend livré (F-02, `apps/api/src/finance/engagements/`) : la chaîne de
+dépense du diagnostic (§ 4.1, REGLES § 6.3) jusqu'à la prise en charge par
+l'agence comptable. Aucun paiement, aucun écran.
+
+- **Routes** : `POST /engagements-depense` (constituer un brouillon, clé
+  d'idempotence facultative), `GET /engagements-depense` (filtres `statut`,
+  `aTraiter`, recherche `q` dans le numéro, l'objet et le bénéficiaire ;
+  paginé), `GET /engagements-depense/:id` (pièces et historique), `PATCH
+  /engagements-depense/:id` (modifier un brouillon ou un dossier rejeté),
+  `POST /engagements-depense/:id/pieces` (joindre un justificatif), `POST
+  /engagements-depense/:id/transmission` (envoyer au contrôle financier),
+  `POST /engagements-depense/:id/decision` (approuver ou rejeter avec motif,
+  selon l'étape), `POST /engagements-depense/:id/annulation` (motivée).
+- **Circuit** : `BROUILLON` → `SOUMIS_CONTROLE` (transmission par la DAF) →
+  `VISE` (contrôle financier) → `SIGNE` (Direction) → `PRIS_EN_CHARGE`
+  (agence comptable). Un rejet, possible aux trois étapes de décision, est
+  toujours motivé et renvoie le dossier à la DAF (`REJETE`), qui le corrige
+  et le retransmet ; il repasse alors toutes les étapes. Annulation motivée
+  d'un brouillon ou d'un dossier rejeté seulement (`ANNULE`). Chaque action
+  est historisée (acteur, horodatage, statuts avant / après, motif, valeurs
+  avant / après d'une modification) et journalisée ; verrou optimiste
+  (`version`) sur chaque action.
+- **Rôles (hypothèse V1, configurable)** : `ENGAGEMENT_ROLES_CONSTITUTION`
+  (défaut `DAF`), `ENGAGEMENT_ROLES_CONTROLE` (`CONTROLEUR_FINANCIER`),
+  `ENGAGEMENT_ROLES_SIGNATURE` (`DIRECTEUR_GENERAL`),
+  `ENGAGEMENT_ROLES_PRISE_EN_CHARGE` (`AGENT_COMPTABLE`). Tous les acteurs de
+  la chaîne lisent tous les dossiers (« statut visible en temps réel ») ;
+  `ADMIN` n'a aucun accès. À confirmer : qui signe pour la Direction (DG
+  seul, ou aussi un délégué ?).
+- **Séparation des rôles** : un compte qui a constitué le dossier (création,
+  modification, transmission, annulation, pièce jointe) ne peut décider à
+  aucune étape, et un même compte ne décide qu'à une seule étape d'un
+  dossier, même s'il cumule plusieurs rôles (403).
+- **Numérotation** : numéro attribué à la première transmission par la
+  numérotation contrôlée (B-06a), registre `ENGAGEMENTS_DEPENSE` **à créer
+  par l'ADMIN** (`POST /registres-numerotation`, préfixe au choix, ex. ENG) ;
+  sans lui, la transmission est refusée (409) sans rien consommer. Le numéro
+  est conservé lors d'une retransmission et n'est jamais réutilisé.
+- **Pièces** : fichier déposé par `POST /fichiers` (B-04) avec
+  `entity=EngagementDepense` et `entityId` = identifiant du dossier, par le
+  compte qui le joint, puis rattaché. Au moins une pièce avant transmission
+  (`ENGAGEMENT_PIECE_OBLIGATOIRE`, défaut `true`). Pas de liste de pièces par
+  type de dépense (à faire avec F-03), pas de retrait d'une pièce. Lecture
+  réservée aux rôles de la chaîne.
+- **Notifications** (catégorie `FINANCE`, lien `/engagements-depense/<id>`) :
+  à la transmission, les comptes du contrôle financier ; après un visa, ceux
+  de la signature ; après la signature, ceux de l'agence comptable (jamais
+  les comptes ayant constitué le dossier ni l'auteur de l'action) ; au rejet
+  et à la prise en charge, les comptes ayant constitué le dossier.
+- **Hypothèses V1** : montant en francs guinéens, décimal à deux chiffres,
+  strictement positif ; imputation budgétaire en texte libre (pas encore de
+  référentiel budgétaire) ; pas de relance automatique (avec C-04) ; aucun
+  rejeu automatique (REGLES § 6.3), la clé d'idempotence protège seulement
+  la création. Contraintes CHECK en base en second rideau (montant, numéro,
+  motif de rejet, motif d'un rejet ou d'une annulation).
 
 ## Points ouverts — installation en section (S-04)
 

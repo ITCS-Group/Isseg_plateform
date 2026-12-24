@@ -10,6 +10,7 @@ import { listerAnomaliesConfigRegularite } from '../scolarite/regularity/regular
 import { listerAnomaliesConfigInstallation } from '../scolarite/installation/installation.config';
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
+import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagements.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -122,6 +123,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigInstallation(config),
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigCourrier(config),
+    ...listerAnomaliesConfigEngagements(config),
   ];
 }
 

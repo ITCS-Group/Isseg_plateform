@@ -102,6 +102,8 @@ export type AuditEntity =
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)
   | 'Courrier'
+  // Engagements de dépense (F-02)
+  | 'EngagementDepense'
   // Installation des étudiants en section (S-04)
   | 'InstallationEtudiant';
 
