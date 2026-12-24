@@ -7,6 +7,7 @@ export const CONFIG_REGULARITE_TEST: ConfigRegularite = {
   regulariteExigePreuvePaiement: true,
   regulariteBloqueeParAbandon: true,
   dossierExigePiecesCompletes: true,
+  regulariteBloqueeParConge: true,
 };
 
 /**
