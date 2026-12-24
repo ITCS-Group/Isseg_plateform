@@ -834,13 +834,9 @@ métier (`entity`, `entityId`), les décisions sont tracées étape par étape
   **paramétrable** (`CIRCUIT_REPRISE_COURS_ROLES_DECISION`, ex.
   `DIRECTEUR_GENERAL` selon l'entretien Groupe 4) : la contradiction reste
   ouverte (`docs/REGLES_IMPLEMENTATION.md` § 7).
-- **Ce qui reste à S-07** : C-04 ne touche pas au dossier d'abandon. S-07
-  lance l'instance par `CircuitsService.demarrer(tx, …)` dans sa transaction
-  (demande de l'étudiant, entité `Abandon`), applique l'issue (reprise
-  accordée ou refusée) par `enregistrerIssue('REPRISE_COURS', …)`, appelée
-  dans la transaction qui clôt l'instance, et retire la décision directe de
-  la Scolarité. Aucune route ne lance une instance : chaque module métier
-  garde la main sur ses propres contrôles.
+- **Branchement sur le dossier d'abandon** : fait par S-07 (voir « Points
+  ouverts — reprise après abandon (S-07) »). Aucune route ne lance une
+  instance : chaque module métier garde la main sur ses propres contrôles.
 - **Routes** (préfixe `/api/v1/circuits`) : `GET definitions` et `GET
   a-traiter` (tout compte authentifié ; « à traiter » = étapes en cours dont
   il est responsable, échéance la plus proche d'abord) ; `GET instances/:id`
@@ -923,6 +919,53 @@ service relais (écran à concevoir dans un chantier frontend distinct).
   - module distinct du Support IT (§ 6.9) ; pas de numérotation contrôlée des
     demandes ni de lien avec la comptabilité (engagement, paiement) en V1 ;
     `Local.enChantier` n'est pas mis à jour automatiquement.
+
+## Points ouverts — reprise après abandon (S-07)
+
+Backend livré (S-07, `apps/api/src/scolarite/abandon/`) : la demande de
+reprise après abandon circule dans le circuit `REPRISE_COURS` (C-04) au lieu
+d'être décidée directement par la Scolarité. Aucun écran.
+
+- **Routes** (`/api/v1/abandons`) :
+  - `POST /:id/demander-reprise` : rôles de `ABANDON_REPRISE_ROLES_DEMANDE`
+    (défaut `SECRETARIAT_CENTRAL`, `SCOLARITE`) et l'étudiant concerné
+    (`ABANDON_REPRISE_PAR_ETUDIANT`, défaut `true` ; un autre abandon lui
+    répond 404). Passe l'abandon en `REPRISE_DEMANDEE` et lance le circuit
+    dans la même transaction (contexte : section de la filière de la classe
+    de l'année si elle est ouverte, sinon département de la filière) ;
+  - `GET /:id` : Scolarité, ADMIN, rôles de demande, et l'étudiant pour le
+    sien ; renvoie `instanceCircuitId`, la dernière instance du circuit ;
+  - `GET /` et `POST /` (liste et signalement) : inchangés, `SCOLARITE` et
+    `ADMIN` ;
+  - **`POST /:id/decider-reprise` est supprimée** (rupture d'API) : on
+    décide par `POST /circuits/instances/:id/decisions` à l'étape de décision
+    (DGA Études par défaut, `CIRCUIT_REPRISE_COURS_ROLES_DECISION`).
+    Aucun écran ne l'utilisait.
+- **Issue** (dans la transaction qui clôt l'instance, une erreur annule la
+  clôture) :
+  - accord → `REPRISE_ACCORDEE`, inscription réactivée, réinscription Moodle ;
+  - refus → `REPRISE_REFUSEE` (un recours relance une nouvelle instance) ;
+  - instance annulée par son lanceur (demande retirée) → retour à l'état
+    d'avant la demande (`CONSTATE`, ou `REPRISE_REFUSEE` pour un recours) ;
+  - `decideParId` et `dateDecisionReprise` = auteur et date de l'étape de
+    décision ;
+  - l'étudiant est notifié de l'issue quand un agent a déposé la demande à sa
+    place (le lanceur l'est déjà par C-04).
+- **Démarrage** : l'API refuse de démarrer si la configuration du circuit
+  `REPRISE_COURS` n'a plus d'étape de nature décision.
+- **Hypothèses V1, à confirmer** :
+  - la reprise n'est appliquée qu'à la **fin** du circuit (exécution par la
+    Scolarité), pas dès la décision : l'inscription reste inactive entre les
+    deux ;
+  - l'étudiant peut déposer lui-même sa demande en ligne ; l'entretien
+    Groupe 2 décrit un dépôt auprès du Secrétariat central, que celui-ci
+    peut faire en son nom ;
+  - pas de pièce jointe à la demande ni de motif saisi par l'étudiant ;
+  - `ADMIN` ne dépose plus de demande (il en déposait jusqu'ici) sauf à
+    l'ajouter à `ABANDON_REPRISE_ROLES_DEMANDE` ;
+  - aucun délai pour demander une reprise après le constat d'abandon.
+- **Toujours ouvert** : le décideur (DGA Études ou directeur général,
+  `docs/REGLES_IMPLEMENTATION.md` § 7).
 
 ## Points techniques à surveiller
 
