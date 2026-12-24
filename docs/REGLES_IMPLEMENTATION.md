@@ -375,6 +375,14 @@ reste applicable.
   sur accord). La décision directe par la Scolarité est supprimée. L'étudiant
   peut déposer sa demande lui-même (paramétrable). Hypothèses dans
   `STATUT_MODULES.md`.
+- **25/12/2026 (C-03)** : projets d'actes livrés
+  (`apps/api/src/courrier/projets-actes`) : rédaction par le service à partir
+  de modèles, révisions conservées avec empreinte SHA-256, soumission,
+  signature ou renvoi motivé par l'autorité (rôles configurables) ; le numéro
+  de l'acte n'est attribué qu'à la signature, au registre des actes, dans la
+  même transaction. Un rédacteur ne signe pas son propre projet. Pas de
+  signature électronique en première version. Hypothèses dans
+  `STATUT_MODULES.md`.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de
