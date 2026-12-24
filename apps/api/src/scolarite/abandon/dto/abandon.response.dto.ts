@@ -30,6 +30,14 @@ export class AbandonResponseDto {
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   decideParId: string | null;
 
+  /**
+   * Dernière instance du circuit `REPRISE_COURS` lancée pour cet abandon
+   * (détail par `GET /circuits/instances/:id`). Renseignée sur la fiche et
+   * après une demande de reprise, absente des listes.
+   */
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  instanceCircuitId?: string | null;
+
   @ApiProperty()
   createdAt: Date;
 
