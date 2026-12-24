@@ -8,6 +8,7 @@ import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-an
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -85,4 +86,7 @@ export default () => ({
   // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT ;
   // contrôlées par env.validation.ts.
   regularite: lireConfigRegularite(process.env),
+  // Diffusions ciblées (chantier B-07, hypothèses) : DIFFUSION_ROLES_EMETTEURS,
+  // DIFFUSION_DESTINATAIRES_MAX ; contrôlées par env.validation.ts.
+  diffusions: lireConfigDiffusions(process.env),
 });

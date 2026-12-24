@@ -587,6 +587,56 @@ métier consommateur : relevés de notes (N-08).
   officiels) : non traitée ; l'empreinte archivée et la vérification par QR
   code en tiennent lieu en V1.
 
+## Points ouverts — diffusions ciblées (B-07)
+
+Backend livré (B-07, `apps/api/src/notifications/diffusions/`) : une annonce
+adressée à tout un rôle, un département ou une section, une notification par
+destinataire (mécanisme unique, REGLES § 6.5), avec suivi des lectures et des
+accusés de prise de connaissance. Source : entretien Groupe 5B (Secrétariat
+central), notifications « ciblées par service ou par activité » avec accusé.
+Aucun écran.
+
+- **Routes** : `POST /diffusions` (émettre), `GET /diffusions` (ses
+  diffusions, toutes pour `ADMIN`, paginé, avec compteurs destinataires / lues
+  / accusées), `GET /diffusions/:id`, `GET /diffusions/:id/accuses` (tableau
+  des accusés, un destinataire par ligne, filtre `statut` = `ACCUSE`,
+  `NON_ACCUSE`, `LU`, `NON_LU`, consultation journalisée). Lecture réservée à
+  l'émetteur et à `ADMIN` (404 sinon). Les destinataires voient et accusent
+  la notification par les routes existantes de `/notifications`.
+- **Émetteurs (hypothèse V1, configurable)** : `DIFFUSION_ROLES_EMETTEURS`
+  (défaut `ADMIN`, `DIRECTEUR_GENERAL`, `DGA_ETUDES`, `SECRETARIAT_CENTRAL`,
+  `SCOLARITE`) visent n'importe quelle cible. Les rôles à périmètre (B-03 :
+  `CHEF_DEPARTEMENT`, `CHEF_SECTION`, `SECRETAIRE_DEPARTEMENT`) diffusent
+  seulement à un département ou une section de leur périmètre, jamais à un
+  rôle. À confirmer avec l'ISSEG (qui diffuse à qui).
+- **Destinataires (hypothèses V1)**, figés à l'envoi, comptes actifs
+  seulement, émetteur exclu :
+  - rôle : les comptes qui portent ce rôle ;
+  - département, public `PERSONNEL` : les fiches du personnel actives
+    rattachées au département et son directeur ; public `ETUDIANTS` : les
+    étudiants dont l'inscription active de l'année universitaire active est
+    dans une filière du département ou de l'une de ses sections ;
+  - section (active, 422 sinon), public `PERSONNEL` : son chef de section
+    seulement, aucune fiche du personnel n'étant rattachée à une section ;
+    public `ETUDIANTS` : les étudiants inscrits cette année dans une filière
+    de la section ;
+  - public `TOUS` : l'union des deux.
+  Un étudiant en abandon constaté (inscription inactive) n'est pas
+  destinataire.
+- **Garde-fous** : aucune cible vide (422), plafond de destinataires
+  `DIFFUSION_DESTINATAIRES_MAX` (défaut 5000, 422 au-delà), lien limité à un
+  chemin relatif de l'application. Diffusion et notifications écrites dans
+  une seule transaction (tout ou rien).
+- **Accusé** : demandé par défaut pour une diffusion émise par la route
+  (`requiertAccuse`, catégorie `ANNONCE`). Aucune relance automatique des
+  non-accusés ni échéance d'accusé : à concevoir avec le Secrétariat central
+  (C-02).
+- **Diffusions immuables** : ni modification ni suppression (traçabilité).
+- **API interne** : `DiffusionsService.diffuser(tx, …)` pour les modules
+  métier (courrier C-02, écarts d'installation S-04, finance), sans contrôle
+  d'habilitation, dans la transaction de l'appelant. Aucun envoi e-mail ou
+  SMS (B-05).
+
 ## Points techniques à surveiller
 
 - **`emprunt.service.integration-spec.ts` — test "quota atteint (10 emprunts en

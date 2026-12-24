@@ -337,8 +337,15 @@ reste applicable.
   système de notification propre à un service.
 - Les envois (e-mail, SMS) passent par la file BullMQ du worker, avec retry
   limité et délai d'expiration explicite.
-- **État au 18/12/2026** : messagerie interne livrée (`apps/api/src/messagerie`) ;
-  notifications transverses non implémentées.
+- **État au 24/12/2026** : messagerie interne livrée (`apps/api/src/messagerie`) ;
+  notifications transverses en application, avec accusé, livrées
+  (`apps/api/src/notifications`) ; aucun envoi e-mail ou SMS (B-05).
+- **24/12/2026 (B-07)** : diffusion ciblée à un rôle, un département ou une
+  section (`apps/api/src/notifications/diffusions`), par le même mécanisme
+  (une notification par destinataire rattachée à la diffusion), avec tableau
+  des accusés par diffusion. Rôles émetteurs et plafond de destinataires en
+  configuration ; les rôles à périmètre (B-03) ne diffusent qu'à leur
+  département ou leur section. Hypothèses détaillées dans `STATUT_MODULES.md`.
 
 ### 6.6 Poste médical — P2 sous condition (§ 4.7.3, § 8.3)
 - **Aucun développement** avant une étude dédiée de confidentialité validée

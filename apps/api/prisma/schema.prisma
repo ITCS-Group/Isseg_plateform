@@ -129,6 +129,7 @@ model Utilisateur {
   documentsDemandes DocumentGenere[] @relation("DocumentDemandePar")
 
   preuvesPaiementSaisies  PreuvePaiementParcoursup[] @relation("PreuvePaiementSaisiePar")
+  diffusionsEmises        Diffusion[]                @relation("DiffusionEmetteur")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
@@ -1558,6 +1559,8 @@ enum CategorieNotification {
   COURRIER
   SUPPORT_IT
   SYSTEME
+  /// Annonce diffusée à un groupe par une route de diffusion (B-07).
+  ANNONCE
 }
 
 /// Notification destinée à un utilisateur. Mécanisme transverse unique
@@ -1587,10 +1590,64 @@ model Notification {
   accuseLe       DateTime?
   createdAt      DateTime              @default(now())
 
+  /// Diffusion ciblée dont la notification fait partie (B-07) ; nulle pour
+  /// une notification individuelle.
+  diffusionId String?
+
   destinataire Utilisateur @relation(fields: [destinataireId], references: [id], onDelete: Cascade)
+  diffusion    Diffusion?  @relation(fields: [diffusionId], references: [id], onDelete: Restrict)
 
   /// Sert la liste « mes notifications » (filtre non lues, tri par date) et le compteur.
   @@index([destinataireId, lueLe, createdAt])
+  /// Sert le tableau des accusés d'une diffusion.
+  @@index([diffusionId, accuseLe])
+}
+
+/// Type de groupe visé par une diffusion (B-07).
+enum TypeCibleDiffusion {
+  ROLE
+  DEPARTEMENT
+  SECTION
+}
+
+/// Public d'une diffusion à un département ou une section (B-07).
+enum PublicDiffusion {
+  PERSONNEL
+  ETUDIANTS
+  TOUS
+}
+
+/// Diffusion ciblée (chantier B-07) : une même notification adressée à un
+/// groupe (rôle, département ou section), avec suivi des lectures et des
+/// accusés. Les destinataires sont figés à l'envoi : une notification par
+/// compte, rattachée à la diffusion. Jamais modifiée ni supprimée.
+model Diffusion {
+  id                  String                @id @default(uuid())
+  emetteurId          String
+  categorie           CategorieNotification
+  titre               String
+  message             String
+  lien                String?
+  /// Objet métier concerné (même vocabulaire que AuditLog.entity), facultatif.
+  entity              String?
+  entityId            String?
+  requiertAccuse      Boolean
+  typeCible           TypeCibleDiffusion
+  /// Nom du rôle, ou identifiant du département ou de la section.
+  cibleRef            String
+  /// Libellé de la cible au moment de l'envoi (nom du rôle, du département…).
+  cibleLibelle        String
+  /// Public retenu pour un département ou une section ; nul pour un rôle.
+  publicCible         PublicDiffusion?
+  /// Nombre de notifications créées (destinataires figés à l'envoi).
+  nombreDestinataires Int
+  createdAt           DateTime              @default(now())
+
+  emetteur      Utilisateur    @relation("DiffusionEmetteur", fields: [emetteurId], references: [id])
+  notifications Notification[]
+
+  @@index([emetteurId, createdAt])
+  @@index([createdAt])
 }
 
 // ----------------------------------------------------

@@ -29,4 +29,6 @@ export interface NotifierInput {
   entityId?: string;
   /** Vrai quand le destinataire doit accuser explicitement la prise de connaissance. */
   requiertAccuse?: boolean;
+  /** Diffusion ciblée dont les notifications font partie (B-07). */
+  diffusionId?: string;
 }
