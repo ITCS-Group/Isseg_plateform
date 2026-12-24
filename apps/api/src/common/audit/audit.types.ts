@@ -114,7 +114,11 @@ export type AuditEntity =
   // Instances des circuits paramétrables (C-04)
   | 'InstanceCircuit'
   // Demandes de travaux, maintenance des bâtiments (MB-01)
-  | 'DemandeTravaux';
+  | 'DemandeTravaux'
+  // Énergie : groupes électrogènes, relevés de carburant, coupures (MB-02)
+  | 'GroupeElectrogene'
+  | 'ReleveCarburant'
+  | 'CoupureCourant';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

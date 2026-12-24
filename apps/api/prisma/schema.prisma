@@ -152,6 +152,11 @@ model Utilisateur {
   devisTravauxDecides     DevisTravaux[]             @relation("DevisTravauxDecidePar")
   piecesTravauxAjoutees   PieceTravaux[]             @relation("PieceTravauxAjoutePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
+  // Énergie : relevés de carburant et coupures de courant (MB-02)
+  relevesCarburantSaisis  ReleveCarburant[]          @relation("ReleveCarburantSaisiPar")
+  relevesCarburantAnnules ReleveCarburant[]          @relation("ReleveCarburantAnnulePar")
+  coupuresSaisies         CoupureCourant[]           @relation("CoupureCourantSaisiePar")
+  coupuresAnnulees        CoupureCourant[]           @relation("CoupureCourantAnnuleePar")
   // Congés académiques (S-06)
   congesSaisis            CongeAcademique[]          @relation("CongeSaisiPar")
   congesDecides           CongeAcademique[]          @relation("CongeDecidePar")
@@ -1738,7 +1743,9 @@ model Local {
   updatedAt DateTime @updatedAt
 
   /// Registre des interventions du local (MB-01).
-  demandesTravaux DemandeTravaux[]
+  demandesTravaux     DemandeTravaux[]
+  /// Groupes électrogènes installés dans le local (MB-02).
+  groupesElectrogenes GroupeElectrogene[]
 
   @@index([batiment])
   @@index([type])
@@ -2522,6 +2529,102 @@ model PieceTravaux {
   ajoutePar Utilisateur    @relation("PieceTravauxAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([demandeId, type])
+}
+
+// ─── Énergie : groupes électrogènes et coupures de courant (MB-02) ───────────
+
+/// Nature d'un relevé de carburant (entretien Groupe 6 : suivi du carburant du
+/// groupe électrogène).
+enum TypeReleveCarburant {
+  /// Jauge relevée, sans apport.
+  NIVEAU
+  /// Livraison : quantité apportée et niveau constaté après le plein.
+  APPROVISIONNEMENT
+}
+
+/// Groupe électrogène suivi par le service technique. Volumes en litres
+/// (unité : hypothèse de première version).
+model GroupeElectrogene {
+  id                String   @id @default(uuid())
+  /// Code unique, en majuscules (ex. « GE-01 »).
+  code              String   @unique
+  libelle           String
+  localId           String?
+  /// Capacité du réservoir.
+  capaciteLitres    Decimal  @db.Decimal(10, 2)
+  /// Seuil d'alerte propre ; nul : pourcentage de la capacité fixé par la
+  /// configuration (ENERGIE_SEUIL_ALERTE_POURCENT).
+  seuilAlerteLitres Decimal? @db.Decimal(10, 2)
+  /// Vrai quand une alerte a été envoyée pour le niveau courant : aucune
+  /// nouvelle alerte tant que le niveau ne repasse pas au-dessus du seuil.
+  alerteActive      Boolean  @default(false)
+  actif             Boolean  @default(true)
+  /// Verrou optimiste des modifications.
+  version           Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  local    Local?            @relation(fields: [localId], references: [id], onDelete: Restrict)
+  releves  ReleveCarburant[]
+  coupures CoupureCourant[]
+
+  @@index([localId])
+}
+
+/// Relevé de carburant d'un groupe. Jamais modifié ni supprimé : une erreur se
+/// corrige par annulation motivée puis nouvelle saisie.
+model ReleveCarburant {
+  id              String              @id @default(uuid())
+  groupeId        String
+  type            TypeReleveCarburant
+  /// Moment du relevé (ou de la livraison), jamais dans le futur.
+  releveLe        DateTime
+  /// Niveau constaté (après le plein pour un approvisionnement).
+  niveauLitres    Decimal             @db.Decimal(10, 2)
+  /// Quantité livrée, pour un approvisionnement seulement.
+  quantiteLitres  Decimal?            @db.Decimal(10, 2)
+  /// Montant payé (GNF), s'il est connu.
+  montant         Decimal?            @db.Decimal(15, 2)
+  fournisseur     String?
+  observations    String?
+  saisiParId      String
+  annuleLe        DateTime?
+  annuleParId     String?
+  motifAnnulation String?
+  createdAt       DateTime            @default(now())
+
+  groupe    GroupeElectrogene @relation(fields: [groupeId], references: [id], onDelete: Restrict)
+  saisiPar  Utilisateur       @relation("ReleveCarburantSaisiPar", fields: [saisiParId], references: [id], onDelete: Restrict)
+  annulePar Utilisateur?      @relation("ReleveCarburantAnnulePar", fields: [annuleParId], references: [id], onDelete: Restrict)
+
+  @@index([groupeId, releveLe])
+}
+
+/// Coupure de courant du réseau, avec le groupe électrogène démarré le cas
+/// échéant. Une coupure sans fin est en cours.
+model CoupureCourant {
+  id              String    @id @default(uuid())
+  debut           DateTime
+  fin             DateTime?
+  /// Groupe concerné : celui qui a été démarré, ou celui qui n'a pas pu l'être.
+  groupeId        String?
+  groupeDemarre   Boolean   @default(false)
+  observations    String?
+  saisieParId     String
+  annuleeLe       DateTime?
+  annuleeParId    String?
+  motifAnnulation String?
+  /// Verrou optimiste (fin de coupure, annulation).
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  groupe     GroupeElectrogene? @relation(fields: [groupeId], references: [id], onDelete: Restrict)
+  saisiePar  Utilisateur        @relation("CoupureCourantSaisiePar", fields: [saisieParId], references: [id], onDelete: Restrict)
+  annuleePar Utilisateur?       @relation("CoupureCourantAnnuleePar", fields: [annuleeParId], references: [id], onDelete: Restrict)
+
+  @@index([debut])
+  @@index([groupeId, debut])
 }
 
 // ─── Congés académiques (S-06) ───────────────────────────────────────────────

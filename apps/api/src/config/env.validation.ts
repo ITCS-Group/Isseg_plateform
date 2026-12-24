@@ -14,6 +14,7 @@ import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
 import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagements.config';
 import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
 import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
+import { listerAnomaliesConfigEnergie } from '../energie/energie.config';
 import { listerAnomaliesConfigAbandon } from '../scolarite/abandon/abandon.config';
 
 /**
@@ -131,6 +132,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigEngagements(config),
     ...listerAnomaliesConfigCircuits(config),
     ...listerAnomaliesConfigTravaux(config),
+    ...listerAnomaliesConfigEnergie(config),
     ...listerAnomaliesConfigAbandon(config),
   ];
 }
