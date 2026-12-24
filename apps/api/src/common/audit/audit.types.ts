@@ -99,7 +99,9 @@ export type AuditEntity =
   // Preuves de paiement Parcoursup des dossiers d'inscription (S-01b)
   | 'PreuvePaiementParcoursup'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
-  | 'Diffusion';
+  | 'Diffusion'
+  // Registres du Secrétariat central (C-01)
+  | 'Courrier';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

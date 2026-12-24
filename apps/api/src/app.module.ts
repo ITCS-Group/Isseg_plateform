@@ -19,6 +19,7 @@ import { LocauxModule } from './locaux/locaux.module';
 import { MessageModule } from './messagerie/message.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DiffusionsModule } from './notifications/diffusions/diffusions.module';
+import { CourrierModule } from './courrier/courrier.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { PersonnelModule } from './personnel/personnel.module';
@@ -94,6 +95,7 @@ import { SupportItModule } from './support-it/support-it.module';
     // ── Transverse : Notifications (créées par les modules métier) ───────────
     NotificationsModule,
     DiffusionsModule,
+    CourrierModule,
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,

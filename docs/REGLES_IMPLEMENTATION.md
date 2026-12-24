@@ -327,9 +327,13 @@ reste applicable.
 - Registre électronique des arrivées et départs, avec **numérotation contrôlée
   générée par le système** (séquence unique, jamais saisie à la main), statut,
   destinataires, **preuve de transmission** et archivage.
-- **État au 23/12/2026** : non implémenté. La numérotation contrôlée est
-  disponible (`NumerotationService.attribuer(tx, registre, date)`, B-06a) :
-  le registre du courrier l'utilisera plutôt que de créer sa propre séquence.
+- **État au 24/12/2026 (C-01)** : registres livrés (`apps/api/src/courrier`) —
+  arrivée, départ, actes de la DG, numéro attribué par la numérotation
+  contrôlée (B-06a, une séquence par registre remise à 1 en janvier), numéro
+  d'origine conservé, rubriques en configuration, scans joints (B-04),
+  corrections historisées et annulation motivée, sans suppression. Restent :
+  statut de traitement, destinataires internes et preuve de transmission
+  (C-02, C-04). Hypothèses dans `STATUT_MODULES.md`.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de
