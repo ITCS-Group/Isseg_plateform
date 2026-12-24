@@ -118,7 +118,10 @@ export type AuditEntity =
   // Énergie : groupes électrogènes, relevés de carburant, coupures (MB-02)
   | 'GroupeElectrogene'
   | 'ReleveCarburant'
-  | 'CoupureCourant';
+  | 'CoupureCourant'
+  // Projets d'actes et modèles de rédaction (C-03)
+  | 'ProjetActe'
+  | 'ModeleActe';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

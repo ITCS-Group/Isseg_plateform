@@ -40,14 +40,14 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Aucun écran. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Signature ou renvoi des projets d'actes (C-03, `POST /projets-actes/:id/decision`, rôle configurable `PROJETS_ACTES_ROLES_SIGNATURE`) ; la signature numérote l'acte au registre des actes. Aucun écran. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
 | `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
-| `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Aucun écran. |
+| `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Projets d'actes (C-03) : `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`, `POST/GET /projets-actes`, `GET/PATCH /projets-actes/:id`, `GET /projets-actes/:id/revisions/:numero`, `POST /projets-actes/:id/soumission`, `POST /projets-actes/:id/abandon` (rôle configurable `PROJETS_ACTES_ROLES_REDACTION`). Aucun écran. |
 | `DAF` | Finance — engagement de dépense (F-02) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
 | `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Aucun écran. |
 | `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Aucun écran. |
@@ -1122,6 +1122,56 @@ d'être décidée directement par la Scolarité. Aucun écran.
   - aucun délai pour demander une reprise après le constat d'abandon.
 - **Toujours ouvert** : le décideur (DGA Études ou directeur général,
   `docs/REGLES_IMPLEMENTATION.md` § 7).
+
+## Points ouverts — projets d'actes (C-03)
+
+Backend livré (C-03, `apps/api/src/courrier/projets-actes/`) : « le service
+rédige des projets d'actes, qui sont signés par l'autorité hiérarchique »
+(entretien Groupe 5B). Aucun écran.
+
+- **Routes** : modèles `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`
+  (modification ou désactivation, jamais de suppression, code immuable) ;
+  projets `POST /projets-actes` (depuis un modèle actif, dont la rubrique
+  s'impose et dont le champ `{{objet}}` reprend l'objet, ou librement),
+  `GET /projets-actes` (filtres `statut`, `rubrique`, recherche `q` dans
+  l'objet ; paginé), `GET /projets-actes/:id` (texte courant, révisions,
+  historique), `GET /projets-actes/:id/revisions/:numero`, `PATCH
+  /projets-actes/:id` (nouvelle révision), `POST /projets-actes/:id/soumission`,
+  `POST /projets-actes/:id/decision` (`SIGNER` ou `RENVOYER` avec motif),
+  `POST /projets-actes/:id/abandon` (motif).
+- **Circuit** : `BROUILLON` → `SOUMIS` → `SIGNE`, ou `RENVOYE` (motif) →
+  nouvelles révisions → resoumission ; `ABANDONNE` (motif) possible tant que
+  le projet n'est pas signé. Verrou optimiste (`version`) sur chaque action,
+  historique (`HistoriqueProjetActe`) et audit.
+- **Révisions** : chaque modification crée une révision complète (rubrique,
+  objet, texte) avec son empreinte SHA-256 ; aucune n'est modifiée ni
+  supprimée. La signature porte sur la révision lue (`revision` dans la
+  requête), qui doit être la révision soumise (sinon 409).
+- **Numérotation après signature seulement** : la signature enregistre l'acte
+  au registre des actes (C-01, registre de numérotation `ACTES_DG`, date de
+  l'acte = jour de la signature, enregistré au nom du signataire) dans la même
+  transaction ; sans registre actif, rien n'est signé ni consommé (409). Le
+  projet garde le lien vers l'acte (`courrierId`, `numeroActe`).
+- **Rôles (hypothèse V1, configurable)** : rédaction
+  `PROJETS_ACTES_ROLES_REDACTION` (défaut `SECRETARIAT_CENTRAL`), signature
+  `PROJETS_ACTES_ROLES_SIGNATURE` (défaut `DIRECTEUR_GENERAL`) ; lecture pour
+  les deux. Tous les rédacteurs modifient tous les projets (service
+  collectif). `ADMIN` n'a aucun accès.
+- **Séparation (hypothèse V1)** : un compte qui a rédigé le projet (création
+  ou une révision) ne le signe ni ne le renvoie (403), même s'il cumule le
+  rôle de signature.
+- **Signature (hypothèse V1)** : pas de signature électronique ; la trace est
+  le signataire, l'horodatage, la révision signée et son empreinte. Pas de
+  délégation de signature. Le scan de l'acte signé sur papier se joint ensuite
+  à l'acte (C-01), qui se diffuse avec accusé (C-02).
+- **Notifications** (catégorie `COURRIER`, lien `/projets-actes/<id>`) : à la
+  soumission, les comptes de signature (hors rédacteurs) ; au renvoi et à la
+  signature, les rédacteurs ; à l'abandon d'un projet soumis, les comptes de
+  signature.
+- **Hors périmètre V1** : visas intermédiaires avant la signature (le moteur
+  de circuits C-04 pourra les porter si le service en exprime le besoin),
+  génération PDF de l'acte depuis le texte (B-06), modèles à champs
+  structurés autres que `{{objet}}`.
 
 ## Points techniques à surveiller
 

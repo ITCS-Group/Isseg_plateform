@@ -171,46 +171,99 @@ export class CourrierService implements OnModuleInit {
     });
     this.verifierDate(dto.dateCourrier);
 
-    const codeRegistre = REGISTRES_NUMEROTATION_COURRIER[dto.registre];
-    const cree = await this.prisma.$transaction(async (tx) => {
-      const registre = await tx.registreNumerotation.findUnique({
-        where: { code: codeRegistre },
-        select: { actif: true },
-      });
-      if (!registre?.actif) {
-        throw new ConflictException(
-          `Le registre de numérotation ${codeRegistre} n'existe pas ou est inactif : ` +
-            "l'administrateur doit le créer (POST /registres-numerotation) avant tout enregistrement.",
-        );
-      }
-      const numero = await this.numerotation.attribuer(tx, codeRegistre, new Date());
-      const courrier = await tx.courrier.create({
-        data: {
-          registre: dto.registre,
-          registreNumerotationId: numero.registreId,
-          annee: numero.annee,
-          sequence: numero.sequence,
-          numero: numero.numero,
-          rubrique: dto.rubrique,
-          objet: dto.objet,
-          correspondant: dto.correspondant ?? null,
-          numeroOrigine: dto.numeroOrigine ?? null,
-          dateCourrier: dto.dateCourrier ? versDate(dto.dateCourrier) : null,
-          observations: dto.observations ?? null,
-          enregistreParId: user.id,
-        },
-        select: COURRIER_SELECT,
-      });
-      await this.audit.record(tx, {
-        action: 'CREATE',
-        entity: 'Courrier',
-        entityId: courrier.id,
-        actorId: user.id,
-        details: { registre: courrier.registre, numero: courrier.numero, rubrique: courrier.rubrique },
-      });
-      return courrier;
-    }, OPTIONS_TX);
+    const cree = await this.prisma.$transaction(
+      (tx) =>
+        this.inserer(
+          tx,
+          {
+            registre: dto.registre,
+            rubrique: dto.rubrique,
+            objet: dto.objet,
+            correspondant: dto.correspondant ?? null,
+            numeroOrigine: dto.numeroOrigine ?? null,
+            dateCourrier: dto.dateCourrier ? versDate(dto.dateCourrier) : null,
+            observations: dto.observations ?? null,
+          },
+          user.id,
+        ),
+      OPTIONS_TX,
+    );
     return this.versDto(cree);
+  }
+
+  /**
+   * Enregistre au registre des actes un acte signé (projets d'actes, C-03),
+   * dans la transaction de la signature : sans registre de numérotation actif,
+   * la signature échoue (409) et aucun numéro n'est consommé. La rubrique a été
+   * contrôlée à la rédaction ; elle n'est pas recontrôlée ici, pour qu'un acte
+   * signé reste enregistrable si la liste des rubriques a changé entre-temps.
+   */
+  async enregistrerActeSigne(
+    tx: Prisma.TransactionClient,
+    acte: { rubrique: string; objet: string; dateCourrier: Date; observations: string },
+    signataireId: string,
+  ): Promise<{ id: string; numero: string }> {
+    const cree = await this.inserer(
+      tx,
+      { registre: RegistreCourrier.ACTE, correspondant: null, numeroOrigine: null, ...acte },
+      signataireId,
+    );
+    return { id: cree.id, numero: cree.numero };
+  }
+
+  private async inserer(
+    tx: Prisma.TransactionClient,
+    donnees: {
+      registre: RegistreCourrier;
+      rubrique: string;
+      objet: string;
+      correspondant: string | null;
+      numeroOrigine: string | null;
+      dateCourrier: Date | null;
+      observations: string | null;
+    },
+    auteurId: string,
+  ): Promise<LigneCourrier> {
+    const codeRegistre = REGISTRES_NUMEROTATION_COURRIER[donnees.registre];
+    const registre = await tx.registreNumerotation.findUnique({
+      where: { code: codeRegistre },
+      select: { actif: true },
+    });
+    if (!registre?.actif) {
+      throw new ConflictException(
+        `Le registre de numérotation ${codeRegistre} n'existe pas ou est inactif : ` +
+          "l'administrateur doit le créer (POST /registres-numerotation) avant tout enregistrement.",
+      );
+    }
+    const numero = await this.numerotation.attribuer(tx, codeRegistre, new Date());
+    const courrier = await tx.courrier.create({
+      data: {
+        ...donnees,
+        registreNumerotationId: numero.registreId,
+        annee: numero.annee,
+        sequence: numero.sequence,
+        numero: numero.numero,
+        enregistreParId: auteurId,
+      },
+      select: COURRIER_SELECT,
+    });
+    await this.audit.record(tx, {
+      action: 'CREATE',
+      entity: 'Courrier',
+      entityId: courrier.id,
+      actorId: auteurId,
+      details: { registre: courrier.registre, numero: courrier.numero, rubrique: courrier.rubrique },
+    });
+    return courrier;
+  }
+
+  /** Rubrique parmi la liste configurée (`COURRIER_RUBRIQUES`), sinon 400. */
+  verifierRubrique(rubrique: string): void {
+    if (!this.config.rubriques.includes(rubrique)) {
+      throw new BadRequestException(
+        `Rubrique inconnue. Rubriques possibles : ${this.config.rubriques.join(', ')}`,
+      );
+    }
   }
 
   // ── Lecture ──────────────────────────────────────────────────────────────
@@ -400,14 +453,6 @@ export class CourrierService implements OnModuleInit {
   }
 
   // ── Outils ───────────────────────────────────────────────────────────────
-
-  private verifierRubrique(rubrique: string): void {
-    if (!this.config.rubriques.includes(rubrique)) {
-      throw new BadRequestException(
-        `Rubrique inconnue. Rubriques possibles : ${this.config.rubriques.join(', ')}`,
-      );
-    }
-  }
 
   /** Correspondant obligatoire à l'arrivée et au départ, absent pour un acte ; numéro d'origine à l'arrivée seulement. */
   private verifierChamps(
