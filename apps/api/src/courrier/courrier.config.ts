@@ -15,7 +15,10 @@
  * - `COURRIER_RUBRIQUES` : codes des rubriques du chrono (défaut : les
  *   rubriques citées par le service, complétées de CORRESPONDANCE et AUTRE).
  *   Retirer une rubrique de la liste n'altère pas les courriers déjà
- *   enregistrés : elle n'est simplement plus proposée à la saisie.
+ *   enregistrés : elle n'est simplement plus proposée à la saisie ;
+ * - `COURRIER_DIFFUSION_PIECE_OBLIGATOIRE` (C-02) : un acte ne se diffuse
+ *   qu'avec au moins un scan joint (défaut : true), la diffusion numérique
+ *   remplaçant la transmission physique de la pièce.
  *
  * Même organisation que les autres configurations : `lireConfigCourrier`
  * (`config/configuration.ts`), `listerAnomaliesConfigCourrier`
@@ -26,6 +29,8 @@ export interface ConfigCourrier {
   rolesEcriture: string[];
   rolesLecture: string[];
   rubriques: string[];
+  /** Diffusion d'un acte refusée tant qu'aucun scan n'y est joint (C-02). */
+  diffusionPieceObligatoire: boolean;
 }
 
 export const CONFIG_COURRIER = Symbol('CONFIG_COURRIER');
@@ -48,7 +53,11 @@ const VARIABLES = {
   rubriques: 'COURRIER_RUBRIQUES',
 } as const;
 
-const DEFAUTS: Record<keyof ConfigCourrier, readonly string[]> = {
+const VARIABLE_PIECE_OBLIGATOIRE = 'COURRIER_DIFFUSION_PIECE_OBLIGATOIRE';
+
+type ListeCourrier = keyof typeof VARIABLES;
+
+const DEFAUTS: Record<ListeCourrier, readonly string[]> = {
   rolesEcriture: ROLES_ECRITURE_DEFAUT,
   rolesLecture: ROLES_LECTURE_DEFAUT,
   rubriques: RUBRIQUES_DEFAUT,
@@ -74,7 +83,7 @@ function decouper(valeur: string): string[] {
 }
 
 export function lireConfigCourrier(env: Record<string, unknown>): ConfigCourrier {
-  const liste = (champ: keyof ConfigCourrier): string[] => {
+  const liste = (champ: ListeCourrier): string[] => {
     const valeur = lire(env, VARIABLES[champ]);
     const codes = valeur !== null ? decouper(valeur) : [];
     return codes.length > 0 ? codes : [...DEFAUTS[champ]];
@@ -83,6 +92,7 @@ export function lireConfigCourrier(env: Record<string, unknown>): ConfigCourrier
     rolesEcriture: liste('rolesEcriture'),
     rolesLecture: liste('rolesLecture'),
     rubriques: liste('rubriques'),
+    diffusionPieceObligatoire: lire(env, VARIABLE_PIECE_OBLIGATOIRE)?.toLowerCase() !== 'false',
   };
 }
 
@@ -98,6 +108,10 @@ export function listerAnomaliesConfigCourrier(env: Record<string, unknown>): str
     } else if (codes.some((code) => !FORME_CODE.test(code))) {
       anomalies.push(`${variable} : code invalide (majuscules, chiffres et « _ » uniquement)`);
     }
+  }
+  const piece = lire(env, VARIABLE_PIECE_OBLIGATOIRE);
+  if (piece !== null && !['true', 'false'].includes(piece.toLowerCase())) {
+    anomalies.push(`${VARIABLE_PIECE_OBLIGATOIRE} : true ou false attendu`);
   }
   return anomalies;
 }

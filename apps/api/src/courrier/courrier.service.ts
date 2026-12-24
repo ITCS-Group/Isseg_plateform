@@ -109,14 +109,17 @@ export class CourrierService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    // Lecture d'un scan : rôles de lecture du registre, ou destinataire
+    // d'une diffusion de l'acte (C-02).
     this.storage.enregistrerRegleAcces('Courrier', async (utilisateur, fichier) => {
-      if (!fichier.entityId || !this.peutLire(utilisateur)) return false;
+      if (!fichier.entityId) return false;
       // Le rattachement se vérifie ici : entity/entityId ne prouvent rien seuls.
       const piece = await this.prisma.pieceCourrier.findUnique({
         where: { fichierId: fichier.id },
         select: { courrierId: true },
       });
-      return piece?.courrierId === fichier.entityId;
+      if (piece?.courrierId !== fichier.entityId) return false;
+      return this.peutLire(utilisateur) || this.estDestinataire(piece.courrierId, utilisateur.id);
     });
   }
 
@@ -130,6 +133,19 @@ export class CourrierService implements OnModuleInit {
 
   rubriques(): { rubriques: string[] } {
     return { rubriques: [...this.config.rubriques] };
+  }
+
+  /** Vrai si l'utilisateur a reçu au moins une diffusion de ce courrier (C-02). */
+  async estDestinataire(courrierId: string, utilisateurId: string): Promise<boolean> {
+    const reception = await this.prisma.notification.findFirst({
+      where: {
+        destinataireId: utilisateurId,
+        diffusionId: { not: null },
+        diffusion: { entity: 'Courrier', entityId: courrierId },
+      },
+      select: { id: true },
+    });
+    return reception !== null;
   }
 
   private peutLire(user: Pick<AuthenticatedUser, 'roles'>): boolean {

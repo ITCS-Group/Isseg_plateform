@@ -347,7 +347,26 @@ export class DiffusionsService {
 
   /** Diffusions émises par l'utilisateur ; toutes pour ADMIN. */
   async lister(query: ListDiffusionsQueryDto, user: Appelant): Promise<PaginatedDiffusionsResponseDto> {
-    const where: Prisma.DiffusionWhereInput = user.roles.includes('ADMIN') ? {} : { emetteurId: user.id };
+    return this.listerOu(user.roles.includes('ADMIN') ? {} : { emetteurId: user.id }, query);
+  }
+
+  /**
+   * Diffusions rattachées à un objet métier (ex. un acte de la DG, C-02),
+   * quel qu'en soit l'émetteur. Aucun contrôle d'habilitation ici : il
+   * revient au module appelant, qui a vérifié l'accès à l'objet.
+   */
+  async listerPourObjet(
+    entity: AuditEntity,
+    entityId: string,
+    query: ListDiffusionsQueryDto,
+  ): Promise<PaginatedDiffusionsResponseDto> {
+    return this.listerOu({ entity, entityId }, query);
+  }
+
+  private async listerOu(
+    where: Prisma.DiffusionWhereInput,
+    query: ListDiffusionsQueryDto,
+  ): Promise<PaginatedDiffusionsResponseDto> {
     const { page, limit } = query;
     const [lignes, total] = await Promise.all([
       this.prisma.diffusion.findMany({
@@ -380,6 +399,36 @@ export class DiffusionsService {
     user: Appelant,
   ): Promise<PaginatedAccusesResponseDto> {
     await this.trouverLisible(id, user);
+    return this.tableauAccuses(id, query, user.id);
+  }
+
+  /**
+   * Tableau des accusés d'une diffusion rattachée à un objet métier (C-02) :
+   * 404 si la diffusion ne concerne pas cet objet. Contrôle d'habilitation à
+   * la charge du module appelant, consultation journalisée.
+   */
+  async accusesPourObjet(
+    entity: AuditEntity,
+    entityId: string,
+    id: string,
+    query: ListAccusesQueryDto,
+    actorId: string,
+  ): Promise<PaginatedAccusesResponseDto> {
+    const diffusion = await this.prisma.diffusion.findUnique({
+      where: { id },
+      select: { entity: true, entityId: true },
+    });
+    if (!diffusion || diffusion.entity !== entity || diffusion.entityId !== entityId) {
+      throw new NotFoundException('Diffusion introuvable');
+    }
+    return this.tableauAccuses(id, query, actorId);
+  }
+
+  private async tableauAccuses(
+    id: string,
+    query: ListAccusesQueryDto,
+    actorId: string,
+  ): Promise<PaginatedAccusesResponseDto> {
     const filtres: Record<string, Prisma.NotificationWhereInput> = {
       ACCUSE: { accuseLe: { not: null } },
       NON_ACCUSE: { accuseLe: null },
@@ -411,7 +460,7 @@ export class DiffusionsService {
     await this.audit.recordConsultation(this.prisma, {
       entity: 'Diffusion',
       entityId: id,
-      actorId: user.id,
+      actorId,
       details: { objet: 'accuses', ...(query.statut ? { statut: query.statut } : {}) },
     });
 

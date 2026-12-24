@@ -47,7 +47,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
-| `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) non implémentée. Aucun écran. |
+| `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
@@ -679,9 +679,44 @@ entretien Groupe 5B. Aucun écran.
   joint qu'une fois ; aucun retrait d'une pièce (à prévoir si besoin, par
   historique). La lecture du scan suit les droits de lecture du registre.
 - **Non traité** : statut de traitement et transmission du courrier arrivé à
-  un service (preuve de transmission, REGLES § 6.4 : à concevoir avec C-02 et
-  C-04), courrier reçu par e-mail, durée de conservation (points restant à
+  un service (preuve de transmission, REGLES § 6.4 : à concevoir avec C-04), courrier reçu par e-mail, durée de conservation (points restant à
   préciser selon l'entretien), confidentialité d'un courrier particulier.
+
+## Points ouverts — diffusion des actes (C-02)
+
+Backend livré (C-02, `apps/api/src/courrier/diffusion-actes/`) : un acte de la
+DG enregistré au registre des actes (C-01) est diffusé numériquement aux
+services avec accusé de prise de connaissance, à la place de la transmission
+physique (entretien Groupe 5B). Repose sur les diffusions ciblées (B-07).
+Aucun écran.
+
+- **Routes du Secrétariat central** (rôles du registre, C-01) : `POST
+  /courriers/:id/diffusions` (écriture : diffuser à un rôle, un département ou
+  une section, message d'accompagnement facultatif), `GET
+  /courriers/:id/diffusions` et `GET
+  /courriers/:id/diffusions/:diffusionId/accuses` (lecture : suivi par acte,
+  tous émetteurs confondus, consultation des accusés journalisée).
+- **Routes des destinataires** (tout compte authentifié, chacun ses seules
+  réceptions, 404 sinon) : `GET /actes-recus` (une ligne par réception, avec
+  lecture et accusé), `GET /actes-recus/:id` (acte, scans, réceptions). Le
+  scan se lit par `GET /fichiers/:id/contenu` : la règle d'accès des fichiers
+  du courrier admet les destinataires d'une diffusion de l'acte. La lecture
+  et l'accusé passent par `/notifications`.
+- **Contenu de la notification** : catégorie `COURRIER`, titre « numéro —
+  objet » (200 caractères au plus), message d'accompagnement ou objet de
+  l'acte, lien `/actes-recus/<id>` (chemin du futur écran), accusé toujours
+  demandé. Le destinataire ne voit ni les observations internes ni
+  l'historique des corrections.
+- **Contrôles** : registre `ACTE` seulement (422) ; acte annulé (409) ; au
+  moins un scan joint (422), règle configurable
+  `COURRIER_DIFFUSION_PIECE_OBLIGATOIRE` (défaut `true`) ; cible et plafond
+  selon B-07. Diffusion, notifications et audit de l'acte dans une seule
+  transaction, l'acte étant verrouillé pendant la diffusion.
+- **Hypothèses V1** : un acte se diffuse autant de fois que voulu (cibles
+  différentes) ; pas de restriction de périmètre pour le Secrétariat central ;
+  un acte annulé après diffusion reste lisible par ses destinataires, avec le
+  statut `ANNULE`, sans notification d'annulation (à confirmer) ; pas de
+  publication publique d'un acte (« parfois publiés » selon l'entretien).
 
 ## Points techniques à surveiller
 

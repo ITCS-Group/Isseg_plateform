@@ -331,9 +331,12 @@ reste applicable.
   arrivée, départ, actes de la DG, numéro attribué par la numérotation
   contrôlée (B-06a, une séquence par registre remise à 1 en janvier), numéro
   d'origine conservé, rubriques en configuration, scans joints (B-04),
-  corrections historisées et annulation motivée, sans suppression. Restent :
-  statut de traitement, destinataires internes et preuve de transmission
-  (C-02, C-04). Hypothèses dans `STATUT_MODULES.md`.
+  corrections historisées et annulation motivée, sans suppression.
+- **24/12/2026 (C-02)** : diffusion numérique des actes de la DG avec accusé
+  de prise de connaissance (diffusions ciblées B-07), suivi des accusés par
+  acte, actes reçus et scans lisibles par leurs destinataires. Restent : statut
+  de traitement du courrier arrivé et preuve de sa transmission aux services
+  (C-04). Hypothèses dans `STATUT_MODULES.md`.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de
