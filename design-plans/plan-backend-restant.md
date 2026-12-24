@@ -170,11 +170,13 @@ second sur le `main` à jour).
 | Pièces d'inscription 2026-2027 | Notes n° 24/016 et 24/017 | Scolarité (D-06) |
 | Modèles et format des numéros des documents officiels | Modèle générique, numéro `REGISTRE/AAAA/NNNNN` | Scolarité, Direction générale (D-07) |
 | Pièces par type de dépense, seuils | Référentiel vide à remplir, aucun seuil | DAF, contrôle financier (D-08) |
+| Liquidation et mandats (F-04) | La DAF établit la liquidation (`LIQUIDATION_ROLES_CREATION`), l'agence comptable suit le mandat (`LIQUIDATION_ROLES_MANDAT`), lecture DAF, contrôle financier, ADMIN ; liquidations partielles plafonnées au montant engagé ; registre `LIQUIDATIONS` créé par l'ADMIN ; pas de PDF du bon en V1 | DAF, agence comptable |
 | Format du numéro de courrier | `ARR/AAAA/NNNNN`, `DEP/…` ou `ACT/…`, remise à zéro en janvier | Secrétariat Central (D-09) |
 | Décideur de la reprise après abandon | DGA Études | Direction générale |
 | Ce qui rend un étudiant « régulier » | Inscription active + preuve de paiement Parcoursup + ni abandon ni congé | Scolarité |
 | Plateforme de cours | **Moodle (décidé le 22/12/2026)**. Hypothèses : comptes Moodle créés par la plateforme (authentification manuelle, mot de passe envoyé par Moodle), un cours Moodle par cours-classe, une catégorie par filière ; les notes restent dans la plateforme (circuit à 5 étapes), aucune remontée des notes de Moodle dans la première version | CIP, DGA Études |
 | Instance Moodle de production | Hébergement, base et nouveau jeton du Web Service (l'ancien a expiré le 24/09/2026) à fournir avant la mise en service | ISSEG, équipe projet |
+| Signalements d'état civil et de bourse (S-09) | Instruits par la Scolarité ; transmission en texte libre (service des examens par défaut pour l'état civil, aucun défaut pour une bourse) ; six champs d'état civil ; 5 signalements en cours au plus par étudiant ; aucune correction automatique de l'état civil | Scolarité |
 | Seuil de validation des devis de maintenance | Tous les devis validés par la DAF | DAF |
 | Ordre de recettes et subventions (F-05) | Saisie et émission par la DAF, signataires notifiés : DG et agent comptable, recouvrement constaté par l'agent comptable ; une subvention attendue par exercice et trimestre, échéance au dernier jour du trimestre ; alertes de retard déclenchées par une route (pas de planificateur) | DAF, agence comptable (D-08, fichier de l'ordre de recettes) |
 | Hébergement de production | Supabase (Francfort) pour la première version | ISSEG / MESRSI (D-01) |

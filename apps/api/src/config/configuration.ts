@@ -9,11 +9,13 @@ import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
+import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
 import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
+import { lireConfigLiquidations } from '../finance/liquidations/liquidations.config';
 import { lireConfigRecettes } from '../finance/recettes/recettes.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
@@ -99,6 +101,11 @@ export default () => ({
   // Congés académiques (chantier S-06, hypothèses) : CONGE_ROLES_SAISIE,
   // CONGE_ROLES_LECTURE, CONGE_MOTIFS, CONGE_DUREE_MAX_JOURS, CONGE_PIECE_OBLIGATOIRE.
   conges: lireConfigConges(process.env),
+  // Signalements d'état civil et de bourse (chantier S-09, hypothèses) :
+  // SIGNALEMENT_ROLES_INSTRUCTION, SIGNALEMENT_ROLES_LECTURE,
+  // SIGNALEMENT_ETAT_CIVIL_CHAMPS, SIGNALEMENT_ETAT_CIVIL_DESTINATAIRE,
+  // SIGNALEMENT_BOURSE_DESTINATAIRE, SIGNALEMENT_MAX_OUVERTS_ETUDIANT.
+  signalements: lireConfigSignalements(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),
@@ -111,6 +118,9 @@ export default () => ({
   // Engagement de dépense (chantier F-02, hypothèses) : ENGAGEMENT_ROLES_*,
   // ENGAGEMENT_PIECE_OBLIGATOIRE.
   engagements: lireConfigEngagements(process.env),
+  // Liquidation et mandats (chantier F-04, hypothèses) : LIQUIDATION_ROLES_CREATION,
+  // LIQUIDATION_ROLES_MANDAT, LIQUIDATION_ROLES_LECTURE.
+  liquidations: lireConfigLiquidations(process.env),
   // Ordre de recettes et subventions trimestrielles (chantier F-05, hypothèses) :
   // RECETTES_ROLES_*, SUBVENTIONS_ROLES_*, SUBVENTIONS_ALERTE_INTERVALLE_JOURS.
   recettes: lireConfigRecettes(process.env),

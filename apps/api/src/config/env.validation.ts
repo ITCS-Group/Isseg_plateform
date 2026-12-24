@@ -8,11 +8,13 @@ import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-no
 import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { listerAnomaliesConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { listerAnomaliesConfigConges } from '../scolarite/conges/conges.config';
+import { listerAnomaliesConfigSignalements } from '../scolarite/signalements/signalements.config';
 import { listerAnomaliesConfigInstallation } from '../scolarite/installation/installation.config';
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
 import { listerAnomaliesConfigProjetsActes } from '../courrier/projets-actes/projets-actes.config';
 import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagements.config';
+import { listerAnomaliesConfigLiquidations } from '../finance/liquidations/liquidations.config';
 import { listerAnomaliesConfigRecettes } from '../finance/recettes/recettes.config';
 import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
 import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
@@ -128,10 +130,12 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigDocuments(config),
     ...listerAnomaliesConfigRegularite(config),
     ...listerAnomaliesConfigConges(config),
+    ...listerAnomaliesConfigSignalements(config),
     ...listerAnomaliesConfigInstallation(config),
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigCourrier(config),
     ...listerAnomaliesConfigEngagements(config),
+    ...listerAnomaliesConfigLiquidations(config),
     ...listerAnomaliesConfigRecettes(config),
     ...listerAnomaliesConfigCircuits(config),
     ...listerAnomaliesConfigTravaux(config),

@@ -290,6 +290,12 @@ reste applicable.
   avec un motif sans jamais la supprimer ; les transitions vers `SOUMIS` et
   `INSCRIT` exigent toutes les pièces obligatoires applicables (règle
   débrayable). Hypothèses listées dans `STATUT_MODULES.md`.
+- **24/12/2026 (S-09)** : signalements d'état civil et de bourse, déposés par
+  l'étudiant pour lui-même ou par la Scolarité, instruits par la Scolarité :
+  transmission tracée (service des examens par défaut pour l'état civil, sans
+  rôle dans la plateforme), clôture motivée. Purement déclaratif : aucune
+  correction automatique de l'état civil, aucun calcul ni paiement de bourse.
+  Hypothèses listées dans `STATUT_MODULES.md`.
 - L'écart entre inscription validée et présence réelle en section est un cas
   métier prévu (statut ou rapprochement), pas une anomalie silencieuse. Pour
   le chantier S-04 : la **fiche d'installation** et l'écart d'effectifs sont

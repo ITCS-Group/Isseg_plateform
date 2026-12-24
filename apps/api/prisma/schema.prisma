@@ -147,6 +147,9 @@ model Utilisateur {
   engagementsConstitues   EngagementDepense[]        @relation("EngagementCreateur")
   actionsEngagement       HistoriqueEngagement[]     @relation("HistoriqueEngagementActeur")
   piecesDepenseAjoutees   PieceDepense[]             @relation("PieceDepenseAjoutePar")
+  // Liquidation et mandats (F-04)
+  liquidationsEtablies    LiquidationDepense[]       @relation("LiquidationCreateur")
+  actionsMandats          HistoriqueMandat[]         @relation("HistoriqueMandatActeur")
   installationsEtablies   InstallationEtudiant[]     @relation("InstallationEtabliePar")
   installationsAnnulees   InstallationEtudiant[]     @relation("InstallationAnnuleePar")
   piecesDossierConstatees PieceDossier[]             @relation("PieceDossierConstateePar")
@@ -169,6 +172,10 @@ model Utilisateur {
   congesDecides           CongeAcademique[]          @relation("CongeDecidePar")
   congesAnnules           CongeAcademique[]          @relation("CongeAnnulePar")
   piecesCongeAjoutees     PieceConge[]               @relation("PieceCongeAjoutePar")
+  // Signalements d'état civil et de bourse (S-09)
+  signalementsSignales    SignalementScolarite[]     @relation("SignalementSignalePar")
+  signalementsTransmis    SignalementScolarite[]     @relation("SignalementTransmisPar")
+  signalementsClos        SignalementScolarite[]     @relation("SignalementClosPar")
   // Ordres de recettes et subventions trimestrielles (F-05)
   ordresRecettesSaisis    OrdreRecettes[]            @relation("OrdreRecettesCreateur")
   actionsOrdresRecettes   HistoriqueOrdreRecettes[]  @relation("HistoriqueOrdreRecettesActeur")
@@ -468,6 +475,8 @@ model Etudiant {
   abandons                  Abandon[]
   /// Congés académiques demandés et accordés (S-06).
   congesAcademiques         CongeAcademique[]
+  /// Signalements d'état civil et de bourse (S-09).
+  signalementsScolarite     SignalementScolarite[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -1941,11 +1950,12 @@ model RegistreNumerotation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  compteurs CompteurNumerotation[]
-  documents DocumentGenere[]
-  courriers Courrier[]
-  depenses  EngagementDepense[]
-  recettes  OrdreRecettes[]
+  compteurs    CompteurNumerotation[]
+  documents    DocumentGenere[]
+  courriers    Courrier[]
+  depenses     EngagementDepense[]
+  liquidations LiquidationDepense[]
+  recettes     OrdreRecettes[]
 }
 
 /// Dernier numéro attribué par registre et par année civile : la séquence
@@ -2169,6 +2179,7 @@ model EngagementDepense {
   typeDepense          TypeDepense?           @relation(fields: [typeDepenseId], references: [id], onDelete: Restrict)
   historique           HistoriqueEngagement[]
   pieces               PieceDepense[]
+  liquidations         LiquidationDepense[]
 
   @@unique([registreNumerotationId, annee, sequence])
   @@index([statut, updatedAt])
@@ -2257,6 +2268,94 @@ model PieceExigeeDepense {
 
   @@unique([typeDepenseId, code])
   @@index([typeDepenseId, actif, ordre])
+}
+
+// ─── Finance : liquidation et mandats (F-04) ─────────────────────────────────
+
+/// Suivi du mandat de paiement par l'agence comptable (plan F-04). Un mandat
+/// annulé (motif obligatoire) libère le montant de sa liquidation.
+enum StatutMandat {
+  EN_PREPARATION
+  PRET_A_PAYER
+  PAYE
+  ANNULE
+}
+
+enum ActionMandat {
+  CREATION
+  PRET_A_PAYER
+  PAIEMENT
+  ANNULATION
+}
+
+/// Bon de liquidation d'un engagement pris en charge par l'agence comptable
+/// (F-02). Numéro attribué à la création (numérotation contrôlée B-06a,
+/// registre LIQUIDATIONS). Immuable : une liquidation erronée s'annule par son
+/// mandat. Plusieurs liquidations partielles par engagement, dont le cumul
+/// (mandats non annulés) ne dépasse pas le montant engagé.
+model LiquidationDepense {
+  id                     String   @id @default(uuid())
+  numero                 String   @unique
+  registreNumerotationId String
+  annee                  Int
+  sequence               Int
+  engagementId           String
+  /// Montant liquidé en francs guinéens.
+  montant                Decimal  @db.Decimal(15, 2)
+  observations           String?
+  createurId             String
+  /// Clé fournie par le client pour rejouer une création sans doublon.
+  cleIdempotence         String?  @unique
+  createdAt              DateTime @default(now())
+
+  registreNumerotation RegistreNumerotation @relation(fields: [registreNumerotationId], references: [id], onDelete: Restrict)
+  engagement           EngagementDepense    @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  createur             Utilisateur          @relation("LiquidationCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  mandat               MandatPaiement?
+
+  @@unique([registreNumerotationId, annee, sequence])
+  @@index([engagementId, createdAt])
+  @@index([createurId, createdAt])
+}
+
+/// Mandat de paiement d'une liquidation, créé avec elle (EN_PREPARATION) et
+/// suivi par l'agence comptable jusqu'au paiement.
+model MandatPaiement {
+  id                String       @id @default(uuid())
+  liquidationId     String       @unique
+  statut            StatutMandat @default(EN_PREPARATION)
+  /// Référence du règlement (chèque, virement…), saisie au paiement.
+  referencePaiement String?
+  /// Date d'enregistrement du paiement.
+  datePaiement      DateTime?
+  motifAnnulation   String?
+  /// Verrou optimiste de toutes les transitions.
+  version           Int          @default(1)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  liquidation LiquidationDepense @relation(fields: [liquidationId], references: [id], onDelete: Restrict)
+  historique  HistoriqueMandat[]
+
+  @@index([statut, updatedAt])
+}
+
+/// Historique d'un mandat : chaque action, son auteur, son motif.
+model HistoriqueMandat {
+  id          String        @id @default(uuid())
+  mandatId    String
+  action      ActionMandat
+  statutAvant StatutMandat?
+  statutApres StatutMandat
+  motif       String?
+  details     Json?
+  acteurId    String
+  createdAt   DateTime      @default(now())
+
+  mandat MandatPaiement @relation(fields: [mandatId], references: [id], onDelete: Restrict)
+  acteur Utilisateur    @relation("HistoriqueMandatActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([mandatId, createdAt])
 }
 
 // ─── Installation en section et écarts d'effectifs (S-04) ───────────────────
@@ -2770,6 +2869,61 @@ model PieceConge {
   ajoutePar Utilisateur     @relation("PieceCongeAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([congeId, createdAt])
+}
+
+// ─── Signalements à la Scolarité : état civil et bourses (S-09) ─────────────
+
+/// Nature d'un signalement (entretiens : incidents d'état civil renvoyés au
+/// service des examens ; signalement déclaratif des problèmes de bourse).
+enum TypeSignalementScolarite {
+  ETAT_CIVIL
+  BOURSE
+}
+
+/// Cycle d'un signalement : ouvert, éventuellement transmis à un service
+/// extérieur à la plateforme (service des examens pour l'état civil), clos
+/// avec un motif.
+enum StatutSignalementScolarite {
+  OUVERT
+  TRANSMIS
+  CLOS
+}
+
+/// Signalement déposé par l'étudiant (pour lui-même) ou par la Scolarité,
+/// instruit par la Scolarité. Purement déclaratif : aucune modification de
+/// l'état civil de l'étudiant, aucun calcul ni paiement de bourse.
+model SignalementScolarite {
+  id                      String                     @id @default(uuid())
+  etudiantId              String
+  type                    TypeSignalementScolarite
+  /// État civil : code du champ concerné (SIGNALEMENT_ETAT_CIVIL_CHAMPS) ;
+  /// NULL pour une bourse, comme les deux valeurs.
+  champ                   String?
+  valeurConstatee         String?
+  valeurAttendue          String?
+  description             String
+  statut                  StatutSignalementScolarite @default(OUVERT)
+  signaleParId            String
+  transmisLe              DateTime?
+  transmisParId           String?
+  /// Destinataire de la transmission, en texte libre (aucun rôle RBAC).
+  transmisA               String?
+  commentaireTransmission String?
+  closLe                  DateTime?
+  closParId               String?
+  motifCloture            String?
+  /// Verrou optimiste des transitions.
+  version                 Int                        @default(1)
+  createdAt               DateTime                   @default(now())
+  updatedAt               DateTime                   @updatedAt
+
+  etudiant    Etudiant     @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  signalePar  Utilisateur  @relation("SignalementSignalePar", fields: [signaleParId], references: [id], onDelete: Restrict)
+  transmisPar Utilisateur? @relation("SignalementTransmisPar", fields: [transmisParId], references: [id], onDelete: Restrict)
+  closPar     Utilisateur? @relation("SignalementClosPar", fields: [closParId], references: [id], onDelete: Restrict)
+
+  @@index([etudiantId, createdAt])
+  @@index([statut, type, createdAt])
 }
 
 // ─── Secrétariat central : projets d'actes (C-03) ───────────────────────────

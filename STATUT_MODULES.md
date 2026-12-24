@@ -34,7 +34,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. Lecture des ordres de recettes et des subventions trimestrielles (F-05, `GET /ordres-recettes`, `GET /subventions-trimestrielles…`, `RECETTES_ROLES_LECTURE`) ; création du registre de numérotation `ORDRES_RECETTES` (`POST /registres-numerotation`) avant la première émission. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite`, `GET /signalements-scolarite/:id`, `POST .../:id/transmission`, `POST .../:id/cloture` (rôles configurables `SIGNALEMENT_ROLES_*`, lecture aussi pour `ADMIN`). |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
@@ -44,13 +44,13 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
-| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
+| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite/mes-signalements`, `GET /signalements-scolarite/:id` (les siens). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Projets d'actes (C-03) : `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`, `POST/GET /projets-actes`, `GET/PATCH /projets-actes/:id`, `GET /projets-actes/:id/revisions/:numero`, `POST /projets-actes/:id/soumission`, `POST /projets-actes/:id/abandon` (rôle configurable `PROJETS_ACTES_ROLES_REDACTION`). Aucun écran. |
-| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Ordres de recettes (F-05) : saisie, modification, pièces, émission et annulation (`/ordres-recettes`, `RECETTES_ROLES_SAISIE`) ; échéancier et réceptions des subventions trimestrielles, alertes de retard (`/subventions-trimestrielles`, `SUBVENTIONS_ROLES_GESTION`). Aucun écran. |
-| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Lecture des ordres de recettes et des subventions trimestrielles (F-05). Aucun écran. |
-| `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02), ordre de recettes (F-05) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Ordres de recettes (F-05) : notifié à l'émission (signataire), constat du recouvrement (`POST /ordres-recettes/:id/recouvrement`, `RECETTES_ROLES_RECOUVREMENT`), pièces ; réceptions des subventions trimestrielles avec la DAF (`SUBVENTIONS_ROLES_GESTION`). Aucun écran. |
+| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04), ordre de recettes (F-05) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Bon de liquidation d'un engagement pris en charge (F-04, `POST /liquidations-depense`, rôle configurable `LIQUIDATION_ROLES_CREATION`), lecture des liquidations et mandats ; notifiée du paiement et de l'annulation des mandats. Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Ordres de recettes (F-05) : saisie, modification, pièces, émission et annulation (`/ordres-recettes`, `RECETTES_ROLES_SAISIE`) ; échéancier et réceptions des subventions trimestrielles, alertes de retard (`/subventions-trimestrielles`, `SUBVENTIONS_ROLES_GESTION`). Aucun écran. |
+| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04, lecture), ordre de recettes (F-05, lecture) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Lecture des liquidations et mandats (F-04, `GET /liquidations-depense`, `LIQUIDATION_ROLES_LECTURE`). Lecture des ordres de recettes et des subventions trimestrielles (F-05). Aucun écran. |
+| `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02), mandats (F-04), ordre de recettes (F-05) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Suivi des mandats (F-04) : `POST /liquidations-depense/:id/mandat/pret-a-payer`, `.../paiement`, `.../annulation` (motivée), lecture ; jamais le paiement d'une liquidation qu'il a établie. Rôle configurable (`LIQUIDATION_ROLES_MANDAT`). Ordres de recettes (F-05) : notifié à l'émission (signataire), constat du recouvrement (`POST /ordres-recettes/:id/recouvrement`, `RECETTES_ROLES_RECOUVREMENT`), pièces ; réceptions des subventions trimestrielles avec la DAF (`SUBVENTIONS_ROLES_GESTION`). Aucun écran. |
 | `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) ; énergie (MB-02) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Énergie (MB-02) : relevés de carburant et coupures (`POST /groupes-electrogenes/:id/releves`, `POST /coupures-courant`), gestion des groupes électrogènes, alerte de niveau bas ; rôles configurables (`ENERGIE_ROLES_*`). Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
@@ -528,6 +528,49 @@ académique constituée par la Scolarité, instruite par le moteur de circuits
   d'un congé accordé ; effets du congé au-delà de la régularité (accès
   Moodle, prêts à rendre, réinscription au retour) non traités.
 
+## Points ouverts — signalements d'état civil et de bourse (S-09)
+
+Backend livré (S-09, `apps/api/src/scolarite/signalements/`) : signalement
+déposé par l'étudiant ou par la Scolarité, instruit par la Scolarité. Aucun
+écran.
+
+- **Sources** : analyse des entretiens (§ 4.2, domaines absents du plan) —
+  « signalement des problèmes de bourse (déclaratif) ; incidents d'état civil,
+  renvoyés au service des examens » ; plan backend (S-09). Rien d'autre n'est
+  sourcé.
+- **Routes** : `POST /signalements-scolarite` (Scolarité, par matricule ;
+  l'étudiant est notifié), `GET /signalements-scolarite` (filtres `statut`,
+  `type`, `etudiantId`, recherche `q` ; paginé ; lignes sans exposé ni
+  valeurs), `POST /signalements-scolarite/mes-signalements` (étudiant, pour
+  lui-même ; la Scolarité est notifiée), `GET
+  /signalements-scolarite/mes-signalements` (signalements le concernant, qu'il
+  les ait déposés ou non), `GET /signalements-scolarite/:id` (rôles de
+  lecture ou étudiant concerné, 404 sinon), `POST .../:id/transmission`
+  (destinataire en texte libre, commentaire), `POST .../:id/cloture` (motif).
+  Verrou optimiste (`version`) sur les transitions.
+- **Cycle** : `OUVERT` → `TRANSMIS` → `CLOS`, ou `OUVERT` → `CLOS` ; aucune
+  réouverture (un nouveau signalement se dépose). État civil : champ
+  concerné, valeurs constatée et attendue obligatoires. Bourse : exposé seul,
+  ni champ ni valeur. Contraintes CHECK : contenu cohérent avec le type,
+  transmission et clôture complètes.
+- **Règles** : purement déclaratif — l'état civil de l'étudiant n'est jamais
+  modifié, aucune bourse n'est calculée ni payée. Le service des examens n'a
+  pas de rôle : la transmission est tracée (date, auteur, destinataire), sans
+  notification hors plateforme. L'exposé et les valeurs ne sont copiés ni
+  dans le journal d'audit ni dans les notifications.
+- **Hypothèses V1 (configurables)** : `SIGNALEMENT_ROLES_INSTRUCTION`
+  (`SCOLARITE`), `SIGNALEMENT_ROLES_LECTURE` (`ADMIN`, `SCOLARITE`),
+  `SIGNALEMENT_ETAT_CIVIL_CHAMPS` (nom, prénom, date et lieu de naissance,
+  sexe, nationalité), `SIGNALEMENT_ETAT_CIVIL_DESTINATAIRE` (« Service des
+  examens »), `SIGNALEMENT_BOURSE_DESTINATAIRE` (aucun : saisi à la
+  transmission), `SIGNALEMENT_MAX_OUVERTS_ETUDIANT` (5 signalements non clos
+  déposés par l'étudiant lui-même).
+- **À confirmer avec la Scolarité** : champs d'état civil concernés ; à qui
+  s'adressent les problèmes de bourse (service, organisme) et qui les traite ;
+  pièces justificatives (extrait d'acte de naissance…) à joindre, non
+  prévues ; retour du service des examens (aujourd'hui saisi comme motif de
+  clôture) ; correction effective de l'état civil, hors de ce module.
+
 ## Points ouverts — relevés de notes (N-08)
 
 - **Livré le 24/12/2026, côté API (N-08a, backend seul, aucun écran)** :
@@ -871,6 +914,59 @@ Aucun écran.
   parmi les acteurs de la constitution (séparation des rôles).
 - **Hors périmètre** : nombre d'exemplaires, seuils de montant par type,
   liaison du type à une ligne budgétaire, modèle de bordereau.
+
+## Points ouverts — liquidation et mandats (F-04)
+
+Backend livré (F-04, `apps/api/src/finance/liquidations/`) : bon de
+liquidation établi depuis un engagement pris en charge (F-02) et suivi du
+mandat de paiement par l'agence comptable. Aucun écran.
+
+- **Routes** : `POST /liquidations-depense` (établir une liquidation, clé
+  d'idempotence facultative), `GET /liquidations-depense` (filtres
+  `engagementId`, `statutMandat`, `aTraiter`, recherche `q` dans le numéro de
+  liquidation, le numéro et le bénéficiaire de l'engagement ; paginé), `GET
+  /liquidations-depense/:id` (mandat, historique, situation de l'engagement :
+  engagé, liquidé, reste), `POST /liquidations-depense/:id/mandat/pret-a-payer`,
+  `POST /liquidations-depense/:id/mandat/paiement` (référence du règlement
+  facultative), `POST /liquidations-depense/:id/mandat/annulation` (motivée).
+  Version du mandat exigée sur chaque transition.
+- **Liquidation** : seulement depuis un engagement `PRIS_EN_CHARGE` (409
+  sinon) ; montant strictement positif ; liquidations partielles admises, le
+  cumul des liquidations dont le mandat n'est pas annulé ne dépasse jamais le
+  montant engagé (422), contrôlé sous verrou de la ligne de l'engagement
+  (deux liquidations simultanées ne passent pas ensemble). Une liquidation
+  n'est pas modifiable : une erreur se corrige en annulant son mandat, ce qui
+  libère le montant, puis en établissant une nouvelle liquidation.
+- **Numérotation** : numéro attribué à la création par la numérotation
+  contrôlée (B-06a), registre `LIQUIDATIONS` **à créer par l'ADMIN** (`POST
+  /registres-numerotation`, préfixe au choix, ex. LIQ) ; sans lui, la
+  liquidation est refusée (409) sans rien consommer.
+- **Mandat** : créé avec la liquidation (`EN_PREPARATION`) → `PRET_A_PAYER` →
+  `PAYE` (date d'enregistrement et référence du règlement), ou `ANNULE` avec
+  motif depuis les deux premiers statuts. Chaque transition est historisée
+  (acteur, horodatage, statuts avant / après, motif), journalisée dans la même
+  transaction, conditionnée à la version et au statut lus.
+- **Paiement strictement unique** (REGLES § 6.3) : une requête rejouée (réseau
+  coupé, double clic) échoue en 409 sans rien écrire ; aucun réessai
+  automatique.
+- **Séparation des tâches** : le compte qui a établi la liquidation ne peut
+  pas en enregistrer le paiement (403), même s'il détient le rôle de
+  l'agence comptable.
+- **Rôles (hypothèse V1, configurable)** : `LIQUIDATION_ROLES_CREATION`
+  (défaut `DAF`), `LIQUIDATION_ROLES_MANDAT` (`AGENT_COMPTABLE`),
+  `LIQUIDATION_ROLES_LECTURE` (`DAF`, `CONTROLEUR_FINANCIER`, `ADMIN`, en plus
+  des deux précédents). À confirmer : qui établit la liquidation (DAF ou
+  agence comptable) et si la Direction doit la lire.
+- **Notifications** (catégorie `FINANCE`, lien `/liquidations-depense/<id>`) :
+  à la création, les comptes de l'agence comptable (« mandat à préparer ») ;
+  au paiement et à l'annulation, les comptes des rôles de liquidation (DAF)
+  et l'auteur de la liquidation, jamais l'auteur de l'action.
+- **Hors périmètre** : PDF du bon de liquidation (il faudrait un modèle
+  `LIQUIDATION_V1` dans le worker, B-06b — chantier worker distinct), numéro
+  propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
+  lien avec le Trésor ou la banque, mode dégradé hors ligne.
+- Contraintes CHECK en base en second rideau (montant, version, motif
+  d'annulation, date et référence de paiement, motif de l'historique).
 
 ## Points ouverts — ordre de recettes et subventions trimestrielles (F-05)
 
