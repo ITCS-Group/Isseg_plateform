@@ -100,6 +100,9 @@ export type AuditEntity =
   | 'PreuvePaiementParcoursup'
   // Congés académiques (S-06)
   | 'CongeAcademique'
+  // Signalements d'état civil et de bourse (S-09) : dépôt (CREATE),
+  // transmission et clôture (UPDATE). Ni exposé ni valeurs dans le journal.
+  | 'SignalementScolarite'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)

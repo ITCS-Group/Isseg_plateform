@@ -9,6 +9,7 @@ import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
+import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
@@ -99,6 +100,11 @@ export default () => ({
   // Congés académiques (chantier S-06, hypothèses) : CONGE_ROLES_SAISIE,
   // CONGE_ROLES_LECTURE, CONGE_MOTIFS, CONGE_DUREE_MAX_JOURS, CONGE_PIECE_OBLIGATOIRE.
   conges: lireConfigConges(process.env),
+  // Signalements d'état civil et de bourse (chantier S-09, hypothèses) :
+  // SIGNALEMENT_ROLES_INSTRUCTION, SIGNALEMENT_ROLES_LECTURE,
+  // SIGNALEMENT_ETAT_CIVIL_CHAMPS, SIGNALEMENT_ETAT_CIVIL_DESTINATAIRE,
+  // SIGNALEMENT_BOURSE_DESTINATAIRE, SIGNALEMENT_MAX_OUVERTS_ETUDIANT.
+  signalements: lireConfigSignalements(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),

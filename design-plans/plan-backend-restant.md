@@ -176,6 +176,7 @@ second sur le `main` à jour).
 | Ce qui rend un étudiant « régulier » | Inscription active + preuve de paiement Parcoursup + ni abandon ni congé | Scolarité |
 | Plateforme de cours | **Moodle (décidé le 22/12/2026)**. Hypothèses : comptes Moodle créés par la plateforme (authentification manuelle, mot de passe envoyé par Moodle), un cours Moodle par cours-classe, une catégorie par filière ; les notes restent dans la plateforme (circuit à 5 étapes), aucune remontée des notes de Moodle dans la première version | CIP, DGA Études |
 | Instance Moodle de production | Hébergement, base et nouveau jeton du Web Service (l'ancien a expiré le 24/09/2026) à fournir avant la mise en service | ISSEG, équipe projet |
+| Signalements d'état civil et de bourse (S-09) | Instruits par la Scolarité ; transmission en texte libre (service des examens par défaut pour l'état civil, aucun défaut pour une bourse) ; six champs d'état civil ; 5 signalements en cours au plus par étudiant ; aucune correction automatique de l'état civil | Scolarité |
 | Seuil de validation des devis de maintenance | Tous les devis validés par la DAF | DAF |
 | Hébergement de production | Supabase (Francfort) pour la première version | ISSEG / MESRSI (D-01) |
 
