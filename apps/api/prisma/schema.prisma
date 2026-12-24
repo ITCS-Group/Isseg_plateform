@@ -142,6 +142,13 @@ model Utilisateur {
   piecesDepenseAjoutees   PieceDepense[]             @relation("PieceDepenseAjoutePar")
   installationsEtablies   InstallationEtudiant[]     @relation("InstallationEtabliePar")
   installationsAnnulees   InstallationEtudiant[]     @relation("InstallationAnnuleePar")
+  // Demandes de travaux (MB-01)
+  travauxSignales         DemandeTravaux[]           @relation("TravauxSignalePar")
+  travauxConstates        DemandeTravaux[]           @relation("TravauxConstatePar")
+  travauxClotures         DemandeTravaux[]           @relation("TravauxCloturePar")
+  devisTravauxEtablis     DevisTravaux[]             @relation("DevisTravauxEtabliPar")
+  devisTravauxDecides     DevisTravaux[]             @relation("DevisTravauxDecidePar")
+  piecesTravauxAjoutees   PieceTravaux[]             @relation("PieceTravauxAjoutePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
@@ -1575,6 +1582,8 @@ enum CategorieNotification {
   SYSTEME
   /// Annonce diffusée à un groupe par une route de diffusion (B-07).
   ANNONCE
+  /// Demandes de travaux de maintenance des bâtiments (MB-01).
+  TRAVAUX
 }
 
 /// Notification destinée à un utilisateur. Mécanisme transverse unique
@@ -1712,6 +1721,9 @@ model Local {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// Registre des interventions du local (MB-01).
+  demandesTravaux DemandeTravaux[]
+
   @@index([batiment])
   @@index([type])
 }
@@ -1770,6 +1782,8 @@ model FichierStocke {
   pieceCourrier PieceCourrier?
   /// Pièce justificative d'un engagement de dépense (F-02).
   justificatif  PieceDepense?
+  /// Pièce d'une demande de travaux : photo, facture, reçu… (MB-01).
+  pieceTravaux  PieceTravaux?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -2270,4 +2284,151 @@ model DecisionCircuit {
   auteur   Utilisateur     @relation("DecisionCircuitAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
 
   @@unique([instanceId, etapeIndex])
+}
+
+// ─── Maintenance des bâtiments : demandes de travaux (MB-01) ─────────────────
+
+/// Corps de métier concerné (entretien Groupe 6 : plombiers, électriciens,
+/// maçon). Ajouter une valeur impose une migration.
+enum CorpsMetierTravaux {
+  PLOMBERIE
+  ELECTRICITE
+  MACONNERIE
+  AUTRE
+}
+
+/// Circuit (Groupe 6) : signalement → constat → devis → validation DAF →
+/// exécution → rapport d'intervention → facture et reçu → clôture.
+enum StatutDemandeTravaux {
+  SIGNALEE
+  CONSTATEE
+  /// Devis soumis, en attente de la DAF (ou de son suppléant).
+  DEVIS_A_VALIDER
+  DEVIS_VALIDE
+  EN_EXECUTION
+  /// Rapport d'intervention déposé ; reste la facture, le reçu et la clôture.
+  TERMINEE
+  CLOTUREE
+  ANNULEE
+}
+
+enum StatutDevisTravaux {
+  A_VALIDER
+  VALIDE
+  REFUSE
+}
+
+enum TypePieceTravaux {
+  PHOTO
+  DEVIS
+  FACTURE
+  RECU
+  RAPPORT
+  AUTRE
+}
+
+/// Demande de travaux : signalée par tout membre du personnel (ou par
+/// l'accueil pour un appel), traitée par le chargé des travaux. Aucune
+/// suppression : une demande s'annule avec motif.
+model DemandeTravaux {
+  id               String               @id @default(uuid())
+  /// Local concerné (registre des interventions par local, B-08). Facultatif
+  /// tant que le référentiel des locaux n'est pas complet : un emplacement
+  /// libre est alors obligatoire.
+  localId          String?
+  emplacement      String?
+  corpsMetier      CorpsMetierTravaux
+  description      String
+  /// Signalée comme urgente (définition de l'urgence à préciser par l'ISSEG).
+  urgent           Boolean              @default(false)
+  statut           StatutDemandeTravaux @default(SIGNALEE)
+  /// Compte qui a saisi le signalement.
+  signaleParId     String
+  /// Personne signalante quand la saisie est faite pour elle (appel reçu par
+  /// l'accueil, relais d'un service sans accès à la plateforme).
+  signalantExterne String?
+  constat          String?
+  constateLe       DateTime?
+  constateParId    String?
+  /// Ouvriers affectés à l'exécution (noms : ils n'ont pas forcément de compte).
+  ouvriers         String[]
+  executionLe      DateTime?
+  rapport          String?
+  termineLe        DateTime?
+  clotureLe        DateTime?
+  clotureParId     String?
+  motifAnnulation  String?
+  annuleLe         DateTime?
+  /// Verrou optimiste de chaque transition.
+  version          Int                  @default(1)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  local       Local?         @relation(fields: [localId], references: [id], onDelete: Restrict)
+  signalePar  Utilisateur    @relation("TravauxSignalePar", fields: [signaleParId], references: [id], onDelete: Restrict)
+  constatePar Utilisateur?   @relation("TravauxConstatePar", fields: [constateParId], references: [id], onDelete: Restrict)
+  cloturePar  Utilisateur?   @relation("TravauxCloturePar", fields: [clotureParId], references: [id], onDelete: Restrict)
+  devis       DevisTravaux[]
+  pieces      PieceTravaux[]
+
+  @@index([statut, createdAt])
+  @@index([localId, createdAt])
+  @@index([signaleParId, createdAt])
+}
+
+/// Devis d'une demande. Un devis refusé reste dans l'historique ; le chargé
+/// des travaux en soumet un nouveau. Au plus un devis à valider ou validé.
+model DevisTravaux {
+  id            String             @id @default(uuid())
+  demandeId     String
+  /// Rang du devis dans la demande (1, 2… après un refus).
+  rang          Int
+  statut        StatutDevisTravaux @default(A_VALIDER)
+  montantTotal  Decimal            @db.Decimal(14, 2)
+  etabliParId   String
+  soumisLe      DateTime           @default(now())
+  /// Validé sans la DAF parce que le montant est sous le seuil configuré.
+  dispenseSeuil Boolean            @default(false)
+  decideParId   String?
+  decideLe      DateTime?
+  motifRefus    String?
+
+  demande   DemandeTravaux      @relation(fields: [demandeId], references: [id], onDelete: Restrict)
+  etabliPar Utilisateur         @relation("DevisTravauxEtabliPar", fields: [etabliParId], references: [id], onDelete: Restrict)
+  decidePar Utilisateur?        @relation("DevisTravauxDecidePar", fields: [decideParId], references: [id], onDelete: Restrict)
+  lignes    LigneDevisTravaux[]
+
+  @@unique([demandeId, rang])
+  @@index([statut, soumisLe])
+}
+
+model LigneDevisTravaux {
+  id           String  @id @default(uuid())
+  devisId      String
+  ordre        Int
+  libelle      String
+  quantite     Decimal @db.Decimal(12, 2)
+  prixUnitaire Decimal @db.Decimal(14, 2)
+  montant      Decimal @db.Decimal(14, 2)
+
+  devis DevisTravaux @relation(fields: [devisId], references: [id], onDelete: Restrict)
+
+  @@unique([devisId, ordre])
+}
+
+/// Pièce d'une demande (fichier déposé par B-04) ; un fichier ne se rattache
+/// qu'une fois, aucun retrait.
+model PieceTravaux {
+  id          String           @id @default(uuid())
+  demandeId   String
+  fichierId   String           @unique
+  type        TypePieceTravaux
+  ajouteParId String
+  createdAt   DateTime         @default(now())
+
+  demande   DemandeTravaux @relation(fields: [demandeId], references: [id], onDelete: Restrict)
+  fichier   FichierStocke  @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajoutePar Utilisateur    @relation("PieceTravauxAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
+
+  @@index([demandeId, type])
 }

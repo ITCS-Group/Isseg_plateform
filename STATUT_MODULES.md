@@ -48,9 +48,10 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Aucun écran. |
-| `DAF` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Aucun écran. |
+| `DAF` | Finance — engagement de dépense (F-02) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
 | `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Aucun écran. |
 | `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Aucun écran. |
+| `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
@@ -878,6 +879,50 @@ métier (`entity`, `entityId`), les décisions sont tracées étape par étape
 - **Non couvert** : circuit du courrier arrivé (statut de traitement et preuve
   de transmission aux services, § 6.4 des règles) — le moteur le permet, la
   définition reste à écrire sur une source validée.
+
+## Points ouverts — demandes de travaux (MB-01)
+
+Backend livré (MB-01, `apps/api/src/travaux/`) : circuit de maintenance des
+bâtiments décrit par le diagnostic (§ 4.7.2) — signalement → constat → devis →
+validation DAF → exécution → rapport → clôture. Aucun écran : le service n'a ni
+poste ni accès Internet sur place, la saisie se fera depuis un mobile ou par un
+service relais (écran à concevoir dans un chantier frontend distinct).
+
+- **Routes** (préfixe `/demandes-travaux`) : `POST /` (signaler), `GET /`
+  (filtres `statut`, `localId`, `corpsMetier`, `urgent`, paginé), `GET /:id`,
+  `GET /devis-a-valider` ; actions `POST /:id/constat`, `/:id/devis`,
+  `/:id/devis/:devisId/decision`, `/:id/execution`, `/:id/rapport`,
+  `/:id/cloture`, `/:id/annulation`, `/:id/pieces`. Chaque action porte la
+  `version` lue (verrou optimiste, 409 sinon) ; tout saut d'étape est refusé.
+- **Rôles configurables** : traitement `TRAVAUX_ROLES_TRAITEMENT` (défaut
+  `CHARGE_TRAVAUX`), validation des devis `TRAVAUX_ROLES_VALIDATION` (défaut
+  `DAF`), lecture seule `TRAVAUX_ROLES_LECTURE` (défaut `DIRECTEUR_GENERAL`).
+- **Hypothèses V1 à confirmer avec le service** :
+  - signale tout compte ayant une fiche du personnel active, ou un rôle de
+    traitement ; l'accueil qui reçoit un appel saisit pour le signalant (champ
+    libre `signalantExterne`) ; les étudiants ne signalent pas ;
+  - lieu : un local du référentiel ou, à défaut, un emplacement libre ;
+  - corps de métier : plomberie, électricité, maçonnerie, autre (liste à
+    compléter) ; « urgent » est un simple indicateur, sans délai ni priorité
+    de traitement tant que l'urgence n'est pas définie ;
+  - devis chiffré en GNF par lignes (quantité × prix unitaire, arrondi au
+    centime) ; un devis refusé (motif obligatoire) renvoie la demande au
+    constat pour un nouveau devis (rang suivant) ;
+  - aucun seuil de dispense par défaut : tout devis passe par la DAF. Avec
+    `TRAVAUX_SEUIL_DISPENSE_VALIDATION`, un devis strictement inférieur est
+    validé d'office (`dispenseSeuil`) — montant à fixer par la DAF ;
+  - séparation des rôles : ni l'auteur du devis ni le signalant ne le décident ;
+  - ouvriers saisis par leur nom (pas forcément de compte) ; aucune annulation
+    après le début de l'exécution ; le signalant annule seul tant que la
+    demande n'est pas constatée ;
+  - clôture : facture et reçu joints exigés quand le devis validé n'est pas nul
+    (`TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES`, défaut `true`) ;
+  - le signalant voit sa demande et ses photos, jamais les devis ni les
+    factures ; il est notifié de la clôture et d'une annulation faite par un
+    autre (catégorie de notification `TRAVAUX`, nouvelle) ;
+  - module distinct du Support IT (§ 6.9) ; pas de numérotation contrôlée des
+    demandes ni de lien avec la comptabilité (engagement, paiement) en V1 ;
+    `Local.enChantier` n'est pas mis à jour automatiquement.
 
 ## Points techniques à surveiller
 

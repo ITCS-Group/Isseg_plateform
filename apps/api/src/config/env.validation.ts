@@ -12,6 +12,7 @@ import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/dif
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
 import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagements.config';
 import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
+import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -126,6 +127,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigCourrier(config),
     ...listerAnomaliesConfigEngagements(config),
     ...listerAnomaliesConfigCircuits(config),
+    ...listerAnomaliesConfigTravaux(config),
   ];
 }
 

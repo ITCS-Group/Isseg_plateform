@@ -13,6 +13,7 @@ import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.con
 import { lireConfigCourrier } from '../courrier/courrier.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
+import { lireConfigTravaux } from '../travaux/travaux.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -105,4 +106,7 @@ export default () => ({
   // Circuits paramétrables (chantier C-04, hypothèses) : CIRCUITS_ROLES_SUIVI,
   // CIRCUITS_RELANCE_INTERVALLE_JOURS, CIRCUIT_<CODE>_ETAPES|ROLES_<ETAPE>|DELAI_JOURS_<ETAPE>.
   circuits: lireConfigCircuits(process.env),
+  // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
+  // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
+  travaux: lireConfigTravaux(process.env),
 });
