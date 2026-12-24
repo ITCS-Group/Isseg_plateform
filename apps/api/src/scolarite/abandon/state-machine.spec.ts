@@ -8,11 +8,13 @@ const ALL_STATES: StatutAbandon[] = [
   StatutAbandon.REPRISE_REFUSEE,
 ];
 
-// Ensemble des 4 seules transitions autorisées, encodées "FROM->TO".
+// Ensemble des 5 seules transitions autorisées, encodées "FROM->TO".
 const ALLOWED_SET = new Set<string>([
   `${StatutAbandon.CONSTATE}->${StatutAbandon.REPRISE_DEMANDEE}`,
   `${StatutAbandon.REPRISE_DEMANDEE}->${StatutAbandon.REPRISE_ACCORDEE}`,
   `${StatutAbandon.REPRISE_DEMANDEE}->${StatutAbandon.REPRISE_REFUSEE}`,
+  // Demande retirée (instance du circuit annulée, S-07)
+  `${StatutAbandon.REPRISE_DEMANDEE}->${StatutAbandon.CONSTATE}`,
   `${StatutAbandon.REPRISE_REFUSEE}->${StatutAbandon.REPRISE_DEMANDEE}`,
 ]);
 
@@ -22,6 +24,7 @@ describe('state-machine (Abandon)', () => {
       [StatutAbandon.CONSTATE, StatutAbandon.REPRISE_DEMANDEE],
       [StatutAbandon.REPRISE_DEMANDEE, StatutAbandon.REPRISE_ACCORDEE],
       [StatutAbandon.REPRISE_DEMANDEE, StatutAbandon.REPRISE_REFUSEE],
+      [StatutAbandon.REPRISE_DEMANDEE, StatutAbandon.CONSTATE],
       [StatutAbandon.REPRISE_REFUSEE, StatutAbandon.REPRISE_DEMANDEE],
     ])('%s → %s est autorisée', (from, to) => {
       expect(isTransitionAllowed(from, to)).toBe(true);

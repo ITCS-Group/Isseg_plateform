@@ -6,12 +6,18 @@ export const CONFIG_REGULARITE_TEST: ConfigRegularite = {
   inscriptionExigePreuvePaiement: true,
   regulariteExigePreuvePaiement: true,
   regulariteBloqueeParAbandon: true,
+  dossierExigePiecesCompletes: true,
+  regulariteBloqueeParConge: true,
 };
 
-/** Même configuration sans preuve exigée pour INSCRIT (tests antérieurs à S-01b). */
+/**
+ * Même configuration sans preuve de paiement ni pièces exigées pour les
+ * transitions du dossier (tests antérieurs à S-01b et S-03).
+ */
 export const CONFIG_REGULARITE_SANS_PREUVE_INSCRIPTION: ConfigRegularite = {
   ...CONFIG_REGULARITE_TEST,
   inscriptionExigePreuvePaiement: false,
+  dossierExigePiecesCompletes: false,
 };
 
 let compteur = 0;

@@ -8,6 +8,7 @@ import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-an
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { lireConfigConges } from '../scolarite/conges/conges.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
@@ -15,6 +16,7 @@ import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
+import { lireConfigAbandon } from '../scolarite/abandon/abandon.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -89,9 +91,12 @@ export default () => ({
   documents: lireConfigDocuments(process.env),
   // Régularité et preuve de paiement Parcoursup (chantier S-01b, hypothèses
   // débrayables) : SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE,
-  // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT ;
-  // contrôlées par env.validation.ts.
+  // SCOLARITE_REGULARITE_PREUVE_PAIEMENT, SCOLARITE_REGULARITE_ABANDON_BLOQUANT,
+  // SCOLARITE_REGULARITE_CONGE_BLOQUANT (S-06) ; contrôlées par env.validation.ts.
   regularite: lireConfigRegularite(process.env),
+  // Congés académiques (chantier S-06, hypothèses) : CONGE_ROLES_SAISIE,
+  // CONGE_ROLES_LECTURE, CONGE_MOTIFS, CONGE_DUREE_MAX_JOURS, CONGE_PIECE_OBLIGATOIRE.
+  conges: lireConfigConges(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),
@@ -110,6 +115,9 @@ export default () => ({
   // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
   // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
   travaux: lireConfigTravaux(process.env),
+  // Reprise après abandon (chantier S-07, hypothèses) : ABANDON_REPRISE_ROLES_DEMANDE,
+  // ABANDON_REPRISE_PAR_ETUDIANT ; circulation par le circuit REPRISE_COURS (C-04).
+  abandon: lireConfigAbandon(process.env),
   // Projets d'actes (chantier C-03, hypothèses) : PROJETS_ACTES_ROLES_REDACTION,
   // PROJETS_ACTES_ROLES_SIGNATURE.
   projetsActes: lireConfigProjetsActes(process.env),

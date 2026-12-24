@@ -98,6 +98,8 @@ export type AuditEntity =
   | 'DocumentGenere'
   // Preuves de paiement Parcoursup des dossiers d'inscription (S-01b)
   | 'PreuvePaiementParcoursup'
+  // Congés académiques (S-06)
+  | 'CongeAcademique'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)
@@ -106,6 +108,9 @@ export type AuditEntity =
   | 'EngagementDepense'
   // Installation des étudiants en section (S-04)
   | 'InstallationEtudiant'
+  // Pièces requises des dossiers d'inscription (S-03)
+  | 'PieceRequise'
+  | 'PieceDossier'
   // Instances des circuits paramétrables (C-04)
   | 'InstanceCircuit'
   // Demandes de travaux, maintenance des bâtiments (MB-01)

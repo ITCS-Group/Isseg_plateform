@@ -6,6 +6,7 @@ import {
   TEST_PERMISSIONS,
   FILIERES_TEST,
   FILIERES_ANAQ,
+  PIECES_REQUISES_INITIALES,
   DEFAULT_TEST_PASSWORD,
   DEFAULT_TX_TIMEOUT_MS,
   DEFAULT_TX_MAX_WAIT_MS,
@@ -28,7 +29,7 @@ const ADMIN_ENV = {
 };
 
 type Donnees = Record<string, unknown>;
-type ArgsPrisma = { where?: Donnees; data?: Donnees; create?: Donnees } | undefined;
+type ArgsPrisma = { where?: Donnees; data?: Donnees; create?: Donnees; update?: Donnees } | undefined;
 type Appel = { model: string; method: string; args: ArgsPrisma };
 
 /**
@@ -233,6 +234,27 @@ describe('seed.ts — référentiel des filières', () => {
   });
 });
 
+describe('seed.ts — pièces requises initiales (S-03)', () => {
+  it('reprend les notes n° 24/017 (inscription) et n° 24/016 (réinscription), codes uniques par type', () => {
+    const cles = PIECES_REQUISES_INITIALES.map((p) => `${p.typeDossier}/${p.code}`);
+    expect(new Set(cles).size).toBe(cles.length);
+    const codes = (type: string) =>
+      PIECES_REQUISES_INITIALES.filter((p) => p.typeDossier === type).map((p) => p.code);
+    expect(codes('INSCRIPTION')).toEqual([
+      'RECU_PARCOURSUP',
+      'EXTRAIT_NAISSANCE',
+      'DIPLOME_BAC',
+      'PHOTOS',
+      'ENVELOPPE_A4',
+    ]);
+    expect(codes('REINSCRIPTION')).toEqual(['BADGE_ANNEE', 'PHOTOS', 'RECU_PARCOURSUP']);
+    for (const p of PIECES_REQUISES_INITIALES) {
+      expect(p.source).toMatch(p.typeDossier === 'INSCRIPTION' ? /24\/017/ : /24\/016/);
+      expect(p.nombreExemplaires).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
 describe('seed.ts — main() avec un faux client Prisma', () => {
   beforeEach(() => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -297,6 +319,17 @@ describe('seed.ts — main() avec un faux client Prisma', () => {
     expect(anaq).toHaveLength(14);
     for (const f of anaq) {
       expect(f).not.toHaveProperty('departementId');
+    }
+  });
+
+  it('pièces requises : créées même sans comptes de test, jamais écrasées (update vide)', async () => {
+    const { client, appels } = creerFauxPrisma();
+    await main(client, { ...ADMIN_ENV, SEED_COMPTES_TEST: 'false' });
+
+    const upserts = appels.filter((a) => a.model === 'pieceRequise' && a.method === 'upsert');
+    expect(upserts).toHaveLength(PIECES_REQUISES_INITIALES.length);
+    for (const a of upserts) {
+      expect(a.args?.update).toEqual({});
     }
   });
 });

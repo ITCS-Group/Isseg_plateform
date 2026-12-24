@@ -34,7 +34,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
 | `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
@@ -464,8 +464,8 @@ Scolarité constate le reçu sur le dossier d'inscription.
      facultatif, non contrôlé contre un barème ;
   4. preuve en vigueur exigée pour la régularité
      (`SCOLARITE_REGULARITE_PREUVE_PAIEMENT`) et abandon bloquant
-     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congés académiques non
-     modélisés (S-06).
+     (`SCOLARITE_REGULARITE_ABANDON_BLOQUANT`) ; congé académique accordé
+     en cours bloquant (`SCOLARITE_REGULARITE_CONGE_BLOQUANT`, S-06).
 - **Inscription de l'année** (branche `feat/api-inscription-a-la-validation`) :
   le passage d'un dossier à `INSCRIT` crée, dans la même transaction,
   l'`Inscription` (rattachement de l'étudiant à la classe du dossier pour
@@ -481,6 +481,52 @@ Scolarité constate le reçu sur le dossier d'inscription.
   d'abandon sans reprise accordée, sans toucher aux inscriptions existantes.
 - **Seed** : les trois étudiants de démonstration reçoivent un dossier
   `INSCRIT` avec une preuve fictive (`DEMO-<matricule>`).
+
+## Points ouverts — congés académiques (S-06)
+
+Backend livré (S-06, `apps/api/src/scolarite/conges/`) : demande de congé
+académique constituée par la Scolarité, instruite par le moteur de circuits
+(C-04), prise en compte par la régularité. Aucun écran.
+
+- **Sources** : analyse des entretiens (§ 4.2) — décision du DG, durée d'un an
+  au plus, pièces exigées selon le motif ; plan backend (S-06) — motifs
+  maladie, voyage, double inscription, accident, avis de la Scolarité.
+- **Routes** : `POST /conges-academiques` (brouillon, par matricule ; étudiant
+  avec une inscription active), `GET /conges-academiques` (filtres `statut`,
+  `etudiantId`, `anneeId`, recherche `q` ; paginé), `GET
+  /conges-academiques/miens` (étudiant connecté, hors brouillons), `GET
+  /conges-academiques/:id` (pièces, étape du circuit ; rôles de lecture ou
+  étudiant concerné, 404 sinon), `PATCH /conges-academiques/:id` (brouillon),
+  `POST .../:id/pieces` (fichier déposé par `POST /fichiers` avec
+  `entity=CongeAcademique`), `POST .../:id/soumission`, `POST
+  .../:id/annulation` (motif). Verrou optimiste (`version`) partout.
+- **Instruction** : la soumission lance le circuit `CONGE_ACADEMIQUE` (C-04)
+  — avis de la Scolarité (5 jours), décision du directeur général
+  (10 jours). La décision se prend par `POST
+  /circuits/instances/:id/decisions` ; l'issue (accordé, refusé, annulé) est
+  appliquée à la demande dans la même transaction, puis notifiée à
+  l'étudiant et à l'agent qui l'a saisie. Le moteur interdit à l'agent qui a
+  soumis la demande d'en prendre la décision. Choix du moteur plutôt qu'un
+  circuit propre : mêmes besoins (étapes, rôles paramétrables, échéances,
+  relances, historique) que la reprise de cours.
+- **Règles** : une seule demande en cours (brouillon ou instruction) par
+  étudiant, garantie en base ; aucune période ne chevauche un congé déjà
+  accordé (409) ; pièces jusqu'à la décision, sans retrait ; un congé
+  accordé qui couvre la date du jour rend l'étudiant irrégulier (bibliothèque,
+  relevés…). Contraintes CHECK : dates ordonnées, copie « en cours »
+  cohérente avec le statut, décision et annulation complètes.
+- **Hypothèses V1 (configurables)** : `CONGE_ROLES_SAISIE` (`SCOLARITE` —
+  l'étudiant ne dépose pas sa demande lui-même), `CONGE_ROLES_LECTURE`
+  (`ADMIN`, `SCOLARITE`, `DGA_ETUDES`, `DIRECTEUR_GENERAL`), `CONGE_MOTIFS`,
+  `CONGE_DUREE_MAX_JOURS` (365), `CONGE_PIECE_OBLIGATOIRE` (au moins une
+  pièce, sans liste par motif) ; avis préalable de la Scolarité et délais du
+  circuit (`CIRCUIT_CONGE_ACADEMIQUE_*`).
+- **À confirmer avec la Scolarité** : pièces exigées par motif ; congé
+  rétroactif admis ou non (aucune borne sur la date de début) ; une
+  annulation pendant l'instruction n'est possible que par l'agent qui a
+  soumis (règle du moteur C-04) ; pas de retour anticipé ni de prolongation
+  d'un congé accordé ; effets du congé au-delà de la régularité (accès
+  Moodle, prêts à rendre, réinscription au retour) non traités.
 
 ## Points ouverts — relevés de notes (N-08)
 
@@ -818,6 +864,69 @@ installés (entretien Groupe 3, § 4 : exemple cité de 35 absents sur environ
   quand un écart doit-il être signalé ?), aucun lien avec la régularité ou le
   paiement des bourses (risque cité par l'entretien).
 
+## Points ouverts — pièces requises (S-03)
+
+Backend livré (S-03, `apps/api/src/scolarite/pieces-requises/`) : liste des
+pièces paramétrable par type de dossier, constat des pièces sur le dossier et
+contrôle de complétude avant soumission. Remplace, pour le contrôle,
+`documentsFournis` (texte libre conservé, plus lu par aucune règle). Aucun
+écran.
+
+- **Routes** (`SCOLARITE` et `ADMIN`) :
+  - référentiel : `GET /pieces-requises` (paginé, filtres `typeDossier`,
+    `actif`), `POST /pieces-requises`, `PATCH /pieces-requises/:id`
+    (libellé, caractère obligatoire, scan exigé, exemplaires, ordre, source,
+    désactivation ; type, code et filière immuables, jamais de suppression) ;
+  - dossier : `GET /dossiers-inscription/:id/pieces` (liste de contrôle,
+    `complet`, historique des constats retirés), `POST
+    /dossiers-inscription/:id/pieces` (constat, scan facultatif ou exigé),
+    `POST /dossiers-inscription/:id/pieces/:pieceId/retrait` (motif
+    obligatoire, constat conservé).
+- **Modèles** : `PieceRequise` (type de dossier, code unique par type,
+  filière facultative, `obligatoire`, `fichierExige`, `nombreExemplaires`,
+  `actif`, `source`) ; `PieceDossier` (constat par un agent, scan facultatif,
+  retrait motivé ; un seul constat en vigueur par pièce et par dossier,
+  garanti en base). `DossierInscription.typeDossier` (`INSCRIPTION` ou
+  `REINSCRIPTION`).
+- **Liste initiale** (seed, à chaque exécution, création seulement : une
+  pièce modifiée par la Scolarité n'est jamais écrasée) :
+  - inscription en L1, note n° 24/017 du 12/10/2024 : reçu Parcoursup,
+    copie légalisée de l'extrait d'acte de naissance, copie légalisée du
+    diplôme et de l'attestation de réussite au baccalauréat (scan exigé pour
+    ces trois documents), 4 photos prises à l'ISSEG, enveloppe A4 ;
+  - réinscription, note n° 24/016 : badge de l'année en cours, 2 photos,
+    reçu Parcoursup (scan exigé).
+- **Scans** : déposés par `POST /fichiers` (B-04) avec
+  `entity=DossierInscription` et `entityId=<dossier>` par l'agent qui
+  constate, puis joints au constat ; lisibles par `SCOLARITE` et `ADMIN`
+  seulement, et seulement une fois joints à une pièce du dossier.
+- **Complétude** : `submit` (vers `SOUMIS`) et `register` (vers `INSCRIT`)
+  refusent un dossier dont une pièce obligatoire applicable (type du dossier,
+  pièce commune ou de la filière de la classe, active) n'a pas de constat en
+  vigueur (`422`, libellés cités). Règle débrayable :
+  `SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES` (défaut `true`). Constat et
+  retrait verrouillent le dossier comme les transitions.
+- **Hypothèses V1 à confirmer** :
+  - notes de 2024 reprises pour 2026-2027 (D-06) ;
+  - type du dossier : `REINSCRIPTION` par défaut si l'étudiant a déjà un
+    matricule, sinon `INSCRIPTION`, modifiable à la création seulement ; la
+    migration classe en réinscription les dossiers dont l'étudiant a un
+    dossier `INSCRIT` antérieur ;
+  - liste commune à toutes les filières, masters compris : pour un master,
+    les pièces propres au programme (entretien Groupe 5B) s'ajoutent par
+    filière, mais une pièce commune ne peut pas être écartée pour une seule
+    filière ;
+  - photos, enveloppe et badge : constat physique seul ; scan exigé pour les
+    documents ;
+  - pièces modifiables jusqu'à `INSCRIT` ou `REJETE`, figées ensuite (`409`) ;
+    un retrait après soumission est permis, la complétude est revérifiée à
+    l'inscription ;
+  - le reçu Parcoursup est à la fois une pièce (présence du document) et une
+    preuve de paiement (S-01b, référence et montant) : double saisie à
+    réévaluer ;
+  - aucun dépôt par l'étudiant lui-même, aucune vérification d'authenticité
+    des copies légalisées.
+
 ## Points ouverts — circuits paramétrables (C-04)
 
 Backend livré (C-04, `apps/api/src/circuits/`) : moteur générique de circuits
@@ -834,13 +943,9 @@ métier (`entity`, `entityId`), les décisions sont tracées étape par étape
   **paramétrable** (`CIRCUIT_REPRISE_COURS_ROLES_DECISION`, ex.
   `DIRECTEUR_GENERAL` selon l'entretien Groupe 4) : la contradiction reste
   ouverte (`docs/REGLES_IMPLEMENTATION.md` § 7).
-- **Ce qui reste à S-07** : C-04 ne touche pas au dossier d'abandon. S-07
-  lance l'instance par `CircuitsService.demarrer(tx, …)` dans sa transaction
-  (demande de l'étudiant, entité `Abandon`), applique l'issue (reprise
-  accordée ou refusée) par `enregistrerIssue('REPRISE_COURS', …)`, appelée
-  dans la transaction qui clôt l'instance, et retire la décision directe de
-  la Scolarité. Aucune route ne lance une instance : chaque module métier
-  garde la main sur ses propres contrôles.
+- **Branchement sur le dossier d'abandon** : fait par S-07 (voir « Points
+  ouverts — reprise après abandon (S-07) »). Aucune route ne lance une
+  instance : chaque module métier garde la main sur ses propres contrôles.
 - **Routes** (préfixe `/api/v1/circuits`) : `GET definitions` et `GET
   a-traiter` (tout compte authentifié ; « à traiter » = étapes en cours dont
   il est responsable, échéance la plus proche d'abord) ; `GET instances/:id`
@@ -923,6 +1028,53 @@ service relais (écran à concevoir dans un chantier frontend distinct).
   - module distinct du Support IT (§ 6.9) ; pas de numérotation contrôlée des
     demandes ni de lien avec la comptabilité (engagement, paiement) en V1 ;
     `Local.enChantier` n'est pas mis à jour automatiquement.
+
+## Points ouverts — reprise après abandon (S-07)
+
+Backend livré (S-07, `apps/api/src/scolarite/abandon/`) : la demande de
+reprise après abandon circule dans le circuit `REPRISE_COURS` (C-04) au lieu
+d'être décidée directement par la Scolarité. Aucun écran.
+
+- **Routes** (`/api/v1/abandons`) :
+  - `POST /:id/demander-reprise` : rôles de `ABANDON_REPRISE_ROLES_DEMANDE`
+    (défaut `SECRETARIAT_CENTRAL`, `SCOLARITE`) et l'étudiant concerné
+    (`ABANDON_REPRISE_PAR_ETUDIANT`, défaut `true` ; un autre abandon lui
+    répond 404). Passe l'abandon en `REPRISE_DEMANDEE` et lance le circuit
+    dans la même transaction (contexte : section de la filière de la classe
+    de l'année si elle est ouverte, sinon département de la filière) ;
+  - `GET /:id` : Scolarité, ADMIN, rôles de demande, et l'étudiant pour le
+    sien ; renvoie `instanceCircuitId`, la dernière instance du circuit ;
+  - `GET /` et `POST /` (liste et signalement) : inchangés, `SCOLARITE` et
+    `ADMIN` ;
+  - **`POST /:id/decider-reprise` est supprimée** (rupture d'API) : on
+    décide par `POST /circuits/instances/:id/decisions` à l'étape de décision
+    (DGA Études par défaut, `CIRCUIT_REPRISE_COURS_ROLES_DECISION`).
+    Aucun écran ne l'utilisait.
+- **Issue** (dans la transaction qui clôt l'instance, une erreur annule la
+  clôture) :
+  - accord → `REPRISE_ACCORDEE`, inscription réactivée, réinscription Moodle ;
+  - refus → `REPRISE_REFUSEE` (un recours relance une nouvelle instance) ;
+  - instance annulée par son lanceur (demande retirée) → retour à l'état
+    d'avant la demande (`CONSTATE`, ou `REPRISE_REFUSEE` pour un recours) ;
+  - `decideParId` et `dateDecisionReprise` = auteur et date de l'étape de
+    décision ;
+  - l'étudiant est notifié de l'issue quand un agent a déposé la demande à sa
+    place (le lanceur l'est déjà par C-04).
+- **Démarrage** : l'API refuse de démarrer si la configuration du circuit
+  `REPRISE_COURS` n'a plus d'étape de nature décision.
+- **Hypothèses V1, à confirmer** :
+  - la reprise n'est appliquée qu'à la **fin** du circuit (exécution par la
+    Scolarité), pas dès la décision : l'inscription reste inactive entre les
+    deux ;
+  - l'étudiant peut déposer lui-même sa demande en ligne ; l'entretien
+    Groupe 2 décrit un dépôt auprès du Secrétariat central, que celui-ci
+    peut faire en son nom ;
+  - pas de pièce jointe à la demande ni de motif saisi par l'étudiant ;
+  - `ADMIN` ne dépose plus de demande (il en déposait jusqu'ici) sauf à
+    l'ajouter à `ABANDON_REPRISE_ROLES_DEMANDE` ;
+  - aucun délai pour demander une reprise après le constat d'abandon.
+- **Toujours ouvert** : le décideur (DGA Études ou directeur général,
+  `docs/REGLES_IMPLEMENTATION.md` § 7).
 
 ## Points ouverts — projets d'actes (C-03)
 

@@ -9,6 +9,7 @@ interface PrismaMock {
   etudiant: { findUnique: jest.Mock };
   preuvePaiementParcoursup: { findFirst: jest.Mock };
   abandon: { findUnique: jest.Mock };
+  congeAcademique: { findFirst: jest.Mock };
   auditLog: { create: jest.Mock };
 }
 
@@ -24,6 +25,7 @@ function makePrisma(): PrismaMock {
     etudiant: { findUnique: jest.fn().mockResolvedValue(makeEtudiant()) },
     preuvePaiementParcoursup: { findFirst: jest.fn().mockResolvedValue({ datePaiement: DATE_PAIEMENT }) },
     abandon: { findUnique: jest.fn().mockResolvedValue(null) },
+    congeAcademique: { findFirst: jest.fn().mockResolvedValue(null) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
 }
@@ -112,10 +114,23 @@ describe('RegularityService — checkRegularity (S-01b)', () => {
       ...CONFIG_REGULARITE_TEST,
       regulariteExigePreuvePaiement: false,
       regulariteBloqueeParAbandon: false,
+      regulariteBloqueeParConge: false,
     }).checkRegularity(MATRICULE);
     expect(resultat).toEqual({ isRegular: true, lastPaymentDate: undefined });
     expect(prisma.preuvePaiementParcoursup.findFirst).not.toHaveBeenCalled();
     expect(prisma.abandon.findUnique).not.toHaveBeenCalled();
+    expect(prisma.congeAcademique.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('congé académique accordé couvrant aujourd’hui → irrégulier, avec la date de fin (S-06)', async () => {
+    prisma.congeAcademique.findFirst.mockResolvedValue({ dateFin: new Date('2027-06-30T00:00:00.000Z') });
+    expect(await service().checkRegularity(MATRICULE)).toEqual({
+      isRegular: false,
+      reason: "Congé académique en cours jusqu'au 2027-06-30.",
+    });
+    const requete = prisma.congeAcademique.findFirst.mock.calls[0][0];
+    expect(requete.where).toMatchObject({ etudiantId: 'etu-1', statut: 'ACCORDE' });
+    expect(requete.where.dateDebut.lte).toEqual(requete.where.dateFin.gte);
   });
 });
 
