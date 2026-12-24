@@ -16,7 +16,17 @@ import { Prisma } from '@prisma/client';
  *  2. PrismaClientKnownRequestError → mappée en HTTP lisible
  *  3. PrismaClientValidationError  → 400 Bad Request
  *  4. Tout le reste               → 500 sans détails techniques
+ *
+ * Une indisponibilité passagère (base injoignable, pool de connexions saturé,
+ * transaction qui n'obtient pas de connexion à temps) répond 503 avec un
+ * en-tête Retry-After : le client sait qu'il peut réessayer, ce qui n'est pas
+ * le cas d'un 400 (réseau lent ou charge, voir « Contraintes réseau »).
  */
+/** Délai indiqué au client (en-tête Retry-After) après un 503. */
+export const DELAI_REESSAI_SECONDES = 5;
+
+const MESSAGE_SURCHARGE = 'Service momentanément surchargé, réessayez dans quelques instants';
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -28,6 +38,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const { status, message } = this.resolve(exception);
 
+    if (status === HttpStatus.SERVICE_UNAVAILABLE) {
+      response.setHeader('Retry-After', String(DELAI_REESSAI_SECONDES));
+    }
     response.status(status).json({
       statusCode: status,
       timestamp: new Date().toISOString(),
@@ -110,6 +123,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         };
       case 'P2016': // Query interpretation error
         return { status: HttpStatus.BAD_REQUEST, message: 'Requête invalide' };
+      case 'P2024': // Délai dépassé pour obtenir une connexion du pool
+      case 'P2028': // Transaction démarrée trop tard ou expirée (attente d'un verrou, charge)
+        this.logger.warn(`Base surchargée : ${e.code} — ${e.message}`);
+        return { status: HttpStatus.SERVICE_UNAVAILABLE, message: MESSAGE_SURCHARGE };
       default:
         this.logger.warn(`Code Prisma non mappé : ${e.code} — ${e.message}`);
         return { status: HttpStatus.BAD_REQUEST, message: 'Erreur de base de données' };
