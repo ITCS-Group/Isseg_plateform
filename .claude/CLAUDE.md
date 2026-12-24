@@ -134,8 +134,15 @@ DATABASE_URL="postgresql://abdoul:azerty@localhost:5432/isseg?schema=public" ADM
   `RESPONSABLE_MARCHES`, `CHARGE_TRAVAUX`.
 
 Un compte de test par rôle (hors `ADMIN`) : `{role}@{SEED_TEST_EMAIL_DOMAIN}` (défaut
-`isseg.local`, ex. `scolarite@isseg.local`), plus des données de démonstration pédagogie.
-Les filières `SEDU`, `DID`, `SDL`, `SSOC` sont des **données de test**. Variables
+`isseg.local`, ex. `scolarite@isseg.local`), plus des données de démonstration pédagogie :
+trois étudiants `etudiant.demo1` à `etudiant.demo3` (rôle `ETUDIANT`, classe `SEDU-L3-A`)
+et une structure de démonstration — département `DEMO-DEP`, section `DEMO-SEC` (filière
+`SEDU`), avec `chef_section` chef de la section, `chef_departement` directeur du département
+et `secretaire_departement` rattaché, pour exercer les périmètres (B-03) et les étapes
+locales des circuits (C-04). Création seulement : un rattachement fait ensuite à la main
+n'est pas écrasé.
+Les filières `SEDU`, `DID`, `SDL`, `SSOC` et la structure `DEMO-*` sont des **données de
+test**. Variables
 facultatives (détail dans `.env.example`) :
 
 - `SEED_COMPTES_TEST=false` : aucun compte de test ni donnée de démonstration ;
