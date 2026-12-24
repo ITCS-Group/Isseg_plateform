@@ -14,6 +14,7 @@ import { lireConfigCourrier } from '../courrier/courrier.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
+import { lireConfigEnergie } from '../energie/energie.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -109,4 +110,6 @@ export default () => ({
   // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
   // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
   travaux: lireConfigTravaux(process.env),
+  // Énergie (chantier MB-02, hypothèses) : ENERGIE_ROLES_*, ENERGIE_SEUIL_ALERTE_POURCENT.
+  energie: lireConfigEnergie(process.env),
 });
