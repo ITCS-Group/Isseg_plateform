@@ -105,7 +105,9 @@ export type AuditEntity =
   // Engagements de dépense (F-02)
   | 'EngagementDepense'
   // Installation des étudiants en section (S-04)
-  | 'InstallationEtudiant';
+  | 'InstallationEtudiant'
+  // Instances des circuits paramétrables (C-04)
+  | 'InstanceCircuit';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

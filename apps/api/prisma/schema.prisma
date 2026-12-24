@@ -124,7 +124,10 @@ model Utilisateur {
   correctionsNotesDemandees CorrectionNotes[] @relation("CorrectionNotesDemandeur")
   correctionsNotesDecidees  CorrectionNotes[] @relation("CorrectionNotesDecideur")
 
-  fichiersDeposes FichierStocke[] @relation("FichierDeposePar")
+  fichiersDeposes   FichierStocke[]   @relation("FichierDeposePar")
+  /// Circuits paramétrables (C-04) : instances lancées et décisions d'étape.
+  circuitsInities   InstanceCircuit[] @relation("InstanceCircuitInitiateur")
+  decisionsCircuits DecisionCircuit[] @relation("DecisionCircuitAuteur")
 
   documentsDemandes DocumentGenere[] @relation("DocumentDemandePar")
 
@@ -2175,4 +2178,96 @@ model InstallationEtudiant {
   annuleePar  Utilisateur? @relation("InstallationAnnuleePar", fields: [annuleeParId], references: [id], onDelete: Restrict)
 
   @@index([statut])
+}
+
+// ─── Circuits paramétrables (C-04) ───────────────────────────────────────────
+
+enum StatutInstanceCircuit {
+  EN_COURS
+  TERMINE
+  ANNULE
+}
+
+/// Issue d'un circuit qui comporte une étape de décision.
+enum IssueCircuit {
+  ACCORDE
+  REFUSE
+}
+
+/// Décision prise à une étape, selon la nature de l'étape : avis
+/// (FAVORABLE / DEFAVORABLE), décision (ACCORDE / REFUSE) ou traitement (FAIT).
+enum DecisionEtapeCircuit {
+  FAVORABLE
+  DEFAVORABLE
+  ACCORDE
+  REFUSE
+  FAIT
+}
+
+/// Instance d'un circuit (ex. demande de reprise de cours) rattachée à un objet
+/// métier. Les étapes (code, libellé, nature, rôles, délai) sont figées au
+/// lancement : un changement de configuration ne modifie pas un circuit en cours.
+model InstanceCircuit {
+  id                String                @id @default(uuid())
+  /// Code du circuit (ex. « REPRISE_COURS »), défini dans le code.
+  circuit           String
+  /// Intitulé lisible de l'objet traité (affiché dans les notifications).
+  objet             String
+  /// Objet métier rattaché (même vocabulaire qu'AuditLog), sans clé étrangère.
+  entity            String
+  entityId          String
+  /// Contexte académique qui désigne les responsables locaux (chef de
+  /// section, chef de département). Sans clé étrangère : vérifié au lancement,
+  /// départements et sections ne se suppriment pas.
+  departementId     String?
+  sectionId         String?
+  initiateurId      String
+  /// Étapes figées au lancement.
+  etapes            Json
+  /// Rang de l'étape courante (à partir de 0) ; égal au nombre d'étapes une fois terminé.
+  etapeIndex        Int                   @default(0)
+  /// Rôles responsables de l'étape courante (copie de `etapes`, pour filtrer en base).
+  rolesEtape        String[]
+  etapeDebutLe      DateTime              @default(now())
+  /// Échéance de l'étape courante ; nulle une fois le circuit clos.
+  echeance          DateTime?
+  /// Relances de l'étape courante.
+  relances          Int                   @default(0)
+  derniereRelanceLe DateTime?
+  statut            StatutInstanceCircuit @default(EN_COURS)
+  issue             IssueCircuit?
+  motifAnnulation   String?
+  closLe            DateTime?
+  /// « circuit:entity:entityId » tant que le circuit est en cours, nul ensuite :
+  /// au plus une instance en cours par objet et par circuit.
+  objetEnCours      String?               @unique
+  version           Int                   @default(1)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  initiateur Utilisateur       @relation("InstanceCircuitInitiateur", fields: [initiateurId], references: [id], onDelete: Restrict)
+  decisions  DecisionCircuit[]
+
+  @@index([statut, echeance])
+  @@index([circuit, statut, createdAt])
+  @@index([entity, entityId])
+}
+
+/// Décision prise à une étape d'une instance : une par étape, horodatée,
+/// avec son auteur et le rôle exercé.
+model DecisionCircuit {
+  id          String               @id @default(uuid())
+  instanceId  String
+  etapeIndex  Int
+  etapeCode   String
+  decision    DecisionEtapeCircuit
+  commentaire String?
+  auteurId    String
+  roleExerce  String
+  createdAt   DateTime             @default(now())
+
+  instance InstanceCircuit @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+  auteur   Utilisateur     @relation("DecisionCircuitAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
+
+  @@unique([instanceId, etapeIndex])
 }

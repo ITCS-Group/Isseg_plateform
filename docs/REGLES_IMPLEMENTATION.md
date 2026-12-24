@@ -350,6 +350,14 @@ reste applicable.
   acte, actes reçus et scans lisibles par leurs destinataires. Restent : statut
   de traitement du courrier arrivé et preuve de sa transmission aux services
   (C-04). Hypothèses dans `STATUT_MODULES.md`.
+- **24/12/2026 (C-04)** : moteur de circuits paramétrables livré
+  (`apps/api/src/circuits`) : étapes ordonnées avec rôles responsables, délai
+  et nature (avis, décision, traitement), décisions tracées par étape,
+  séparation des rôles (le lanceur ne décide pas de sa propre demande),
+  relances des étapes en retard. Premier circuit : demande de reprise de
+  cours (entretien Groupe 2), décideur paramétrable, DGA Études par défaut ;
+  le branchement sur le dossier d'abandon revient à S-07. Aucun circuit du
+  courrier arrivé n'est encore défini. Hypothèses dans `STATUT_MODULES.md`.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de
@@ -438,7 +446,9 @@ paramétrable et le point est suivi dans `STATUT_MODULES.md` :
   directeur général selon l'entretien Groupe 4 (05/08/2026) ; DGA Études, au
   terme d'un circuit Secrétariat Central → chef de section → chef de
   département → DGA Études, selon l'entretien Groupe 2 (Secrétariat Central,
-  21/10/2026). Le code laisse aujourd'hui décider la Scolarité ;
+  21/10/2026). Le code laisse aujourd'hui décider la Scolarité ; le circuit
+  `REPRISE_COURS` (C-04, 24/12/2026) prend le DGA Études par défaut,
+  surchargeable par `CIRCUIT_REPRISE_COURS_ROLES_DECISION`, en attendant S-07 ;
 - **liste des départements et arborescence filières / sections** : cinq
   départements cités par l'entretien Groupe 3 (voir `.claude/CLAUDE.md`,
   « Modules principaux »), rattachement des filières et sections à valider ;
