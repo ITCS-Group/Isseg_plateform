@@ -104,6 +104,8 @@ export type AuditEntity =
   | 'Courrier'
   // Engagements de dépense (F-02)
   | 'EngagementDepense'
+  // Types de dépense et pièces exigées (F-03)
+  | 'TypeDepense'
   // Installation des étudiants en section (S-04)
   | 'InstallationEtudiant'
   // Instances des circuits paramétrables (C-04)

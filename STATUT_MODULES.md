@@ -48,8 +48,8 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Aucun écran. |
-| `DAF` | Finance — engagement de dépense (F-02) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
-| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Aucun écran. |
+| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Aucun écran. |
+| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Aucun écran. |
 | `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Aucun paiement. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Aucun écran. |
 | `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Aucun écran. |
 
@@ -765,9 +765,9 @@ l'agence comptable. Aucun paiement, aucun écran.
 - **Pièces** : fichier déposé par `POST /fichiers` (B-04) avec
   `entity=EngagementDepense` et `entityId` = identifiant du dossier, par le
   compte qui le joint, puis rattaché. Au moins une pièce avant transmission
-  (`ENGAGEMENT_PIECE_OBLIGATOIRE`, défaut `true`). Pas de liste de pièces par
-  type de dépense (à faire avec F-03), pas de retrait d'une pièce. Lecture
-  réservée aux rôles de la chaîne.
+  (`ENGAGEMENT_PIECE_OBLIGATOIRE`, défaut `true`). Pas de retrait d'une
+  pièce. Lecture réservée aux rôles de la chaîne. Pièces exigées par type de
+  dépense : voir F-03 ci-dessous.
 - **Notifications** (catégorie `FINANCE`, lien `/engagements-depense/<id>`) :
   à la transmission, les comptes du contrôle financier ; après un visa, ceux
   de la signature ; après la signature, ceux de l'agence comptable (jamais
@@ -779,6 +779,52 @@ l'agence comptable. Aucun paiement, aucun écran.
   rejeu automatique (REGLES § 6.3), la clé d'idempotence protège seulement
   la création. Contraintes CHECK en base en second rideau (montant, numéro,
   motif de rejet, motif d'un rejet ou d'une annulation).
+
+## Points ouverts — pièces par type de dépense (F-03)
+
+Backend livré (F-03, `apps/api/src/finance/types-depense/` et
+`apps/api/src/finance/engagements/`) : référentiel des types de dépense et des
+pièces exigées par type ; un dossier d'engagement porte un type ; chaque
+pièce jointe peut être rattachée à une pièce exigée ; la transmission au
+contrôle financier est refusée tant qu'une pièce obligatoire du type manque.
+Aucun écran.
+
+- **Routes** : `GET /types-depense` (filtres `actif`, recherche `q` dans le
+  code et le libellé ; paginé ; chaque type avec ses pièces exigées),
+  `GET /types-depense/:id`, `POST /types-depense`, `PATCH /types-depense/:id`
+  (libellé, description, ordre, désactivation ; code immuable),
+  `POST /types-depense/:id/pieces`, `PATCH /types-depense/:id/pieces/:pieceId`
+  (libellé, description, obligatoire, ordre, désactivation). Aucune
+  suppression. Côté engagement : `typeDepenseId` à la création et à la
+  modification (`null` le retire), `pieceExigeeId` facultatif sur `POST
+  /engagements-depense/:id/pieces`, `PATCH
+  /engagements-depense/:id/pieces/:fichierId` (rattacher une pièce déjà
+  jointe, ou la déclarer complémentaire avec `null` ; version exigée,
+  historisé), et `completude` dans le détail (pièces exigées actives du
+  type, fichiers qui les fournissent, `complet`).
+- **Référentiel vide** : le document de référence du contrôle financier
+  n'est pas disponible ; **aucun type ni aucune pièce n'est semé**, rien
+  n'est présenté comme une règle de l'ISSEG. À remplir par la DAF et le
+  contrôle financier dès réception du document.
+- **Rôles (hypothèse V1, configurable)** : gestion du référentiel
+  `ENGAGEMENT_TYPES_ROLES_GESTION` (défaut `DAF`, `CONTROLEUR_FINANCIER` : le
+  plan le fait remplir « avec le document de référence du contrôle
+  financier », qui en fixe le contenu ; la DAF, qui constitue les dossiers, en
+  connaît les types). Lecture : ces rôles et tous les acteurs de la chaîne.
+  À confirmer : un seul des deux services tient-il la liste ?
+- **Type exigé (hypothèse V1)** : `ENGAGEMENT_TYPE_OBLIGATOIRE` (défaut
+  `false`) tant que le référentiel est vide ; à passer à `true` une fois
+  rempli. Les pièces obligatoires du type choisi sont exigées dans tous les
+  cas. Les dossiers antérieurs à F-03 (sans type) restent transmissibles
+  comme avant.
+- **Règles** : type inconnu ou désactivé refusé (422) ; une pièce jointe ne
+  se rattache qu'à une pièce exigée active du type du dossier (422) ; une
+  pièce exigée désactivée n'est plus exigée ; un changement de type ne
+  compte plus les pièces rattachées à l'ancien type (elles restent jointes) ;
+  le rattachement est historisé comme une modification : son auteur compte
+  parmi les acteurs de la constitution (séparation des rôles).
+- **Hors périmètre** : nombre d'exemplaires, seuils de montant par type,
+  liaison du type à une ligne budgétaire, modèle de bordereau.
 
 ## Points ouverts — installation en section (S-04)
 

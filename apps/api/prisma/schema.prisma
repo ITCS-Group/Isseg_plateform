@@ -2104,6 +2104,9 @@ model EngagementDepense {
   /// Ligne budgétaire d'imputation (texte libre en première version).
   imputationBudgetaire   String?
   observations           String?
+  /// Type de dépense (F-03) : fixe les pièces exigées. Absent pour les
+  /// dossiers antérieurs à F-03 ou tant que le référentiel est vide.
+  typeDepenseId          String?
   statut                 StatutEngagement @default(BROUILLON)
   /// Motif du dernier rejet (copie de l'historique), effacé à la retransmission.
   motifRejet             String?
@@ -2117,12 +2120,14 @@ model EngagementDepense {
 
   registreNumerotation RegistreNumerotation?  @relation(fields: [registreNumerotationId], references: [id], onDelete: Restrict)
   createur             Utilisateur            @relation("EngagementCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  typeDepense          TypeDepense?           @relation(fields: [typeDepenseId], references: [id], onDelete: Restrict)
   historique           HistoriqueEngagement[]
   pieces               PieceDepense[]
 
   @@unique([registreNumerotationId, annee, sequence])
   @@index([statut, updatedAt])
   @@index([createurId, createdAt])
+  @@index([typeDepenseId])
 }
 
 /// Historique complet d'un engagement : chaque action, son auteur, son motif.
@@ -2146,17 +2151,66 @@ model HistoriqueEngagement {
 
 /// Pièce justificative jointe à un engagement (fichier déposé par B-04).
 model PieceDepense {
-  id           String   @id @default(uuid())
-  engagementId String
-  fichierId    String   @unique
-  ajouteParId  String
-  createdAt    DateTime @default(now())
+  id            String   @id @default(uuid())
+  engagementId  String
+  fichierId     String   @unique
+  /// Pièce exigée que ce fichier fournit (F-03) ; absent : pièce complémentaire
+  /// ou jointe avant F-03.
+  pieceExigeeId String?
+  ajouteParId   String
+  createdAt     DateTime @default(now())
 
-  engagement EngagementDepense @relation(fields: [engagementId], references: [id], onDelete: Restrict)
-  fichier    FichierStocke     @relation(fields: [fichierId], references: [id], onDelete: Restrict)
-  ajoutePar  Utilisateur       @relation("PieceDepenseAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
+  engagement  EngagementDepense   @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  fichier     FichierStocke       @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  pieceExigee PieceExigeeDepense? @relation(fields: [pieceExigeeId], references: [id], onDelete: Restrict)
+  ajoutePar   Utilisateur         @relation("PieceDepenseAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([engagementId, createdAt])
+  @@index([engagementId, pieceExigeeId])
+}
+
+/// Type de dépense (F-03) : référentiel tenu par la DAF et le contrôle
+/// financier, à remplir avec le document de référence du contrôle financier.
+/// Vide à l'installation. Aucune suppression : un type qui ne sert plus est
+/// désactivé.
+model TypeDepense {
+  id          String   @id @default(uuid())
+  /// Code stable (majuscules, chiffres, « _ »), immuable.
+  code        String   @unique
+  libelle     String
+  description String?
+  ordre       Int      @default(0)
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  piecesExigees PieceExigeeDepense[]
+  engagements   EngagementDepense[]
+
+  @@index([actif, ordre])
+}
+
+/// Pièce exigée pour un type de dépense (F-03). Désactivée plutôt que
+/// supprimée : les pièces déjà jointes restent rattachées.
+model PieceExigeeDepense {
+  id            String   @id @default(uuid())
+  typeDepenseId String
+  /// Code stable dans le type, immuable.
+  code          String
+  libelle       String
+  description   String?
+  /// Bloque la transmission au contrôle financier tant qu'elle manque.
+  obligatoire   Boolean  @default(true)
+  ordre         Int      @default(0)
+  actif         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  typeDepense TypeDepense    @relation(fields: [typeDepenseId], references: [id], onDelete: Restrict)
+  pieces      PieceDepense[]
+
+  @@unique([typeDepenseId, code])
+  @@index([typeDepenseId, actif, ordre])
 }
 
 // ─── Installation en section et écarts d'effectifs (S-04) ───────────────────

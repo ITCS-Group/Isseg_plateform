@@ -25,6 +25,7 @@ import {
   ModifierEngagementDto,
   PaginatedEngagementsResponseDto,
   PieceEngagementDto,
+  RattacherPieceEngagementDto,
   VersionEngagementDto,
 } from './dto/engagements.dto';
 import {
@@ -105,13 +106,36 @@ export class EngagementsController {
   @ApiBody({ type: AjouterPieceEngagementDto })
   @ApiResponse({ status: 201, type: PieceEngagementDto })
   @ApiResponse({ status: 409, description: 'Dossier hors brouillon ou rejet, ou fichier déjà joint' })
-  @ApiResponse({ status: 422, description: 'Fichier non déposé pour ce dossier' })
+  @ApiResponse({
+    status: 422,
+    description: 'Fichier non déposé pour ce dossier, ou pièce exigée étrangère au type du dossier',
+  })
   ajouterPiece(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AjouterPieceEngagementDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PieceEngagementDto> {
     return this.engagements.ajouterPiece(id, dto, user);
+  }
+
+  @Patch(':id/pieces/:fichierId')
+  @UseGuards(ConstitutionEngagementGuard)
+  @ApiOperation({
+    summary: 'Rattacher une pièce jointe à une pièce exigée du type de dépense (null : complémentaire)',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiParam({ name: 'fichierId', format: 'uuid' })
+  @ApiBody({ type: RattacherPieceEngagementDto })
+  @ApiResponse({ status: 200, type: EngagementDetailDto })
+  @ApiResponse({ status: 409, description: 'Dossier hors brouillon ou rejet, ou version périmée' })
+  @ApiResponse({ status: 422, description: 'Pièce exigée étrangère au type du dossier ou désactivée' })
+  rattacherPiece(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('fichierId', ParseUUIDPipe) fichierId: string,
+    @Body() dto: RattacherPieceEngagementDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<EngagementDetailDto> {
+    return this.engagements.rattacherPiece(id, fichierId, dto, user);
   }
 
   @Post(':id/transmission')
@@ -122,7 +146,10 @@ export class EngagementsController {
   @ApiBody({ type: VersionEngagementDto })
   @ApiResponse({ status: 200, type: EngagementResponseDto })
   @ApiResponse({ status: 409, description: 'Statut, version, ou registre ENGAGEMENTS_DEPENSE absent' })
-  @ApiResponse({ status: 422, description: 'Aucune pièce justificative' })
+  @ApiResponse({
+    status: 422,
+    description: 'Aucune pièce, type de dépense absent (si exigé) ou pièces obligatoires du type manquantes',
+  })
   transmettre(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VersionEngagementDto,

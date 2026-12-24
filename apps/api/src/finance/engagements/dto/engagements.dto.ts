@@ -70,6 +70,11 @@ export class CreerEngagementDto {
   @MaxLength(1000)
   observations?: string;
 
+  @ApiPropertyOptional({ format: 'uuid', description: 'Type de dépense actif (GET /types-depense)' })
+  @IsOptional()
+  @IsUUID()
+  typeDepenseId?: string;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description: 'Clé d’idempotence : renvoyer la même clé rejoue la création sans doublon',
@@ -125,6 +130,15 @@ export class ModifierEngagementDto {
   @MinLength(1)
   @MaxLength(1000)
   observations?: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'Type de dépense actif ; null le retire',
+  })
+  @siRenseigne
+  @IsUUID()
+  typeDepenseId?: string | null;
 }
 
 export class VersionEngagementDto {
@@ -174,6 +188,22 @@ export class AjouterPieceEngagementDto {
   })
   @IsUUID()
   fichierId: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Pièce exigée du type de dépense que ce fichier fournit ; absente : pièce complémentaire',
+  })
+  @IsOptional()
+  @IsUUID()
+  pieceExigeeId?: string;
+}
+
+/** Rattachement d'une pièce déjà jointe à une pièce exigée (ou retrait du rattachement). */
+export class RattacherPieceEngagementDto extends VersionEngagementDto {
+  @ApiProperty({ format: 'uuid', nullable: true, type: String, description: 'null : pièce complémentaire' })
+  @ValidateIf((_objet: object, valeur: unknown) => valeur !== null)
+  @IsUUID()
+  pieceExigeeId: string | null;
 }
 
 export class ListEngagementsQueryDto extends PaginationDto {
@@ -207,6 +237,7 @@ export class EngagementResponseDto {
   @ApiProperty({ example: '1500000.00', description: 'Montant en GNF (chaîne décimale)' }) montant: string;
   @ApiProperty({ nullable: true, type: String }) imputationBudgetaire: string | null;
   @ApiProperty({ nullable: true, type: String }) observations: string | null;
+  @ApiProperty({ nullable: true, type: String }) typeDepenseId: string | null;
   @ApiProperty({ enum: StatutEngagement }) statut: StatutEngagement;
   @ApiProperty({ nullable: true, type: String }) motifRejet: string | null;
   @ApiProperty() createurId: string;
@@ -221,8 +252,35 @@ export class PieceEngagementDto {
   @ApiProperty() typeMime: string;
   @ApiProperty() taille: number;
   @ApiProperty() sha256: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Pièce exigée fournie ; null : complémentaire' })
+  pieceExigeeId: string | null;
   @ApiProperty() ajouteParId: string;
   @ApiProperty() ajouteLe: Date;
+}
+
+export class PieceExigeeEtatDto {
+  @ApiProperty() id: string;
+  @ApiProperty() code: string;
+  @ApiProperty() libelle: string;
+  @ApiProperty() obligatoire: boolean;
+  @ApiProperty({ type: [String], description: 'Fichiers joints qui la fournissent' }) fichierIds: string[];
+  @ApiProperty() fournie: boolean;
+}
+
+export class TypeDepenseResumeDto {
+  @ApiProperty() id: string;
+  @ApiProperty() code: string;
+  @ApiProperty() libelle: string;
+  @ApiProperty() actif: boolean;
+}
+
+/** Liste de contrôle des pièces du type de dépense (F-03). */
+export class CompletudeEngagementDto {
+  @ApiProperty({ type: TypeDepenseResumeDto, nullable: true }) typeDepense: TypeDepenseResumeDto | null;
+  @ApiProperty({ description: 'Toutes les pièces obligatoires actives du type sont fournies' })
+  complet: boolean;
+  @ApiProperty({ type: [PieceExigeeEtatDto], description: 'Pièces exigées actives du type' })
+  piecesExigees: PieceExigeeEtatDto[];
 }
 
 export class HistoriqueEngagementDto {
@@ -239,6 +297,7 @@ export class HistoriqueEngagementDto {
 export class EngagementDetailDto extends EngagementResponseDto {
   @ApiProperty({ type: [PieceEngagementDto] }) pieces: PieceEngagementDto[];
   @ApiProperty({ type: [HistoriqueEngagementDto] }) historique: HistoriqueEngagementDto[];
+  @ApiProperty({ type: CompletudeEngagementDto }) completude: CompletudeEngagementDto;
 }
 
 export class PaginatedEngagementsResponseDto {

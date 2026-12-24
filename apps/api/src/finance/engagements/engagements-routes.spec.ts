@@ -16,15 +16,16 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { DocumentsModule } from '../../documents/documents.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { StorageModule } from '../../storage/storage.module';
+import { TypesDepenseService } from '../types-depense/types-depense.service';
 import { EngagementsModule } from './engagements.module';
 import { EngagementsService } from './engagements.service';
 
 /**
- * Câblage réel de `EngagementsModule` (F-02) : configuration injectée depuis
+ * Câblage réel de `EngagementsModule` (F-02, F-03) : configuration injectée depuis
  * `configuration.ts`, gardes à rôles configurables et validation des corps, à
  * travers une vraie application HTTP. Service métier simulé.
  */
-describe('Routes /engagements-depense (F-02)', () => {
+describe('Routes /engagements-depense et /types-depense (F-02, F-03)', () => {
   const ID = '550e8400-e29b-41d4-a716-446655440000';
   let app: INestApplication;
   let baseUrl: string;
@@ -37,9 +38,20 @@ describe('Routes /engagements-depense (F-02)', () => {
     detail: jest.fn(),
     modifier: jest.fn(),
     ajouterPiece: jest.fn(),
+    rattacherPiece: jest.fn(),
     transmettre: jest.fn(),
     decider: jest.fn(),
     annuler: jest.fn(),
+  };
+  const types = {
+    rolesGestion: () => ['DAF', 'CONTROLEUR_FINANCIER'],
+    rolesLecture: () => ['DAF', 'CONTROLEUR_FINANCIER', 'DIRECTEUR_GENERAL', 'AGENT_COMPTABLE'],
+    lister: jest.fn(),
+    detail: jest.fn(),
+    creer: jest.fn(),
+    modifier: jest.fn(),
+    ajouterPiece: jest.fn(),
+    modifierPiece: jest.fn(),
   };
 
   /** Authentification simulée : rôles lus dans l'en-tête `x-roles`. */
@@ -74,6 +86,8 @@ describe('Routes /engagements-depense (F-02)', () => {
       .useValue({})
       .overrideProvider(EngagementsService)
       .useValue(engagements)
+      .overrideProvider(TypesDepenseService)
+      .useValue(types)
       .compile();
 
     app = moduleRef.createNestApplication({ logger: false });
@@ -97,7 +111,7 @@ describe('Routes /engagements-depense (F-02)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    for (const fn of Object.values(engagements)) {
+    for (const fn of [...Object.values(engagements), ...Object.values(types)]) {
       if (jest.isMockFunction(fn)) fn.mockResolvedValue({ id: ID });
     }
   });
@@ -182,5 +196,88 @@ describe('Routes /engagements-depense (F-02)', () => {
         .status,
     ).toBe(400);
     expect((await post(`/${ID}/transmission`, 'CONTROLEUR_FINANCIER', { version: 1 })).status).toBe(403);
+  });
+
+  it('rattachement d’une pièce à une pièce exigée (F-03) : DAF seulement, null admis, version exigée', async () => {
+    const patch = (roles: string, body: unknown) =>
+      appel(`/${ID}/pieces/${ID}`, roles, { method: 'PATCH', body: JSON.stringify(body) });
+    expect((await patch('DAF', { version: 1, pieceExigeeId: ID })).status).toBe(200);
+    expect(engagements.rattacherPiece).toHaveBeenCalledWith(
+      ID,
+      ID,
+      { version: 1, pieceExigeeId: ID },
+      expect.anything(),
+    );
+    expect((await patch('DAF', { version: 1, pieceExigeeId: null })).status).toBe(200);
+    expect((await patch('DAF', { version: 1 })).status).toBe(400);
+    expect((await patch('DAF', { pieceExigeeId: ID })).status).toBe(400);
+    expect((await patch('CONTROLEUR_FINANCIER', { version: 1, pieceExigeeId: ID })).status).toBe(403);
+  });
+
+  it('pièce jointe et type de dépense : identifiants UUID exigés (F-03)', async () => {
+    const post = (chemin: string, body: unknown) =>
+      appel(chemin, 'DAF', { method: 'POST', body: JSON.stringify(body) });
+    expect((await post(`/${ID}/pieces`, { fichierId: ID, pieceExigeeId: ID })).status).toBe(201);
+    expect((await post(`/${ID}/pieces`, { fichierId: ID, pieceExigeeId: 'x' })).status).toBe(400);
+    expect((await post('', { ...dossier, typeDepenseId: 'x' })).status).toBe(400);
+    expect((await post('', { ...dossier, typeDepenseId: ID })).status).toBe(201);
+  });
+
+  describe('/types-depense', () => {
+    function types_(chemin: string, roles: string, init: RequestInit = {}) {
+      return fetch(`${baseUrl}/api/v1/types-depense${chemin}`, {
+        ...init,
+        headers: { 'content-type': 'application/json', 'x-roles': roles },
+      });
+    }
+
+    it('lecture par la chaîne de dépense, filtres transmis ; autres rôles refusés', async () => {
+      expect((await types_('?actif=true&q=fourn', 'DIRECTEUR_GENERAL')).status).toBe(200);
+      expect(types.lister).toHaveBeenCalledWith({ actif: true, q: 'fourn', page: 1, limit: 20 });
+      expect((await types_(`/${ID}`, 'AGENT_COMPTABLE')).status).toBe(200);
+      expect((await types_('', 'ENSEIGNANT')).status).toBe(403);
+      expect((await types_('', 'ADMIN')).status).toBe(403);
+    });
+
+    it('gestion : DAF et contrôle financier ; code normalisé, immuable', async () => {
+      const corps = { code: ' fournitures ', libelle: 'Achat de fournitures' };
+      const post = (roles: string, body: unknown) =>
+        types_('', roles, { method: 'POST', body: JSON.stringify(body) });
+      expect((await post('CONTROLEUR_FINANCIER', corps)).status).toBe(201);
+      expect(types.creer).toHaveBeenCalledWith(
+        { code: 'FOURNITURES', libelle: 'Achat de fournitures' },
+        'u-1',
+      );
+      expect((await post('DIRECTEUR_GENERAL', corps)).status).toBe(403);
+      expect((await post('DAF', { ...corps, code: '1-mauvais' })).status).toBe(400);
+      expect((await post('DAF', { code: 'X' })).status).toBe(400);
+      const patch = (chemin: string, body: unknown) =>
+        types_(chemin, 'DAF', { method: 'PATCH', body: JSON.stringify(body) });
+      expect((await patch(`/${ID}`, { actif: false })).status).toBe(200);
+      expect((await patch(`/${ID}`, { code: 'AUTRE' })).status).toBe(400);
+      expect((await patch(`/${ID}`, { libelle: null })).status).toBe(400);
+    });
+
+    it('pièces exigées : ajout et désactivation par les gestionnaires', async () => {
+      const ajout = await types_(`/${ID}/pieces`, 'DAF', {
+        method: 'POST',
+        body: JSON.stringify({ code: 'FACTURE_PROFORMA', libelle: 'Facture proforma', obligatoire: true }),
+      });
+      expect(ajout.status).toBe(201);
+      const desactivation = await types_(`/${ID}/pieces/${ID}`, 'CONTROLEUR_FINANCIER', {
+        method: 'PATCH',
+        body: JSON.stringify({ actif: false }),
+      });
+      expect(desactivation.status).toBe(200);
+      expect(types.modifierPiece).toHaveBeenCalledWith(ID, ID, { actif: false }, 'u-1');
+      expect(
+        (
+          await types_(`/${ID}/pieces`, 'AGENT_COMPTABLE', {
+            method: 'POST',
+            body: JSON.stringify({ code: 'A', libelle: 'B' }),
+          })
+        ).status,
+      ).toBe(403);
+    });
   });
 });

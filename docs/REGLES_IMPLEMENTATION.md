@@ -333,8 +333,12 @@ reste applicable.
   l'Agence Comptable ; rôles configurables, séparation des rôles (le
   constituant ne décide pas, un compte ne décide qu'à une étape), numéro
   contrôlé à la première transmission, pièces justificatives (B-04),
-  historique et notifications. Pas encore de liste des pièces par type de
-  dépense (F-03), de relances, de paiement ni de marchés.
+  historique et notifications. Pièces par type de dépense (F-03) : référentiel
+  des types et des pièces exigées tenu par la DAF et le Contrôle Financier
+  (`/types-depense`, vide tant que le document de référence du Contrôle
+  Financier n'est pas reçu), transmission refusée tant qu'une pièce
+  obligatoire du type manque. Pas encore de relances, de paiement ni de
+  marchés.
 
 ### 6.4 Secrétariat Central — courrier et actes — P1 (§ 4.2)
 - Registre électronique des arrivées et départs, avec **numérotation contrôlée
