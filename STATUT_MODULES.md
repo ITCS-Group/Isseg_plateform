@@ -818,6 +818,68 @@ installés (entretien Groupe 3, § 4 : exemple cité de 35 absents sur environ
   quand un écart doit-il être signalé ?), aucun lien avec la régularité ou le
   paiement des bourses (risque cité par l'entretien).
 
+## Points ouverts — circuits paramétrables (C-04)
+
+Backend livré (C-04, `apps/api/src/circuits/`) : moteur générique de circuits
+à étapes ordonnées, chaque étape ayant ses rôles responsables, son délai et sa
+nature (avis, décision ou traitement). Une instance est rattachée à un objet
+métier (`entity`, `entityId`), les décisions sont tracées étape par étape
+(`DecisionCircuit`), les étapes en retard sont relancées. Premier circuit :
+**demande de reprise de cours** (`REPRISE_COURS`). Aucun écran.
+
+- **Circuit `REPRISE_COURS`** (entretien Groupe 2, Secrétariat Central,
+  21/10/2026) : enregistrement (Secrétariat Central) → avis du chef de section
+  → avis du chef de département → décision (DGA Études) → transmission
+  (Secrétariat Central) → exécution (Scolarité). Le décideur est
+  **paramétrable** (`CIRCUIT_REPRISE_COURS_ROLES_DECISION`, ex.
+  `DIRECTEUR_GENERAL` selon l'entretien Groupe 4) : la contradiction reste
+  ouverte (`docs/REGLES_IMPLEMENTATION.md` § 7).
+- **Ce qui reste à S-07** : C-04 ne touche pas au dossier d'abandon. S-07
+  lance l'instance par `CircuitsService.demarrer(tx, …)` dans sa transaction
+  (demande de l'étudiant, entité `Abandon`), applique l'issue (reprise
+  accordée ou refusée) par `enregistrerIssue('REPRISE_COURS', …)`, appelée
+  dans la transaction qui clôt l'instance, et retire la décision directe de
+  la Scolarité. Aucune route ne lance une instance : chaque module métier
+  garde la main sur ses propres contrôles.
+- **Routes** (préfixe `/api/v1/circuits`) : `GET definitions` et `GET
+  a-traiter` (tout compte authentifié ; « à traiter » = étapes en cours dont
+  il est responsable, échéance la plus proche d'abord) ; `GET instances/:id`
+  (rôles de suivi, lanceur, auteurs d'une décision, responsables de l'étape
+  en cours ; 404 sinon) ; `POST instances/:id/decisions` (responsable de
+  l'étape) ; `POST instances/:id/annulation` (lanceur seul, motif
+  obligatoire) ; `GET instances` (suivi, filtres circuit, statut, retard) et
+  `POST relances` (rôles de suivi).
+- **Responsables** : comptes actifs portant l'un des rôles de l'étape ; pour
+  un chef de section, un chef de département ou un secrétaire de département,
+  seulement celui de la section ou du département de l'instance, avec une
+  fiche du personnel active. Une étape sans responsable actif est journalisée
+  (avertissement) et reste à l'état d'attente.
+- **Contrôles** : décision conforme à la nature de l'étape (avis : favorable /
+  défavorable ; décision : accordé / refusé ; traitement : fait), sinon 400 ;
+  commentaire obligatoire pour un avis défavorable ou un refus ; personne ne
+  prend la décision d'une demande qu'il a lancée (séparation des rôles, 403) ;
+  verrou optimiste (`version`, 409) ; au plus une instance en cours par objet
+  et par circuit (409) ; contraintes `CHECK` en base sur la cohérence des
+  statuts.
+- **Hypothèses V1, à confirmer** :
+  - natures et délais des étapes (2, 5, 5, 7, 2 et 5 jours calendaires),
+    surchargeables par `CIRCUIT_REPRISE_COURS_DELAI_JOURS_<ETAPE>` ; ordre et
+    présence des étapes par `CIRCUIT_REPRISE_COURS_ETAPES` ;
+  - un avis défavorable n'arrête pas le circuit : seul le décideur clôt la
+    question, l'avis reste tracé ; pas de renvoi à une étape précédente ;
+  - rôles de suivi `SECRETARIAT_CENTRAL`, `DGA_ETUDES`
+    (`CIRCUITS_ROLES_SUIVI`) ;
+  - relance au plus tous les 2 jours par étape en retard
+    (`CIRCUITS_RELANCE_INTERVALLE_JOURS`), déclenchée par `POST
+    /circuits/relances` : aucun planificateur en V1 (à brancher sur une tâche
+    du worker si l'usage le demande) ;
+  - les étapes sont figées dans chaque instance au lancement : un changement
+    de configuration ne s'applique qu'aux instances suivantes ;
+  - annulation par le lanceur seul.
+- **Non couvert** : circuit du courrier arrivé (statut de traitement et preuve
+  de transmission aux services, § 6.4 des règles) — le moteur le permet, la
+  définition reste à écrire sur une source validée.
+
 ## Points ouverts — demandes de travaux (MB-01)
 
 Backend livré (MB-01, `apps/api/src/travaux/`) : circuit de maintenance des
