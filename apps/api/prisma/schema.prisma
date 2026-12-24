@@ -139,6 +139,8 @@ model Utilisateur {
   piecesDepenseAjoutees   PieceDepense[]             @relation("PieceDepenseAjoutePar")
   installationsEtablies   InstallationEtudiant[]     @relation("InstallationEtabliePar")
   installationsAnnulees   InstallationEtudiant[]     @relation("InstallationAnnuleePar")
+  piecesDossierConstatees PieceDossier[]             @relation("PieceDossierConstateePar")
+  piecesDossierRetirees   PieceDossier[]             @relation("PieceDossierRetireePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
@@ -388,6 +390,8 @@ model Filiere {
   classes                   Classe[]
   /// Paramètres de calcul des résultats annuels, par année (N-07).
   parametresCalculResultats ParametresCalculResultats[]
+  /// Pièces requises propres à cette filière (ex. un master, S-03).
+  piecesRequises            PieceRequise[]
 
   @@index([sectionId])
 }
@@ -434,14 +438,17 @@ model Etudiant {
 }
 
 model DossierInscription {
-  id                String            @id @default(uuid())
+  id                String                 @id @default(uuid())
   etudiantId        String
   anneeId           String
   classeId          String
+  /// Texte libre historique, remplacé par les pièces constatées (S-03).
   documentsFournis  String[]
-  decisionScolarite DecisionScolarite @default(EN_ATTENTE)
-  statutDossier     StatutDossier     @default(BROUILLON)
-  version           Int               @default(1)
+  /// Première inscription ou réinscription : détermine les pièces requises (S-03).
+  typeDossier       TypeDossierInscription @default(INSCRIPTION)
+  decisionScolarite DecisionScolarite      @default(EN_ATTENTE)
+  statutDossier     StatutDossier          @default(BROUILLON)
+  version           Int                    @default(1)
   dateSoumission    DateTime?
   dateValidation    DateTime?
   validePar         String?
@@ -456,6 +463,7 @@ model DossierInscription {
   validateur         Utilisateur?               @relation("DossierValidateur", fields: [validePar], references: [id])
   history            RegistrationHistory[]
   preuvesPaiement    PreuvePaiementParcoursup[]
+  pieces             PieceDossier[]
 
   @@unique([etudiantId, anneeId])
 }
@@ -1767,6 +1775,8 @@ model FichierStocke {
   pieceCourrier PieceCourrier?
   /// Pièce justificative d'un engagement de dépense (F-02).
   justificatif  PieceDepense?
+  /// Pièce d'un dossier d'inscription (S-03).
+  pieceDossier  PieceDossier?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -2175,4 +2185,73 @@ model InstallationEtudiant {
   annuleePar  Utilisateur? @relation("InstallationAnnuleePar", fields: [annuleeParId], references: [id], onDelete: Restrict)
 
   @@index([statut])
+}
+
+// ─── Scolarité : pièces requises des dossiers d'inscription (S-03) ──────────
+
+/// Nature du dossier : première inscription (note n° 24/017 pour la L1) ou
+/// réinscription (note n° 24/016 pour L2, L3, L4).
+enum TypeDossierInscription {
+  INSCRIPTION
+  REINSCRIPTION
+}
+
+/// Pièce exigée pour un type de dossier (référentiel paramétrable par la
+/// Scolarité). Sans filière : toutes les filières ; avec une filière : cette
+/// filière seulement (ex. pièces propres à un master). Jamais supprimée :
+/// désactivée (`actif = false`).
+model PieceRequise {
+  id                String                 @id @default(uuid())
+  typeDossier       TypeDossierInscription
+  /// Code stable (majuscules, chiffres, « _ »), unique par type de dossier.
+  code              String
+  libelle           String
+  description       String?
+  /// Pièce obligatoire pour la complétude du dossier.
+  obligatoire       Boolean                @default(true)
+  /// Un fichier (scan, B-04) doit accompagner le constat ; sinon constat physique seul.
+  fichierExige      Boolean                @default(false)
+  nombreExemplaires Int                    @default(1)
+  filiereId         String?
+  ordre             Int                    @default(0)
+  actif             Boolean                @default(true)
+  /// Texte de référence (ex. « Note n° 24/017 du 12/10/2024 »).
+  source            String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  filiere Filiere?       @relation(fields: [filiereId], references: [id], onDelete: Restrict)
+  pieces  PieceDossier[]
+
+  @@unique([typeDossier, code])
+  @@index([typeDossier, actif])
+}
+
+/// Pièce constatée sur un dossier par la Scolarité, avec son scan éventuel.
+/// Jamais supprimée : retirée (motif), le constat restant dans l'historique.
+model PieceDossier {
+  id                 String    @id @default(uuid())
+  dossierId          String
+  pieceRequiseId     String
+  fichierId          String?   @unique
+  observation        String?
+  constateParId      String
+  constateLe         DateTime  @default(now())
+  retireLe           DateTime?
+  retireParId        String?
+  motifRetrait       String?
+  /// Unicité des pièces EN VIGUEUR (non retirées) : copies de `dossierId` et
+  /// `pieceRequiseId` tant que la pièce est en vigueur, remises à NULL au
+  /// retrait. PostgreSQL admet plusieurs NULL dans un index unique.
+  dossierEnVigueurId String?
+  pieceEnVigueurId   String?
+
+  dossier      DossierInscription @relation(fields: [dossierId], references: [id], onDelete: Restrict)
+  pieceRequise PieceRequise       @relation(fields: [pieceRequiseId], references: [id], onDelete: Restrict)
+  fichier      FichierStocke?     @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  constatePar  Utilisateur        @relation("PieceDossierConstateePar", fields: [constateParId], references: [id], onDelete: Restrict)
+  retirePar    Utilisateur?       @relation("PieceDossierRetireePar", fields: [retireParId], references: [id], onDelete: Restrict)
+
+  @@unique([dossierEnVigueurId, pieceEnVigueurId])
+  @@index([dossierId, constateLe])
 }

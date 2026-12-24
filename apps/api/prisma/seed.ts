@@ -1,4 +1,4 @@
-import { PrismaClient, StatutDossier, StatutValidation, TypeEpreuve } from '@prisma/client';
+import { PrismaClient, StatutDossier, StatutValidation, TypeDossierInscription, TypeEpreuve } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 // ── Exécution sur une base distante lente (ex. Supabase depuis la Guinée) ──
@@ -219,6 +219,101 @@ export const FILIERES_ANAQ: Array<{ code: string; nom: string; description: stri
     description: DESCRIPTION_MASTER_ANAQ,
   },
   { code: 'ANAQ-M06', nom: "Professeurs d'écoles normales (PEN)", description: DESCRIPTION_MASTER_ANAQ },
+];
+
+// Pièces requises du dossier d'inscription (chantier S-03), créées à chaque
+// seed : ce sont des données sourcées, pas des données de test.
+//   - inscription en L1 : note d'information de la Scolarité n° 24/017 du 12/10/2024 ;
+//   - réinscription (L2, L3, L4) : note n° 24/016 du même jour.
+// ⚠️ Notes de 2024, à confirmer pour 2026-2027 (D-06). Pour les masters, la
+// liste dépend du programme (entretien Groupe 5B) : à compléter par filière
+// via POST /pieces-requises. Le scan n'est exigé que pour les documents ;
+// photos, enveloppe et badge se constatent physiquement. Création seulement :
+// une pièce modifiée ensuite par la Scolarité n'est jamais écrasée.
+const SOURCE_NOTE_24_017 = 'Note de la Scolarité n° 24/017 du 12/10/2024';
+const SOURCE_NOTE_24_016 = 'Note de la Scolarité n° 24/016 du 12/10/2024';
+
+export const PIECES_REQUISES_INITIALES: Array<{
+  typeDossier: TypeDossierInscription;
+  code: string;
+  libelle: string;
+  fichierExige: boolean;
+  nombreExemplaires: number;
+  ordre: number;
+  source: string;
+}> = [
+  {
+    typeDossier: TypeDossierInscription.INSCRIPTION,
+    code: 'RECU_PARCOURSUP',
+    libelle: 'Reçu de paiement Parcoursup',
+    fichierExige: true,
+    nombreExemplaires: 1,
+    ordre: 10,
+    source: SOURCE_NOTE_24_017,
+  },
+  {
+    typeDossier: TypeDossierInscription.INSCRIPTION,
+    code: 'EXTRAIT_NAISSANCE',
+    libelle: "Copie légalisée de l'extrait d'acte de naissance",
+    fichierExige: true,
+    nombreExemplaires: 1,
+    ordre: 20,
+    source: SOURCE_NOTE_24_017,
+  },
+  {
+    typeDossier: TypeDossierInscription.INSCRIPTION,
+    code: 'DIPLOME_BAC',
+    libelle: "Copie légalisée du diplôme et de l'attestation de réussite au baccalauréat",
+    fichierExige: true,
+    nombreExemplaires: 1,
+    ordre: 30,
+    source: SOURCE_NOTE_24_017,
+  },
+  {
+    typeDossier: TypeDossierInscription.INSCRIPTION,
+    code: 'PHOTOS',
+    libelle: "Photos d'identité prises à l'ISSEG",
+    fichierExige: false,
+    nombreExemplaires: 4,
+    ordre: 40,
+    source: SOURCE_NOTE_24_017,
+  },
+  {
+    typeDossier: TypeDossierInscription.INSCRIPTION,
+    code: 'ENVELOPPE_A4',
+    libelle: 'Enveloppe A4',
+    fichierExige: false,
+    nombreExemplaires: 1,
+    ordre: 50,
+    source: SOURCE_NOTE_24_017,
+  },
+  {
+    typeDossier: TypeDossierInscription.REINSCRIPTION,
+    code: 'BADGE_ANNEE',
+    libelle: "Badge de l'année en cours",
+    fichierExige: false,
+    nombreExemplaires: 1,
+    ordre: 10,
+    source: SOURCE_NOTE_24_016,
+  },
+  {
+    typeDossier: TypeDossierInscription.REINSCRIPTION,
+    code: 'PHOTOS',
+    libelle: "Photos d'identité",
+    fichierExige: false,
+    nombreExemplaires: 2,
+    ordre: 20,
+    source: SOURCE_NOTE_24_016,
+  },
+  {
+    typeDossier: TypeDossierInscription.REINSCRIPTION,
+    code: 'RECU_PARCOURSUP',
+    libelle: 'Reçu de paiement Parcoursup',
+    fichierExige: true,
+    nombreExemplaires: 1,
+    ordre: 30,
+    source: SOURCE_NOTE_24_016,
+  },
 ];
 
 export const TEST_PERMISSIONS: Array<{
@@ -576,6 +671,18 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
       create: { code: s.code, nom: s.nom },
     });
     console.log(`✅ SectionBibliotheque ${section.code}: ${section.nom}`);
+  }
+
+  // Pièces requises (S-03, voir PIECES_REQUISES_INITIALES) : création
+  // seulement, `update` vide pour ne jamais écraser une pièce modifiée ou
+  // désactivée par la Scolarité.
+  for (const piece of PIECES_REQUISES_INITIALES) {
+    await prisma.pieceRequise.upsert({
+      where: { typeDossier_code: { typeDossier: piece.typeDossier, code: piece.code } },
+      update: {},
+      create: piece,
+    });
+    console.log(`✅ PieceRequise ${piece.typeDossier} ${piece.code}`);
   }
 
   // ── Données de démonstration : enseignant de test lié + 1 cours/classe/
