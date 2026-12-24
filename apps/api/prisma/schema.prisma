@@ -1651,6 +1651,8 @@ model Diffusion {
   notifications Notification[]
 
   @@index([emetteurId, createdAt])
+  /// Diffusions d'un objet métier (ex. un acte de la DG, C-02).
+  @@index([entity, entityId])
   @@index([createdAt])
 }
 

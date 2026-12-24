@@ -15,6 +15,7 @@ describe('Configuration des registres du courrier (C-01)', () => {
         'CORRESPONDANCE',
         'AUTRE',
       ],
+      diffusionPieceObligatoire: true,
     });
   });
 
@@ -29,7 +30,11 @@ describe('Configuration des registres du courrier (C-01)', () => {
       rolesEcriture: ['SECRETARIAT_CENTRAL', 'ADMIN'],
       rolesLecture: ['DIRECTEUR_GENERAL', 'DGA_ETUDES'],
       rubriques: ['DECISION', 'CIRCULAIRE'],
+      diffusionPieceObligatoire: true,
     });
+    expect(lireConfigCourrier({ COURRIER_DIFFUSION_PIECE_OBLIGATOIRE: ' FALSE ' }).diffusionPieceObligatoire).toBe(
+      false,
+    );
   });
 
   it('variables absentes : aucune anomalie', () => {
@@ -40,6 +45,11 @@ describe('Configuration des registres du courrier (C-01)', () => {
     ['liste vide', { COURRIER_ROLES_ECRITURE: ' , ' }, 'COURRIER_ROLES_ECRITURE'],
     ['variable vide', { COURRIER_ROLES_LECTURE: '' }, 'COURRIER_ROLES_LECTURE'],
     ['rubrique mal formée', { COURRIER_RUBRIQUES: 'note-secrete' }, 'COURRIER_RUBRIQUES'],
+    [
+      'booléen invalide',
+      { COURRIER_DIFFUSION_PIECE_OBLIGATOIRE: 'note-secrete' },
+      'COURRIER_DIFFUSION_PIECE_OBLIGATOIRE',
+    ],
   ])('anomalie sans la valeur (%s)', (_cas, env, variable) => {
     const anomalies = listerAnomaliesConfigCourrier(env);
     expect(anomalies).toEqual([expect.stringContaining(variable)]);
