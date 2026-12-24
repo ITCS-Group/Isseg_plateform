@@ -8,6 +8,7 @@ import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-no
 import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { listerAnomaliesConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
+import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
 
 /**
  * Validation des variables d'environnement au démarrage de l'API.
@@ -118,6 +119,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigDocuments(config),
     ...listerAnomaliesConfigRegularite(config),
     ...listerAnomaliesConfigDiffusions(config),
+    ...listerAnomaliesConfigCourrier(config),
   ];
 }
 

@@ -47,6 +47,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
+| `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) non implémentée. Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
@@ -636,6 +637,51 @@ Aucun écran.
   métier (courrier C-02, écarts d'installation S-04, finance), sans contrôle
   d'habilitation, dans la transaction de l'appelant. Aucun envoi e-mail ou
   SMS (B-05).
+
+## Points ouverts — registres du courrier (C-01)
+
+Backend livré (C-01, `apps/api/src/courrier/`) : les trois registres du
+Secrétariat central (courrier arrivé, courrier départ, actes de la DG), source
+entretien Groupe 5B. Aucun écran.
+
+- **Routes** : `POST /courriers` (enregistrer), `GET /courriers` (filtres
+  `registre`, `annee`, `rubrique`, `statut`, recherche `q` dans le numéro,
+  l'objet, le correspondant et le numéro d'origine ; paginé), `GET
+  /courriers/rubriques`, `GET /courriers/:id` (pièces et historique des
+  corrections), `PATCH /courriers/:id` (correction), `POST
+  /courriers/:id/annulation`, `POST /courriers/:id/pieces` (joindre un scan).
+- **Rôles (hypothèse V1, configurable)** : écriture `COURRIER_ROLES_ECRITURE`
+  (défaut `SECRETARIAT_CENTRAL`) ; lecture en plus `COURRIER_ROLES_LECTURE`
+  (défaut `DIRECTEUR_GENERAL`). `ADMIN` n'a aucun accès par défaut : le
+  contenu du courrier ne relève pas de l'administration technique. À
+  confirmer : qui consulte les registres (DGA, DAF, chefs de service ?).
+- **Numérotation** : par la numérotation contrôlée (B-06a), registres
+  `COURRIER_ARRIVEE`, `COURRIER_DEPART`, `ACTES_DG` **à créer par l'ADMIN**
+  (`POST /registres-numerotation`, préfixe au choix, ex. ARR, DEP, ACT) ; sans
+  eux, l'enregistrement est refusé (409). Séquence propre à chaque registre,
+  remise à 1 en janvier (sourcé). Format `ARR-2026-00042` : celui de B-06,
+  le plan évoquait `ARR/AAAA/NNNNN` ; **format exact à confirmer** (D-09).
+- **Rubriques (hypothèse V1, configurable)** : `COURRIER_RUBRIQUES`, défaut
+  `NOTE_SERVICE`, `CIRCULAIRE`, `ORDRE_MISSION`, `ORDRE_SERVICE`,
+  `ATTESTATION` (citées par le service), `CORRESPONDANCE`, `AUTRE` (ajoutées).
+  Une seule liste pour les trois registres ; libellés laissés au frontend.
+- **Saisie** : correspondant obligatoire à l'arrivée (expéditeur) et au départ
+  (destinataire), absent pour un acte ; numéro d'origine à l'arrivée
+  seulement ; date de la pièce facultative, jamais dans le futur. Contraintes
+  CHECK en base en second rideau.
+- **Aucune suppression** : correction avec motif obligatoire et verrou
+  optimiste (`version`), valeurs avant / après des seuls champs modifiés
+  conservées ; annulation motivée d'un enregistrement erroné, dont le numéro
+  n'est jamais réutilisé. Le registre et le numéro ne se corrigent pas.
+- **Scans** : fichier déposé par `POST /fichiers` (B-04) avec
+  `entity=Courrier` et `entityId` = identifiant du courrier, par le compte qui
+  le joint, puis rattaché par `POST /courriers/:id/pieces`. Un fichier ne se
+  joint qu'une fois ; aucun retrait d'une pièce (à prévoir si besoin, par
+  historique). La lecture du scan suit les droits de lecture du registre.
+- **Non traité** : statut de traitement et transmission du courrier arrivé à
+  un service (preuve de transmission, REGLES § 6.4 : à concevoir avec C-02 et
+  C-04), courrier reçu par e-mail, durée de conservation (points restant à
+  préciser selon l'entretien), confidentialité d'un courrier particulier.
 
 ## Points techniques à surveiller
 

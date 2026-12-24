@@ -130,6 +130,10 @@ model Utilisateur {
 
   preuvesPaiementSaisies  PreuvePaiementParcoursup[] @relation("PreuvePaiementSaisiePar")
   diffusionsEmises        Diffusion[]                @relation("DiffusionEmetteur")
+  courriersEnregistres    Courrier[]                 @relation("CourrierEnregistrePar")
+  courriersAnnules        Courrier[]                 @relation("CourrierAnnulePar")
+  correctionsCourrier     CorrectionCourrier[]       @relation("CorrectionCourrierAuteur")
+  piecesCourrierAjoutees  PieceCourrier[]            @relation("PieceCourrierAjoutePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
 }
 
@@ -1749,7 +1753,9 @@ model FichierStocke {
   deposePar Utilisateur @relation("FichierDeposePar", fields: [deposeParId], references: [id], onDelete: Restrict)
 
   /// Document généré dont ce fichier est la copie PDF archivée (B-06).
-  document DocumentGenere?
+  document      DocumentGenere?
+  /// Pièce (scan) d'un courrier ou d'un acte enregistré (C-01).
+  pieceCourrier PieceCourrier?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -1866,6 +1872,7 @@ model RegistreNumerotation {
 
   compteurs CompteurNumerotation[]
   documents DocumentGenere[]
+  courriers Courrier[]
 }
 
 /// Dernier numéro attribué par registre et par année civile : la séquence
@@ -1931,4 +1938,96 @@ model DocumentGenere {
   @@index([entity, entityId])
   @@index([demandeurId, demandeLe])
   @@index([statut, demandeLe])
+}
+
+// ─── Secrétariat central : registres du courrier et des actes (C-01) ─────────
+
+/// Les trois registres du Secrétariat central (entretien Groupe 5B) : courrier
+/// arrivé, courrier départ, actes de la Direction générale.
+enum RegistreCourrier {
+  ARRIVEE
+  DEPART
+  ACTE
+}
+
+enum StatutCourrier {
+  ENREGISTRE
+  /// Enregistrement erroné : le numéro reste attribué, jamais réutilisé.
+  ANNULE
+}
+
+/// Une ligne d'un registre du Secrétariat central. Le numéro est attribué par
+/// la numérotation contrôlée (B-06a, registre de numérotation propre à chaque
+/// registre du courrier, séquence remise à 1 en janvier), jamais saisi. Aucune
+/// suppression : une erreur se corrige (historique) ou s'annule (motif).
+model Courrier {
+  id                     String           @id @default(uuid())
+  registre               RegistreCourrier
+  registreNumerotationId String
+  annee                  Int
+  sequence               Int
+  numero                 String           @unique
+  /// Rubrique du chrono (note de service, circulaire…), parmi la liste
+  /// configurée (`COURRIER_RUBRIQUES`).
+  rubrique               String
+  objet                  String
+  /// Expéditeur (arrivée) ou destinataire (départ) ; absent pour un acte.
+  correspondant          String?
+  /// Numéro porté par le courrier reçu (arrivée seulement).
+  numeroOrigine          String?
+  /// Date portée par la pièce (lettre reçue, courrier envoyé, signature de l'acte).
+  dateCourrier           DateTime?        @db.Date
+  observations           String?
+  statut                 StatutCourrier   @default(ENREGISTRE)
+  motifAnnulation        String?
+  annuleLe               DateTime?
+  annuleParId            String?
+  enregistreParId        String
+  /// Verrou optimiste des corrections et de l'annulation.
+  version                Int              @default(1)
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  registreNumerotation RegistreNumerotation @relation(fields: [registreNumerotationId], references: [id], onDelete: Restrict)
+  enregistrePar        Utilisateur          @relation("CourrierEnregistrePar", fields: [enregistreParId], references: [id], onDelete: Restrict)
+  annulePar            Utilisateur?         @relation("CourrierAnnulePar", fields: [annuleParId], references: [id], onDelete: Restrict)
+  corrections          CorrectionCourrier[]
+  pieces               PieceCourrier[]
+
+  @@unique([registreNumerotationId, annee, sequence])
+  @@index([registre, annee, sequence])
+  @@index([registre, createdAt])
+}
+
+/// Historique des corrections d'un courrier : valeurs avant et après des seuls
+/// champs modifiés, motif obligatoire.
+model CorrectionCourrier {
+  id         String   @id @default(uuid())
+  courrierId String
+  auteurId   String
+  motif      String
+  avant      Json
+  apres      Json
+  createdAt  DateTime @default(now())
+
+  courrier Courrier    @relation(fields: [courrierId], references: [id], onDelete: Restrict)
+  auteur   Utilisateur @relation("CorrectionCourrierAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
+
+  @@index([courrierId, createdAt])
+}
+
+/// Scan joint à un courrier (fichier déposé par B-04). Un fichier ne se
+/// rattache qu'à un seul courrier ; aucun retrait.
+model PieceCourrier {
+  id          String   @id @default(uuid())
+  courrierId  String
+  fichierId   String   @unique
+  ajouteParId String
+  createdAt   DateTime @default(now())
+
+  courrier  Courrier      @relation(fields: [courrierId], references: [id], onDelete: Restrict)
+  fichier   FichierStocke @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajoutePar Utilisateur   @relation("PieceCourrierAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
+
+  @@index([courrierId, createdAt])
 }

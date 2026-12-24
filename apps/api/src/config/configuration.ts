@@ -9,6 +9,7 @@ import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
+import { lireConfigCourrier } from '../courrier/courrier.config';
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
@@ -89,4 +90,7 @@ export default () => ({
   // Diffusions ciblées (chantier B-07, hypothèses) : DIFFUSION_ROLES_EMETTEURS,
   // DIFFUSION_DESTINATAIRES_MAX ; contrôlées par env.validation.ts.
   diffusions: lireConfigDiffusions(process.env),
+  // Registres du Secrétariat central (chantier C-01, hypothèses) :
+  // COURRIER_ROLES_ECRITURE, COURRIER_ROLES_LECTURE, COURRIER_RUBRIQUES.
+  courrier: lireConfigCourrier(process.env),
 });
