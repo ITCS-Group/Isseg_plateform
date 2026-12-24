@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Prisma, StatutDossier } from '@prisma/client';
+import { Prisma, StatutDossier, TypeDossierInscription } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { CreateDossierInscriptionDto } from './dto/create-dossier-inscription.dto';
@@ -11,6 +11,7 @@ const DOSSIER_CREATED_SELECT = {
   anneeId: true,
   classeId: true,
   documentsFournis: true,
+  typeDossier: true,
   statutDossier: true,
   version: true,
   createdAt: true,
@@ -47,7 +48,10 @@ export class DossierInscriptionCreationService {
       const dossier = await this.prisma.$transaction(async (tx) => {
         // 404 sur la première référence absente, dans l'ordre de la requête.
         const [etudiant, annee, classe] = await Promise.all([
-          tx.etudiant.findUnique({ where: { id: dto.etudiantId }, select: { id: true } }),
+          tx.etudiant.findUnique({
+            where: { id: dto.etudiantId },
+            select: { id: true, matriculeUnique: true },
+          }),
           tx.anneeUniversitaire.findUnique({ where: { id: dto.anneeId }, select: { id: true } }),
           tx.classe.findUnique({ where: { id: dto.classeId }, select: { id: true } }),
         ]);
@@ -72,6 +76,10 @@ export class DossierInscriptionCreationService {
             anneeId: dto.anneeId,
             classeId: dto.classeId,
             documentsFournis,
+            // Défaut (S-03) : un étudiant déjà matriculé se réinscrit.
+            typeDossier:
+              dto.typeDossier ??
+              (etudiant.matriculeUnique ? TypeDossierInscription.REINSCRIPTION : TypeDossierInscription.INSCRIPTION),
             statutDossier: StatutDossier.BROUILLON,
           },
           select: DOSSIER_CREATED_SELECT,
@@ -100,6 +108,7 @@ export class DossierInscriptionCreationService {
             etudiantId: cree.etudiantId,
             anneeId: cree.anneeId,
             classeId: cree.classeId,
+            typeDossier: cree.typeDossier,
             statutDossier: cree.statutDossier,
             nombreDocumentsFournis: cree.documentsFournis.length,
           },

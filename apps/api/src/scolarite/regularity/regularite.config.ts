@@ -16,7 +16,10 @@
  *   n'est régulier que si le dossier de l'année de son inscription active
  *   porte une preuve en vigueur ;
  * - `SCOLARITE_REGULARITE_ABANDON_BLOQUANT` (défaut `true`) : un abandon
- *   constaté sur cette année, sans reprise accordée, rend irrégulier.
+ *   constaté sur cette année, sans reprise accordée, rend irrégulier ;
+ * - `SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES` (défaut `true`, chantier S-03) :
+ *   un dossier ne passe à `SOUMIS` ni à `INSCRIT` tant qu'une pièce
+ *   obligatoire du référentiel (`PieceRequise`) n'est pas constatée.
  * Les congés académiques (S-06) ne sont pas encore modélisés.
  *
  * Même organisation que les autres configurations : `lireConfigRegularite`
@@ -32,6 +35,8 @@ export interface ConfigRegularite {
   regulariteExigePreuvePaiement: boolean;
   /** Abandon sans reprise accordée bloquant pour la régularité. */
   regulariteBloqueeParAbandon: boolean;
+  /** Pièces obligatoires constatées exigées pour `SOUMIS` et `INSCRIT` (S-03). */
+  dossierExigePiecesCompletes: boolean;
 }
 
 /** Jeton d'injection de la configuration (fournie par `ConfigService`). */
@@ -41,6 +46,7 @@ const VARIABLES = {
   inscriptionExigePreuvePaiement: 'SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE',
   regulariteExigePreuvePaiement: 'SCOLARITE_REGULARITE_PREUVE_PAIEMENT',
   regulariteBloqueeParAbandon: 'SCOLARITE_REGULARITE_ABANDON_BLOQUANT',
+  dossierExigePiecesCompletes: 'SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES',
 } as const satisfies Record<keyof ConfigRegularite, string>;
 
 const VRAI = ['true', '1', 'oui'];
@@ -61,6 +67,7 @@ export function lireConfigRegularite(env: Record<string, unknown>): ConfigRegula
     inscriptionExigePreuvePaiement: booleen(env, VARIABLES.inscriptionExigePreuvePaiement),
     regulariteExigePreuvePaiement: booleen(env, VARIABLES.regulariteExigePreuvePaiement),
     regulariteBloqueeParAbandon: booleen(env, VARIABLES.regulariteBloqueeParAbandon),
+    dossierExigePiecesCompletes: booleen(env, VARIABLES.dossierExigePiecesCompletes),
   };
 }
 

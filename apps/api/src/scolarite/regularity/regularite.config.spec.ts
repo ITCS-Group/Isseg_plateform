@@ -6,6 +6,7 @@ describe('regularite.config (S-01b)', () => {
       inscriptionExigePreuvePaiement: true,
       regulariteExigePreuvePaiement: true,
       regulariteBloqueeParAbandon: true,
+      dossierExigePiecesCompletes: true,
     });
     expect(listerAnomaliesConfigRegularite({})).toEqual([]);
   });
@@ -16,11 +17,13 @@ describe('regularite.config (S-01b)', () => {
         SCOLARITE_INSCRIPTION_PREUVE_PAIEMENT_OBLIGATOIRE: 'false',
         SCOLARITE_REGULARITE_PREUVE_PAIEMENT: ' FALSE ',
         SCOLARITE_REGULARITE_ABANDON_BLOQUANT: '0',
+        SCOLARITE_DOSSIER_PIECES_OBLIGATOIRES: 'non',
       }),
     ).toEqual({
       inscriptionExigePreuvePaiement: false,
       regulariteExigePreuvePaiement: false,
       regulariteBloqueeParAbandon: false,
+      dossierExigePiecesCompletes: false,
     });
   });
 
