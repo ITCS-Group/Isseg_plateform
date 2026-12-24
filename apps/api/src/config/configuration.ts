@@ -14,6 +14,7 @@ import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.con
 import { lireConfigCourrier } from '../courrier/courrier.config';
 import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
+import { lireConfigLiquidations } from '../finance/liquidations/liquidations.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
 import { lireConfigEnergie } from '../energie/energie.config';
@@ -110,6 +111,9 @@ export default () => ({
   // Engagement de dépense (chantier F-02, hypothèses) : ENGAGEMENT_ROLES_*,
   // ENGAGEMENT_PIECE_OBLIGATOIRE.
   engagements: lireConfigEngagements(process.env),
+  // Liquidation et mandats (chantier F-04, hypothèses) : LIQUIDATION_ROLES_CREATION,
+  // LIQUIDATION_ROLES_MANDAT, LIQUIDATION_ROLES_LECTURE.
+  liquidations: lireConfigLiquidations(process.env),
   // Circuits paramétrables (chantier C-04, hypothèses) : CIRCUITS_ROLES_SUIVI,
   // CIRCUITS_RELANCE_INTERVALLE_JOURS, CIRCUIT_<CODE>_ETAPES|ROLES_<ETAPE>|DELAI_JOURS_<ETAPE>.
   circuits: lireConfigCircuits(process.env),
