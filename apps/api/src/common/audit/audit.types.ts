@@ -109,7 +109,10 @@ export type AuditEntity =
   // Instances des circuits paramétrables (C-04)
   | 'InstanceCircuit'
   // Demandes de travaux, maintenance des bâtiments (MB-01)
-  | 'DemandeTravaux';
+  | 'DemandeTravaux'
+  // Projets d'actes et modèles de rédaction (C-03)
+  | 'ProjetActe'
+  | 'ModeleActe';
 
 /** Une entrée d'audit métier. */
 export interface AuditEntry {

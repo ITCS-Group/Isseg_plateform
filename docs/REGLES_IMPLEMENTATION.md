@@ -358,6 +358,14 @@ reste applicable.
   cours (entretien Groupe 2), décideur paramétrable, DGA Études par défaut ;
   le branchement sur le dossier d'abandon revient à S-07. Aucun circuit du
   courrier arrivé n'est encore défini. Hypothèses dans `STATUT_MODULES.md`.
+- **25/12/2026 (C-03)** : projets d'actes livrés
+  (`apps/api/src/courrier/projets-actes`) : rédaction par le service à partir
+  de modèles, révisions conservées avec empreinte SHA-256, soumission,
+  signature ou renvoi motivé par l'autorité (rôles configurables) ; le numéro
+  de l'acte n'est attribué qu'à la signature, au registre des actes, dans la
+  même transaction. Un rédacteur ne signe pas son propre projet. Pas de
+  signature électronique en première version. Hypothèses dans
+  `STATUT_MODULES.md`.
 
 ### 6.5 Notifications et messagerie — P1 (§ 3.6)
 - **Un seul mécanisme transverse** de notifications, d'accusés de prise de

@@ -11,6 +11,7 @@ import { lireConfigRegularite } from '../scolarite/regularity/regularite.config'
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
+import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
@@ -109,4 +110,7 @@ export default () => ({
   // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
   // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
   travaux: lireConfigTravaux(process.env),
+  // Projets d'actes (chantier C-03, hypothèses) : PROJETS_ACTES_ROLES_REDACTION,
+  // PROJETS_ACTES_ROLES_SIGNATURE.
+  projetsActes: lireConfigProjetsActes(process.env),
 });

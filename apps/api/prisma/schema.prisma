@@ -137,6 +137,13 @@ model Utilisateur {
   courriersAnnules        Courrier[]                 @relation("CourrierAnnulePar")
   correctionsCourrier     CorrectionCourrier[]       @relation("CorrectionCourrierAuteur")
   piecesCourrierAjoutees  PieceCourrier[]            @relation("PieceCourrierAjoutePar")
+  // Projets d'actes (C-03)
+  modelesActesCrees       ModeleActe[]               @relation("ModeleActeCreePar")
+  projetsActesRediges     ProjetActe[]               @relation("ProjetActeRedacteur")
+  projetsActesSignes      ProjetActe[]               @relation("ProjetActeSignePar")
+  projetsActesAbandonnes  ProjetActe[]               @relation("ProjetActeAbandonnePar")
+  revisionsProjetsActes   RevisionProjetActe[]       @relation("RevisionProjetActeAuteur")
+  actionsProjetsActes     HistoriqueProjetActe[]     @relation("HistoriqueProjetActeActeur")
   engagementsConstitues   EngagementDepense[]        @relation("EngagementCreateur")
   actionsEngagement       HistoriqueEngagement[]     @relation("HistoriqueEngagementActeur")
   piecesDepenseAjoutees   PieceDepense[]             @relation("PieceDepenseAjoutePar")
@@ -2022,6 +2029,8 @@ model Courrier {
   annulePar            Utilisateur?         @relation("CourrierAnnulePar", fields: [annuleParId], references: [id], onDelete: Restrict)
   corrections          CorrectionCourrier[]
   pieces               PieceCourrier[]
+  /// Projet d'acte dont la signature a créé cet acte (C-03).
+  projetActe           ProjetActe?
 
   @@unique([registreNumerotationId, annee, sequence])
   @@index([registre, annee, sequence])
@@ -2431,4 +2440,130 @@ model PieceTravaux {
   ajoutePar Utilisateur    @relation("PieceTravauxAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
 
   @@index([demandeId, type])
+}
+
+// ─── Secrétariat central : projets d'actes (C-03) ───────────────────────────
+
+/// Cycle d'un projet d'acte : rédigé par le service, soumis à l'autorité, qui
+/// le signe (l'acte est alors numéroté au registre ACTES_DG) ou le renvoie
+/// avec un motif pour reprise. Abandon motivé avant signature.
+enum StatutProjetActe {
+  BROUILLON
+  SOUMIS
+  RENVOYE
+  SIGNE
+  ABANDONNE
+}
+
+enum ActionProjetActe {
+  CREATION
+  REVISION
+  SOUMISSION
+  RENVOI
+  SIGNATURE
+  ABANDON
+}
+
+/// Modèle de rédaction d'un acte (note de service, circulaire…), tenu par le
+/// service. Un modèle ne se supprime pas : il se désactive.
+model ModeleActe {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  /// Rubrique du chrono (liste `COURRIER_RUBRIQUES`).
+  rubrique  String
+  libelle   String
+  /// Texte de départ ; « {{objet}} » est remplacé par l'objet du projet.
+  corps     String
+  actif     Boolean  @default(true)
+  creeParId String
+  /// Verrou optimiste des modifications.
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creePar Utilisateur  @relation("ModeleActeCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  projets ProjetActe[]
+
+  @@index([rubrique, actif])
+}
+
+/// Projet d'acte. Le texte vit dans ses révisions successives, toutes
+/// conservées ; `rubrique` et `objet` reprennent la révision courante. Aucun
+/// numéro avant la signature, qui crée l'acte numéroté (`courrierId`).
+model ProjetActe {
+  id               String           @id @default(uuid())
+  rubrique         String
+  objet            String
+  statut           StatutProjetActe @default(BROUILLON)
+  modeleId         String?
+  redacteurId      String
+  /// Numéro de la révision courante (la dernière).
+  revisionCourante Int              @default(1)
+  soumisLe         DateTime?
+  /// Motif du dernier renvoi (copie de l'historique), effacé à la resoumission.
+  motifRenvoi      String?
+  signeParId       String?
+  signeLe          DateTime?
+  revisionSigneeId String?          @unique
+  /// Empreinte SHA-256 du texte signé (rubrique, objet, corps de la révision).
+  empreinteSignee  String?
+  courrierId       String?          @unique
+  abandonneLe      DateTime?
+  abandonneParId   String?
+  motifAbandon     String?
+  /// Verrou optimiste de toutes les modifications et transitions.
+  version          Int              @default(1)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  modele         ModeleActe?            @relation(fields: [modeleId], references: [id], onDelete: Restrict)
+  redacteur      Utilisateur            @relation("ProjetActeRedacteur", fields: [redacteurId], references: [id], onDelete: Restrict)
+  signePar       Utilisateur?           @relation("ProjetActeSignePar", fields: [signeParId], references: [id], onDelete: Restrict)
+  abandonnePar   Utilisateur?           @relation("ProjetActeAbandonnePar", fields: [abandonneParId], references: [id], onDelete: Restrict)
+  revisionSignee RevisionProjetActe?    @relation("RevisionSignee", fields: [revisionSigneeId], references: [id], onDelete: Restrict)
+  courrier       Courrier?              @relation(fields: [courrierId], references: [id], onDelete: Restrict)
+  revisions      RevisionProjetActe[]   @relation("RevisionsDuProjet")
+  historique     HistoriqueProjetActe[]
+
+  @@index([statut, updatedAt])
+  @@index([redacteurId, createdAt])
+}
+
+/// Révision d'un projet d'acte : texte complet, jamais modifié ni supprimé.
+model RevisionProjetActe {
+  id        String   @id @default(uuid())
+  projetId  String
+  numero    Int
+  rubrique  String
+  objet     String
+  corps     String
+  /// SHA-256 du texte (rubrique, objet, corps).
+  sha256    String
+  auteurId  String
+  createdAt DateTime @default(now())
+
+  projet      ProjetActe  @relation("RevisionsDuProjet", fields: [projetId], references: [id], onDelete: Restrict)
+  projetSigne ProjetActe? @relation("RevisionSignee")
+  auteur      Utilisateur @relation("RevisionProjetActeAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
+
+  @@unique([projetId, numero])
+}
+
+/// Historique d'un projet d'acte : chaque action, son auteur, son motif.
+model HistoriqueProjetActe {
+  id          String            @id @default(uuid())
+  projetId    String
+  action      ActionProjetActe
+  statutAvant StatutProjetActe?
+  statutApres StatutProjetActe
+  /// Révision concernée (créée, soumise, renvoyée ou signée).
+  revision    Int
+  motif       String?
+  acteurId    String
+  createdAt   DateTime          @default(now())
+
+  projet ProjetActe  @relation(fields: [projetId], references: [id], onDelete: Restrict)
+  acteur Utilisateur @relation("HistoriqueProjetActeActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([projetId, createdAt])
 }
