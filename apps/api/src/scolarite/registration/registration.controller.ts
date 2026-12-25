@@ -23,6 +23,7 @@ import { DossierInscriptionCreationService } from './dossier-inscription-creatio
 import { DossierInscriptionQueryService } from './dossier-inscription-query.service';
 import { CreateDossierInscriptionDto } from './dto/create-dossier-inscription.dto';
 import { DossierInscriptionCreatedResponseDto } from './dto/dossier-inscription-created.response.dto';
+import { DossierInscriptionDetailResponseDto } from './dto/dossier-inscription-detail.response.dto';
 import { DossierInscriptionStatsResponseDto } from './dto/dossier-inscription-stats.response.dto';
 import { PaginatedDossiersInscriptionResponseDto } from './dto/dossier-inscription.response.dto';
 import { QueryDossierInscriptionDto } from './dto/query-dossier-inscription.dto';
@@ -82,7 +83,10 @@ export class RegistrationController {
 
   // ── GET /api/v1/dossiers-inscription ───────────────────────────────────────
   @Get()
-  @ApiOperation({ summary: "Liste paginée des dossiers d'inscription (année universitaire active)" })
+  @ApiOperation({
+    summary: "Liste paginée des dossiers d'inscription",
+    description: "Année universitaire active par défaut ; filtres statut, type, année et recherche.",
+  })
   @ApiResponse({ status: 200, type: PaginatedDossiersInscriptionResponseDto })
   findAll(
     @Query() query: QueryDossierInscriptionDto,
@@ -96,6 +100,23 @@ export class RegistrationController {
   @ApiResponse({ status: 200, type: DossierInscriptionStatsResponseDto })
   stats(): Promise<DossierInscriptionStatsResponseDto> {
     return this.queryService.stats();
+  }
+
+  // ── GET /api/v1/dossiers-inscription/:id ───────────────────────────────────
+  // Déclarée après `stats`, que `:id` capterait sinon.
+  @Get(':id')
+  @ApiOperation({
+    summary: "Fiche d'un dossier : version attendue, étudiant, classe, historique",
+    description:
+      'Consultation journalisée. Pièces et preuves de paiement : routes `/pieces` et `/preuves-paiement`.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', description: 'UUID du dossier' })
+  @ApiResponse({ status: 200, type: DossierInscriptionDetailResponseDto })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+  ): Promise<DossierInscriptionDetailResponseDto> {
+    return this.queryService.findOne(id, actorId);
   }
 
   // ── POST /api/v1/dossiers-inscription/:id/submit ──────────────────────────
