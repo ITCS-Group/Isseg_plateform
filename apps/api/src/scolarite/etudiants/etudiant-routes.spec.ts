@@ -40,6 +40,7 @@ describe('Routes /etudiants — pas de collision avec la route de régularité',
         findOne: jest.fn().mockResolvedValue({ id: UUID }),
         create: jest.fn().mockResolvedValue({ id: UUID }),
         update: jest.fn().mockResolvedValue({ id: UUID }),
+        mesInscriptions: jest.fn().mockResolvedValue({ data: [], meta: {} }),
       };
       regularityService = {
         consultRegularity: jest.fn().mockResolvedValue({ isRegular: true }),
@@ -54,6 +55,10 @@ describe('Routes /etudiants — pas de collision avec la route de régularité',
       }).compile();
 
       app = moduleRef.createNestApplication({ logger: false });
+      app.use((req: { user?: { id: string } }, _res: unknown, next: () => void) => {
+        req.user = { id: 'compte-1' };
+        next();
+      });
       app.setGlobalPrefix('api');
       app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
       app.useGlobalPipes(
@@ -80,7 +85,7 @@ describe('Routes /etudiants — pas de collision avec la route de régularité',
       const reponse = await fetch(`${baseUrl}/etudiants/${MATRICULE}/statut-regularite`);
 
       expect(reponse.status).toBe(200);
-      expect(regularityService.consultRegularity).toHaveBeenCalledWith(MATRICULE, undefined);
+      expect(regularityService.consultRegularity).toHaveBeenCalledWith(MATRICULE, { id: 'compte-1' });
       expect(etudiantService.findOne).not.toHaveBeenCalled();
     });
 
@@ -98,6 +103,21 @@ describe('Routes /etudiants — pas de collision avec la route de régularité',
       expect(reponse.status).toBe(400);
       expect(etudiantService.findOne).not.toHaveBeenCalled();
       expect(regularityService.consultRegularity).not.toHaveBeenCalled();
+    });
+
+    it('GET /etudiants/moi/inscriptions atteint les inscriptions du compte connecté, sans autre identifiant', async () => {
+      const reponse = await fetch(`${baseUrl}/etudiants/moi/inscriptions?page=2&limit=5`);
+
+      expect(reponse.status).toBe(200);
+      expect(etudiantService.mesInscriptions).toHaveBeenCalledWith(
+        'compte-1',
+        expect.objectContaining({ page: 2, limit: 5 }),
+      );
+      expect(etudiantService.findOne).not.toHaveBeenCalled();
+      expect(regularityService.consultRegularity).not.toHaveBeenCalled();
+
+      const autre = await fetch(`${baseUrl}/etudiants/moi/inscriptions?etudiantId=${UUID}`);
+      expect(autre.status).toBe(400);
     });
 
     it('GET /etudiants atteint la liste paginée', async () => {
@@ -120,7 +140,7 @@ describe('Routes /etudiants — pas de collision avec la route de régularité',
       expect(etudiantService.update).toHaveBeenCalledWith(
         UUID,
         expect.objectContaining({ ine: 'INE-1' }),
-        undefined,
+        'compte-1',
       );
     });
   });
@@ -172,6 +192,18 @@ describe('RBAC — référentiel étudiant et création de dossier', () => {
         );
       },
     );
+  });
+
+  describe('GET /etudiants/moi/inscriptions', () => {
+    const handler = EtudiantController.prototype.mesInscriptions;
+
+    it('ETUDIANT : autorisé', () => {
+      expect(guard.canActivate(contexte(['ETUDIANT'], handler, EtudiantController))).toBe(true);
+    });
+
+    it.each([['SCOLARITE'], ['ADMIN'], ['ENSEIGNANT'], ['SUPER_ADMIN']])('%s : refusé (403)', (role) => {
+      expect(() => guard.canActivate(contexte([role], handler, EtudiantController))).toThrow(ForbiddenException);
+    });
   });
 
   it('la route de régularité reste ouverte à BIBLIOTHECAIRE (inchangée)', () => {
