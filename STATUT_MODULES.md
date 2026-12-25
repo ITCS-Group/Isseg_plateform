@@ -650,8 +650,11 @@ métier consommateur : relevés de notes (N-08).
 - **Modèles versionnés** : un document garde à vie le modèle demandé
   (`RELEVE_NOTES_V1`) ; une nouvelle mise en page est une nouvelle version.
   Modèles existants : `DEMONSTRATION_V1` (B-06b), `RELEVE_NOTES_V1`
-  (relevé de notes annuel, N-08b) et `LIQUIDATION_V1` (bon de liquidation,
-  F-04b).
+  (relevé de notes annuel, N-08b), `LIQUIDATION_V1` (bon de liquidation,
+  F-04b), `ATTESTATION_V1` (cinq types), `CERTIFICAT_SCOLARITE_V1` et
+  `DIPLOME_V1` (documents officiels, S-05b). Hors démonstration, toutes les
+  mises en page sont **provisoires** : aucun modèle officiel reçu (D-07),
+  aucune formule réglementaire, signature ni cachet supposés.
 - **Vérification publique** : renvoie numéro, type (libellé du registre),
   date, empreinte SHA-256 et validité (`GENERE`), jamais le contenu ni le
   titulaire. Aucune révocation ou annulation d'un document généré n'existe
