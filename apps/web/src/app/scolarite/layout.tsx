@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Award, ClipboardList, LayoutDashboard } from "lucide-react";
+import { Award, ClipboardList, Flag, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
@@ -21,6 +21,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     href: "/scolarite/documents",
     roles: ROLES_DEMANDES_DOCUMENTS,
   },
+  { key: "signalements", label: "Signalements", icon: Flag, href: "/scolarite/signalements" },
 ];
 
 function activeKeyFor(pathname: string): string {
