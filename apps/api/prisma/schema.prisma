@@ -4,7 +4,9 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Pool de connexions et attente (src/observabilite) : seule source de ces mesures.
+  previewFeatures = ["metrics"]
 }
 
 // ----------------------------------------------------

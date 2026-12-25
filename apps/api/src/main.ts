@@ -8,13 +8,25 @@ import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import type { ConfigLimitation } from './limitation/limitation.config';
+import { ENTETE_REQUETE } from './observabilite/contexte-requete';
+import { JournalApi } from './observabilite/journal-api';
+import { MesuresHttp } from './observabilite/mesures-http';
+import type { ConfigObservabilite } from './observabilite/observabilite.config';
+import { suivreRequetes } from './observabilite/suivi-requetes.middleware';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
+    bufferLogs: true,
   });
+
+  // ── Journaux et suivi des requêtes ──────────────────────────────────────────
+  // Avant tout autre middleware : une requête refusée est suivie aussi.
+  const observabilite = app.get(ConfigService).getOrThrow<ConfigObservabilite>('observabilite');
+  app.useLogger(new JournalApi(observabilite.format));
+  app.use(suivreRequetes(observabilite, app.get(MesuresHttp, { strict: false })));
 
   // ── Proxys de confiance ─────────────────────────────────────────────────────
   // `X-Forwarded-For` n'est lu que s'il vient d'une adresse déclarée
@@ -39,6 +51,7 @@ async function bootstrap() {
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: [ENTETE_REQUETE, 'Retry-After'],
     credentials: true,
   });
 

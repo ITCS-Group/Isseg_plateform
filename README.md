@@ -59,6 +59,7 @@ Cette solution monorepo moderne intègre :
 - ✅ Protection contre les attaques par force brute
 - ✅ Audit complet des actions utilisateurs
 - ✅ Limitation des requêtes par utilisateur, par compte et par IP
+- ✅ Santé (`/api/v1/health`), supervision (`ADMIN`) et journaux structurés
 - ✅ Stockage sécurisé des tokens de rafraîchissement
 
 ### 💰 Gestion financière

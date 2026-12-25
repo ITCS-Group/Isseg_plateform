@@ -6,7 +6,8 @@ export const QUOTA_KEY = 'quotaRequetes';
  * Quota d'une route. Sans décorateur : `lecture` pour un GET, `ecriture`
  * sinon, comptés par utilisateur.
  *
- * `aucun` est réservé aux routes internes protégées par un secret de service.
+ * `aucun` est réservé aux routes internes protégées par un secret de service
+ * et aux sondes de santé, dont la réponse est en cache.
  */
 export type QuotaRoute =
   | 'lecture'

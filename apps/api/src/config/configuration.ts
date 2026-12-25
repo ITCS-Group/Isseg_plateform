@@ -8,6 +8,7 @@ import { lireConfigCorrectionNotes } from '../pedagogie/correction-notes/correct
 import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigLimitation } from '../limitation/limitation.config';
+import { lireConfigObservabilite } from '../observabilite/observabilite.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireDelaiReprise } from '../auth/renouvellement.config';
@@ -44,6 +45,9 @@ export default () => ({
   // Limitation des requêtes (P0.2) : LIMITATION_STOCKAGE, LIMITE_*,
   // PROXYS_DE_CONFIANCE ; contrôlés par env.validation.ts.
   limitation: lireConfigLimitation(process.env),
+  // Journaux et suivi des requêtes (P1.1) : LOG_* ; contrôlés par
+  // env.validation.ts.
+  observabilite: lireConfigObservabilite(process.env),
   cors: {
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
   },
