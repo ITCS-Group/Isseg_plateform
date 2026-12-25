@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { BCRYPT_ROUNDS } from '../../auth/mot-de-passe';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
@@ -36,8 +37,6 @@ const USER_SELECT = {
 } satisfies Prisma.UtilisateurSelect;
 
 type UserRow = Prisma.UtilisateurGetPayload<{ select: typeof USER_SELECT }>;
-
-const BCRYPT_ROUNDS = 12;
 
 /** Champs d'un compte repris dans Moodle : leur modification est synchronisée. */
 const CHAMPS_SYNCHRONISES_MOODLE = ['nom', 'prenom', 'email'] as const;

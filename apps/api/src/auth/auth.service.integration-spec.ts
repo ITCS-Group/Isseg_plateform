@@ -218,3 +218,30 @@ describe('AuthService — unicité des refresh tokens émis dans la même second
     );
   });
 });
+
+describe('AuthService — empreinte de mot de passe plus faible que le coût actuel', () => {
+  const lire = (id: string) =>
+    prisma.utilisateur.findUniqueOrThrow({ where: { id } }).then((u) => u.motDePasseHash);
+
+  it('la recalcule à la première connexion réussie, sans changer le mot de passe', async () => {
+    const user = await makeUserWithRole('PARENT');
+    const identifiants = { email: user.email, motDePasse: TEST_PASSWORD };
+
+    const { refreshToken } = await authService.login(identifiants);
+    const renforcee = await lire(user.id);
+    expect(bcrypt.getRounds(renforcee)).toBe(12);
+    await expect(bcrypt.compare(TEST_PASSWORD, renforcee)).resolves.toBe(true);
+
+    await authService.login(identifiants);
+    await expect(lire(user.id)).resolves.toBe(renforcee);
+    await expect(authService.refresh({ refreshToken })).resolves.toBeDefined();
+  });
+
+  it('ne la touche pas après un échec', async () => {
+    const user = await makeUserWithRole('PARENT');
+    await expect(
+      authService.login({ email: user.email, motDePasse: 'Mauvais-1' }),
+    ).rejects.toThrow('Identifiants invalides');
+    await expect(lire(user.id)).resolves.toBe(user.motDePasseHash);
+  });
+});

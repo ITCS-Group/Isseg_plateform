@@ -20,6 +20,8 @@ export const DEFAULT_TEST_PASSWORD = 'ChangeMe123!';
 export const DEFAULT_TEST_EMAIL_DOMAIN = 'isseg.local';
 export const DEFAULT_TX_TIMEOUT_MS = 180_000;
 export const DEFAULT_TX_MAX_WAIT_MS = 30_000;
+/** Même coût que `src/auth/mot-de-passe.ts` : changer les deux ensemble. */
+export const BCRYPT_ROUNDS = 12;
 
 export interface SeedConfig {
   /** Options passées à chaque `$transaction` interactive du seed. */
@@ -422,7 +424,7 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
       console.log(`ℹ️  Admin user already exists: ${adminUser.email}`);
     } else {
       // 3. Hasher le mot de passe avec bcrypt
-      const motDePasseHash = await bcrypt.hash(adminPassword, 10);
+      const motDePasseHash = await bcrypt.hash(adminPassword, BCRYPT_ROUNDS);
 
       // 4. Créer l'utilisateur administrateur
       adminUser = await tx.utilisateur.create({
@@ -521,7 +523,7 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
       console.log('ℹ️  SEED_COMPTES_TEST=false : aucun compte de test créé');
       return;
     }
-    const testPasswordHash = await bcrypt.hash(comptesTest.password, 10);
+    const testPasswordHash = await bcrypt.hash(comptesTest.password, BCRYPT_ROUNDS);
 
     for (const r of TEST_ROLES) {
       const email = testEmail(r.nomRole, comptesTest.emailDomain);
@@ -576,7 +578,7 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
   // base distante avec un grand nombre d'allers-retours dans une seule
   // transaction.
   const authOnlyPasswordHash = comptesTest.enabled
-    ? await bcrypt.hash(comptesTest.password, 10)
+    ? await bcrypt.hash(comptesTest.password, BCRYPT_ROUNDS)
     : null;
 
   for (const r of [...AUTH_ONLY_ROLES, ...ROLES_ENTRETIENS]) {
@@ -871,7 +873,7 @@ export async function main(prisma: PrismaClient, env: NodeJS.ProcessEnv = proces
       { localPart: 'etudiant.demo2', nom: 'Démo', prenom: 'Deux', matricule: 'ISSEG-DEMO-0002', note: 11 },
       { localPart: 'etudiant.demo3', nom: 'Démo', prenom: 'Trois', matricule: 'ISSEG-DEMO-0003', note: 17 },
     ].map(({ localPart, ...e }) => ({ ...e, email: testEmail(localPart, comptesTest.emailDomain) }));
-    const demoStudentPasswordHash = await bcrypt.hash(comptesTest.password, 10);
+    const demoStudentPasswordHash = await bcrypt.hash(comptesTest.password, BCRYPT_ROUNDS);
     // Auteur des preuves de paiement de démonstration (S-01b) : le compte de
     // test de la Scolarité, créé plus haut.
     const scolariteDemo = await prisma.utilisateur.findUniqueOrThrow({
