@@ -41,6 +41,8 @@ describe('chargerConfigEmail', () => {
     expect(chargerConfigEmail(SMTP_VALIDE)).toEqual({
       actif: true,
       mode: 'smtp',
+      concurrence: 3,
+      parMinute: 0,
       smtp: {
         host: 'smtp.exemple.test',
         port: 587,
@@ -133,7 +135,32 @@ describe('chargerConfigEmail', () => {
     ).toEqual({
       actif: true,
       mode: 'journal',
+      concurrence: 3,
+      parMinute: 0,
     });
+  });
+
+  it('lit la concurrence et le plafond par minute, dans leurs bornes', () => {
+    expect(
+      chargerConfigEmail({
+        ...SMTP_VALIDE,
+        EMAILS_CONCURRENCE: '8',
+        EMAILS_PAR_MINUTE: '60',
+      }),
+    ).toMatchObject({ concurrence: 8, parMinute: 60 });
+    for (const mode of ['smtp', 'journal']) {
+      expect(
+        erreurDe({
+          ...SMTP_VALIDE,
+          EMAILS_MODE: mode,
+          EMAILS_CONCURRENCE: '0',
+          EMAILS_PAR_MINUTE: '-1',
+        }).problemes,
+      ).toEqual([
+        'EMAILS_CONCURRENCE doit être un entier entre 1 et 20',
+        'EMAILS_PAR_MINUTE doit être un entier entre 0 et 10000',
+      ]);
+    }
   });
 
   it('refuse le mode journal en production et un mode inconnu', () => {

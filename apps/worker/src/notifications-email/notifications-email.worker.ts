@@ -51,6 +51,28 @@ export interface DependancesProcesseur {
 export type ResultatJobEmail = ResultatEnvoi;
 
 /**
+ * Trace posée sur le job (champ `progress`, conservé dans Redis) dès que le
+ * serveur SMTP a accepté le message. Si le worker s'arrête avant que BullMQ
+ * n'enregistre la fin du job, celui-ci est repris par un autre worker : la
+ * trace évite alors un second envoi. Des nombres seulement, aucune adresse.
+ */
+interface TraceEnvoi {
+  envoye: true;
+  acceptes: number;
+  rejetes: number;
+}
+
+function lireTraceEnvoi(progress: unknown): TraceEnvoi | undefined {
+  if (typeof progress !== 'object' || progress === null) return undefined;
+  const { envoye, acceptes, rejetes } = progress as Partial<TraceEnvoi>;
+  return envoye === true &&
+    typeof acceptes === 'number' &&
+    typeof rejetes === 'number'
+    ? { envoye, acceptes, rejetes }
+    : undefined;
+}
+
+/**
  * Traitement d'un job `notifications-email` :
  * - données invalides → `UnrecoverableError` (aucun réessai) ;
  * - erreur SMTP définitive → `UnrecoverableError` ;
@@ -102,6 +124,15 @@ export function creerProcesseurNotificationsEmail(
       );
     }
 
+    const dejaEnvoye = lireTraceEnvoi(job.progress);
+    if (dejaEnvoye) {
+      const { acceptes, rejetes } = dejaEnvoye;
+      journal.warn(
+        `${contexte} resultat=deja_envoye acceptes=${acceptes} rejetes=${rejetes} tentative=${tentative}`,
+      );
+      return { acceptes, rejetes };
+    }
+
     let resultat: ResultatEnvoi;
     try {
       resultat = await deps.envoyeur.envoyer({ eventId, ...payload });
@@ -129,6 +160,20 @@ export function creerProcesseurNotificationsEmail(
         `${contexte} resultat=echec_transitoire ${detail} tentative=${tentative}/${tentativesPrevues}`,
       );
       throw new Error(`Échec transitoire de l'envoi SMTP (${detail})`);
+    }
+
+    if (!resultat.simule) {
+      try {
+        await job.updateProgress({
+          envoye: true,
+          acceptes: resultat.acceptes,
+          rejetes: resultat.rejetes,
+        } satisfies TraceEnvoi);
+      } catch {
+        // Le message est parti : faire échouer le job provoquerait justement
+        // le second envoi que cette trace doit éviter.
+        journal.warn(`${contexte} avertissement=trace_envoi_non_enregistree`);
+      }
     }
 
     journal.info(
@@ -164,12 +209,24 @@ export function createNotificationsEmailWorker(
     config.mode === 'journal'
       ? creerEnvoyeurJournal()
       : creerEnvoyeurSmtp(config.smtp);
-  journal.info(`consommateur démarré (mode=${config.mode})`);
-
   const worker = new Worker(
     NOTIFICATIONS_EMAIL_QUEUE_NAME,
     creerProcesseurNotificationsEmail({ envoyeur, journal }),
-    { connection: redisConnection },
+    {
+      connection: redisConnection,
+      concurrency: config.concurrence,
+      ...(config.parMinute > 0
+        ? { limiter: { max: config.parMinute, duration: 60_000 } }
+        : {}),
+    },
+  );
+  // Sans écouteur, une erreur de connexion à Redis émise par le worker
+  // arrêterait le processus. Le message d'ioredis ne contient pas de secret.
+  worker.on('error', (erreur: Error) => {
+    journal.error(`erreur du consommateur : ${erreur.message}`);
+  });
+  journal.info(
+    `consommateur démarré (mode=${config.mode} concurrence=${config.concurrence} par_minute=${config.parMinute || 'illimite'})`,
   );
 
   return {

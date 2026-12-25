@@ -14,18 +14,31 @@ import {
   ConfigMoodleSyncInvalideError,
   chargerConfigMoodleSync,
 } from './config/moodle-sync.config';
+import {
+  ConfigRedisInvalideError,
+  verifierConfigRedis,
+} from './config/redis-connection';
 import { createDocumentsPdfWorker } from './documents-pdf/documents-pdf.worker';
 import { createMoodleSyncWorker } from './moodle-sync/moodle-sync.worker';
 import { createNotificationsEmailWorker } from './notifications-email/notifications-email.worker';
 
 // Configuration contrôlée avant de démarrer quoi que ce soit : une erreur
 // arrête le worker immédiatement, avec la liste des variables fautives (sans
-// leur valeur). Les deux configurations sont lues avant de conclure, pour
+// leur valeur). Toutes les configurations sont lues avant de conclure, pour
 // signaler tous les problèmes d'un coup.
 let configEmail: ConfigEmail | undefined;
 let configMoodleSync: ConfigMoodleSync | undefined;
 let configDocumentsPdf: ConfigDocumentsPdf | undefined;
 const erreursConfig: string[] = [];
+try {
+  verifierConfigRedis();
+} catch (erreur) {
+  erreursConfig.push(
+    erreur instanceof ConfigRedisInvalideError
+      ? erreur.message
+      : 'Configuration Redis illisible',
+  );
+}
 try {
   configEmail = chargerConfigEmail();
 } catch (erreur) {
@@ -53,7 +66,12 @@ try {
       : 'Configuration documents-pdf illisible',
   );
 }
-if (!configEmail || !configMoodleSync || !configDocumentsPdf) {
+if (
+  erreursConfig.length > 0 ||
+  !configEmail ||
+  !configMoodleSync ||
+  !configDocumentsPdf
+) {
   for (const message of erreursConfig) console.error(message);
   process.exit(1);
 }

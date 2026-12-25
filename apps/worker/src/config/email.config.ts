@@ -14,6 +14,11 @@
  *                     développement, n'envoie rien : il trace l'identifiant
  *                     de l'événement et le nombre de destinataires, sans
  *                     aucun contenu. Refusé avec NODE_ENV=production.
+ * - EMAILS_CONCURRENCE : messages envoyés en parallèle par ce worker, 1 à 20
+ *                     (défaut 3) ; chacun ouvre sa connexion SMTP.
+ * - EMAILS_PAR_MINUTE : plafond de messages par minute, tous workers
+ *                     confondus, 0 à 10000 (défaut 0 : aucun plafond). À
+ *                     régler sur la limite du fournisseur SMTP.
  * - SMTP_HOST       : obligatoire en mode smtp.
  * - SMTP_PORT       : 1 à 65535 (défaut 587).
  * - SMTP_SECURE     : true (TLS dès la connexion, port 465 en général) ou
@@ -34,6 +39,9 @@ export const SMTP_TIMEOUT_MS_DEFAUT = 15_000;
 export const SMTP_TIMEOUT_MS_MIN = 1_000;
 export const SMTP_TIMEOUT_MS_MAX = 120_000;
 export const SMTP_PORT_DEFAUT = 587;
+export const EMAILS_CONCURRENCE_DEFAUT = 3;
+export const EMAILS_CONCURRENCE_MAX = 20;
+export const EMAILS_PAR_MINUTE_MAX = 10_000;
 
 export type ModeEmail = 'smtp' | 'journal';
 
@@ -47,10 +55,17 @@ export interface ConfigSmtp {
   delaiExpirationMs: number;
 }
 
+/** Débit du consommateur, commun aux deux modes. */
+export interface DebitEmail {
+  concurrence: number;
+  /** 0 : aucun plafond. */
+  parMinute: number;
+}
+
 export type ConfigEmail =
   | { actif: false }
-  | { actif: true; mode: 'journal' }
-  | { actif: true; mode: 'smtp'; smtp: ConfigSmtp };
+  | ({ actif: true; mode: 'journal' } & DebitEmail)
+  | ({ actif: true; mode: 'smtp'; smtp: ConfigSmtp } & DebitEmail);
 
 export class ConfigEmailInvalideError extends Error {
   constructor(public readonly problemes: string[]) {
@@ -90,6 +105,23 @@ export function chargerConfigEmail(
   if (problemes.length > 0) throw new ConfigEmailInvalideError(problemes);
   if (!actif) return { actif: false };
 
+  const concurrence = lireEntier(
+    env,
+    'EMAILS_CONCURRENCE',
+    EMAILS_CONCURRENCE_DEFAUT,
+    1,
+    EMAILS_CONCURRENCE_MAX,
+    problemes,
+  );
+  const parMinute = lireEntier(
+    env,
+    'EMAILS_PAR_MINUTE',
+    0,
+    0,
+    EMAILS_PAR_MINUTE_MAX,
+    problemes,
+  );
+
   const mode = (lire(env, 'EMAILS_MODE') ?? 'smtp').toLowerCase();
   if (mode === 'journal') {
     if (production) {
@@ -97,7 +129,8 @@ export function chargerConfigEmail(
         'EMAILS_MODE=journal est interdit avec NODE_ENV=production (aucun e-mail ne serait envoyé)',
       ]);
     }
-    return { actif: true, mode: 'journal' };
+    if (problemes.length > 0) throw new ConfigEmailInvalideError(problemes);
+    return { actif: true, mode: 'journal', concurrence, parMinute };
   }
   if (mode !== 'smtp') {
     throw new ConfigEmailInvalideError([
@@ -156,6 +189,8 @@ export function chargerConfigEmail(
   return {
     actif: true,
     mode: 'smtp',
+    concurrence,
+    parMinute,
     smtp: {
       host: host as string,
       port,
