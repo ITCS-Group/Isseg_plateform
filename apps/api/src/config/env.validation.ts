@@ -8,6 +8,7 @@ import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-no
 import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { listerAnomaliesConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { listerAnomaliesConfigConges } from '../scolarite/conges/conges.config';
+import { listerAnomaliesConfigAuthentificationDiplomes } from '../scolarite/authentification-diplomes/authentification-diplomes.config';
 import { listerAnomaliesConfigSignalements } from '../scolarite/signalements/signalements.config';
 import {
   listerAnomaliesConfigDocumentsOfficiels,
@@ -136,6 +137,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigConges(config),
     ...listerAnomaliesConfigSignalements(config),
     ...listerAnomaliesConfigDocumentsOfficiels(config),
+    ...listerAnomaliesConfigAuthentificationDiplomes(config),
     ...listerAnomaliesConfigInstallation(config),
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigCourrier(config),

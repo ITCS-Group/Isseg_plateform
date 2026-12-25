@@ -9,6 +9,7 @@ import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
+import { lireConfigAuthentificationDiplomes } from '../scolarite/authentification-diplomes/authentification-diplomes.config';
 import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
 import { lireConfigDocumentsOfficiels } from '../scolarite/documents-officiels/documents-officiels.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
@@ -114,6 +115,9 @@ export default () => ({
   // DOCUMENTS_OFFICIELS_MAX_EN_COURS_ETUDIANT, DIPLOME_ROLES_ELABORATION,
   // DIPLOME_ROLES_SIGNATURE_DIRECTION, DIPLOME_ROLES_ANNULATION, DIPLOME_ROLES_LECTURE.
   documentsOfficiels: lireConfigDocumentsOfficiels(process.env),
+  // Authentification des diplômes (chantier S-08, hypothèses) :
+  // AUTHENTIFICATION_DIPLOMES_ROLES_INSTRUCTION, AUTHENTIFICATION_DIPLOMES_ROLES_LECTURE.
+  authentificationDiplomes: lireConfigAuthentificationDiplomes(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),
