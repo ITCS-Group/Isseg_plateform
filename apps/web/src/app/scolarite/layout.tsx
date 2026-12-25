@@ -3,16 +3,32 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardList, LayoutDashboard } from "lucide-react";
+import { Award, ClipboardList, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
+import { ROLES_DEMANDES_DOCUMENTS } from "./_lib/documents";
 import { ROLES_ESPACE_SCOLARITE } from "./_lib/inscriptions";
 
-const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
+/** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
+const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/scolarite" },
   { key: "dossiers", label: "Inscriptions", icon: ClipboardList, href: "/scolarite/dossiers" },
+  {
+    key: "documents",
+    label: "Documents officiels",
+    icon: Award,
+    href: "/scolarite/documents",
+    roles: ROLES_DEMANDES_DOCUMENTS,
+  },
 ];
+
+function activeKeyFor(pathname: string): string {
+  const match = NAV_ENTRIES.filter((e) => e.key !== "dashboard").find(
+    (e) => pathname === e.href || pathname.startsWith(`${e.href}/`),
+  );
+  return match?.key ?? "dashboard";
+}
 
 /**
  * Shell de l'espace Scolarité : garde d'accès exécutée une seule fois ici, les
@@ -61,13 +77,14 @@ export default function ScolariteLayout({ children }: { children: ReactNode }) {
 
   const userName = `${user.prenom} ${user.nom}`;
   const userRole = user.roles.join(", ");
+  const entries = NAV_ENTRIES.filter((e) => !e.roles || e.roles.some((r) => user.roles.includes(r)));
 
   return (
     <div className="flex min-h-screen">
       <AppSidebar
         banner="Espace Scolarité"
-        items={NAV_ENTRIES}
-        activeKey={pathname.startsWith("/scolarite/dossiers") ? "dossiers" : "dashboard"}
+        items={entries}
+        activeKey={activeKeyFor(pathname)}
         onSelect={(key) => {
           const entry = NAV_ENTRIES.find((e) => e.key === key);
           if (entry) router.push(entry.href);
