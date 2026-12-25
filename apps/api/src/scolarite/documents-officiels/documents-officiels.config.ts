@@ -14,7 +14,7 @@ import { TypeDocumentOfficiel } from '@prisma/client';
  * modifier le code :
  * - `DOCUMENTS_OFFICIELS_ROLES_INSTRUCTION` : rôles qui déposent une demande
  *   pour un étudiant et l'instruisent (conformité, paiement, génération,
- *   délivrance, rejet) — défaut SCOLARITE ;
+ *   délivrance, rejet, annulation) — défaut SCOLARITE ;
  * - `DOCUMENTS_OFFICIELS_ROLES_LECTURE` : rôles qui consultent toutes les
  *   demandes — défaut SCOLARITE ; l'étudiant consulte les siennes ;
  * - `DOCUMENTS_OFFICIELS_TYPES_PAYANTS` : types dont la délivrance exige un
@@ -30,6 +30,9 @@ import { TypeDocumentOfficiel } from '@prisma/client';
  * - `DIPLOME_ROLES_SIGNATURE_DIRECTION` : rôles de la seconde signature —
  *   défaut DIRECTEUR_GENERAL (sourcé). La première signature reste celle du
  *   chef du département de la filière (`CHEF_DEPARTEMENT`, sourcé) ;
+ * - `DIPLOME_ROLES_ANNULATION` : rôles qui annulent un diplôme déjà signé par
+ *   la direction, délivré ou non — défaut SCOLARITE, à confirmer (la
+ *   direction, signataire, devrait-elle seule l'annuler ?) ;
  * - `DIPLOME_ROLES_LECTURE` : rôles qui consultent tous les diplômes —
  *   défaut SCOLARITE, DIRECTEUR_GENERAL ; le chef de département consulte
  *   ceux de son département, l'étudiant les siens.
@@ -47,6 +50,7 @@ export interface ConfigDocumentsOfficiels {
   maxEnCoursEtudiant: number;
   diplomeRolesElaboration: string[];
   diplomeRolesSignatureDirection: string[];
+  diplomeRolesAnnulation: string[];
   diplomeRolesLecture: string[];
 }
 
@@ -60,6 +64,7 @@ const VARIABLES = {
   maxEnCoursEtudiant: 'DOCUMENTS_OFFICIELS_MAX_EN_COURS_ETUDIANT',
   diplomeRolesElaboration: 'DIPLOME_ROLES_ELABORATION',
   diplomeRolesSignatureDirection: 'DIPLOME_ROLES_SIGNATURE_DIRECTION',
+  diplomeRolesAnnulation: 'DIPLOME_ROLES_ANNULATION',
   diplomeRolesLecture: 'DIPLOME_ROLES_LECTURE',
 } as const satisfies Record<keyof ConfigDocumentsOfficiels, string>;
 
@@ -68,6 +73,7 @@ type ChampRoles =
   | 'rolesLecture'
   | 'diplomeRolesElaboration'
   | 'diplomeRolesSignatureDirection'
+  | 'diplomeRolesAnnulation'
   | 'diplomeRolesLecture';
 type ChampTypes = 'typesPayants' | 'typesRegularite';
 
@@ -86,6 +92,7 @@ export const DEFAUTS_DOCUMENTS_OFFICIELS: Readonly<Record<ChampRoles, readonly s
     maxEnCoursEtudiant: 10,
     diplomeRolesElaboration: Object.freeze(['SCOLARITE']),
     diplomeRolesSignatureDirection: Object.freeze(['DIRECTEUR_GENERAL']),
+    diplomeRolesAnnulation: Object.freeze(['SCOLARITE']),
     diplomeRolesLecture: Object.freeze(['SCOLARITE', 'DIRECTEUR_GENERAL']),
   });
 
@@ -150,6 +157,7 @@ export function lireConfigDocumentsOfficiels(env: Record<string, unknown>): Conf
         : DEFAUTS_DOCUMENTS_OFFICIELS.maxEnCoursEtudiant,
     diplomeRolesElaboration: roles('diplomeRolesElaboration'),
     diplomeRolesSignatureDirection: roles('diplomeRolesSignatureDirection'),
+    diplomeRolesAnnulation: roles('diplomeRolesAnnulation'),
     diplomeRolesLecture: roles('diplomeRolesLecture'),
   };
 }
@@ -162,6 +170,7 @@ export function listerAnomaliesConfigDocumentsOfficiels(env: Record<string, unkn
     'rolesLecture',
     'diplomeRolesElaboration',
     'diplomeRolesSignatureDirection',
+    'diplomeRolesAnnulation',
     'diplomeRolesLecture',
   ] as const) {
     const variable = VARIABLES[champ];

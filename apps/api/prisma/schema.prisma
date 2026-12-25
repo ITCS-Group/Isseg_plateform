@@ -3245,6 +3245,8 @@ enum StatutDemandeDocument {
   PAIEMENT_CONSTATE
   DELIVREE
   REJETEE
+  /// Document déjà numéroté, annulé et révoqué (S-05c).
+  ANNULEE
 }
 
 enum ActionDemandeDocument {
@@ -3254,6 +3256,7 @@ enum ActionDemandeDocument {
   GENERATION
   DELIVRANCE
   REJET
+  ANNULATION
 }
 
 model DemandeDocument {
@@ -3273,8 +3276,8 @@ model DemandeDocument {
   conformeLe                 DateTime?
   /// Reçu de paiement constaté par la Scolarité ; référence normalisée.
   paiementReference          String?
-  /// Copie de la référence tant que la demande n'est pas rejetée : un reçu
-  /// ne paie qu'une demande en vigueur.
+  /// Copie de la référence tant que la demande n'est ni rejetée ni annulée :
+  /// un reçu ne paie qu'une demande en vigueur.
   paiementReferenceEnVigueur String?               @unique
   paiementDate               DateTime?             @db.Date
   /// Montant en francs guinéens, s'il figure sur le reçu.
@@ -3288,6 +3291,8 @@ model DemandeDocument {
   remisA                     String?
   rejeteLe                   DateTime?
   motifRejet                 String?
+  annuleeLe                  DateTime?
+  motifAnnulation            String?
   /// Verrou optimiste des transitions.
   version                    Int                   @default(1)
   createdAt                  DateTime              @default(now())
@@ -3331,6 +3336,8 @@ enum StatutDiplome {
   SIGNE_DIRECTION
   DELIVRE
   REJETE
+  /// Diplôme déjà numéroté, annulé et révoqué (S-05c).
+  ANNULE
 }
 
 enum ActionDiplome {
@@ -3339,6 +3346,7 @@ enum ActionDiplome {
   SIGNATURE_DIRECTION
   DELIVRANCE
   REJET
+  ANNULATION
 }
 
 model Diplome {
@@ -3366,8 +3374,10 @@ model Diplome {
   remisA                String?
   rejeteLe              DateTime?
   motifRejet            String?
-  /// « etudiantId:anneeId » tant que le diplôme n'est pas rejeté : un seul
-  /// diplôme en vigueur par étudiant et par année.
+  annuleLe              DateTime?
+  motifAnnulation       String?
+  /// « etudiantId:anneeId » tant que le diplôme n'est ni rejeté ni annulé :
+  /// un seul diplôme en vigueur par étudiant et par année.
   cleEnVigueur          String?       @unique
   /// Verrou optimiste des transitions.
   version               Int           @default(1)

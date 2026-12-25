@@ -23,6 +23,7 @@ import { DocumentsService, type DocumentPourLecture } from '../../documents/docu
 import { NotificationsService } from '../../notifications/notifications.service';
 import { CONFIG_DOCUMENTS_OFFICIELS, type ConfigDocumentsOfficiels } from './documents-officiels.config';
 import type {
+  AnnulationDto,
   DelivranceDto,
   DiplomeDetailDto,
   DiplomeDto,
@@ -80,6 +81,8 @@ const SELECT_DETAIL = {
   remisA: true,
   rejeteLe: true,
   motifRejet: true,
+  annuleLe: true,
+  motifAnnulation: true,
   journal: {
     select: {
       action: true,
@@ -119,6 +122,9 @@ export function empreinteDonnees(donnees: Record<string, unknown>): string {
  * - Rejet motivé avant la signature de la direction : par la Scolarité, ou
  *   par le signataire attendu (refus de signer). Un nouveau diplôme peut
  *   alors être élaboré.
+ * - Annulation motivée après la signature de la direction, délivré ou non
+ *   (S-05c) : le document est révoqué (B-06c) dans la même transaction, les
+ *   signatures restent tracées et un nouveau diplôme peut être élaboré.
  * - Le contrôle académique (crédits acquis, délibération) n'est pas refait
  *   ici : il relève de la Scolarité qui élabore (hypothèse V1).
  * - Verrou optimiste (`version`), journal, audit et notifications dans la
@@ -148,6 +154,10 @@ export class DiplomesService implements OnModuleInit {
     return this.config.diplomeRolesSignatureDirection;
   }
 
+  rolesAnnulation(): readonly string[] {
+    return this.config.diplomeRolesAnnulation;
+  }
+
   /** Rôles qui accèdent à la liste (le chef de département, restreint à son département). */
   rolesListe(): readonly string[] {
     return [
@@ -155,6 +165,7 @@ export class DiplomesService implements OnModuleInit {
         ...this.config.diplomeRolesLecture,
         ...this.config.diplomeRolesElaboration,
         ...this.config.diplomeRolesSignatureDirection,
+        ...this.config.diplomeRolesAnnulation,
         ROLE_SIGNATURE_DEPARTEMENT,
       ]),
     ];
@@ -366,7 +377,7 @@ export class DiplomesService implements OnModuleInit {
     return this.detailInterne(id);
   }
 
-  // ── Rejet et délivrance ──────────────────────────────────────────────────
+  // ── Rejet, délivrance et annulation ──────────────────────────────────────
 
   /**
    * Rejet motivé avant la signature de la direction : la Scolarité (diplôme
@@ -424,7 +435,7 @@ export class DiplomesService implements OnModuleInit {
       }
       if (actuel.document.revoqueLe) {
         throw new ConflictException(
-          `Le document du diplôme ${actuel.document.numero} est révoqué : il ne peut plus être délivré`,
+          `Le document du diplôme ${actuel.document.numero} est révoqué : l'annuler et élaborer un nouveau diplôme`,
         );
       }
       const apres = StatutDiplome.DELIVRE;
@@ -442,6 +453,57 @@ export class DiplomesService implements OnModuleInit {
         id,
         'Diplôme délivré',
         `Votre diplôme ${actuel.document.numero} a été délivré.`,
+        user.id,
+      );
+    }, OPTIONS_TX);
+    return this.detailInterne(id);
+  }
+
+  /**
+   * Annulation motivée d'un diplôme signé par la direction, délivré ou non :
+   * document révoqué dans la même transaction, clé en vigueur libérée. Les
+   * signataires sont informés : leur signature ne produit plus d'effet.
+   */
+  async annuler(id: string, dto: AnnulationDto, user: Appelant): Promise<DiplomeDetailDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const actuel = await this.charger(
+        tx,
+        id,
+        dto.version,
+        [StatutDiplome.SIGNE_DIRECTION, StatutDiplome.DELIVRE],
+        'annulé',
+      );
+      if (!actuel.document) throw new ConflictException('Diplôme signé sans document numéroté');
+      const { id: documentId, numero } = actuel.document;
+      const apres = StatutDiplome.ANNULE;
+      await this.mettreAJour(tx, id, dto.version, {
+        statut: apres,
+        annuleLe: new Date(),
+        motifAnnulation: dto.motif,
+        cleEnVigueur: null,
+      });
+      // Sans effet si le document était déjà révoqué : la première révocation fait foi.
+      await this.documents.revoquer(tx, {
+        documentId,
+        motif: `Annulation : ${dto.motif}`,
+        acteurId: user.id,
+      });
+      await this.tracer(tx, actuel, ActionDiplome.ANNULATION, apres, user.id, dto.motif, {
+        documentId,
+        numero,
+      });
+      const informes = [
+        actuel.etudiant.userId,
+        actuel.elaboreParId,
+        actuel.signeDepartementParId,
+        actuel.signeDirectionParId,
+      ].filter((compte): compte is string => compte !== null);
+      await this.notifierComptes(
+        tx,
+        [...new Set(informes)],
+        id,
+        'Diplôme annulé',
+        `Le diplôme ${numero} (${actuel.intitule}) est annulé et n'est plus valide. Motif : ${dto.motif}`,
         user.id,
       );
     }, OPTIONS_TX);
@@ -509,7 +571,8 @@ export class DiplomesService implements OnModuleInit {
     return (
       this.aUnRole(user, this.config.diplomeRolesLecture) ||
       this.aUnRole(user, this.config.diplomeRolesElaboration) ||
-      this.aUnRole(user, this.config.diplomeRolesSignatureDirection)
+      this.aUnRole(user, this.config.diplomeRolesSignatureDirection) ||
+      this.aUnRole(user, this.config.diplomeRolesAnnulation)
     );
   }
 
@@ -701,6 +764,8 @@ export class DiplomesService implements OnModuleInit {
       remisA: l.remisA,
       rejeteLe: l.rejeteLe,
       motifRejet: l.motifRejet,
+      annuleLe: l.annuleLe,
+      motifAnnulation: l.motifAnnulation,
       journal: l.journal,
     };
   }

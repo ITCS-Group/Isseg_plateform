@@ -25,6 +25,7 @@ import { RelevesNotesService } from '../../pedagogie/releves-notes/releves-notes
 import { RegularityService } from '../regularity/regularity.service';
 import { CONFIG_DOCUMENTS_OFFICIELS, type ConfigDocumentsOfficiels } from './documents-officiels.config';
 import type {
+  AnnulationDto,
   ConformiteDemandeDocumentDto,
   ContenuDemandeDocumentDto,
   CreerDemandeDocumentDto,
@@ -54,7 +55,7 @@ type Tx = Prisma.TransactionClient;
 const OPTIONS_TX = { timeout: 10_000, maxWait: 5_000 };
 const MESSAGE_INTROUVABLE = 'Demande de document introuvable';
 const MESSAGE_CONCURRENCE = 'La demande a été modifiée entre-temps : relire avant d’agir';
-/** Demandes non terminées (ni délivrées ni rejetées). */
+/** Demandes non terminées (ni délivrées, ni rejetées, ni annulées). */
 export const STATUTS_EN_COURS: StatutDemandeDocument[] = [
   StatutDemandeDocument.DEPOSEE,
   StatutDemandeDocument.CONFORME,
@@ -97,6 +98,8 @@ const SELECT_DETAIL = {
   remisA: true,
   rejeteLe: true,
   motifRejet: true,
+  annuleeLe: true,
+  motifAnnulation: true,
   journal: {
     select: {
       action: true,
@@ -436,7 +439,7 @@ export class DemandesDocumentsService implements OnModuleInit {
       const actuel = await this.charger(tx, id, dto.version, STATUTS_EN_COURS, 'rejetée');
       if (actuel.documentId) {
         throw new ConflictException(
-          'Le document de cette demande est déjà numéroté : il ne peut plus être rejeté, seulement délivré',
+          'Le document de cette demande est déjà numéroté : il ne peut plus être rejeté, seulement délivré ou annulé',
         );
       }
       const apres = StatutDemandeDocument.REJETEE;
@@ -456,6 +459,69 @@ export class DemandesDocumentsService implements OnModuleInit {
         user.id,
       );
     }, OPTIONS_TX);
+    return this.detailInterne(id);
+  }
+
+  /**
+   * Annulation motivée d'une demande dont le document est numéroté, délivré ou
+   * non : le document est révoqué (B-06c) dans la même transaction et le reçu
+   * libéré, pour une nouvelle demande sans second paiement (hypothèse V1).
+   * La trace de la délivrance est conservée.
+   *
+   * Un relevé appartient à N-08 et peut servir plusieurs demandes : l'annuler
+   * ici invaliderait les autres. Il est remplacé après correction des notes,
+   * ou révoqué par `ADMIN` ; la demande n'est annulable qu'ensuite.
+   */
+  async annuler(id: string, dto: AnnulationDto, user: Appelant): Promise<DemandeDocumentDetailDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const actuel = await this.charger(
+        tx,
+        id,
+        dto.version,
+        [
+          StatutDemandeDocument.CONFORME,
+          StatutDemandeDocument.PAIEMENT_CONSTATE,
+          StatutDemandeDocument.DELIVREE,
+        ],
+        'annulée',
+      );
+      if (!actuel.document) {
+        throw new ConflictException('Aucun document numéroté : la demande se rejette, elle ne s’annule pas');
+      }
+      if (PRODUCTION[actuel.type].par === 'RELEVES_NOTES' && !actuel.document.revoqueLe) {
+        throw new ConflictException(
+          `Le relevé ${actuel.document.numero} peut servir à d'autres demandes : il est remplacé par un ` +
+            "nouveau relevé après correction des notes, ou révoqué par l'administrateur, avant l'annulation",
+        );
+      }
+      const apres = StatutDemandeDocument.ANNULEE;
+      await this.mettreAJour(tx, id, dto.version, {
+        statut: apres,
+        annuleeLe: new Date(),
+        motifAnnulation: dto.motif,
+        paiementReferenceEnVigueur: null,
+      });
+      // Sans effet si le document était déjà révoqué : la première révocation fait foi.
+      await this.documents.revoquer(tx, {
+        documentId: actuel.document.id,
+        motif: `Annulation : ${dto.motif}`,
+        acteurId: user.id,
+      });
+      await this.tracer(tx, actuel, ActionDemandeDocument.ANNULATION, apres, user.id, dto.motif, {
+        documentId: actuel.document.id,
+        numero: actuel.document.numero,
+      });
+      await this.notifierEtudiant(
+        tx,
+        actuel.etudiant.userId,
+        id,
+        `Document annulé : ${LIBELLES_TYPES[actuel.type]}`,
+        `Le document ${actuel.document.numero} (${LIBELLES_TYPES[actuel.type]}) est annulé et n'est plus ` +
+          `valide. Motif : ${dto.motif}`,
+        user.id,
+      );
+    }, OPTIONS_TX);
+    this.logger.log(`Demande de document ${id} annulée par ${user.id}`);
     return this.detailInterne(id);
   }
 
@@ -827,6 +893,8 @@ export class DemandesDocumentsService implements OnModuleInit {
       remisA: l.remisA,
       rejeteLe: l.rejeteLe,
       motifRejet: l.motifRejet,
+      annuleeLe: l.annuleeLe,
+      motifAnnulation: l.motifAnnulation,
       journal: l.journal,
     };
   }

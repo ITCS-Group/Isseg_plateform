@@ -16,6 +16,7 @@ describe('documents-officiels.config (S-05)', () => {
       maxEnCoursEtudiant: 10,
       diplomeRolesElaboration: ['SCOLARITE'],
       diplomeRolesSignatureDirection: ['DIRECTEUR_GENERAL'],
+      diplomeRolesAnnulation: ['SCOLARITE'],
       diplomeRolesLecture: ['SCOLARITE', 'DIRECTEUR_GENERAL'],
     });
     expect(listerAnomaliesConfigDocumentsOfficiels({})).toEqual([]);
@@ -28,6 +29,7 @@ describe('documents-officiels.config (S-05)', () => {
       DOCUMENTS_OFFICIELS_TYPES_REGULARITE: 'AUCUN',
       DOCUMENTS_OFFICIELS_MAX_EN_COURS_ETUDIANT: '3',
       DIPLOME_ROLES_SIGNATURE_DIRECTION: 'DIRECTEUR_GENERAL,DGA_ETUDES',
+      DIPLOME_ROLES_ANNULATION: 'DIRECTEUR_GENERAL',
     };
     const config = lireConfigDocumentsOfficiels(env);
     expect(config.rolesInstruction).toEqual(['SCOLARITE', 'SECRETARIAT_CENTRAL']);
@@ -35,6 +37,7 @@ describe('documents-officiels.config (S-05)', () => {
     expect(config.typesRegularite).toEqual([]);
     expect(config.maxEnCoursEtudiant).toBe(3);
     expect(config.diplomeRolesSignatureDirection).toEqual(['DIRECTEUR_GENERAL', 'DGA_ETUDES']);
+    expect(config.diplomeRolesAnnulation).toEqual(['DIRECTEUR_GENERAL']);
     expect(config.rolesLecture).toEqual([...DEFAUTS_DOCUMENTS_OFFICIELS.rolesLecture]);
     expect(listerAnomaliesConfigDocumentsOfficiels(env)).toEqual([]);
   });

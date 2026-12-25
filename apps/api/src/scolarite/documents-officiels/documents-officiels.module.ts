@@ -10,6 +10,7 @@ import { DiplomesController } from './diplomes.controller';
 import { DiplomesService } from './diplomes.service';
 import { CONFIG_DOCUMENTS_OFFICIELS, type ConfigDocumentsOfficiels } from './documents-officiels.config';
 import {
+  AnnulationDiplomeGuard,
   ElaborationDiplomeGuard,
   InstructionDemandeGuard,
   LectureDemandeGuard,
@@ -33,6 +34,7 @@ import {
     LectureDemandeGuard,
     ElaborationDiplomeGuard,
     SignatureDirectionDiplomeGuard,
+    AnnulationDiplomeGuard,
     ListeDiplomesGuard,
     {
       provide: CONFIG_DOCUMENTS_OFFICIELS,

@@ -13,6 +13,7 @@ import { DemandesDocumentsService } from './demandes-documents.service';
 import { DiplomesController } from './diplomes.controller';
 import { DiplomesService } from './diplomes.service';
 import {
+  AnnulationDiplomeGuard,
   ElaborationDiplomeGuard,
   InstructionDemandeGuard,
   LectureDemandeGuard,
@@ -43,10 +44,12 @@ describe('Routes /demandes-documents et /diplomes (S-05)', () => {
     generer: jest.fn(),
     delivrer: jest.fn(),
     rejeter: jest.fn(),
+    annuler: jest.fn(),
   };
   const diplomes = {
     rolesElaboration: () => ['SCOLARITE'],
     rolesSignatureDirection: () => ['DIRECTEUR_GENERAL'],
+    rolesAnnulation: () => ['SCOLARITE'],
     rolesListe: () => ['SCOLARITE', 'DIRECTEUR_GENERAL', 'CHEF_DEPARTEMENT'],
     elaborer: jest.fn(),
     lister: jest.fn(),
@@ -56,6 +59,7 @@ describe('Routes /demandes-documents et /diplomes (S-05)', () => {
     signerDirection: jest.fn(),
     rejeter: jest.fn(),
     delivrer: jest.fn(),
+    annuler: jest.fn(),
   };
 
   /** Authentification simulée : rôles lus dans l'en-tête `x-roles`. */
@@ -77,6 +81,7 @@ describe('Routes /demandes-documents et /diplomes (S-05)', () => {
         LectureDemandeGuard,
         ElaborationDiplomeGuard,
         SignatureDirectionDiplomeGuard,
+        AnnulationDiplomeGuard,
         ListeDiplomesGuard,
         { provide: APP_GUARD, useClass: AuthSimulee },
         { provide: APP_GUARD, useFactory: (r: Reflector) => new RolesGuard(r), inject: [Reflector] },
@@ -230,6 +235,25 @@ describe('Routes /demandes-documents et /diplomes (S-05)', () => {
       }
       expect(demandes.rejeter).not.toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    ['/demandes-documents', demandes],
+    ['/diplomes', diplomes],
+  ])('POST %s/:id/annulation : Scolarité seulement, motif obligatoire', async (base, service) => {
+    const chemin = `${base}/${ID}/annulation`;
+    expect((await post(chemin, 'SCOLARITE', { version: 5, motif: '  ' })).status).toBe(400);
+    expect((await post(chemin, 'SCOLARITE', { motif: 'Identité erronée' })).status).toBe(400);
+    for (const roles of ['ADMIN', 'ETUDIANT', 'CHEF_DEPARTEMENT', 'DIRECTEUR_GENERAL']) {
+      expect((await post(chemin, roles, { version: 5, motif: 'Identité erronée' })).status).toBe(403);
+    }
+    expect(service.annuler).not.toHaveBeenCalled();
+    expect((await post(chemin, 'SCOLARITE', { version: 5, motif: ' Identité erronée ' })).status).toBe(200);
+    expect(service.annuler).toHaveBeenCalledWith(
+      ID,
+      { version: 5, motif: 'Identité erronée' },
+      expect.objectContaining({ roles: ['SCOLARITE'] }),
+    );
   });
 
   describe('/diplomes', () => {

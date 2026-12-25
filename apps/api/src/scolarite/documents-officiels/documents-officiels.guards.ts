@@ -61,6 +61,16 @@ export class SignatureDirectionDiplomeGuard implements CanActivate {
   }
 }
 
+/** Annuler un diplôme déjà signé par la direction. */
+@Injectable()
+export class AnnulationDiplomeGuard implements CanActivate {
+  constructor(private readonly diplomes: DiplomesService) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    return verifier(context, this.diplomes.rolesAnnulation(), 'annuler un diplôme signé');
+  }
+}
+
 /** Liste des diplômes (le chef de département ne voit que son département). */
 @Injectable()
 export class ListeDiplomesGuard implements CanActivate {

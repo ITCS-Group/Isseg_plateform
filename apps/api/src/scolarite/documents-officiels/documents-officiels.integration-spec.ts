@@ -414,6 +414,68 @@ describe('Demandes de documents (S-05)', () => {
     }
   });
 
+  it('annulation d’un certificat délivré : révoqué, trace conservée, reçu réutilisable', async () => {
+    const s = await scenario();
+    const paiement = { version: 2, referenceRecu: 'Q-ANN', datePaiement: '2026-12-01' };
+    const deposer = async () => {
+      const d = await demandes.creer(
+        { type: 'CERTIFICAT_SCOLARITE', anneeId: s.annee.id, matricule: s.matricule },
+        s.scolarite,
+      );
+      await demandes.constaterConformite(d.id, { version: 1 }, s.scolarite);
+      return d.id;
+    };
+    const id = await deposer();
+    await demandes.constaterPaiement(id, paiement, s.scolarite);
+    await expect(demandes.annuler(id, { version: 3, motif: 'Erreur' }, s.scolarite)).rejects.toThrow(
+      /se rejette/,
+    );
+    const documentId = (await demandes.generer(id, { version: 3 }, s.scolarite)).document?.id as string;
+    await interne.deposerFichier(documentId, recu(), SHA);
+    await demandes.delivrer(id, { version: 4, remisA: 'Le titulaire' }, s.scolarite);
+
+    // Deux annulations simultanées : un seul effet.
+    const dto = { version: 5, motif: 'Identité erronée' };
+    const issues = await Promise.allSettled([
+      demandes.annuler(id, dto, s.scolarite),
+      demandes.annuler(id, dto, s.scolarite),
+    ]);
+    expect(issues.filter((i) => i.status === 'fulfilled')).toHaveLength(1);
+    expect(await demandes.detail(id, s.etudiantCompte)).toMatchObject({
+      statut: 'ANNULEE',
+      motifAnnulation: 'Identité erronée',
+      remisA: 'Le titulaire',
+      delivreLe: expect.any(Date),
+      document: { revoqueLe: expect.any(Date) },
+    });
+    const { jetonVerification } = await prisma.documentGenere.findUniqueOrThrow({
+      where: { id: documentId },
+    });
+    await expect(documents.verifier(jetonVerification)).resolves.toMatchObject({ valide: false });
+    // Le PDF annulé n'est plus lisible par l'étudiant ; la Scolarité garde l'archive.
+    await expect(documents.findOne(documentId, lecteur(s.etudiantCompte))).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(documents.findOne(documentId, lecteur(s.scolarite))).resolves.toMatchObject({
+      motifRevocation: 'Annulation : Identité erronée',
+    });
+    expect(
+      await prisma.notification.count({
+        where: {
+          entityId: id,
+          destinataireId: s.etudiantCompte.id,
+          titre: { startsWith: 'Document annulé' },
+        },
+      }),
+    ).toBe(1);
+
+    // Le même reçu sert à la demande de remplacement.
+    const remplacement = await deposer();
+    await expect(demandes.constaterPaiement(remplacement, paiement, s.scolarite)).resolves.toMatchObject({
+      statut: 'PAIEMENT_CONSTATE',
+    });
+  });
+
   it('contraintes en base : délivrance sans document ni destinataire refusée', async () => {
     const s = await scenario();
     const d = await demandes.creer(
@@ -526,6 +588,65 @@ describe('Diplômes (S-05)', () => {
       diplomes.elaborer({ ...elaboration(s), mention: 'Assez bien' }, s.scolarite),
     ).resolves.toMatchObject({ statut: 'ELABORE' });
     expect(await prisma.documentGenere.count()).toBe(0);
+  });
+
+  it('diplôme annulé, avant ou après délivrance : révoqué, nouvelle élaboration possible', async () => {
+    const s = await scenario();
+    const signer = async () => {
+      const { id } = await diplomes.elaborer(elaboration(s), s.scolarite);
+      await diplomes.signerDepartement(id, { version: 1 }, s.chef);
+      const signe = await diplomes.signerDirection(id, { version: 2 }, s.dg);
+      return { id, documentId: signe.document?.id as string };
+    };
+    // Révoqué par ADMIN puis annulé : le premier motif de révocation est conservé.
+    const premier = await signer();
+    await documents.revoquerParAdmin(premier.documentId, 'Erreur de saisie', s.scolarite.id);
+    const annule = await diplomes.annuler(premier.id, { version: 3, motif: 'Mention erronée' }, s.scolarite);
+    expect(annule).toMatchObject({
+      statut: 'ANNULE',
+      motifAnnulation: 'Mention erronée',
+      delivreLe: null,
+      signatureDirection: { parId: s.dg.id },
+    });
+    expect(annule.journal.at(-1)).toMatchObject({ action: 'ANNULATION', statutAvant: 'SIGNE_DIRECTION' });
+    expect(
+      await prisma.documentGenere.findUniqueOrThrow({ where: { id: premier.documentId } }),
+    ).toMatchObject({ motifRevocation: 'Erreur de saisie' });
+    const informes = await prisma.notification.findMany({
+      where: { entityId: premier.id, titre: 'Diplôme annulé' },
+      select: { destinataireId: true },
+    });
+    expect(informes.map((n) => n.destinataireId).sort()).toEqual(
+      [s.etudiantCompte.id, s.chef.id, s.dg.id].sort(),
+    );
+
+    const second = await signer();
+    await interne.deposerFichier(second.documentId, recu(), SHA);
+    await diplomes.delivrer(second.id, { version: 3, remisA: 'Le titulaire' }, s.scolarite);
+    await expect(diplomes.elaborer(elaboration(s), s.scolarite)).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      diplomes.annuler(second.id, { version: 4, motif: 'Intitulé erroné' }, s.scolarite),
+    ).resolves.toMatchObject({ statut: 'ANNULE', remisA: 'Le titulaire' });
+    await expect(diplomes.elaborer(elaboration(s), s.scolarite)).resolves.toMatchObject({
+      statut: 'ELABORE',
+    });
+    expect(await prisma.documentGenere.count({ where: { revoqueLe: null } })).toBe(0);
+  });
+
+  it('contraintes en base : annulation sans motif, ou diplôme annulé encore en vigueur, refusés', async () => {
+    const s = await scenario();
+    const { id } = await diplomes.elaborer(elaboration(s), s.scolarite);
+    await diplomes.signerDepartement(id, { version: 1 }, s.chef);
+    await diplomes.signerDirection(id, { version: 2 }, s.dg);
+    const annuleLe = new Date();
+    for (const data of [
+      { statut: 'ANNULE' as const, cleEnVigueur: null },
+      { statut: 'ANNULE' as const, annuleLe, motifAnnulation: 'x' },
+      { annuleLe, motifAnnulation: 'x' },
+      { cleEnVigueur: null },
+    ]) {
+      await expect(prisma.diplome.update({ where: { id }, data })).rejects.toThrow();
+    }
   });
 
   it('contraintes en base : signature de la direction sans celle du département refusée', async () => {

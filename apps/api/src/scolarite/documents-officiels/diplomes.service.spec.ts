@@ -37,6 +37,8 @@ function ligne(over: Record<string, unknown> = {}) {
     remisA: null,
     rejeteLe: null,
     motifRejet: null,
+    annuleLe: null,
+    motifAnnulation: null,
     journal: [],
     ...over,
   };
@@ -50,7 +52,7 @@ describe('DiplomesService (S-05)', () => {
   let prisma: Record<string, any>;
   let audit: { record: jest.Mock };
   let notifications: { notifier: jest.Mock };
-  let documents: { demander: jest.Mock; enregistrerRegleLecture: jest.Mock };
+  let documents: { demander: jest.Mock; revoquer: jest.Mock; enregistrerRegleLecture: jest.Mock };
 
   const service = (env: Record<string, string> = {}) =>
     new DiplomesService(
@@ -103,6 +105,7 @@ describe('DiplomesService (S-05)', () => {
     notifications = { notifier: jest.fn() };
     documents = {
       demander: jest.fn().mockResolvedValue({ id: 'doc-1', numero: 'DIP-2027-00001' }),
+      revoquer: jest.fn().mockResolvedValue(true),
       enregistrerRegleLecture: jest.fn(),
     };
   });
@@ -231,6 +234,35 @@ describe('DiplomesService (S-05)', () => {
       /révoqué/,
     );
     expect(tx.diplome.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('annulation : document révoqué, clé libérée, étudiant et signataires notifiés', async () => {
+    const dto = { version: 1, motif: 'Mention erronée' };
+    await expect(service().annuler(ID, dto, SCOL)).rejects.toThrow(/statut ELABORE/);
+    expect(documents.revoquer).not.toHaveBeenCalled();
+
+    tx.diplome.findUnique.mockResolvedValue(
+      ligne({
+        statut: 'DELIVRE',
+        signeDepartementParId: CHEF.id,
+        signeDirectionParId: DG.id,
+        documentId: 'doc-1',
+        document: { id: 'doc-1', numero: 'DIP-1', statut: 'GENERE', fichierId: 'f-1', revoqueLe: null },
+      }),
+    );
+    await service().annuler(ID, dto, SCOL);
+    expect(tx.diplome.updateMany.mock.calls[0][0].data).toMatchObject({
+      statut: 'ANNULE',
+      annuleLe: expect.any(Date),
+      motifAnnulation: 'Mention erronée',
+      cleEnVigueur: null,
+    });
+    expect(documents.revoquer).toHaveBeenCalledWith(tx, {
+      documentId: 'doc-1',
+      motif: 'Annulation : Mention erronée',
+      acteurId: SCOL.id,
+    });
+    expect(notifications.notifier.mock.calls[0][1].destinataireIds).toEqual(['user-etu', CHEF.id, DG.id]);
   });
 
   it('liste : le chef de département ne voit que son département, rien sans fiche active', async () => {
