@@ -965,10 +965,16 @@ mandat de paiement par l'agence comptable. Aucun écran.
   et l'auteur de la liquidation, jamais l'auteur de l'action.
 - **PDF du bon de liquidation (F-04b)** : modèle `LIQUIDATION_V1` livré dans
   le worker, mise en page **provisoire** (modèle officiel de la DAF non
-  reçu ; aucune signature). La demande de génération par l'API reste à faire :
-  tant qu'elle n'existe pas, aucun bon n'est produit. Le document doit porter
-  le numéro déjà attribué à la liquidation, ce que `DocumentsService.demander`
-  ne permet pas encore (il attribue toujours un nouveau numéro).
+  reçu ; aucune signature).
+- **Demande du PDF (F-04c)** : faite par l'API à la création de la
+  liquidation, dans la même transaction et avec le même numéro
+  (`numeroAttribue` de `DocumentsService.demander`). Les montants imprimés sont
+  ceux de ce moment et ne changent plus. `GET /liquidations-depense/:id`
+  renvoie `bon` (document, statut, fichier), `null` pour une liquidation
+  antérieure ; PDF par `GET /fichiers/:id/contenu`, lisible par les rôles de
+  lecture des liquidations. **Limite** : le bon d'un mandat annulé reste
+  « valide » à la vérification publique, aucune révocation de document
+  n'existant encore (voir « Vérification publique » de B-06).
 - **Hors périmètre** : numéro propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
   lien avec le Trésor ou la banque, mode dégradé hors ligne.
 - Contraintes CHECK en base en second rideau (montant, version, motif
