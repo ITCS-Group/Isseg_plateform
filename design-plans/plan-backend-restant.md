@@ -171,6 +171,7 @@ second sur le `main` à jour).
 | Modèles et format des numéros des documents officiels | Modèle générique, numéro `REGISTRE/AAAA/NNNNN` | Scolarité, Direction générale (D-07) |
 | Pièces par type de dépense, seuils | Référentiel vide à remplir, aucun seuil | DAF, contrôle financier (D-08) |
 | Liquidation et mandats (F-04) | La DAF établit la liquidation (`LIQUIDATION_ROLES_CREATION`), l'agence comptable suit le mandat (`LIQUIDATION_ROLES_MANDAT`), lecture DAF, contrôle financier, ADMIN ; liquidations partielles plafonnées au montant engagé ; registre `LIQUIDATIONS` créé par l'ADMIN ; pas de PDF du bon en V1 | DAF, agence comptable |
+| Marchés publics (F-06) | Gestion par `RESPONSABLE_MARCHES` (`MARCHES_ROLES_GESTION`), lecture DAF, contrôle financier, Direction générale, ADMIN ; délais internes par étape 30 / 60 / 15 / 90 / 15 jours (`MARCHES_DELAI_JOURS_<ETAPE>`) ; types de marché et modes de passation en saisie libre tant que `MARCHES_TYPES` / `MARCHES_MODES_PASSATION` sont vides ; aucun seuil réglementaire ; alertes déclenchées à la main, une par marché tous les 2 jours au plus | Responsable des marchés, DAF |
 | Format du numéro de courrier | `ARR/AAAA/NNNNN`, `DEP/…` ou `ACT/…`, remise à zéro en janvier | Secrétariat Central (D-09) |
 | Décideur de la reprise après abandon | DGA Études | Direction générale |
 | Ce qui rend un étudiant « régulier » | Inscription active + preuve de paiement Parcoursup + ni abandon ni congé | Scolarité |

@@ -150,6 +150,10 @@ model Utilisateur {
   // Liquidation et mandats (F-04)
   liquidationsEtablies    LiquidationDepense[]       @relation("LiquidationCreateur")
   actionsMandats          HistoriqueMandat[]         @relation("HistoriqueMandatActeur")
+  plansPassationCrees     PlanPassation[]            @relation("PlanPassationCreateur")
+  lignesPassationCreees   LignePlanPassation[]       @relation("LignePlanPassationCreateur")
+  marchesCrees            Marche[]                   @relation("MarcheCreateur")
+  actionsMarches          HistoriqueMarche[]         @relation("HistoriqueMarcheActeur")
   installationsEtablies   InstallationEtudiant[]     @relation("InstallationEtabliePar")
   installationsAnnulees   InstallationEtudiant[]     @relation("InstallationAnnuleePar")
   piecesDossierConstatees PieceDossier[]             @relation("PieceDossierConstateePar")
@@ -2180,6 +2184,7 @@ model EngagementDepense {
   historique           HistoriqueEngagement[]
   pieces               PieceDepense[]
   liquidations         LiquidationDepense[]
+  marches              Marche[]
 
   @@unique([registreNumerotationId, annee, sequence])
   @@index([statut, updatedAt])
@@ -2312,6 +2317,7 @@ model LiquidationDepense {
   engagement           EngagementDepense    @relation(fields: [engagementId], references: [id], onDelete: Restrict)
   createur             Utilisateur          @relation("LiquidationCreateur", fields: [createurId], references: [id], onDelete: Restrict)
   mandat               MandatPaiement?
+  marche               MarcheLiquidation?
 
   @@unique([registreNumerotationId, annee, sequence])
   @@index([engagementId, createdAt])
@@ -2356,6 +2362,140 @@ model HistoriqueMandat {
   acteur Utilisateur    @relation("HistoriqueMandatActeur", fields: [acteurId], references: [id], onDelete: Restrict)
 
   @@index([mandatId, createdAt])
+}
+
+// ─── Marchés publics (F-06) ──────────────────────────────────────────────────
+
+/// Cycle d'un marché : planification → passation → attribution → exécution →
+/// contrôle (réception) → liquidation, ou fin anticipée motivée.
+enum StatutMarche {
+  PLANIFIE
+  EN_PASSATION
+  ATTRIBUE
+  EN_EXECUTION
+  CONTROLE
+  LIQUIDE
+  INFRUCTUEUX
+  ANNULE
+}
+
+/// Plan de passation des marchés d'un exercice budgétaire (un par exercice).
+model PlanPassation {
+  id           String   @id @default(uuid())
+  exercice     Int      @unique
+  intitule     String
+  observations String?
+  createurId   String
+  /// Verrou optimiste des modifications.
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createur Utilisateur          @relation("PlanPassationCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  lignes   LignePlanPassation[]
+}
+
+/// Ligne d'un plan de passation : marché prévu. Type et mode de passation en
+/// texte, contrôlés par les référentiels configurables quand ils existent.
+model LignePlanPassation {
+  id                    String    @id @default(uuid())
+  planId                String
+  /// Rang de la ligne dans le plan, attribué par le système.
+  numeroLigne           Int
+  objet                 String
+  typeMarche            String
+  modePassation         String
+  /// Montant estimé en francs guinéens.
+  montantEstime         Decimal   @db.Decimal(15, 2)
+  dateLancementPrevue   DateTime? @db.Date
+  dateAttributionPrevue DateTime? @db.Date
+  dateFinPrevue         DateTime? @db.Date
+  observations          String?
+  createurId            String
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  plan     PlanPassation @relation(fields: [planId], references: [id], onDelete: Restrict)
+  createur Utilisateur   @relation("LignePlanPassationCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  marches  Marche[]
+
+  @@unique([planId, numeroLigne])
+}
+
+/// Marché rattaché à une ligne du plan. Au plus un marché en cours par ligne
+/// (contrôlé par le service sous verrou de la ligne) ; un nouveau marché est
+/// possible après un marché infructueux ou annulé.
+model Marche {
+  id               String       @id @default(uuid())
+  ligneId          String
+  /// Référence officielle du marché, saisie (aucune numérotation imposée).
+  reference        String?      @unique
+  objet            String
+  statut           StatutMarche @default(PLANIFIE)
+  /// Date d'entrée dans l'étape courante.
+  etapeDepuis      DateTime
+  /// Échéance interne de l'étape courante (nulle une fois le marché terminé).
+  echeanceEtape    DateTime?
+  titulaire        String?
+  /// Montant attribué en francs guinéens.
+  montantAttribue  Decimal?     @db.Decimal(15, 2)
+  dateAttribution  DateTime?    @db.Date
+  /// Engagement de dépense (F-02) du marché, renseigné au début de l'exécution.
+  engagementId     String?
+  dateReception    DateTime?    @db.Date
+  /// Motif d'un marché infructueux ou annulé.
+  motifCloture     String?
+  alertes          Int          @default(0)
+  derniereAlerteLe DateTime?
+  createurId       String
+  /// Verrou optimiste de toutes les transitions.
+  version          Int          @default(1)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  ligne        LignePlanPassation  @relation(fields: [ligneId], references: [id], onDelete: Restrict)
+  engagement   EngagementDepense?  @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  createur     Utilisateur         @relation("MarcheCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  liquidations MarcheLiquidation[]
+  historique   HistoriqueMarche[]
+
+  @@index([ligneId, statut])
+  @@index([statut, echeanceEtape])
+  @@index([engagementId])
+}
+
+/// Liquidations (F-04) rattachées à un marché à sa liquidation ; une
+/// liquidation ne se rattache qu'à un seul marché.
+model MarcheLiquidation {
+  marcheId      String
+  liquidationId String   @unique
+  createdAt     DateTime @default(now())
+
+  marche      Marche             @relation(fields: [marcheId], references: [id], onDelete: Restrict)
+  liquidation LiquidationDepense @relation(fields: [liquidationId], references: [id], onDelete: Restrict)
+
+  @@id([marcheId, liquidationId])
+}
+
+/// Historique d'un marché : chaque entrée dans une étape, son échéance, son
+/// auteur, son motif.
+model HistoriqueMarche {
+  id          String        @id @default(uuid())
+  marcheId    String
+  statutAvant StatutMarche?
+  statutApres StatutMarche
+  /// Échéance interne fixée à l'entrée dans l'étape (nulle pour une étape finale).
+  echeance    DateTime?
+  motif       String?
+  details     Json?
+  acteurId    String
+  createdAt   DateTime      @default(now())
+
+  marche Marche      @relation(fields: [marcheId], references: [id], onDelete: Restrict)
+  acteur Utilisateur @relation("HistoriqueMarcheActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([marcheId, createdAt])
 }
 
 // ─── Installation en section et écarts d'effectifs (S-04) ───────────────────
