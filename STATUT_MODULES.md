@@ -645,7 +645,7 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
   génération (`POST .../generation` : numéro et `DocumentGenere` B-06, statut
   inchangé) → `DELIVREE` (PDF archivé exigé ; à qui, par qui, quand).
   `REJETEE` avec motif à toute étape avant la génération ; après, le document
-  numéroté ne peut plus qu'être délivré. S'il est révoqué avant sa délivrance
+  numéroté est délivré ou annulé. S'il est révoqué avant sa délivrance
   (B-06c), il n'est plus délivrable et la demande se régénère sous un nouveau
   numéro. Verrou `version`, audit et notifications dans la transaction ; l'usage déclaré n'est copié ni dans
   l'audit ni dans les données du document.
@@ -664,6 +664,17 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
   même transaction, avec les deux signataires et l'empreinte) → `DELIVRE`.
   `REJETE` motivé avant la signature de la direction, par la Scolarité ou le
   signataire attendu ; une nouvelle élaboration est alors possible.
+- **Annulation d'un document numéroté (S-05c)** : `POST
+  /demandes-documents/:id/annulation` (`ANNULEE`) et `POST
+  /diplomes/:id/annulation` (`ANNULE`), délivré ou non, motif obligatoire et
+  communiqué à l'étudiant. Le document est révoqué dans la même transaction
+  (B-06c) ; signatures, délivrance et journal sont conservés. Le reçu d'une
+  demande annulée est libéré : il peut payer la demande de remplacement
+  (hypothèse V1). Un diplôme annulé libère l'année pour une nouvelle
+  élaboration ; les signataires sont notifiés. L'étudiant ne lit plus le PDF
+  annulé, la Scolarité garde l'archive. **Relevé** : il peut servir plusieurs
+  demandes et appartient à N-08 ; la demande n'est annulable qu'une fois le
+  relevé remplacé (correction des notes) ou révoqué par `ADMIN`.
 - **Lecture des PDF** : agents de la Scolarité (et rôles de lecture des
   diplômes) ; l'étudiant seulement une fois le document délivré.
 - **Contraintes CHECK** : conformité, paiement, génération, délivrance et
@@ -683,6 +694,8 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
   `DOCUMENTS_OFFICIELS_TYPES_REGULARITE` (certificat et relevé),
   `DOCUMENTS_OFFICIELS_MAX_EN_COURS_ETUDIANT` (10), `DIPLOME_ROLES_ELABORATION`
   (`SCOLARITE`), `DIPLOME_ROLES_SIGNATURE_DIRECTION` (`DIRECTEUR_GENERAL`),
+  `DIPLOME_ROLES_ANNULATION` (`SCOLARITE` ; à confirmer : la direction,
+  signataire, devrait-elle seule annuler un diplôme ?),
   `DIPLOME_ROLES_LECTURE` (`SCOLARITE`, `DIRECTEUR_GENERAL`). Non
   configurables : la première signature par `CHEF_DEPARTEMENT` (sourcée) ; un
   registre par famille de documents.
@@ -691,9 +704,6 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
   système ; montants, lieu et mode de paiement (seul le reçu est constaté) ;
   contenu exact de chaque attestation et modèles officiels (D-07) ; contrôle
   académique avant le diplôme (crédits, délibération), laissé à la Scolarité ;
-  annulation par la Scolarité d'un document déjà numéroté (en attendant,
-  `ADMIN` le révoque, B-06c ; un diplôme signé puis révoqué n'est plus
-  délivrable et bloque une nouvelle élaboration pour la même année) ;
   signature numérique (l'empreinte
   et le QR code B-06 en tiennent lieu) ; moteur de circuits C-04 non utilisé
   pour le diplôme (deux signatures fixes et sourcées, un refus de signer, PDF
@@ -743,8 +753,9 @@ métier consommateur : relevés de notes (N-08).
   un nouveau document porte un nouveau numéro. Le PDF reste archivé et lisible
   par ses lecteurs (qui voient le motif) ; l'empreinte reste publiée, pour
   distinguer un original révoqué d'un faux. Un document révoqué ne se relance
-  plus. Déclencheurs : annulation d'un mandat (bon de liquidation, F-04),
-  nouveau relevé après correction (N-08), et `ADMIN` pour tout document
+  plus. Déclencheurs : annulation d'un mandat (bon de liquidation, F-04), d'un
+  document officiel ou d'un diplôme (S-05c), nouveau relevé après correction
+  (N-08), et `ADMIN` pour tout document
   (hypothèse V1 : `ADMIN` seul sur la route générique, chaque module décide
   pour les siens par `DocumentsService.revoquer`). **Pas de reprise** : les
   bons et relevés déjà périmés avant ce chantier restent valides tant que

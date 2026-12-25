@@ -15,11 +15,13 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { DiplomesService, ROLE_SIGNATURE_DEPARTEMENT } from './diplomes.service';
 import {
+  AnnulationDiplomeGuard,
   ElaborationDiplomeGuard,
   ListeDiplomesGuard,
   SignatureDirectionDiplomeGuard,
 } from './documents-officiels.guards';
 import {
+  AnnulationDto,
   DelivranceDto,
   DiplomeDetailDto,
   ElaborerDiplomeDto,
@@ -32,7 +34,8 @@ import {
 
 /**
  * Diplômes (chantier S-05) : élaborés par la Scolarité, signés par le chef de
- * département puis par la direction, délivrés par la Scolarité. Rôles
+ * département puis par la direction, délivrés (et au besoin annulés) par la
+ * Scolarité. Rôles
  * configurables (`DIPLOME_ROLES_*`) sauf la signature du département
  * (`CHEF_DEPARTEMENT`, restreinte au département de la filière).
  */
@@ -170,5 +173,29 @@ export class DiplomesController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<DiplomeDetailDto> {
     return this.diplomes.delivrer(id, dto, user);
+  }
+
+  @Post(':id/annulation')
+  @HttpCode(200)
+  @UseGuards(AnnulationDiplomeGuard)
+  @ApiOperation({
+    summary: 'Annuler un diplôme signé par la direction (motif obligatoire), délivré ou non',
+    description:
+      'Le document est révoqué : la vérification publique le déclare non valide. Un nouveau diplôme peut ' +
+      'être élaboré pour la même année. L’étudiant et les signataires sont notifiés.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiBody({ type: AnnulationDto })
+  @ApiResponse({ status: 200, type: DiplomeDetailDto })
+  @ApiResponse({
+    status: 409,
+    description: 'Diplôme non signé par la direction (rejet), déjà annulé, ou modifié',
+  })
+  annuler(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AnnulationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<DiplomeDetailDto> {
+    return this.diplomes.annuler(id, dto, user);
   }
 }

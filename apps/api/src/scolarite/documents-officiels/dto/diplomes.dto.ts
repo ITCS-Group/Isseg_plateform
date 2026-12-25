@@ -5,7 +5,12 @@ import { IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'clas
 import { PaginationDto, PaginationMetaDto } from '../../../common/dto/pagination.dto';
 import { DocumentLieDto, EtudiantResumeDto } from './demandes-documents.dto';
 
-export { DelivranceDto, RejetDto, VersionDemandeDocumentDto as VersionDto } from './demandes-documents.dto';
+export {
+  AnnulationDto,
+  DelivranceDto,
+  RejetDto,
+  VersionDemandeDocumentDto as VersionDto,
+} from './demandes-documents.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -99,6 +104,8 @@ export class DiplomeDetailDto extends DiplomeDto {
   @ApiProperty({ nullable: true, type: String }) remisA: string | null;
   @ApiProperty({ nullable: true, type: Date }) rejeteLe: Date | null;
   @ApiProperty({ nullable: true, type: String }) motifRejet: string | null;
+  @ApiProperty({ nullable: true, type: Date }) annuleLe: Date | null;
+  @ApiProperty({ nullable: true, type: String }) motifAnnulation: string | null;
   @ApiProperty({ type: [EntreeJournalDiplomeDto] }) journal: EntreeJournalDiplomeDto[];
 }
 

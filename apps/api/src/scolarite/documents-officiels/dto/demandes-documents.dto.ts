@@ -125,6 +125,18 @@ export class RejetDto extends VersionDemandeDocumentDto {
   motif: string;
 }
 
+export class AnnulationDto extends VersionDemandeDocumentDto {
+  @ApiProperty({
+    maxLength: 500,
+    description: 'Motif de l’annulation, communiqué à l’étudiant ; jamais rendu public',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  motif: string;
+}
+
 /** Filtres de l'étudiant sur ses propres demandes. */
 export class MesDemandesDocumentsQueryDto extends PaginationDto {
   @ApiPropertyOptional({ enum: StatutDemandeDocument })
@@ -208,6 +220,8 @@ export class DemandeDocumentDetailDto extends DemandeDocumentDto {
   @ApiProperty({ nullable: true, type: String }) remisA: string | null;
   @ApiProperty({ nullable: true, type: Date }) rejeteLe: Date | null;
   @ApiProperty({ nullable: true, type: String }) motifRejet: string | null;
+  @ApiProperty({ nullable: true, type: Date }) annuleeLe: Date | null;
+  @ApiProperty({ nullable: true, type: String }) motifAnnulation: string | null;
   @ApiProperty({ type: [EntreeJournalDemandeDto], description: 'Journal de traitement et de délivrance' })
   journal: EntreeJournalDemandeDto[];
 }

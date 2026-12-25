@@ -40,6 +40,8 @@ function ligne(over: Record<string, unknown> = {}) {
     remisA: null,
     rejeteLe: null,
     motifRejet: null,
+    annuleeLe: null,
+    motifAnnulation: null,
     journal: [],
     ...over,
   };
@@ -53,7 +55,7 @@ describe('DemandesDocumentsService (S-05)', () => {
   let prisma: Record<string, any>;
   let audit: { record: jest.Mock };
   let notifications: { notifier: jest.Mock };
-  let documents: { demander: jest.Mock; enregistrerRegleLecture: jest.Mock };
+  let documents: { demander: jest.Mock; revoquer: jest.Mock; enregistrerRegleLecture: jest.Mock };
   let regularite: { checkRegularity: jest.Mock };
   let releves: { demanderPourEtudiant: jest.Mock };
 
@@ -102,6 +104,7 @@ describe('DemandesDocumentsService (S-05)', () => {
     notifications = { notifier: jest.fn() };
     documents = {
       demander: jest.fn().mockResolvedValue({ id: 'doc-1', numero: 'CS-2026-00001' }),
+      revoquer: jest.fn().mockResolvedValue(true),
       enregistrerRegleLecture: jest.fn(),
     };
     regularite = { checkRegularity: jest.fn().mockResolvedValue({ isRegular: true }) };
@@ -277,6 +280,67 @@ describe('DemandesDocumentsService (S-05)', () => {
         acteurId: SCOL.id,
         motif: 'Remis à : Titulaire',
       });
+    });
+
+    it('annulation : document révoqué, reçu libéré, étudiant notifié, journal motivé', async () => {
+      tx.demandeDocument.findUnique.mockResolvedValue(
+        ligne({
+          statut: 'DELIVREE',
+          documentId: 'doc-1',
+          document: { id: 'doc-1', numero: 'CS-1', statut: 'GENERE', fichierId: 'f-1', revoqueLe: null },
+        }),
+      );
+      await service().annuler(ID, { version: 1, motif: 'Identité erronée' }, SCOL);
+      expect(tx.demandeDocument.updateMany.mock.calls[0][0]).toMatchObject({
+        where: { id: ID, version: 1 },
+        data: {
+          statut: 'ANNULEE',
+          annuleeLe: expect.any(Date),
+          motifAnnulation: 'Identité erronée',
+          paiementReferenceEnVigueur: null,
+        },
+      });
+      expect(documents.revoquer).toHaveBeenCalledWith(tx, {
+        documentId: 'doc-1',
+        motif: 'Annulation : Identité erronée',
+        acteurId: SCOL.id,
+      });
+      expect(tx.journalDemandeDocument.create.mock.calls[0][0].data).toMatchObject({
+        action: 'ANNULATION',
+        statutAvant: 'DELIVREE',
+        motif: 'Identité erronée',
+      });
+      expect(JSON.stringify(audit.record.mock.calls)).not.toContain('Identité erronée');
+      expect(notifications.notifier).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ destinataireIds: ['user-etu'], message: expect.stringContaining('CS-1') }),
+        SCOL.id,
+      );
+    });
+
+    it('annulation refusée : sans document, relevé encore valide, demande terminée autrement', async () => {
+      const annuler = () => service().annuler(ID, { version: 1, motif: 'Erreur' }, SCOL);
+      tx.demandeDocument.findUnique.mockResolvedValueOnce(ligne({ statut: 'CONFORME' }));
+      await expect(annuler()).rejects.toThrow(/se rejette/);
+      const releve = (revoqueLe: Date | null) =>
+        ligne({
+          statut: 'DELIVREE',
+          type: 'RELEVE_EXTRAIT_ANNUEL',
+          documentId: 'rel-1',
+          document: { id: 'rel-1', numero: 'RN-1', statut: 'GENERE', fichierId: 'f-1', revoqueLe },
+        });
+      tx.demandeDocument.findUnique.mockResolvedValueOnce(releve(null));
+      await expect(annuler()).rejects.toThrow(/autres demandes/);
+      for (const statut of ['DEPOSEE', 'REJETEE', 'ANNULEE']) {
+        tx.demandeDocument.findUnique.mockResolvedValueOnce(ligne({ statut }));
+        await expect(annuler()).rejects.toThrow(/ne peut pas être annulée/);
+      }
+      expect(documents.revoquer).not.toHaveBeenCalled();
+      expect(tx.demandeDocument.updateMany).not.toHaveBeenCalled();
+
+      tx.demandeDocument.findUnique.mockResolvedValueOnce(releve(new Date()));
+      await annuler();
+      expect(tx.demandeDocument.updateMany).toHaveBeenCalledTimes(1);
     });
 
     it('rejet : impossible une fois le document numéroté ; libère le reçu sinon', async () => {

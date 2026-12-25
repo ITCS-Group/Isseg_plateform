@@ -16,6 +16,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { DemandesDocumentsService } from './demandes-documents.service';
 import { InstructionDemandeGuard, LectureDemandeGuard } from './documents-officiels.guards';
 import {
+  AnnulationDto,
   ConformiteDemandeDocumentDto,
   ContenuDemandeDocumentDto,
   CreerDemandeDocumentDto,
@@ -199,5 +200,29 @@ export class DemandesDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<DemandeDocumentDetailDto> {
     return this.demandes.rejeter(id, dto, user);
+  }
+
+  @Post(':id/annulation')
+  @HttpCode(200)
+  @UseGuards(InstructionDemandeGuard)
+  @ApiOperation({
+    summary: 'Annuler un document déjà numéroté (motif obligatoire), délivré ou non',
+    description:
+      'Le document est révoqué : la vérification publique le déclare non valide. Le reçu est libéré pour ' +
+      'une nouvelle demande. Un relevé de notes doit d’abord avoir été remplacé ou révoqué.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiBody({ type: AnnulationDto })
+  @ApiResponse({ status: 200, type: DemandeDocumentDetailDto })
+  @ApiResponse({
+    status: 409,
+    description: 'Aucun document numéroté, relevé encore valide, ou demande modifiée',
+  })
+  annuler(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AnnulationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<DemandeDocumentDetailDto> {
+    return this.demandes.annuler(id, dto, user);
   }
 }
