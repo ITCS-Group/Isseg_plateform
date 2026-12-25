@@ -1,82 +1,90 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { InstanceCircuit } from "@/lib/types/conges-scolarite";
+import type { DecisionCircuit, InstanceCircuit } from "@/lib/types/conges-scolarite";
 import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
-import { COMMENTAIRE_AVIS_MAX } from "../_lib/conges";
+import { COMMENTAIRE_DECISION_MAX, DECISION_LABELS } from "../_lib/conges";
 import { ErreurAction } from "./ErreurAction";
 
-/** Avis de la Scolarité, transmis ensuite à la direction — POST /circuits/instances/:id/decisions. */
-export function AvisCongeForm({
-  instance,
-  onDone,
-  onRefresh,
-  refreshing,
-}: {
+interface DecisionCircuitFormProps {
   instance: InstanceCircuit;
+  label: string;
+  /** Issue favorable, puis défavorable : l'API exige un commentaire pour la seconde. */
+  choix: readonly [DecisionCircuit, DecisionCircuit];
+  /** Qui lit le commentaire. */
+  hint: string;
+  submitLabel: string;
   onDone: (instance: InstanceCircuit) => void;
   onRefresh: () => void;
   refreshing: boolean;
-}) {
+}
+
+/** Avis ou décision sur l'étape en cours d'un circuit — POST /circuits/instances/:id/decisions. */
+export function DecisionCircuitForm({
+  instance,
+  label,
+  choix,
+  hint,
+  submitLabel,
+  onDone,
+  onRefresh,
+  refreshing,
+}: DecisionCircuitFormProps) {
   const { submitting, error, run, reset } = useSubmit();
-  const [avis, setAvis] = useState<"" | "FAVORABLE" | "DEFAVORABLE">("");
+  const [decision, setDecision] = useState<DecisionCircuit | "">("");
   const [commentaire, setCommentaire] = useState("");
-  const commentaireRequis = avis === "DEFAVORABLE";
-  const complet = !!avis && (!commentaireRequis || !!commentaire.trim());
+  const commentaireRequis = decision === choix[1];
+  const complet = !!decision && (!commentaireRequis || !!commentaire.trim());
 
   // Une autre version de l'instruction rend caduc le refus affiché.
   useEffect(() => reset(), [instance.version, reset]);
 
-  async function donner(e: FormEvent) {
+  async function decider(e: FormEvent) {
     e.preventDefault();
     if (!complet || submitting) return;
     const resultat = await run<InstanceCircuit>(`/circuits/instances/${instance.id}/decisions`, "POST", {
       version: instance.version,
-      decision: avis,
+      decision,
       ...(commentaire.trim() ? { commentaire: commentaire.trim() } : {}),
     });
     if (resultat) onDone(resultat);
   }
 
   return (
-    <form onSubmit={donner} className="mt-3">
+    <form onSubmit={decider} className="mt-3">
       <fieldset disabled={submitting}>
         <legend className="text-sm font-medium text-navy">
-          Avis de la Scolarité<span className="text-status-red"> *</span>
+          {label}
+          <span className="text-status-red"> *</span>
         </legend>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-6">
-          {(
-            [
-              ["FAVORABLE", "Favorable"],
-              ["DEFAVORABLE", "Défavorable"],
-            ] as const
-          ).map(([valeur, libelle]) => (
+          {choix.map((valeur) => (
             <label key={valeur} className="flex items-center gap-2 text-sm text-navy">
               <input
                 type="radio"
-                name="avis"
+                name="decision"
                 value={valeur}
-                checked={avis === valeur}
-                onChange={() => setAvis(valeur)}
+                checked={decision === valeur}
+                onChange={() => setDecision(valeur)}
                 className="h-4 w-4 accent-navy"
               />
-              {libelle}
+              {DECISION_LABELS[valeur]}
             </label>
           ))}
         </div>
         <div className="mt-4">
           <Field
             label="Commentaire"
-            htmlFor="commentaire-avis"
-            hint={commentaireRequis ? "Obligatoire pour un avis défavorable." : "Facultatif, lu par la direction."}
+            htmlFor="commentaire-decision"
+            hint={`${commentaireRequis ? "Obligatoire pour ce choix" : "Facultatif"}, ${hint}`}
             required={commentaireRequis}
           >
             <textarea
-              id="commentaire-avis"
+              id="commentaire-decision"
               rows={3}
               required={commentaireRequis}
-              maxLength={COMMENTAIRE_AVIS_MAX}
+              maxLength={COMMENTAIRE_DECISION_MAX}
               value={commentaire}
               onChange={(e) => setCommentaire(e.target.value)}
               className={INPUT_CLASS}
@@ -85,7 +93,7 @@ export function AvisCongeForm({
         </div>
       </fieldset>
       <button type="submit" disabled={submitting || !complet} className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}>
-        {submitting ? "Envoi…" : "Transmettre l'avis"}
+        {submitting ? "Envoi…" : submitLabel}
       </button>
       <ErreurAction message={error} onRefresh={onRefresh} refreshing={refreshing} />
     </form>

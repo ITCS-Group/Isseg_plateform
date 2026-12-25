@@ -11,15 +11,25 @@ export interface Compteur {
   label: string;
   icon: LucideIcon;
   lien: string;
+  /** Autre source que la liste filtrée par statut : appel et paramètres. */
+  source?: { api: string; params: Record<string, string> };
 }
 
 /** Compteur d'un statut : total de la liste filtrée, une seule ligne demandée. */
-function CompteurStatut({ api, page, statut, label, icon, lien }: Compteur & { api: string; page: string }) {
+function CompteurStatut({
+  api,
+  page,
+  statut,
+  label,
+  icon,
+  lien,
+  source,
+}: Compteur & { api: string; page: string }) {
   const { accessToken } = useAuthStore();
-  const { meta, status, error } = usePaginatedFetch<unknown>(api, {
+  const { meta, status, error } = usePaginatedFetch<unknown>(source?.api ?? api, {
     token: accessToken,
     limit: 1,
-    params: { statut },
+    params: source?.params ?? { statut },
     enabled: !!accessToken,
   });
   return (
