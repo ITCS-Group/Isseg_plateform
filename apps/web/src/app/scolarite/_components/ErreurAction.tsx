@@ -12,10 +12,12 @@ export function ErreurAction({
   message,
   onRefresh,
   refreshing,
+  label = "Actualiser la demande",
 }: {
   message: string;
   onRefresh: () => void;
   refreshing: boolean;
+  label?: string;
 }) {
   if (!message) return null;
   return (
@@ -28,7 +30,7 @@ export function ErreurAction({
         className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}
       >
         <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
-        {refreshing ? "Actualisation…" : "Actualiser la demande"}
+        {refreshing ? "Actualisation…" : label}
       </button>
     </>
   );
