@@ -7,9 +7,11 @@ import {
   FileClock,
   FileEdit,
   FileSearch,
+  Flag,
   GraduationCap,
   Inbox,
   Receipt,
+  Send,
   type LucideIcon,
 } from "lucide-react";
 import { StatCard } from "@isseg/ui";
@@ -39,6 +41,11 @@ const DEMANDES: Compteur[] = [
   { statut: "PAIEMENT_CONSTATE", label: "Paiement constaté", icon: Receipt, lien: "Voir les demandes payées" },
 ];
 
+const SIGNALEMENTS: Compteur[] = [
+  { statut: "OUVERT", label: "À traiter", icon: Flag, lien: "Voir les signalements à traiter" },
+  { statut: "TRANSMIS", label: "Transmis, à clore", icon: Send, lien: "Voir les signalements transmis" },
+];
+
 /** Compteur d'un statut : total de la liste filtrée, une seule ligne demandée. */
 function CompteurStatut({ api, page, statut, label, icon, lien }: Compteur & { api: string; page: string }) {
   const { accessToken } = useAuthStore();
@@ -62,7 +69,35 @@ function CompteurStatut({ api, page, statut, label, icon, lien }: Compteur & { a
   );
 }
 
-/** Tableau de bord de la Scolarité : dossiers de l'année active et demandes de documents, par statut. */
+/** Compteurs d'une même démarche ; `api` et `page` filtrent toutes deux par `?statut=`. */
+function GroupeCompteurs({
+  id,
+  titre,
+  api,
+  page,
+  compteurs,
+}: {
+  id: string;
+  titre: string;
+  api: string;
+  page: string;
+  compteurs: Compteur[];
+}) {
+  return (
+    <section className="mt-6" aria-labelledby={id}>
+      <h2 id={id} className="text-base font-semibold text-navy">
+        {titre}
+      </h2>
+      <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {compteurs.map((c) => (
+          <CompteurStatut key={c.statut} api={api} page={page} {...c} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Tableau de bord de la Scolarité : dossiers de l'année active, demandes et signalements, par statut. */
 export default function ScolariteDashboardPage() {
   const { user } = useAuthStore();
   const voitDemandes = ROLES_DEMANDES_DOCUMENTS.some((r) => user?.roles.includes(r));
@@ -73,28 +108,29 @@ export default function ScolariteDashboardPage() {
         description="Dossiers et demandes, par étape de traitement."
         action={<LinkButton href="/scolarite/dossiers/nouveau">Nouveau dossier</LinkButton>}
       />
-      <section className="mt-6" aria-labelledby="titre-dossiers">
-        <h2 id="titre-dossiers" className="text-base font-semibold text-navy">
-          Inscriptions de l&rsquo;année active
-        </h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {DOSSIERS.map((c) => (
-            <CompteurStatut key={c.statut} api="/dossiers-inscription" page="/scolarite/dossiers" {...c} />
-          ))}
-        </div>
-      </section>
+      <GroupeCompteurs
+        id="titre-dossiers"
+        titre="Inscriptions de l'année active"
+        api="/dossiers-inscription"
+        page="/scolarite/dossiers"
+        compteurs={DOSSIERS}
+      />
       {voitDemandes && (
-        <section className="mt-8" aria-labelledby="titre-demandes">
-          <h2 id="titre-demandes" className="text-base font-semibold text-navy">
-            Demandes de documents officiels
-          </h2>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {DEMANDES.map((c) => (
-              <CompteurStatut key={c.statut} api="/demandes-documents" page="/scolarite/documents" {...c} />
-            ))}
-          </div>
-        </section>
+        <GroupeCompteurs
+          id="titre-demandes"
+          titre="Demandes de documents officiels"
+          api="/demandes-documents"
+          page="/scolarite/documents"
+          compteurs={DEMANDES}
+        />
       )}
+      <GroupeCompteurs
+        id="titre-signalements"
+        titre="Signalements d'état civil et de bourse"
+        api="/signalements-scolarite"
+        page="/scolarite/signalements"
+        compteurs={SIGNALEMENTS}
+      />
     </div>
   );
 }

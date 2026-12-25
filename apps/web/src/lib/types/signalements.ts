@@ -23,7 +23,19 @@ export interface SignalementDetail extends Signalement {
   motifCloture: string | null;
 }
 
-/** Corps de POST /signalements-scolarite/mes-signalements. */
+/** Ligne de GET /signalements-scolarite, réservé à la Scolarité et à l'administration. */
+export interface SignalementScolarite extends Signalement {
+  etudiant: { id: string; matricule: string | null; nom: string; prenom: string };
+  /** Verrou optimiste, renvoyé avec chaque action. */
+  version: number;
+}
+
+/** GET /signalements-scolarite/:id, lu par la Scolarité. */
+export interface SignalementScolariteDetail extends SignalementScolarite, SignalementDetail {
+  commentaireTransmission: string | null;
+}
+
+/** Contenu de POST /signalements-scolarite/mes-signalements, et de POST /signalements-scolarite avec le matricule. */
 export type NouveauSignalement =
   | { type: "BOURSE"; description: string }
   | { type: "ETAT_CIVIL"; description: string; champ: string; valeurConstatee: string; valeurAttendue: string };
