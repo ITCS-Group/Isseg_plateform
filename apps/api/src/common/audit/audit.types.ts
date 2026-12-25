@@ -103,6 +103,11 @@ export type AuditEntity =
   // Signalements d'état civil et de bourse (S-09) : dépôt (CREATE),
   // transmission et clôture (UPDATE). Ni exposé ni valeurs dans le journal.
   | 'SignalementScolarite'
+  // Documents officiels (S-05) : demandes d'attestation, de certificat et de
+  // relevé (CREATE, puis UPDATE à chaque étape) et diplômes (élaboration,
+  // signatures, rejet, délivrance). Ni usage déclaré ni identité dans le journal.
+  | 'DemandeDocument'
+  | 'Diplome'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)

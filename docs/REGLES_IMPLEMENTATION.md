@@ -306,6 +306,15 @@ reste applicable.
   des non-installés et alerte manuelle à la Scolarité par diffusion ciblée
   avec accusé (B-07). Rôles en configuration ; hypothèses dans
   `STATUT_MODULES.md`.
+- **25/12/2026 (S-05)** : demandes d'attestation, de certificat de scolarité
+  et de relevé en extrait annuel, déposées par l'étudiant ou la Scolarité :
+  conformité, paiement constaté pour les types payants (reçu, aucun montant
+  fixé), génération par le socle B-06 (relevé par N-08), délivrance tracée ;
+  rejet motivé avant la génération. Diplômes élaborés par la Scolarité,
+  signés par le chef du département de la filière puis par le DG (ordre
+  imposé, deux personnes), numérotés à la signature du DG, délivrés par la
+  Scolarité. Modèles PDF du worker à livrer ; hypothèses listées dans
+  `STATUT_MODULES.md`.
 - Les documents académiques (attestations, relevés, diplômes) portent un numéro
   unique, une trace de délivrance auditée et une copie archivée.
 - **Socle livré (B-06a, 24/12/2026)** : `apps/api/src/documents/`. Un module
@@ -319,7 +328,7 @@ reste applicable.
   (`GET /documents/verification/:jeton`, sans donnée personnelle). Format
   du numéro `<préfixe>-<année>-<séquence>` : **hypothèse V1 paramétrable**
   par registre, à confirmer (§ 7). Premier type de document réel : les
-  relevés de notes (N-08) ; ni attestation ni diplôme encore ; signature
+  relevés de notes (N-08) ; attestations, certificats et diplômes depuis S-05 ; signature
   numérique non traitée.
   Générateur (B-06b, `apps/worker/src/documents-pdf/`) : modèles versionnés
   (`DEMONSTRATION_V1`, `RELEVE_NOTES_V1` depuis N-08b), rendu PDFKit
@@ -557,7 +566,7 @@ réaligné sur le § 1.
 |---|---|---|---|
 | Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12) ; relevés de notes annuels numérotés, délivrés après clôture des résultats (N-08, 24/12) | ⚠️ Partiel |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises ; création d'étudiant (avec INE) et de dossier ; preuve de paiement Parcoursup constatée sur le dossier et exigée pour `INSCRIT`, régularité recalculée (S-01b, 24/12) ; la validation d'un dossier crée l'`Inscription` de l'année (24/12) ; pièces requises paramétrables, constatées sur le dossier et exigées pour `SOUMIS` et `INSCRIT` (S-03, 24/12) ; aucun import Parcoursup | ⚠️ Partiel |
-| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Premier type réel : relevés de notes (N-08) ; ni attestation ni diplôme ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
+| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Types réels : relevés de notes (N-08), attestations, certificats de scolarité et diplômes (S-05, modèles PDF du worker à livrer) ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
 | Calcul des résultats (P1, § 4.3) | Moyennes, crédits par année, dettes et rattrapages selon les règles de l'ISSEG | Calcul à la demande sur les lots publiés (N-07, 24/12) : paramètres saisis par la DGA Études par filière et par année (D-03, aucun défaut), coefficients et crédits par cours, dettes, rattrapage, progression vers 129 crédits. Règles non sourcées en hypothèses paramétrables, à confirmer | ⚠️ Partiel |
 | Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route et ne sont plus lus par la régularité (S-01b) | ❌ Non fait |
 | Marchés publics (P1) | Cycle complet avec alertes | Ni modèle ni code | ❌ Non fait |
