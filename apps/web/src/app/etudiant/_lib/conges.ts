@@ -2,7 +2,7 @@ import { formatDate } from "@/app/admin/referentiels/_lib/referentiels";
 import type { Conge, StatutConge } from "@/lib/types/conges-etudiant";
 
 /** Miroir du défaut de CONGE_MOTIFS ; un code ajouté par configuration s'affiche tel quel, lisible. */
-const MOTIFS: Record<string, string> = {
+export const MOTIFS_CONGE: Record<string, string> = {
   MALADIE: "Maladie",
   VOYAGE: "Voyage",
   DOUBLE_INSCRIPTION: "Double inscription",
@@ -11,7 +11,7 @@ const MOTIFS: Record<string, string> = {
 
 export function libelleMotif(code: string): string {
   const texte = code.toLowerCase().replace(/_/g, " ");
-  return MOTIFS[code] ?? texte.charAt(0).toUpperCase() + texte.slice(1);
+  return MOTIFS_CONGE[code] ?? texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
 export const CONGE_BADGES: Record<StatutConge, { label: string; className: string }> = {

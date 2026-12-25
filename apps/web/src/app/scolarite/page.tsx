@@ -3,6 +3,8 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarClock,
+  CalendarDays,
   FileCheck,
   FileClock,
   FileEdit,
@@ -44,6 +46,11 @@ const DEMANDES: Compteur[] = [
 const SIGNALEMENTS: Compteur[] = [
   { statut: "OUVERT", label: "À traiter", icon: Flag, lien: "Voir les signalements à traiter" },
   { statut: "TRANSMIS", label: "Transmis, à clore", icon: Send, lien: "Voir les signalements transmis" },
+];
+
+const CONGES: Compteur[] = [
+  { statut: "BROUILLON", label: "Brouillons à soumettre", icon: CalendarDays, lien: "Voir les brouillons de congé" },
+  { statut: "EN_INSTRUCTION", label: "En instruction", icon: CalendarClock, lien: "Voir les congés en instruction" },
 ];
 
 /** Compteur d'un statut : total de la liste filtrée, une seule ligne demandée. */
@@ -130,6 +137,13 @@ export default function ScolariteDashboardPage() {
         api="/signalements-scolarite"
         page="/scolarite/signalements"
         compteurs={SIGNALEMENTS}
+      />
+      <GroupeCompteurs
+        id="titre-conges"
+        titre="Congés académiques"
+        api="/conges-academiques"
+        page="/scolarite/conges"
+        compteurs={CONGES}
       />
     </div>
   );
