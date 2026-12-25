@@ -6,6 +6,7 @@ import {
   Award,
   BookOpen,
   FileText,
+  Flag,
   GraduationCap,
   MessageSquare,
   PenLine,
@@ -57,6 +58,12 @@ const RACCOURCIS: { href: string; label: string; description: string; icon: Luci
     label: "Documents officiels",
     description: "Les attestations, le certificat de scolarité et vos diplômes.",
     icon: Award,
+  },
+  {
+    href: "/etudiant/signalements",
+    label: "Signalements",
+    description: "Une erreur d'état civil ou un problème de bourse.",
+    icon: Flag,
   },
   {
     href: "/bibliotheque",

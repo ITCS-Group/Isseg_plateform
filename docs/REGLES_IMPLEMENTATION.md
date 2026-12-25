@@ -617,14 +617,14 @@ seulement, dossiers de code vides.
 | Aucun secret par défaut en production | ✅ Valeurs d'exemple, trop courtes ou identiques refusées au démarrage en production |
 | Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` : routes de gestion en place (P0-04) ; `Personnel` : routes de gestion en place (B-02), salaire jamais exposé ni journalisé ; `SectionAcademique` : routes de gestion en place (B-03), filière rattachable à une section de son département ; lectures de `CHEF_DEPARTEMENT`, `CHEF_SECTION` et `SECRETAIRE_DEPARTEMENT` filtrées par périmètre. Arborescence réelle département → section → filière encore à valider (§ 7) |
 | Ne pas présumer le LMS (§ 7 du diagnostic) | ✅ Moodle retenu le 22/12/2026 ; synchronisation en cours (B-10) ; ⚠️ jeton d'accès expiré le 24/09/2026, à renouveler |
-| Écrans pour tous les profils | ⚠️ Administration, enseignant, Support IT, Bibliothèque, inscription (Scolarité), notes, documents officiels et mémoire de l'étudiant (`/etudiant`) ; pas encore ses signalements ; rien pour la Finance, le Secrétariat Central, les circuits de validation ni la maintenance |
+| Écrans pour tous les profils | ⚠️ Administration, enseignant, Support IT, Bibliothèque, inscription (Scolarité), notes, documents officiels, mémoire et signalements de l'étudiant (`/etudiant`) ; rien pour la Finance, le Secrétariat Central, les circuits de validation ni la maintenance |
 
 ### 10.4 Ordre de reprise recommandé
 
 1. **P0** : premier test réel de restauration sur le serveur cible et copie hors
    site, dès que l'hébergement est choisi.
 2. **Écrans des chaînes P1** déjà livrées côté API : circuit des notes,
-   signalements de l'étudiant, instruction des documents officiels, suivi des
+   instruction des signalements et des documents officiels, suivi des
    mémoires (encadrant, jury, DGA Études), finance, courrier, maintenance.
 3. **Confirmations de l'ISSEG** (§ 7) : elles remplacent les hypothèses par
    configuration, sans nouveau développement dans la plupart des cas.
