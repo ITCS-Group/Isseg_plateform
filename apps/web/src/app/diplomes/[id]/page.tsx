@@ -5,20 +5,21 @@ import { useRouter } from "next/navigation";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
+import { ROLES_SIGNATURE_DEPARTEMENT } from "@/app/pedagogie/_lib/diplomes";
 import { ROLES_DIPLOMES } from "@/app/scolarite/_lib/diplomes";
 
 /** Espace qui suit le diplôme, selon le rôle. */
 const ESPACES = [
   { espace: "scolarite", roles: ROLES_DIPLOMES },
   { espace: "direction", roles: ROLES_ESPACE_DIRECTION },
+  { espace: "pedagogie", roles: ROLES_SIGNATURE_DEPARTEMENT },
   { espace: "etudiant", roles: ROLES_ESPACE_ETUDIANT },
 ];
 const ROLES_AVEC_ECRAN = ESPACES.flatMap((e) => [...e.roles]);
 
 /**
  * Adresse mise par l'API dans toutes les notifications de diplôme, quel que
- * soit le destinataire. Chacun est conduit dans son espace ; le chef
- * de département n'a pas encore d'écran.
+ * soit le destinataire. Chacun est conduit dans son espace.
  */
 export default function LienDiplomePage({ params }: { params: { id: string } }) {
   const { user, status, allowed } = useRoleGuard(ROLES_AVEC_ECRAN);

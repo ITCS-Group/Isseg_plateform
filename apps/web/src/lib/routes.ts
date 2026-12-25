@@ -11,7 +11,7 @@
  * l'expérience de redirection post-connexion, jamais une permission.
  *
  * Ont une page réelle : /admin, /enseignant, /scolarite, /bibliotheque, /it,
- * /etudiant et /direction. Les autres routes ci-dessous sont enregistrées pour la
+ * /etudiant, /direction et /pedagogie. Les autres routes ci-dessous sont enregistrées pour la
  * résolution de dashboard mais n'ont pas encore de page : une redirection
  * vers l'une d'elles aboutit au 404 natif de Next.js tant que la page
  * correspondante n'existe pas. C'est un comportement assumé, pas un bug —
