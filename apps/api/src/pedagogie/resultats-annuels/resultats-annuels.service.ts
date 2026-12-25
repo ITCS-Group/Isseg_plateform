@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { EtapeCircuitNotes, Prisma, SessionNotes, TypeEpreuve } from '@prisma/client';
+import { type Epreuve, EtapeCircuitNotes, Prisma, SessionNotes, TypeEpreuve } from '@prisma/client';
 import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import { metaPagination } from '../../academic/academic.helpers';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
@@ -37,6 +37,8 @@ export const ROLES_RESULTATS_SANS_RESTRICTION = ['SCOLARITE', 'DGA_ETUDES', 'DIR
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
 type Client = PrismaService | Prisma.TransactionClient;
 
+type EpreuveOrganisee = Pick<Epreuve, 'id' | 'type' | 'coursClasseId'>;
+
 /** Classe et année d'un calcul, avec la filière dont dépendent les paramètres. */
 interface ClasseAnnee {
   classeId: string;
@@ -62,6 +64,33 @@ const INSCRIPTION_SELECT = {
 
 type InscriptionRow = Prisma.InscriptionGetPayload<{ select: typeof INSCRIPTION_SELECT }>;
 
+interface InscriptionPlate {
+  id: string;
+  etudiantId: string;
+  anneeId: string;
+  classeId: string;
+  matriculeUnique: string | null;
+  ine: string | null;
+  nom: string;
+  prenom: string;
+  anneeLibelle: string;
+  dateDebut: Date;
+  classeLibelle: string;
+  filiereId: string;
+  filiereCode: string;
+}
+
+/** Lot de notes d'un cours de la classe, avec sa maquette si elle est saisie. */
+interface LotCours {
+  coursClasseId: string;
+  session: SessionNotes;
+  etapeCourante: EtapeCircuitNotes;
+  codeCours: string;
+  titre: string;
+  coefficient: Prisma.Decimal | null;
+  credits: number | null;
+}
+
 /**
  * Résultats annuels des étudiants (chantier N-07), calculés à la demande à
  * partir des seuls lots de notes publiés (N-04) et des paramètres saisis par
@@ -72,6 +101,10 @@ type InscriptionRow = Prisma.InscriptionGetPayload<{ select: typeof INSCRIPTION_
  * Les lectures nominatives sont journalisées comme consultations. Pour les
  * relevés (N-08), `calculerPourEtudiant` et `calculerPourInscriptions`
  * calculent sans contrôle d'accès ni journal : l'appelant en a la charge.
+ *
+ * Les lectures en SQL remplacent des `select` imbriqués, que Prisma découpe en
+ * une requête par table : un affichage en demandait 31, et c'est leur nombre
+ * qui limitait l'API quand une promotion ouvre ses résultats.
  */
 @Injectable()
 export class ResultatsAnnuelsService {
@@ -112,21 +145,15 @@ export class ResultatsAnnuelsService {
     // Un cours fait partie de l'année de la classe s'il a un lot de session
     // normale pour cette année (hypothèse : les cours-classes ne sont pas
     // rattachés à une année).
-    const lots = await client.lotNotes.findMany({
-      where: { anneeId, coursClasse: { classeId } },
-      select: {
-        coursClasseId: true,
-        session: true,
-        etapeCourante: true,
-        coursClasse: {
-          select: {
-            cours: { select: { codeCours: true, titre: true } },
-            maquette: { select: { coefficient: true, credits: true } },
-          },
-        },
-      },
-      orderBy: { coursClasse: { cours: { codeCours: 'asc' } } },
-    });
+    const lots = await client.$queryRaw<LotCours[]>`
+      SELECT l."coursClasseId", l."session", l."etapeCourante",
+             c."codeCours", c."titre", m."coefficient", m."credits"
+      FROM "LotNotes" l
+      JOIN "CoursClasse" cc ON cc."id" = l."coursClasseId"
+      JOIN "CoursScenarise" c ON c."id" = cc."coursId"
+      LEFT JOIN "MaquetteCoursClasse" m ON m."coursClasseId" = cc."id"
+      WHERE l."anneeId" = ${anneeId} AND cc."classeId" = ${classeId}
+      ORDER BY c."codeCours"`;
     const normaux = lots.filter((l) => l.session === SessionNotes.NORMALE);
     const publie = (session: SessionNotes, coursClasseId: string) =>
       lots.some(
@@ -137,12 +164,12 @@ export class ResultatsAnnuelsService {
       );
 
     const sansMaquette = normaux.filter(
-      (l) => l.etapeCourante === EtapeCircuitNotes.PUBLIE && !l.coursClasse.maquette,
+      (l) => l.etapeCourante === EtapeCircuitNotes.PUBLIE && l.coefficient === null,
     );
     if (sansMaquette.length > 0) {
       throw new ConflictException(
         'Coefficient et crédits non saisis pour des cours publiés de la classe : ' +
-          sansMaquette.map((l) => l.coursClasse.cours.codeCours).join(', ') +
+          sansMaquette.map((l) => l.codeCours).join(', ') +
           '. La DGA Études doit compléter la maquette avant tout calcul.',
       );
     }
@@ -156,35 +183,39 @@ export class ResultatsAnnuelsService {
     const [organisees, notes] = await Promise.all([
       // Épreuves organisées pour l'année : au moins une note d'une inscription
       // de l'année (hypothèse : les épreuves ne sont pas rattachées à une année).
-      // La question est posée aux épreuves, pas aux notes : un `distinct` sur
-      // les notes les ferait toutes remonter, Prisma dédoublonnant en mémoire.
+      // La question est posée aux épreuves, pas aux notes : `EXISTS` s'arrête à
+      // la première note trouvée, au lieu de lire celles de toute la classe.
+      // Les rattrapages sont lus aussi, pour connaître le type de chaque note.
       idsNormaux.length === 0
         ? Promise.resolve([])
-        : client.epreuve.findMany({
-            where: {
-              coursClasseId: { in: idsNormaux },
-              type: { not: TypeEpreuve.RATTRAPAGE },
-              notes: { some: { inscription: { anneeId } } },
-            },
-            select: { id: true, type: true, coursClasseId: true },
-          }),
+        : client.$queryRaw<EpreuveOrganisee[]>`
+            SELECT e."id", e."type", e."coursClasseId"
+            FROM "Epreuve" e
+            WHERE e."coursClasseId" = ANY(${idsNormaux}::text[])
+              AND EXISTS (
+                SELECT 1 FROM "NoteEtudiant" n
+                JOIN "Inscription" i ON i."id" = n."inscriptionId"
+                WHERE n."epreuveId" = e."id" AND i."anneeId" = ${anneeId}
+              )`,
       inscriptionIds.length === 0 || idsNormaux.length === 0
         ? Promise.resolve([])
         : client.noteEtudiant.findMany({
-            where: { inscriptionId: { in: inscriptionIds }, epreuve: { coursClasseId: { in: idsNormaux } } },
-            select: {
-              inscriptionId: true,
-              noteBrute: true,
-              epreuve: { select: { id: true, type: true, coursClasseId: true } },
-            },
+            where: { inscriptionId: { in: inscriptionIds } },
+            select: { inscriptionId: true, noteBrute: true, epreuveId: true },
           }),
     ]);
+    const epreuves = new Map(organisees.map((e) => [e.id, e]));
+    const normales = organisees.filter((e) => e.type !== TypeEpreuve.RATTRAPAGE);
 
-    const notesParInscription = new Map<string, (typeof notes)[number][]>();
-    for (const note of notes) {
-      const deja = notesParInscription.get(note.inscriptionId);
-      if (deja) deja.push(note);
-      else notesParInscription.set(note.inscriptionId, [note]);
+    const notesParInscription = new Map<string, { noteBrute: Prisma.Decimal; epreuve: EpreuveOrganisee }[]>();
+    for (const { inscriptionId, noteBrute, epreuveId } of notes) {
+      // Absente : épreuve d'un cours dont le lot n'est pas publié, ou dont la
+      // toute première note vient d'être saisie entre les deux lectures.
+      const epreuve = epreuves.get(epreuveId);
+      if (!epreuve) continue;
+      const deja = notesParInscription.get(inscriptionId);
+      if (deja) deja.push({ noteBrute, epreuve });
+      else notesParInscription.set(inscriptionId, [{ noteBrute, epreuve }]);
     }
 
     const resultats = new Map<string, ResultatAnnuelCalcule>();
@@ -192,17 +223,16 @@ export class ResultatsAnnuelsService {
       const sesNotes = notesParInscription.get(inscriptionId) ?? [];
       const cours: CoursEntree[] = normaux.map((lot) => {
         const id = lot.coursClasseId;
-        const maquette = lot.coursClasse.maquette;
         const duCours = sesNotes.filter((n) => n.epreuve.coursClasseId === id);
         return {
           coursClasseId: id,
-          codeCours: lot.coursClasse.cours.codeCours,
-          titre: lot.coursClasse.cours.titre,
-          coefficient: maquette?.coefficient ?? null,
-          credits: maquette?.credits ?? null,
+          codeCours: lot.codeCours,
+          titre: lot.titre,
+          coefficient: lot.coefficient,
+          credits: lot.credits,
           lotNormalePublie: publie(SessionNotes.NORMALE, id),
           lotRattrapagePublie: rattrapagesPublies.includes(id),
-          epreuvesNormales: organisees
+          epreuvesNormales: normales
             .filter((e) => e.coursClasseId === id)
             .map((e) => ({ id: e.id, type: e.type as TypeSessionNormale })),
           notesNormales: new Map(
@@ -291,41 +321,69 @@ export class ResultatsAnnuelsService {
     anneeId: string,
     user: Appelant,
   ): Promise<ResultatAnnuelResponseDto> {
-    const inscription = await this.prisma.inscription.findUnique({
-      where: { etudiantId_anneeId: { etudiantId, anneeId } },
-      select: INSCRIPTION_SELECT,
-    });
+    const inscriptions = await this.inscriptionsDe(Prisma.sql`e."id" = ${etudiantId}`);
+    const inscription = inscriptions.find((i) => i.anneeId === anneeId);
     if (!inscription || !(await this.dansPerimetre(user, inscription.classe.filiereId))) {
       throw this.introuvable();
     }
-    return this.detailAudite(inscription, user);
+    return this.detailAudite(inscription, inscriptions, user);
   }
 
   /** Résultat de l'étudiant connecté : l'année demandée, sinon sa dernière inscription. */
   async mesResultats(anneeId: string | undefined, user: Appelant): Promise<ResultatAnnuelResponseDto> {
+    const inscriptions = await this.inscriptionsDe(Prisma.sql`e."userId" = ${user.id}`);
+    const inscription = anneeId
+      ? inscriptions.find((i) => i.anneeId === anneeId)
+      : inscriptions[inscriptions.length - 1];
+    if (inscription) return this.detailAudite(inscription, inscriptions, user);
+
     const etudiant = await this.prisma.etudiant.findUnique({
       where: { userId: user.id },
       select: { id: true },
     });
     if (!etudiant) throw new NotFoundException('Aucun dossier étudiant n’est rattaché à votre compte.');
-
-    const inscription = await this.prisma.inscription.findFirst({
-      where: { etudiantId: etudiant.id, ...(anneeId ? { anneeId } : {}) },
-      select: INSCRIPTION_SELECT,
-      orderBy: { anneeUniversitaire: { dateDebut: 'desc' } },
-    });
-    if (!inscription) throw this.introuvable();
-    return this.detailAudite(inscription, user);
+    throw this.introuvable();
   }
 
   // ── Interne ───────────────────────────────────────────────────────────────
 
+  /** Inscriptions d'un étudiant, toutes années confondues, de la plus ancienne à la plus récente. */
+  private async inscriptionsDe(filtre: Prisma.Sql): Promise<InscriptionRow[]> {
+    const lignes = await this.prisma.$queryRaw<InscriptionPlate[]>`
+      SELECT i."id", i."etudiantId", i."anneeId", i."classeId",
+             e."matriculeUnique", e."ine", u."nom", u."prenom",
+             a."libelle" AS "anneeLibelle", a."dateDebut",
+             c."libelle" AS "classeLibelle", c."filiereId", f."code" AS "filiereCode"
+      FROM "Etudiant" e
+      JOIN "Utilisateur" u ON u."id" = e."userId"
+      JOIN "Inscription" i ON i."etudiantId" = e."id"
+      JOIN "AnneeUniversitaire" a ON a."id" = i."anneeId"
+      JOIN "Classe" c ON c."id" = i."classeId"
+      JOIN "Filiere" f ON f."id" = c."filiereId"
+      WHERE ${filtre}
+      ORDER BY a."dateDebut", i."id"`;
+    return lignes.map((l) => ({
+      id: l.id,
+      etudiantId: l.etudiantId,
+      anneeId: l.anneeId,
+      classeId: l.classeId,
+      etudiant: {
+        matriculeUnique: l.matriculeUnique,
+        ine: l.ine,
+        utilisateur: { nom: l.nom, prenom: l.prenom },
+      },
+      anneeUniversitaire: { libelle: l.anneeLibelle, dateDebut: l.dateDebut },
+      classe: { libelle: l.classeLibelle, filiereId: l.filiereId, filiere: { code: l.filiereCode } },
+    }));
+  }
+
   private async detailAudite(
     inscription: InscriptionRow,
+    inscriptions: InscriptionRow[],
     user: Appelant,
   ): Promise<ResultatAnnuelResponseDto> {
     const resultat = await this.calculerUne(inscription);
-    const progression = await this.progression(inscription, resultat);
+    const progression = await this.progression(inscription, inscriptions, resultat);
 
     await this.audit.recordConsultation(this.prisma, {
       entity: 'Etudiant',
@@ -367,23 +425,12 @@ export class ResultatsAnnuelsService {
    */
   private async progression(
     courante: InscriptionRow,
+    inscriptions: InscriptionRow[],
     resultatCourant: ResultatAnnuelCalcule,
   ): Promise<ProgressionResponseDto> {
-    const precedentes = await this.prisma.inscription.findMany({
-      where: {
-        etudiantId: courante.etudiantId,
-        id: { not: courante.id },
-        anneeUniversitaire: { dateDebut: { lt: courante.anneeUniversitaire.dateDebut } },
-      },
-      select: {
-        id: true,
-        classeId: true,
-        anneeId: true,
-        anneeUniversitaire: { select: { libelle: true } },
-        classe: { select: { filiereId: true } },
-      },
-      orderBy: { anneeUniversitaire: { dateDebut: 'asc' } },
-    });
+    const precedentes = inscriptions.filter(
+      (i) => i.anneeUniversitaire.dateDebut < courante.anneeUniversitaire.dateDebut,
+    );
 
     let creditsCumules = resultatCourant.creditsValides;
     const anneesNonCalculees: string[] = [];

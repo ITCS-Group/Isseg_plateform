@@ -202,7 +202,17 @@ export class ParametresCalculService {
   async parametresDeCalcul(client: Client, filiereId: string, anneeId: string): Promise<ParametresDeCalcul> {
     const row = await client.parametresCalculResultats.findUnique({
       where: { filiereId_anneeId: { filiereId, anneeId } },
-      select: PARAMETRES_SELECT,
+      select: {
+        poidsCC: true,
+        poidsTP: true,
+        poidsExamen: true,
+        decimalesArrondi: true,
+        modeArrondi: true,
+        seuilValidationCours: true,
+        regleRattrapage: true,
+        noteManquante: true,
+        mentions: true,
+      },
     });
     if (!row) {
       throw new ConflictException(

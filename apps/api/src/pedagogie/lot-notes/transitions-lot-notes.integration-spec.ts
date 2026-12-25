@@ -507,6 +507,16 @@ describe('Intégration — publication des notes (N-04)', () => {
     const autre = await compte(['ETUDIANT']);
     await prisma.etudiant.create({ data: { userId: autre.id, dateNaissance: new Date(Date.UTC(2001, 0, 1)) } });
     await expect(publication.resultatsEtudiant(PAGE, autre)).resolves.toMatchObject({ data: [] });
+
+    // Un lot qui n'est plus publié disparaît, même s'il a déjà été communiqué.
+    await prisma.lotNotes.update({
+      where: { id: s.lot.id },
+      data: { etapeCourante: EtapeCircuitNotes.GRAND_CONSEIL, publieLe: null },
+    });
+    await expect(publication.resultatsEtudiant(PAGE, s.compteEtudiant)).resolves.toMatchObject({
+      data: [],
+      meta: { total: 0 },
+    });
   });
 
   it('résultats : premières lectures simultanées, une seule date, un audit par lecture', async () => {
