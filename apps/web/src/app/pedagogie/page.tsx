@@ -3,9 +3,9 @@
 import { GraduationCap, Hourglass } from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
-import { EmptyState } from "@/app/bibliotheque/_components/FetchStates";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/diplomes";
+import { COMPTEURS_LOTS, PAGE_LOTS } from "./_lib/lots-notes";
 
 const DIPLOMES: Compteur[] = [
   {
@@ -28,11 +28,15 @@ export default function PedagogieDashboardPage() {
   const signe = ROLES_SIGNATURE_DEPARTEMENT.some((r) => user?.roles.includes(r));
   return (
     <div>
-      <PageHeader
-        title="Tableau de bord"
-        description={signe ? "Ce qui attend votre signature." : "Espace en construction."}
+      <PageHeader title="Tableau de bord" description="Ce qui attend votre décision ou votre signature." />
+      <GroupeCompteurs
+        id="titre-lots"
+        titre="Validation des notes"
+        api="/lots-notes"
+        page={PAGE_LOTS}
+        compteurs={COMPTEURS_LOTS}
       />
-      {signe ? (
+      {signe && (
         <GroupeCompteurs
           id="titre-diplomes"
           titre="Diplômes de votre département"
@@ -40,8 +44,6 @@ export default function PedagogieDashboardPage() {
           page={SIGNATAIRE_DEPARTEMENT.base}
           compteurs={DIPLOMES}
         />
-      ) : (
-        <EmptyState message="Aucun écran n'est encore disponible pour votre rôle dans cet espace." />
       )}
     </div>
   );

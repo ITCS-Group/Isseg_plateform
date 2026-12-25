@@ -3,16 +3,18 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { GraduationCap, LayoutDashboard } from "lucide-react";
+import { ClipboardCheck, GraduationCap, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
+import { PAGE_LOTS } from "./_lib/lots-notes";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/pedagogie" },
+  { key: "lots", label: "Validation des notes", icon: ClipboardCheck, href: PAGE_LOTS },
   {
     key: "diplomes",
     label: "Diplômes",
