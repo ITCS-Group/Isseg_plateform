@@ -108,6 +108,9 @@ export type AuditEntity =
   // signatures, rejet, délivrance). Ni usage déclaré ni identité dans le journal.
   | 'DemandeDocument'
   | 'Diplome'
+  // Authentification des diplômes (S-08) : demande (CREATE), scan, conclusion
+  // et classement (UPDATE), comparaisons consultées. Ni identité ni motif.
+  | 'DemandeAuthentification'
   // Diffusions ciblées à un rôle, un département ou une section (B-07)
   | 'Diffusion'
   // Registres du Secrétariat central (C-01)

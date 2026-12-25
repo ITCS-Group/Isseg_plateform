@@ -188,6 +188,9 @@ model Utilisateur {
   diplomesSignesDept      Diplome[]                  @relation("DiplomeSigneDepartementPar")
   diplomesSignesDg        Diplome[]                  @relation("DiplomeSigneDirectionPar")
   actionsDiplomes         JournalDiplome[]           @relation("JournalDiplomeActeur")
+  // Authentification des diplômes (S-08)
+  authentificationsCloses DemandeAuthentification[]  @relation("AuthentificationClosePar")
+  actionsAuthentification JournalAuthentification[]  @relation("JournalAuthentificationActeur")
   // Ordres de recettes et subventions trimestrielles (F-05)
   ordresRecettesSaisis    OrdreRecettes[]            @relation("OrdreRecettesCreateur")
   actionsOrdresRecettes   HistoriqueOrdreRecettes[]  @relation("HistoriqueOrdreRecettesActeur")
@@ -1843,19 +1846,21 @@ model FichierStocke {
   deposePar Utilisateur @relation("FichierDeposePar", fields: [deposeParId], references: [id], onDelete: Restrict)
 
   /// Document généré dont ce fichier est la copie PDF archivée (B-06).
-  document      DocumentGenere?
+  document         DocumentGenere?
+  /// Scan d'un diplôme présenté pour authentification (S-08).
+  authentification DemandeAuthentification?
   /// Pièce (scan) d'un courrier ou d'un acte enregistré (C-01).
-  pieceCourrier PieceCourrier?
+  pieceCourrier    PieceCourrier?
   /// Pièce justificative d'un engagement de dépense (F-02).
-  justificatif  PieceDepense?
+  justificatif     PieceDepense?
   /// Pièce d'un dossier d'inscription (S-03).
-  pieceDossier  PieceDossier?
+  pieceDossier     PieceDossier?
   /// Pièce d'une demande de travaux : photo, facture, reçu… (MB-01).
-  pieceTravaux  PieceTravaux?
+  pieceTravaux     PieceTravaux?
   /// Pièce justificative d'une demande de congé académique (S-06).
-  pieceConge    PieceConge?
+  pieceConge       PieceConge?
   /// Pièce jointe à un ordre de recettes (F-05).
-  pieceRecette  PieceOrdreRecettes?
+  pieceRecette     PieceOrdreRecettes?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -3384,17 +3389,100 @@ model Diplome {
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
-  etudiant            Etudiant           @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
-  annee               AnneeUniversitaire @relation(fields: [anneeId], references: [id], onDelete: Restrict)
-  departement         Departement        @relation(fields: [departementId], references: [id], onDelete: Restrict)
-  elaborePar          Utilisateur        @relation("DiplomeElaborePar", fields: [elaboreParId], references: [id], onDelete: Restrict)
-  signeDepartementPar Utilisateur?       @relation("DiplomeSigneDepartementPar", fields: [signeDepartementParId], references: [id], onDelete: Restrict)
-  signeDirectionPar   Utilisateur?       @relation("DiplomeSigneDirectionPar", fields: [signeDirectionParId], references: [id], onDelete: Restrict)
-  document            DocumentGenere?    @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  etudiant            Etudiant                  @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  annee               AnneeUniversitaire        @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  departement         Departement               @relation(fields: [departementId], references: [id], onDelete: Restrict)
+  elaborePar          Utilisateur               @relation("DiplomeElaborePar", fields: [elaboreParId], references: [id], onDelete: Restrict)
+  signeDepartementPar Utilisateur?              @relation("DiplomeSigneDepartementPar", fields: [signeDepartementParId], references: [id], onDelete: Restrict)
+  signeDirectionPar   Utilisateur?              @relation("DiplomeSigneDirectionPar", fields: [signeDirectionParId], references: [id], onDelete: Restrict)
+  document            DocumentGenere?           @relation(fields: [documentId], references: [id], onDelete: Restrict)
   journal             JournalDiplome[]
+  /// Demandes d'authentification conclues avec ce diplôme (S-08).
+  authentifications   DemandeAuthentification[]
 
   @@index([etudiantId, createdAt])
   @@index([statut, departementId, createdAt])
+}
+
+// ─── Authentification des diplômes (S-08) ───────────────────────────────────
+
+enum StatutAuthentification {
+  DEPOSEE
+  CONCLUE
+  /// Close sans résultat (demande retirée, inexploitable, diplôme annulé).
+  SANS_SUITE
+}
+
+/// Les quatre catégories des entretiens ; leur définition précise reste à
+/// confirmer avec la Scolarité.
+enum ResultatAuthentification {
+  AUTHENTIQUE
+  FAUX
+  FALSIFIE
+  DENATURE
+}
+
+enum ActionAuthentificationDiplome {
+  DEPOT
+  SCAN
+  CONCLUSION
+  CLASSEMENT
+}
+
+/// Demande d'un tiers : le diplôme présenté est-il authentique ? Les champs
+/// du diplôme sont ceux LUS sur la pièce présentée, jamais corrigés.
+model DemandeAuthentification {
+  id                 String                    @id @default(uuid())
+  demandeur          String
+  contactDemandeur   String?
+  referenceDemande   String?
+  numero             String?
+  nom                String
+  prenom             String
+  dateNaissance      DateTime?                 @db.Date
+  intitule           String
+  mention            String?
+  anneeUniversitaire String?
+  /// Scan du diplôme présenté, joint une seule fois.
+  fichierId          String?                   @unique
+  statut             StatutAuthentification    @default(DEPOSEE)
+  resultat           ResultatAuthentification?
+  /// Diplôme d'origine : celui de la plateforme, ou une référence au registre
+  /// papier pour un diplôme antérieur ; aucun des deux pour un faux.
+  diplomeId          String?
+  referenceArchive   String?
+  /// Comparaison avec le diplôme retenu, figée à la conclusion.
+  comparaison        Json?
+  motif              String?
+  closeLe            DateTime?
+  closeParId         String?
+  /// Verrou optimiste.
+  version            Int                       @default(1)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  fichier  FichierStocke?            @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  diplome  Diplome?                  @relation(fields: [diplomeId], references: [id], onDelete: Restrict)
+  closePar Utilisateur?              @relation("AuthentificationClosePar", fields: [closeParId], references: [id], onDelete: Restrict)
+  journal  JournalAuthentification[]
+
+  @@index([statut, createdAt])
+  @@index([diplomeId])
+}
+
+/// Journal d'une demande d'authentification. Jamais modifié ni supprimé.
+model JournalAuthentification {
+  id        String                        @id @default(uuid())
+  demandeId String
+  action    ActionAuthentificationDiplome
+  motif     String?
+  acteurId  String
+  createdAt DateTime                      @default(now())
+
+  demande DemandeAuthentification @relation(fields: [demandeId], references: [id], onDelete: Restrict)
+  acteur  Utilisateur             @relation("JournalAuthentificationActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([demandeId, createdAt])
 }
 
 /// Journal d'un diplôme : élaboration, signatures, délivrance, rejet.
