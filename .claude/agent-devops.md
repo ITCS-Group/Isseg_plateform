@@ -29,7 +29,7 @@ Contraintes de conception, issues du diagnostic :
 | Stockage | Sauvegardé ? | Justification / action |
 |---|---|---|
 | PostgreSQL 16 (service `postgres`, volume `postgres_data`) — toutes les données métier, `AuditLog`, `OutboxEvent`, migrations Prisma | ✅ Oui | `scripts/backup-db.sh` (ce document) |
-| Redis 7 (service `redis`) | ❌ Non, volontairement | Données **transitoires** : files BullMQ du worker (aujourd'hui uniquement la synchronisation Moodle). Le service n'a d'ailleurs aucun volume dans `docker-compose.yml` : son contenu ne survit pas à la recréation du conteneur. Les événements métier à l'origine des tâches sont dans la table `OutboxEvent` (PostgreSQL, donc sauvegardée). Perdre Redis fait perdre les tâches en attente, pas de donnée de référence. **À réexaminer** si Redis devient un jour la seule copie d'une donnée (session, compteur, file non rejouable). |
+| Redis 7 (service `redis`) | ❌ Non, volontairement | Données **transitoires** : files BullMQ du worker (e-mails, synchronisation Moodle, documents PDF). Le volume `redis_data` garde un instantané périodique, pas une sauvegarde : réglages de production au § 1.2. Les événements métier à l'origine des tâches sont dans la table `OutboxEvent` (PostgreSQL, donc sauvegardée). Perdre Redis fait perdre les tâches en attente, pas de donnée de référence. **À réexaminer** si Redis devient un jour la seule copie d'une donnée (session, compteur, file non rejouable). |
 | Fichiers déposés (`POST /api/v1/fichiers`, chantier B-04) : scans, pièces, devis, preuves | ⚠️ À couvrir avant la mise en production | Métadonnées et empreinte SHA-256 dans la table `FichierStocke` (PostgreSQL, donc sauvegardées). Le **contenu** est hors base, chez le pilote qui l'a écrit (colonne `FichierStocke.pilote`) : **local** → répertoire `STORAGE_LOCAL_DIR` (chemin absolu recommandé en production), à copier avec la même rotation que la base, **après** le dump pour que toute ligne sauvegardée ait son fichier ; **supabase** → bucket privé `SUPABASE_STORAGE_BUCKET` ; **s3** → bucket `S3_BUCKET` (AWS, MinIO, R2…). Les buckets ne sont pas couverts par la sauvegarde de la base : voir § 1.1. Script de copie et contrôle d'intégrité (recalcul des empreintes) : point ouvert, § 9. |
 | Fichiers `.env` et secrets (JWT, base, SMTP…) | ❌ Non couverts par les scripts | À conserver séparément : copie chiffrée hors ligne (ex. clé USB dans un coffre) tenue par le responsable IT. Ne jamais les placer dans le répertoire de sauvegarde partagé ni dans git. |
 | Code source, migrations Prisma | ✅ Par git | Dépôt GitHub (public — aucune donnée ni secret dedans). |
@@ -115,6 +115,33 @@ concurrence du contrôle préalable est sans portée pratique.
 **Pilote s3, lecture** : le navigateur est redirigé vers une URL présignée
 qui pointe sur `S3_ENDPOINT` : ce point d'accès doit être joignable par les
 utilisateurs (pas une adresse interne de conteneur comme `http://minio:9000`).
+
+### 1.2 Redis en production
+
+`docker-compose.yml` ne règle que le développement. L'instance de production
+(conteneur ou service géré) doit avoir :
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| `maxmemory-policy` | `noeviction` | Toute autre valeur autorise Redis à effacer des tâches en attente sans le signaler. Vérifier en particulier le défaut d'un service géré. |
+| `maxmemory` | explicite, 256 Mo pour commencer | Sans plafond, une file qui s'accumule prend toute la mémoire du serveur. Valeur de départ non mesurée, à ajuster selon `used_memory_peak`. |
+| `appendonly` | `yes`, avec `appendfsync everysec` | Un arrêt brutal fait perdre environ 1 s de tâches au lieu de plusieurs minutes. Sur une instance qui contient déjà des données, l'activer d'abord à chaud (`CONFIG SET appendonly yes`), puis dans la configuration : un simple redémarrage avec l'option peut ignorer l'instantané existant. |
+| Mot de passe | `REDIS_PASSWORD`, même valeur pour l'API et le worker | Redis n'est jamais exposé sur Internet, même avec un mot de passe. |
+
+Et côté application (détail dans `.env.example`) : `OUTBOX_RELAIS_ACTIF=true`
+sur l'API, sinon aucun événement n'est publié ; `EMAILS_ACTIFS`,
+`MOODLE_SYNC_ACTIF` et `DOCUMENTS_ACTIFS` sur le worker selon les services
+ouverts.
+
+**Redis plein ou arrêté.** Les événements restent dans `OutboxEvent`
+(PostgreSQL) et le relais réessaie pendant environ une heure ; au-delà, ils
+passent en `FAILED` et se relancent par `POST /api/v1/outbox/:id/relancer`
+(`ADMIN`). Les types non réessayables (finance, notes) passent en `FAILED` dès
+le premier échec.
+
+**Redis perdu.** Un événement déjà publié n'est plus dans la base comme « à
+publier » : les tâches qui n'étaient pas encore traitées sont perdues, d'où
+`appendonly`.
 
 ---
 
