@@ -1,7 +1,9 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MessageService } from './message.service';
 
 interface PrismaMock {
+  $transaction: jest.Mock;
+  $queryRaw: jest.Mock;
   utilisateur: { count: jest.Mock };
   messageInterne: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
 }
@@ -21,9 +23,13 @@ const MESSAGE_ROW = {
 describe('MessageService', () => {
   let service: MessageService;
   let prisma: PrismaMock;
+  const audit = { record: jest.fn() };
+  const limites = { destinatairesMax: 2, destinatairesParHeure: 5, contenuMax: 10 };
 
   beforeEach(() => {
     prisma = {
+      $transaction: jest.fn((f: (tx: unknown) => unknown) => f(prisma)),
+      $queryRaw: jest.fn().mockResolvedValue([]),
       utilisateur: { count: jest.fn().mockResolvedValue(1) },
       messageInterne: {
         create: jest.fn().mockResolvedValue(MESSAGE_ROW),
@@ -32,18 +38,66 @@ describe('MessageService', () => {
         findUnique: jest.fn().mockResolvedValue(MESSAGE_ROW),
       },
     };
-    service = new MessageService(prisma as never);
+    service = new MessageService(prisma as never, audit as never, limites);
   });
 
   describe('create', () => {
     it('destinataire introuvable → NotFoundException', async () => {
+      prisma.messageInterne.findMany.mockResolvedValue([]);
       prisma.utilisateur.count.mockResolvedValue(0);
       await expect(
         service.create({ destinataireIds: ['user-2'], contenu: 'Bonjour' }, 'user-1'),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    const atteints = (...nombres: number[]) =>
+      prisma.messageInterne.findMany.mockResolvedValue(
+        nombres.map((destinataires) => ({ _count: { destinataires } })),
+      );
+
+    it('trop de destinataires ou message trop long → BadRequestException, rien en base', async () => {
+      await expect(
+        service.create({ destinataireIds: ['a', 'b', 'c'], contenu: 'Bonjour' }, 'user-1'),
+      ).rejects.toThrow(new BadRequestException('Un message ne peut pas avoir plus de 2 destinataires.'));
+      await expect(
+        service.create({ destinataireIds: ['a'], contenu: 'x'.repeat(11) }, 'user-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('quota horaire : dernier envoi permis accepté, suivant refusé en 429', async () => {
+      atteints(2, 2);
+      await expect(service.create({ destinataireIds: ['user-2'], contenu: 'x' }, 'user-1')).resolves.toBeDefined();
+      atteints(2, 2, 1);
+      await expect(
+        service.create({ destinataireIds: ['user-2'], contenu: 'x' }, 'user-1'),
+      ).rejects.toMatchObject({ status: 429 });
+      expect(prisma.messageInterne.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('destinataire répété : compté et relié une seule fois', async () => {
+      atteints();
+      await service.create({ destinataireIds: ['user-2', 'user-2', 'user-2'], contenu: 'x' }, 'user-1');
+      expect(prisma.utilisateur.count).toHaveBeenCalledWith({
+        where: { id: { in: ['user-2'] }, estActif: true },
+      });
+      expect(prisma.messageInterne.create.mock.calls[0][0].data.destinataires.connect).toEqual([{ id: 'user-2' }]);
+    });
+
+    it('audit : nombre de destinataires et longueur, jamais le contenu', async () => {
+      atteints();
+      await service.create({ destinataireIds: ['user-2'], contenu: 'Secret' }, 'user-1');
+      expect(audit.record).toHaveBeenCalledWith(prisma, {
+        action: 'CREATE',
+        entity: 'MessageInterne',
+        entityId: 'msg-1',
+        actorId: 'user-1',
+        details: { destinataires: 1, longueur: 6 },
+      });
+    });
+
     it('création réussie', async () => {
+      atteints();
       const result = await service.create({ destinataireIds: ['user-2'], contenu: 'Bonjour' }, 'user-1');
       expect(result.id).toBe('msg-1');
       expect(prisma.messageInterne.create).toHaveBeenCalledWith({

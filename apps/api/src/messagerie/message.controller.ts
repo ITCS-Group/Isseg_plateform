@@ -17,7 +17,9 @@ export class MessageController {
   @ApiOperation({ summary: 'Envoyer un message interne à un ou plusieurs destinataires' })
   @ApiBody({ type: CreateMessageDto })
   @ApiResponse({ status: 201, type: MessageResponseDto })
-  @ApiResponse({ status: 404, description: 'Un ou plusieurs destinataires introuvables' })
+  @ApiResponse({ status: 400, description: 'Trop de destinataires ou message trop long' })
+  @ApiResponse({ status: 404, description: 'Un ou plusieurs destinataires introuvables ou inactifs' })
+  @ApiResponse({ status: 429, description: 'Trop de destinataires atteints sur une heure' })
   create(
     @Body() dto: CreateMessageDto,
     @CurrentUser() user: AuthenticatedUser,

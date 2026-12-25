@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { MessageController } from './message.controller';
 import { MessageService } from './message.service';
+import { CONFIG_MESSAGERIE, type ConfigMessagerie } from './messagerie.config';
 
 /**
  * Module transverse — Messagerie interne. Remplace l'ancien modèle
@@ -10,7 +12,15 @@ import { MessageService } from './message.service';
  */
 @Module({
   controllers: [MessageController],
-  providers: [MessageService],
+  providers: [
+    MessageService,
+    {
+      provide: CONFIG_MESSAGERIE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): ConfigMessagerie =>
+        config.getOrThrow<ConfigMessagerie>('messagerie'),
+    },
+  ],
   exports: [MessageService],
 })
 export class MessageModule {}
