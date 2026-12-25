@@ -76,7 +76,7 @@ describe('Routes /plans-passation et /marches (F-06)', () => {
       .overrideModule(NotificationsModule)
       .useModule(class NotificationsSimule {})
       .overrideProvider(PrismaService)
-      .useValue({})
+      .useValue({ auditLog: { create: jest.fn() } })
       .overrideProvider(MarchesService)
       .useValue(marches)
       .compile();

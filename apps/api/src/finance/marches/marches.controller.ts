@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import { JournaliserConsultations } from '../../common/audit/journaliser-consultations.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -53,6 +54,7 @@ const VERSION_409 = { status: 409, description: 'Étape de départ incorrecte ou
 @ApiBearerAuth('JWT')
 @Roles()
 @ApiResponse({ status: 403, description: 'Rôle non autorisé' })
+@JournaliserConsultations('PlanPassation')
 @Controller({ path: 'plans-passation', version: '1' })
 export class PlansPassationController {
   constructor(private readonly marches: MarchesService) {}
@@ -157,6 +159,7 @@ export class PlansPassationController {
 @ApiBearerAuth('JWT')
 @Roles()
 @ApiResponse({ status: 403, description: 'Rôle non autorisé' })
+@JournaliserConsultations('Marche')
 @Controller({ path: 'marches', version: '1' })
 export class MarchesController {
   constructor(private readonly marches: MarchesService) {}

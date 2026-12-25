@@ -1012,6 +1012,14 @@ Backend livré (F-02, `apps/api/src/finance/engagements/`) : la chaîne de
 dépense du diagnostic (§ 4.1, REGLES § 6.3) jusqu'à la prise en charge par
 l'agence comptable. Aucun paiement, aucun écran.
 
+- **Consultations journalisées (25/12/2026, REGLES § 5.3)** : toute lecture
+  aboutie des engagements, liquidations et mandats, ordres de recettes,
+  subventions, plans de passation et marchés écrit une entrée `READ` dans
+  `AuditLog` (auteur, objet, filtres, nombre de lignes, jamais les montants).
+  Posée sur le contrôleur (`@JournaliserConsultations`), elle couvre aussi ses
+  futures routes de lecture. Le référentiel des types de dépense, sans donnée
+  financière, n'est pas concerné. Durée de conservation du journal à décider.
+
 - **Routes** : `POST /engagements-depense` (constituer un brouillon, clé
   d'idempotence facultative), `GET /engagements-depense` (filtres `statut`,
   `aTraiter`, recherche `q` dans le numéro, l'objet et le bénéficiaire ;

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import { JournaliserConsultations } from '../../common/audit/journaliser-consultations.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -44,6 +45,7 @@ import { EngagementsService } from './engagements.service';
 @ApiBearerAuth('JWT')
 @Roles()
 @ApiResponse({ status: 403, description: 'Rôle non autorisé ou séparation des rôles' })
+@JournaliserConsultations('EngagementDepense')
 @Controller({ path: 'engagements-depense', version: '1' })
 export class EngagementsController {
   constructor(private readonly engagements: EngagementsService) {}
