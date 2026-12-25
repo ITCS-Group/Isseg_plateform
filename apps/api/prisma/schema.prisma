@@ -165,6 +165,9 @@ model Utilisateur {
   publicationsDeposees    Publication[]              @relation("PublicationEnregistreePar")
   avisLectureSaisis       AvisLecture[]              @relation("AvisLectureSaisiPar")
   piecesPublications      PiecePublication[]         @relation("PiecePublicationAjouteePar")
+  // Mémoires de fin d'études (R-01)
+  actionsMemoires         JournalMemoire[]           @relation("JournalMemoireActeur")
+  piecesMemoires          PieceMemoire[]             @relation("PieceMemoireAjouteePar")
   // Demandes de travaux (MB-01)
   travauxSignales         DemandeTravaux[]           @relation("TravauxSignalePar")
   travauxConstates        DemandeTravaux[]           @relation("TravauxConstatePar")
@@ -363,6 +366,10 @@ model Personnel {
 
   requetesDemandees Requete[]
 
+  /// Mémoires encadrés et jurys de soutenance (R-01).
+  memoiresEncadres Memoire[]
+  jurysMemoires    MembreJuryMemoire[]
+
   @@index([departementId])
   @@index([statutEmploi])
 }
@@ -451,6 +458,8 @@ model AnneeUniversitaire {
   importsParcoursup         ImportParcoursup[]
   /// Documents officiels de l'année (S-05).
   demandesDocuments         DemandeDocument[]
+  /// Mémoires de fin d'études, par année de proposition (R-01).
+  memoires                  Memoire[]
   diplomes                  Diplome[]
 }
 
@@ -475,6 +484,7 @@ model Filiere {
   parametresCalculResultats ParametresCalculResultats[]
   /// Pièces requises propres à cette filière (ex. un master, S-03).
   piecesRequises            PieceRequise[]
+  memoires                  Memoire[]
 
   @@index([sectionId])
 }
@@ -521,6 +531,8 @@ model Etudiant {
   /// Demandes de documents officiels et diplômes (S-05).
   demandesDocuments         DemandeDocument[]
   diplomes                  Diplome[]
+  /// Mémoires de fin d'études (R-01).
+  memoires                  Memoire[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -1785,6 +1797,8 @@ enum CategorieNotification {
   ANNONCE
   /// Demandes de travaux de maintenance des bâtiments (MB-01).
   TRAVAUX
+  /// Mémoires de fin d'études (R-01).
+  MEMOIRE
 }
 
 /// Notification destinée à un utilisateur. Mécanisme transverse unique
@@ -1991,6 +2005,8 @@ model FichierStocke {
   pieceDossier     PieceDossier?
   /// Manuscrit, rapport de lecture ou version finale d'une publication (E-01).
   piecePublication PiecePublication?
+  /// Manuscrit ou procès-verbal de soutenance d'un mémoire (R-01).
+  pieceMemoire     PieceMemoire?
   /// Pièce d'une demande de travaux : photo, facture, reçu… (MB-01).
   pieceTravaux     PieceTravaux?
   /// Pièce justificative d'une demande de congé académique (S-06).
@@ -3916,4 +3932,150 @@ model ReceptionSubvention {
 
   @@index([subventionId, dateReception])
   @@index([ordreRecettesId])
+}
+
+// ----------------------------------------------------
+// MÉMOIRES DE FIN D'ÉTUDES (chantier R-01)
+// ----------------------------------------------------
+
+enum StatutMemoire {
+  /// Sujet proposé, en attente de décision.
+  PROPOSE
+  /// Sujet validé, encadrant désigné : rédaction (ou reprise du manuscrit).
+  VALIDE
+  /// Manuscrit déposé, en attente de l'avis de l'encadrant.
+  DEPOSE
+  /// Soutenance autorisée par l'encadrant.
+  AUTORISE
+  /// Date, lieu et jury fixés.
+  PROGRAMME
+  SOUTENU
+  REFUSE
+  ABANDONNE
+}
+
+enum TypePieceMemoire {
+  MANUSCRIT
+  PROCES_VERBAL
+}
+
+enum QualiteJury {
+  PRESIDENT
+  RAPPORTEUR
+  EXAMINATEUR
+  ENCADRANT
+}
+
+enum ActionMemoire {
+  PROPOSITION
+  MODIFICATION
+  VALIDATION_SUJET
+  REFUS_SUJET
+  CHANGEMENT_ENCADREMENT
+  DEPOT
+  AVIS_FAVORABLE
+  CORRECTIONS_DEMANDEES
+  PROGRAMMATION
+  ADMISSION
+  AJOURNEMENT
+  ABANDON
+}
+
+/// Mémoire de fin d'études d'un étudiant, du sujet à la soutenance.
+model Memoire {
+  id                String        @id @default(uuid())
+  etudiantId        String
+  /// Année et filière de l'inscription à la proposition du sujet.
+  anneeId           String
+  filiereId         String
+  sujet             String
+  /// Sujet sans accent, casse ni ponctuation : recherche des sujets proches.
+  sujetNormalise    String
+  /// `sujetNormalise` tant que le mémoire n'est ni refusé ni abandonné : un
+  /// sujet n'est traité qu'une fois.
+  cleSujet          String?       @unique
+  /// `etudiantId` tant que le mémoire est ouvert : un seul à la fois.
+  cleEtudiant       String?       @unique
+  problematique     String?
+  /// Souhait de l'étudiant ; la désignation se fait à la validation du sujet.
+  encadrantSouhaite String?
+  encadrantId       String?
+  /// Co-encadrant extérieur (partenariat) : nom et organisme.
+  coEncadrant       String?
+  statut            StatutMemoire @default(PROPOSE)
+  /// Augmente à chaque reprise du manuscrit (corrections ou ajournement).
+  tour              Int           @default(1)
+  /// Augmente à chaque programmation : le jury d'une séance est conservé.
+  seance            Int           @default(0)
+  dateSoutenance    DateTime?
+  lieuSoutenance    String?
+  /// Verrou optimiste de chaque action.
+  version           Int           @default(1)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  etudiant  Etudiant            @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  annee     AnneeUniversitaire  @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  filiere   Filiere             @relation(fields: [filiereId], references: [id], onDelete: Restrict)
+  encadrant Personnel?          @relation(fields: [encadrantId], references: [id], onDelete: Restrict)
+  jury      MembreJuryMemoire[]
+  pieces    PieceMemoire[]
+  journal   JournalMemoire[]
+
+  @@index([etudiantId])
+  @@index([encadrantId])
+  @@index([statut, createdAt])
+  @@index([anneeId, filiereId])
+}
+
+/// Membre du jury d'une séance : un personnel de l'ISSEG ou une personne
+/// extérieure, jamais les deux.
+model MembreJuryMemoire {
+  id          String      @id @default(uuid())
+  memoireId   String
+  seance      Int
+  qualite     QualiteJury
+  personnelId String?
+  /// Nom et organisme d'un membre extérieur.
+  nomExterne  String?
+  createdAt   DateTime    @default(now())
+
+  memoire   Memoire    @relation(fields: [memoireId], references: [id], onDelete: Restrict)
+  personnel Personnel? @relation(fields: [personnelId], references: [id], onDelete: Restrict)
+
+  @@unique([memoireId, seance, personnelId])
+  @@index([personnelId])
+}
+
+model PieceMemoire {
+  id           String           @id @default(uuid())
+  memoireId    String
+  fichierId    String           @unique
+  type         TypePieceMemoire
+  tour         Int
+  ajouteeParId String
+  createdAt    DateTime         @default(now())
+
+  memoire    Memoire       @relation(fields: [memoireId], references: [id], onDelete: Restrict)
+  fichier    FichierStocke @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajouteePar Utilisateur   @relation("PieceMemoireAjouteePar", fields: [ajouteeParId], references: [id], onDelete: Restrict)
+
+  @@index([memoireId])
+}
+
+/// Historique du mémoire : qui a fait quoi, quand et pourquoi. Jamais modifié.
+model JournalMemoire {
+  id        String        @id @default(uuid())
+  memoireId String
+  action    ActionMemoire
+  statut    StatutMemoire
+  tour      Int
+  motif     String?
+  acteurId  String
+  createdAt DateTime      @default(now())
+
+  memoire Memoire     @relation(fields: [memoireId], references: [id], onDelete: Restrict)
+  acteur  Utilisateur @relation("JournalMemoireActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([memoireId, createdAt])
 }

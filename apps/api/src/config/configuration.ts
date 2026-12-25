@@ -29,6 +29,7 @@ import { lireConfigRecettes } from '../finance/recettes/recettes.config';
 import { lireConfigMarches } from '../finance/marches/marches.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigEditions } from '../editions/editions.config';
+import { lireConfigMemoires } from '../memoires/memoires.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
 import { lireConfigEnergie } from '../energie/energie.config';
 import { lireConfigAbandon } from '../scolarite/abandon/abandon.config';
@@ -173,6 +174,10 @@ export default () => ({
   // Éditions universitaires (chantier E-01, hypothèses) : EDITIONS_ROLES_*,
   // EDITIONS_REVUES, EDITIONS_AVIS_MINIMUM, EDITIONS_TYPES_ISBN_OBLIGATOIRE.
   editions: lireConfigEditions(process.env),
+
+  // Mémoires de fin d'études (chantier R-01, hypothèses) : MEMOIRES_*,
+  // validées au démarrage par env.validation.ts.
+  memoires: lireConfigMemoires(process.env),
   // Demandes de travaux (chantier MB-01, hypothèses) : TRAVAUX_ROLES_*,
   // TRAVAUX_SEUIL_DISPENSE_VALIDATION, TRAVAUX_CLOTURE_PIECES_OBLIGATOIRES.
   travaux: lireConfigTravaux(process.env),

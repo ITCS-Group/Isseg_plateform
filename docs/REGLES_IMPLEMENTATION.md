@@ -434,6 +434,10 @@ reste applicable.
   dédiée qui alourdirait le socle commun.
 - Recherche et masters : traçabilité du cycle de vie des mémoires (sujet,
   encadrant, jury, validations) et prévention des doublons de sujets.
+  **Livré côté API le 25/12/2026 (R-01, `/memoires`)** : un sujet n'est traité
+  qu'une fois, les sujets ressemblants sont signalés, l'encadrant autorise la
+  soutenance, le résultat s'appuie sur le procès-verbal. Hypothèses suivies dans
+  `STATUT_MODULES.md`.
 - Laboratoires : commencer par le suivi des TP, des consommations et des
   équipements.
 - **25/12/2026 (E-01)** : éditions universitaires livrées côté API
@@ -585,8 +589,8 @@ ici : code livré, écrans ou confirmations manquants.
 | Suivi médical (P2) | Interdit sans étude de confidentialité | Aucun module | ✅ Conforme (abstention voulue) |
 
 Hors priorités P0/P1 mais déjà réalisés : bibliothèque (P2, API et écrans),
-éditions universitaires (P2, E-01, aucun écran), messagerie interne. Recherche,
-mémoires et laboratoires (P2) : non faits. Portail Parent (hors diagnostic) : modèles
+éditions universitaires (P2, E-01) et mémoires de fin d'études (P2, R-01), sans
+écran, messagerie interne. Admission en master et laboratoires (P2) : non faits. Portail Parent (hors diagnostic) : modèles
 seulement, dossiers de code vides.
 
 ### 10.2 Points de contrôle à préserver (§ 5.1)
@@ -605,7 +609,7 @@ seulement, dossiers de code vides.
 | Exigence | Verdict |
 |---|---|
 | RBAC, authentification, verrouillage après échecs | ✅ |
-| Journalisation des opérations sensibles | ✅ pour les mutations ; ⚠️ pour les **consultations** : journalisées pour les notes, les résultats, les relevés, les dossiers, les preuves de paiement, la régularité et les fichiers, pas encore pour les données financières |
+| Journalisation des opérations sensibles | ✅ pour les mutations et pour les **consultations** de données sensibles (notes, résultats, relevés, dossiers, preuves de paiement, régularité, fichiers, données financières) |
 | Notifications transverses (§ 3.6 du diagnostic) | ✅ Centre de notifications, diffusions ciblées (B-07) et e-mails envoyés par le worker. SMS : pas de passerelle choisie |
 | Résistance aux coupures | ✅ Transactions, `OutboxEvent` et `ProcessedJob` |
 | Sauvegardes et restauration (P0) | ⚠️ Scripts et procédure livrés (`scripts/backup-db.sh`, `restore-db.sh`, `verify-backup.sh`, `.claude/agent-devops.md`) ; premier test réel sur le serveur cible et copie hors site restant à faire |
@@ -623,6 +627,5 @@ seulement, dossiers de code vides.
    résultats, étudiants, documents officiels, finance, courrier, maintenance.
 3. **Confirmations de l'ISSEG** (§ 7) : elles remplacent les hypothèses par
    configuration, sans nouveau développement dans la plupart des cas.
-4. **P1** : journaliser les consultations des données financières (§ 5.3).
-5. **P2** : mémoires, laboratoires, SIAC (grille d'évaluation à clarifier avec
+4. **P2** : admission en master, laboratoires, SIAC (grille d'évaluation à clarifier avec
    le service avant tout code).
