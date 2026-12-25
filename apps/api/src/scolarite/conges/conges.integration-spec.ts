@@ -282,8 +282,10 @@ describe('Congés académiques — instruction par le circuit (S-06 / C-04)', ()
     const [notif] = await prisma.notification.findMany({
       where: { destinataireId: e.user.id, entityId: s.id },
     });
-    expect(notif).toMatchObject({ titre: 'Congé académique accordé', lien: `/scolarite/conges/${s.id}` });
-    expect(await prisma.notification.count({ where: { destinataireId: scol.id, entityId: s.id } })).toBe(1);
+    expect(notif).toMatchObject({ titre: 'Congé académique accordé', lien: `/etudiant/conges/${s.id}` });
+    // L'agent qui a saisi la demande garde le lien de l'espace Scolarité.
+    const agent = await prisma.notification.findMany({ where: { destinataireId: scol.id, entityId: s.id } });
+    expect(agent.map((n) => n.lien)).toEqual([`/scolarite/conges/${s.id}`]);
 
     const regularite = new RegularityService(prisma as never, audit, {
       ...CONFIG_REGULARITE_TEST,

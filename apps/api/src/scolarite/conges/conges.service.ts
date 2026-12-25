@@ -438,19 +438,27 @@ export class CongesService implements OnModuleInit {
       details: { operation: 'issue', statut: data.statut, instanceCircuitId: issue.instanceId },
     });
     const periode = `du ${texteDate(conge.dateDebut)} au ${texteDate(conge.dateFin)}`;
-    await this.notifications.notifier(
-      tx,
-      {
-        destinataireIds: [conge.etudiant.userId, conge.saisieParId].filter((d) => d !== issue.acteurId),
-        categorie: 'INSCRIPTION',
-        titre,
-        message: `${titre} (${conge.motif}, ${periode}).`,
-        lien: `/scolarite/conges/${conge.id}`,
-        entity: 'CongeAcademique',
-        entityId: conge.id,
-      },
-      issue.acteurId,
-    );
+    // Chacun reçoit le lien de son espace : celui de la Scolarité est fermé à l'étudiant.
+    const liens = new Map([
+      [conge.saisieParId, `/scolarite/conges/${conge.id}`],
+      [conge.etudiant.userId, `/etudiant/conges/${conge.id}`],
+    ]);
+    liens.delete(issue.acteurId);
+    for (const [destinataireId, lien] of liens) {
+      await this.notifications.notifier(
+        tx,
+        {
+          destinataireIds: [destinataireId],
+          categorie: 'INSCRIPTION',
+          titre,
+          message: `${titre} (${conge.motif}, ${periode}).`,
+          lien,
+          entity: 'CongeAcademique',
+          entityId: conge.id,
+        },
+        issue.acteurId,
+      );
+    }
   }
 
   // ── Lecture ──────────────────────────────────────────────────────────────
