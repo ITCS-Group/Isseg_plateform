@@ -1630,6 +1630,14 @@ rédige des projets d'actes, qui sont signés par l'autorité hiérarchique »
   plafond d'échecs, qui n'est compté qu'une fois le mot de passe vérifié ;
   `LIMITE_CONNEXION_IP_PAR_MINUTE` borne ce dépassement.
 
+- **Observabilité** (`apps/api/src/observabilite/`) : `GET /api/v1/health`
+  (public, `503` seulement si PostgreSQL est indisponible), `/health/live`,
+  `GET /api/v1/supervision` (`ADMIN` : latence et erreurs HTTP, pool PostgreSQL,
+  Redis, files, outbox). Chaque réponse porte `X-Request-Id`, repris dans les
+  journaux. Mesures en mémoire, propres à chaque instance et perdues au
+  redémarrage. L'état du pool vient de `previewFeatures = ["metrics"]`, une
+  fonction expérimentale de Prisma : à revérifier à chaque montée de version.
+
 ## Notes opérationnelles
 
 - **Token API Moodle** généré le 25/08/2026, expire le 24/09/2026 — à

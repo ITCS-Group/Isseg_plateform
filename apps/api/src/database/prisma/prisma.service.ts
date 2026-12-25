@@ -2,14 +2,15 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { type ConfigPrisma, construireUrlBase } from './prisma.config';
+import { resumePrisma } from './resume-prisma';
 
 /** Longueur maximale du texte SQL journalisé. */
 const SQL_JOURNAL_MAX = 500;
 
 const NIVEAUX_JOURNAL = [
   { emit: 'event', level: 'query' },
-  { emit: 'stdout', level: 'warn' },
-  { emit: 'stdout', level: 'error' },
+  { emit: 'event', level: 'warn' },
+  { emit: 'event', level: 'error' },
 ] satisfies Prisma.LogDefinition[];
 
 type OptionsClient = Pick<Prisma.PrismaClientOptions, 'datasourceUrl' | 'transactionOptions'> & {
@@ -18,10 +19,12 @@ type OptionsClient = Pick<Prisma.PrismaClientOptions, 'datasourceUrl' | 'transac
 
 @Injectable()
 export class PrismaService
-  extends PrismaClient<OptionsClient, 'query'>
+  extends PrismaClient<OptionsClient, 'query' | 'warn' | 'error'>
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly logger = new Logger(PrismaService.name);
+  /** Requêtes au-delà du seuil depuis le démarrage (supervision). */
+  requetesLentes = 0;
 
   constructor(config: ConfigService) {
     const url = config.get<string>('database.url');
@@ -32,6 +35,10 @@ export class PrismaService
       ...(url && { datasourceUrl: construireUrlBase(url, reglages) }),
       transactionOptions: { maxWait: reglages.transactionAttenteMs },
     });
+
+    // Dernière ligne seulement : Prisma recopie l'appel et ses valeurs avant.
+    this.$on('warn', ({ message }) => this.logger.warn(resumePrisma(message)));
+    this.$on('error', ({ message }) => this.logger.warn(`Erreur Prisma : ${resumePrisma(message)}`));
 
     if (reglages.requeteLenteMs > 0) {
       this.$on('query', (requete) => {
@@ -55,6 +62,7 @@ export class PrismaService
    * (`requete.params`) sont des données personnelles : jamais journalisées.
    */
   private journaliserRequeteLente({ duration, query }: Prisma.QueryEvent): void {
+    this.requetesLentes += 1;
     const sql = query.length > SQL_JOURNAL_MAX ? `${query.slice(0, SQL_JOURNAL_MAX)}…` : query;
     this.logger.warn(`Requête SQL lente (${duration} ms) : ${sql}`);
   }

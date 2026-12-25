@@ -7,6 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { resumePrisma } from '../../database/prisma/resume-prisma';
+import { requeteEnCours } from '../../observabilite/contexte-requete';
 
 /**
  * Filtre global interceptant toutes les exceptions non gérées.
@@ -74,6 +76,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: request.url,
       message,
+      // À communiquer au support : retrouve la requête dans les journaux.
+      requestId: requeteEnCours(),
     });
   }
 
@@ -102,7 +106,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // 3. Erreur Prisma de validation (mauvais type passé à l'ORM)
     if (exception instanceof Prisma.PrismaClientValidationError) {
-      this.logger.warn('Prisma validation error', exception.message);
+      this.logger.warn(`Données refusées par Prisma : ${resumePrisma(exception.message)}`);
       return {
         status: HttpStatus.BAD_REQUEST,
         message: 'Données invalides transmises à la base de données',
@@ -111,7 +115,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // 4. Erreur de connexion DB
     if (exception instanceof Prisma.PrismaClientInitializationError) {
-      this.logger.error('Prisma connexion impossible', exception.message);
+      this.logger.error(`Connexion à la base impossible : ${resumePrisma(exception.message)}`);
       return {
         status: HttpStatus.SERVICE_UNAVAILABLE,
         message: 'Service temporairement indisponible',
@@ -147,7 +151,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (!coupure && !PRISMA_SURCHARGE.has(code ?? '') && !POSTGRES_SURCHARGE.has(postgres)) {
       return null;
     }
-    this.logger.warn(`Base indisponible : ${[code, postgres].filter(Boolean).join(' ')} — ${e.message}`);
+    this.logger.warn(`Base indisponible : ${[code, postgres].filter(Boolean).join(' ')} — ${resumePrisma(e.message)}`);
     // Une lecture se refait sans risque ; une écriture a pu être enregistrée.
     const lecture = methode === 'GET' || methode === 'HEAD';
     return {
@@ -182,7 +186,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       case 'P2016': // Query interpretation error
         return { status: HttpStatus.BAD_REQUEST, message: 'Requête invalide' };
       default:
-        this.logger.warn(`Code Prisma non mappé : ${e.code} — ${e.message}`);
+        this.logger.warn(`Code Prisma non mappé : ${e.code} — ${resumePrisma(e.message)}`);
         return { status: HttpStatus.BAD_REQUEST, message: 'Erreur de base de données' };
     }
   }

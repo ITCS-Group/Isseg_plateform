@@ -4,6 +4,7 @@ import { listerAnomaliesConfigDocuments } from '../documents/documents.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigLimitation } from '../limitation/limitation.config';
+import { listerAnomaliesConfigObservabilite } from '../observabilite/observabilite.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
 import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
@@ -54,6 +55,9 @@ import { listerAnomaliesConfigAbandon } from '../scolarite/abandon/abandon.confi
  *   tous les environnements, pour la même raison que les règles de prêt ;
  * - **limitation des requêtes** (`limitation/limitation.config.ts`) : quotas,
  *   stockage des compteurs et proxys de confiance, contrôlés dans tous les
+ *   environnements ;
+ * - **journaux et suivi des requêtes**
+ *   (`observabilite/observabilite.config.ts`) : contrôlés dans tous les
  *   environnements ;
  * - **rôles du circuit des notes** (`pedagogie/lot-notes/circuit-notes.config.ts`,
  *   N-03) : une variable `CIRCUIT_NOTES_ROLES_<ETAPE>` présente mais vide ou
@@ -139,6 +143,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigLimitation(config),
+    ...listerAnomaliesConfigObservabilite(config),
     ...listerAnomaliesConfigCircuitNotes(config),
     ...listerAnomaliesConfigReclamationsNotes(config),
     ...listerAnomaliesConfigCorrectionNotes(config),

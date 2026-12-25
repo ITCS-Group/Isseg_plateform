@@ -28,6 +28,7 @@ import { MarchesModule } from './finance/marches/marches.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { TravauxModule } from './travaux/travaux.module';
 import { EnergieModule } from './energie/energie.module';
+import { ObservabiliteModule } from './observabilite/observabilite.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
 import { PersonnelModule } from './personnel/personnel.module';
@@ -59,6 +60,9 @@ import { SupportItModule } from './support-it/support-it.module';
 
     // ── Limitation des requêtes : par utilisateur, par compte et par IP ────
     LimitationModule,
+
+    // ── Santé, supervision et mesures ──────────────────────────────────────
+    ObservabiliteModule,
 
     // ── Base de données (global — PrismaService disponible partout) ────────
     PrismaModule,
