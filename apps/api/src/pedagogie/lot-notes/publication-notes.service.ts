@@ -33,6 +33,13 @@ type NotePublieeRow = Prisma.NoteEtudiantGetPayload<{
   select: typeof NOTE_PUBLIEE_SELECT;
 }>;
 
+/**
+ * Attente d'une connexion pour dater une première consultation (2 s par défaut
+ * chez Prisma) : juste après une publication, toute une classe ouvre ses
+ * résultats en même temps.
+ */
+const ATTENTE_CONNEXION_MS = 5_000;
+
 /** Ordre d'affichage des épreuves d'un lot. */
 const ORDRE_EPREUVES: Record<TypeEpreuve, number> = {
   [TypeEpreuve.CC]: 0,
@@ -180,48 +187,33 @@ export class PublicationNotesService {
       this.prisma.communicationNotesEtudiant.count({ where }),
     ]);
 
+    // Notes de l'étudiant dans les cours-classes affichés, rattachées ensuite à
+    // leur lot par `cleLotDeNote`. Une condition par lot (`OR`) ajouterait deux
+    // jointures par lot. Une note d'un lot non affiché (rattrapage non publié
+    // du même cours, par exemple) n'est rattachée à aucun lot de la réponse.
     const notes =
       communications.length === 0
         ? []
         : await this.prisma.noteEtudiant.findMany({
             where: {
-              AND: [
-                { inscription: { etudiantId: etudiant.id } },
-                { OR: communications.map((c) => filtreNotesDuLot(c.lot)) },
-              ],
+              inscription: {
+                etudiantId: etudiant.id,
+                anneeId: { in: distincts(communications.map((c) => c.lot.anneeId)) },
+              },
+              epreuve: {
+                coursClasseId: { in: distincts(communications.map((c) => c.lot.coursClasseId)) },
+              },
             },
             select: NOTE_PUBLIEE_SELECT,
           });
     const notesParLot = grouper(notes, (n) => cleTexte(cleLotDeNote(n.epreuve, n.inscription)));
 
-    const consultations = await this.prisma.$transaction(async (tx) => {
-      const nonConsultees = communications.filter((c) => c.consulteLe === null).map((c) => c.id);
-      const premieres = await this.marquerConsultees(tx, nonConsultees);
-      if (premieres.size > 0) {
-        await this.audit.recordMany(
-          tx,
-          [...premieres.entries()].map(([communicationId, consulteLe]) => ({
-            action: 'UPDATE' as const,
-            entity: 'CommunicationNotesEtudiant' as const,
-            entityId: communicationId,
-            actorId: user.id,
-            details: { consulteLe: consulteLe.toISOString() },
-          })),
-        );
-      }
-      await this.audit.recordConsultation(tx, {
-        entity: 'Etudiant',
-        entityId: etudiant.id,
-        actorId: user.id,
-        details: {
-          objet: 'resultats',
-          page: query.page,
-          limit: query.limit,
-          lignes: communications.length,
-        },
-      });
-      return premieres;
-    });
+    const consultations = await this.journaliserLecture(
+      etudiant.id,
+      communications.filter((c) => c.consulteLe === null).map((c) => c.id),
+      { page: query.page, limit: query.limit, lignes: communications.length },
+      user.id,
+    );
 
     return {
       data: communications.map((c) => ({
@@ -237,6 +229,59 @@ export class PublicationNotesService {
       })),
       meta: buildMeta(total, query),
     };
+  }
+
+  /**
+   * Trace la lecture, toujours, et date les premières consultations. Renvoie la
+   * date de consultation des communications passées en paramètre.
+   *
+   * Sans première consultation, la trace est une écriture unique : pas de
+   * transaction, donc pas de connexion immobilisée. Sinon, dates et traces
+   * sont écrites ensemble ou pas du tout.
+   */
+  private async journaliserLecture(
+    etudiantId: string,
+    nonConsultees: string[],
+    details: { page: number; limit: number; lignes: number },
+    acteurId: string,
+  ): Promise<Map<string, Date>> {
+    const lecture = {
+      entity: 'Etudiant' as const,
+      entityId: etudiantId,
+      actorId: acteurId,
+      details: { objet: 'resultats', ...details },
+    };
+    if (nonConsultees.length === 0) {
+      await this.audit.recordConsultation(this.prisma, lecture);
+      return new Map();
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const premieres = await this.marquerConsultees(tx, nonConsultees);
+      if (premieres.size > 0) {
+        await this.audit.recordMany(
+          tx,
+          [...premieres.entries()].map(([communicationId, consulteLe]) => ({
+            action: 'UPDATE' as const,
+            entity: 'CommunicationNotesEtudiant' as const,
+            entityId: communicationId,
+            actorId: acteurId,
+            details: { consulteLe: consulteLe.toISOString() },
+          })),
+        );
+      }
+      await this.audit.recordConsultation(tx, lecture);
+
+      // Datées entre-temps par une lecture simultanée du même étudiant (autre
+      // onglet) : ni redatées ni réauditées, leur date est relue.
+      const restantes = nonConsultees.filter((id) => !premieres.has(id));
+      if (restantes.length === 0) return premieres;
+      const deja = await tx.communicationNotesEtudiant.findMany({
+        where: { id: { in: restantes }, consulteLe: { not: null } },
+        select: { id: true, consulteLe: true },
+      });
+      return new Map([...premieres, ...deja.map((c) => [c.id, c.consulteLe as Date] as const)]);
+    }, { maxWait: ATTENTE_CONNEXION_MS });
   }
 
   /**
@@ -257,6 +302,10 @@ export class PublicationNotesService {
 
 function cleTexte(cle: CleLotNotes): string {
   return `${cle.coursClasseId}|${cle.anneeId}|${cle.session}`;
+}
+
+function distincts(valeurs: string[]): string[] {
+  return [...new Set(valeurs)];
 }
 
 function grouper<T>(lignes: T[], cle: (ligne: T) => string): Map<string, T[]> {
