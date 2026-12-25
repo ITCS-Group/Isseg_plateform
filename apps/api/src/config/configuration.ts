@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { lireConfigPrisma } from '../database/prisma/prisma.config';
 import { lireConfigDocuments } from '../documents/documents.config';
 import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
@@ -32,6 +33,9 @@ export default () => ({
   database: {
     url: process.env.DATABASE_URL,
   },
+  // Pool de connexions, délais SQL et requêtes lentes (P1.2) : DATABASE_* ;
+  // contrôlés par env.validation.ts.
+  prisma: lireConfigPrisma(process.env),
   // Connexion Redis du relais d'outbox (chantier B-05a) : hôte, port, mot de
   // passe facultatif. Contrôlée au démarrage par env.validation.ts.
   redis: lireConfigRedis(process.env),

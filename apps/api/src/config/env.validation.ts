@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesConfigPrisma } from '../database/prisma/prisma.config';
 import { listerAnomaliesConfigDocuments } from '../documents/documents.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
@@ -45,6 +46,8 @@ import { listerAnomaliesConfigAbandon } from '../scolarite/abandon/abandon.confi
  * - **intégration Moodle** (`lms-moodle/moodle.config.ts`) : contrôlée dans
  *   tous les environnements ; `MOODLE_URL_PUBLIQUE` est obligatoire dès que
  *   `LMS_MOODLE_ACTIF=true` ;
+ * - **accès à PostgreSQL** (`database/prisma/prisma.config.ts`) : pool, délais
+ *   SQL et requêtes lentes, contrôlés dans tous les environnements ;
  * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
  *   tous les environnements, pour la même raison que les règles de prêt ;
  * - **limitation des requêtes** (`limitation/limitation.config.ts`) : quotas,
@@ -130,6 +133,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
   return [
     ...productionIssues,
     ...readLoanRules(config).issues,
+    ...listerAnomaliesConfigPrisma(config),
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigLimitation(config),
