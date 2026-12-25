@@ -668,12 +668,11 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
 - **Prérequis d'exploitation** : l'`ADMIN` crée les registres `ATTESTATIONS`,
   `CERTIFICATS_SCOLARITE` et `DIPLOMES` (et `RELEVE_NOTES` pour N-08) ; sans
   eux, génération ou signature de la direction répondent `409`.
-- **Manque côté worker (branche séparée à ouvrir)** : modèles PDF
-  `ATTESTATION_V1`, `CERTIFICAT_SCOLARITE_V1` et `DIPLOME_V1` (contrat :
-  données construites par `demandes-documents.service.ts` et
-  `diplomes.service.ts`). D'ici là, le worker signale ces documents en
-  `ECHEC` (modèle inconnu) ; ils se relancent avec le même numéro
-  (`POST /documents/:id/relancer`) une fois les modèles livrés.
+- **PDF (S-05b, worker)** : modèles `ATTESTATION_V1`,
+  `CERTIFICAT_SCOLARITE_V1` et `DIPLOME_V1` livrés, mises en page
+  **provisoires** (D-07) : à valider par la Scolarité avant toute délivrance
+  réelle. Contrat : données construites par `demandes-documents.service.ts` et
+  `diplomes.service.ts`.
 - **Hypothèses V1 (configurables)** : `DOCUMENTS_OFFICIELS_ROLES_INSTRUCTION`
   et `..._ROLES_LECTURE` (`SCOLARITE`), `DOCUMENTS_OFFICIELS_TYPES_PAYANTS`
   (tous les types ; `AUCUN` possible ; aucun montant fixé),

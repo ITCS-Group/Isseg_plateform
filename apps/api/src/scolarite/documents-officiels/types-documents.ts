@@ -8,9 +8,8 @@ import { TypeDocumentOfficiel } from '@prisma/client';
  *
  * Les registres sont créés par l'ADMIN (`POST /registres-numerotation`,
  * préfixe choisi par l'ISSEG) ; sans eux, la génération répond 409. Les
- * modèles `ATTESTATION_V1`, `CERTIFICAT_SCOLARITE_V1` et `DIPLOME_V1` sont à
- * ajouter au worker (B-06b) : sans eux, le worker signale le document en
- * échec, relançable avec le même numéro (`POST /documents/:id/relancer`).
+ * modèles `ATTESTATION_V1`, `CERTIFICAT_SCOLARITE_V1` et `DIPLOME_V1` sont
+ * ceux du worker (S-05b, apps/worker/src/documents-pdf/modeles.ts).
  */
 export const REGISTRE_ATTESTATIONS = 'ATTESTATIONS';
 export const REGISTRE_CERTIFICATS_SCOLARITE = 'CERTIFICATS_SCOLARITE';
