@@ -29,6 +29,8 @@ export interface ModeleDocument<D> {
   code: string;
   /** Intitulé imprimé en tête du document. */
   intitule: string;
+  /** Intitulé propre au document, quand un modèle sert plusieurs types. */
+  intituler?(donnees: D): string;
   /** Mention imprimée sous l'intitulé (facultative). */
   mention?: string;
   valider(donnees: Record<string, unknown>): D;
@@ -556,11 +558,281 @@ export const MODELE_LIQUIDATION_V1: ModeleDocument<DonneesLiquidation> = {
   },
 };
 
+// ── ATTESTATION_V1, CERTIFICAT_SCOLARITE_V1 ──────────────────────────────────
+
+const TYPES_ATTESTATIONS = [
+  'ATTESTATION_NIVEAU',
+  'ATTESTATION_INSCRIPTION',
+  'ATTESTATION_REINSCRIPTION',
+  'ATTESTATION_ORIENTATION',
+  'ATTESTATION_SOUTENANCE',
+] as const;
+
+interface IdentiteEtudiant {
+  nom: string;
+  prenom: string;
+  /** AAAA-MM-JJ. */
+  dateNaissance: string;
+  matricule: string;
+  ine: string | null;
+}
+
+/**
+ * Données d'une attestation ou d'un certificat de scolarité (chantier S-05b).
+ * CONTRAT avec l'API : `donneesDocument` dans
+ * apps/api/src/scolarite/documents-officiels/demandes-documents.service.ts.
+ */
+export interface DonneesDocumentScolarite {
+  type: string;
+  /** Intitulé imprimé en tête (ex. « Attestation de niveau »). */
+  libelle: string;
+  demandeId: string;
+  etudiant: IdentiteEtudiant;
+  anneeUniversitaire: string;
+  classe: string;
+  niveau: string;
+  filiere: { code: string; nom: string };
+  departement: string | null;
+  /** Mention complémentaire saisie par la Scolarité. */
+  complement: string | null;
+  /** AAAA-MM-JJ ; non imprimée, la date du document figure en en-tête. */
+  dateEmission: string;
+}
+
+const DATE_ATTENDUE = 'date AAAA-MM-JJ';
+
+function validerEtudiant(donnees: Record<string, unknown>, problemes: string[]): IdentiteEtudiant {
+  const e = objet(donnees, 'etudiant', ['nom', 'prenom', 'dateNaissance', 'matricule', 'ine'], problemes);
+  return {
+    nom: texteChemin(e, 'etudiant.', 'nom', 200, problemes),
+    prenom: texteChemin(e, 'etudiant.', 'prenom', 200, problemes),
+    dateNaissance: format(e, 'etudiant.', 'dateNaissance', DATE_ISO, DATE_ATTENDUE, problemes),
+    matricule: texteChemin(e, 'etudiant.', 'matricule', 50, problemes),
+    ine: texteOuNull(e, 'etudiant.', 'ine', 50, problemes),
+  };
+}
+
+function validerFiliere(donnees: Record<string, unknown>, problemes: string[]): { code: string; nom: string } {
+  const f = objet(donnees, 'filiere', ['code', 'nom'], problemes);
+  return {
+    code: texteChemin(f, 'filiere.', 'code', 50, problemes),
+    nom: texteChemin(f, 'filiere.', 'nom', 200, problemes),
+  };
+}
+
+function dessinerEtudiant(doc: DocumentPdf, e: IdentiteEtudiant, x0: number): void {
+  dessinerChamp(doc, 'Nom', e.nom, x0);
+  dessinerChamp(doc, 'Prénom(s)', e.prenom, x0);
+  dessinerChamp(doc, 'Date de naissance', dateFr(e.dateNaissance), x0);
+  dessinerChamp(doc, 'Matricule', e.matricule, x0);
+  if (e.ine) dessinerChamp(doc, 'INE', e.ine, x0);
+}
+
+/**
+ * Mise en page PROVISOIRE, à remplacer par les modèles officiels de la
+ * Scolarité (D-07, non reçus) : le document énonce son intitulé et les
+ * données de l'inscription, sans formule réglementaire supposée, sans
+ * signature ni cachet.
+ */
+function modeleDocumentScolarite(
+  code: string,
+  intitule: string,
+  types: readonly string[],
+): ModeleDocument<DonneesDocumentScolarite> {
+  return {
+    code,
+    intitule,
+    intituler: (d) => d.libelle,
+    valider(donnees) {
+      const problemes: string[] = [];
+      refuserChampsInconnus(
+        donnees,
+        [
+          'type',
+          'libelle',
+          'demandeId',
+          'etudiant',
+          'anneeUniversitaire',
+          'classe',
+          'niveau',
+          'filiere',
+          'departement',
+          'complement',
+          'dateEmission',
+        ],
+        problemes,
+      );
+      const resultat: DonneesDocumentScolarite = {
+        type: parmi(donnees, '', 'type', types, problemes),
+        libelle: texte(donnees, 'libelle', 100, problemes),
+        demandeId: texte(donnees, 'demandeId', 50, problemes),
+        etudiant: validerEtudiant(donnees, problemes),
+        anneeUniversitaire: texte(donnees, 'anneeUniversitaire', 50, problemes),
+        classe: texte(donnees, 'classe', 200, problemes),
+        niveau: texte(donnees, 'niveau', 50, problemes),
+        filiere: validerFiliere(donnees, problemes),
+        departement: texteOuNull(donnees, '', 'departement', 200, problemes),
+        complement: texteOuNull(donnees, '', 'complement', 500, problemes),
+        dateEmission: format(donnees, '', 'dateEmission', DATE_ISO, DATE_ATTENDUE, problemes),
+      };
+      if (problemes.length > 0) throw new DonneesModeleInvalidesError(code, problemes);
+      return resultat;
+    },
+    dessiner(doc, d) {
+      const x0 = doc.page.margins.left;
+      doc.font('Helvetica').fontSize(10).text('Document délivré par la Scolarité à :', x0, doc.y);
+      doc.moveDown(0.5);
+      dessinerEtudiant(doc, d.etudiant, x0);
+      doc.moveDown(1);
+      dessinerChamp(doc, 'Année universitaire', d.anneeUniversitaire, x0);
+      if (d.departement) dessinerChamp(doc, 'Département', d.departement, x0);
+      dessinerChamp(doc, 'Filière', `${d.filiere.nom} (${d.filiere.code})`, x0);
+      dessinerChamp(doc, 'Classe', `${d.classe}, niveau ${d.niveau}`, x0);
+      if (d.complement) {
+        doc.moveDown(1);
+        doc.font('Helvetica').fontSize(10).text(d.complement, x0, doc.y, { width: LARGEUR_CORPS });
+      }
+    },
+  };
+}
+
+export const MODELE_ATTESTATION_V1 = modeleDocumentScolarite('ATTESTATION_V1', 'Attestation', TYPES_ATTESTATIONS);
+
+export const MODELE_CERTIFICAT_SCOLARITE_V1 = modeleDocumentScolarite(
+  'CERTIFICAT_SCOLARITE_V1',
+  'Certificat de scolarité',
+  ['CERTIFICAT_SCOLARITE'],
+);
+
+// ── DIPLOME_V1 ───────────────────────────────────────────────────────────────
+
+interface SignatureDiplome {
+  nom: string | null;
+  prenom: string | null;
+  /** AAAA-MM-JJ. */
+  date: string;
+}
+
+/**
+ * Données d'un diplôme (chantier S-05b). CONTRAT avec l'API : `elaborer` et
+ * `signerDirection` dans
+ * apps/api/src/scolarite/documents-officiels/diplomes.service.ts.
+ */
+export interface DonneesDiplome {
+  diplomeId: string;
+  intitule: string;
+  mention: string | null;
+  etudiant: IdentiteEtudiant;
+  anneeUniversitaire: string;
+  filiere: { code: string; nom: string };
+  departement: string;
+  /** Empreinte SHA-256 des données signées. */
+  empreinte: string;
+  signatures: { departement: SignatureDiplome; direction: SignatureDiplome };
+}
+
+function validerSignature(
+  signatures: Record<string, unknown>,
+  champ: 'departement' | 'direction',
+  problemes: string[],
+): SignatureDiplome {
+  const locaux: string[] = [];
+  const s = objet(signatures, champ, ['nom', 'prenom', 'date'], locaux);
+  for (const p of locaux) problemes.push(`signatures.${p}`);
+  const chemin = `signatures.${champ}.`;
+  return {
+    nom: texteOuNull(s, chemin, 'nom', 200, problemes),
+    prenom: texteOuNull(s, chemin, 'prenom', 200, problemes),
+    date: format(s, chemin, 'date', DATE_ISO, DATE_ATTENDUE, problemes),
+  };
+}
+
+/** Une signature est un accord tracé dans l'application, pas une image ni un certificat. */
+function texteSignature(s: SignatureDiplome): string {
+  const nom = [s.prenom, s.nom].filter(Boolean).join(' ');
+  return `${nom || 'compte supprimé'}, accord enregistré le ${dateFr(s.date)}`;
+}
+
+/** Hauteur réservée aux deux signatures, qui restent groupées sur une page. */
+const HAUTEUR_SIGNATURES = 90;
+
+/**
+ * Diplôme, demandé à la seconde signature. Mise en page PROVISOIRE (D-07) :
+ * aucune formule de collation, aucun cachet, aucune signature manuscrite.
+ */
+export const MODELE_DIPLOME_V1: ModeleDocument<DonneesDiplome> = {
+  code: 'DIPLOME_V1',
+  intitule: 'Diplôme',
+  valider(donnees) {
+    const problemes: string[] = [];
+    refuserChampsInconnus(
+      donnees,
+      [
+        'diplomeId',
+        'intitule',
+        'mention',
+        'etudiant',
+        'anneeUniversitaire',
+        'filiere',
+        'departement',
+        'empreinte',
+        'signatures',
+      ],
+      problemes,
+    );
+    const signatures = objet(donnees, 'signatures', ['departement', 'direction'], problemes);
+    const resultat: DonneesDiplome = {
+      diplomeId: texte(donnees, 'diplomeId', 50, problemes),
+      intitule: texte(donnees, 'intitule', 300, problemes),
+      mention: texteOuNull(donnees, '', 'mention', 100, problemes),
+      etudiant: validerEtudiant(donnees, problemes),
+      anneeUniversitaire: texte(donnees, 'anneeUniversitaire', 50, problemes),
+      filiere: validerFiliere(donnees, problemes),
+      departement: texte(donnees, 'departement', 200, problemes),
+      empreinte: format(donnees, '', 'empreinte', SHA256, 'empreinte SHA-256', problemes),
+      signatures: {
+        departement: validerSignature(signatures, 'departement', problemes),
+        direction: validerSignature(signatures, 'direction', problemes),
+      },
+    };
+    if (problemes.length > 0) throw new DonneesModeleInvalidesError(this.code, problemes);
+    return resultat;
+  },
+  dessiner(doc, d) {
+    const x0 = doc.page.margins.left;
+    doc.font('Helvetica-Bold').fontSize(14);
+    doc.text(d.intitule, x0, doc.y, { width: LARGEUR_CORPS, align: 'center' });
+    doc.moveDown(1);
+
+    dessinerEtudiant(doc, d.etudiant, x0);
+    doc.moveDown(1);
+    dessinerChamp(doc, "Année d'obtention", d.anneeUniversitaire, x0);
+    dessinerChamp(doc, 'Département', d.departement, x0);
+    dessinerChamp(doc, 'Filière', `${d.filiere.nom} (${d.filiere.code})`, x0);
+    if (d.mention) dessinerChamp(doc, 'Mention', d.mention, x0);
+    doc.moveDown(1.5);
+
+    if (doc.y + HAUTEUR_SIGNATURES > doc.page.height - doc.page.margins.bottom) doc.addPage();
+    dessinerChamp(doc, 'Chef de département', texteSignature(d.signatures.departement), x0);
+    dessinerChamp(doc, 'Direction', texteSignature(d.signatures.direction), x0);
+    doc.moveDown(0.5);
+    doc
+      .font('Helvetica')
+      .fontSize(7)
+      .fillColor('#5F5E5A')
+      .text(`Empreinte des données signées (SHA-256) : ${d.empreinte}`, x0, doc.y, { width: LARGEUR_CORPS });
+    doc.fillColor('#000000');
+  },
+};
+
 /** Registre des modèles connus du worker, par code versionné. */
 export const MODELES: ReadonlyMap<string, ModeleDocument<unknown>> = new Map<string, ModeleDocument<unknown>>([
   [MODELE_DEMONSTRATION_V1.code, MODELE_DEMONSTRATION_V1 as ModeleDocument<unknown>],
   [MODELE_RELEVE_NOTES_V1.code, MODELE_RELEVE_NOTES_V1 as ModeleDocument<unknown>],
   [MODELE_LIQUIDATION_V1.code, MODELE_LIQUIDATION_V1 as ModeleDocument<unknown>],
+  [MODELE_ATTESTATION_V1.code, MODELE_ATTESTATION_V1 as ModeleDocument<unknown>],
+  [MODELE_CERTIFICAT_SCOLARITE_V1.code, MODELE_CERTIFICAT_SCOLARITE_V1 as ModeleDocument<unknown>],
+  [MODELE_DIPLOME_V1.code, MODELE_DIPLOME_V1 as ModeleDocument<unknown>],
 ]);
 
 export function trouverModele(code: string): ModeleDocument<unknown> | undefined {
