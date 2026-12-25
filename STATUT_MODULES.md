@@ -384,6 +384,14 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   nouvelle valeur ne s'applique pas aux abonnés existants (pas de reprise
   automatique). Aucun endpoint de renouvellement n'existe encore ; la
   condition « si aucune réservation en attente » n'est donc pas appliquée.
+- **Appels simultanés** : le plafond, le stock et le retour sont contrôlés dans la
+  transaction, sous verrou (abonné, puis ouvrage) ; un refus reste un 409. En
+  base, l'index partiel `Reservation_abonneId_ouvrageId_en_attente_key` interdit
+  deux réservations en attente du même ouvrage par abonné, et une contrainte
+  garde le stock entre 0 et le nombre d'exemplaires. La migration
+  `20261227010000_bibliotheque_concurrence` s'arrête sans rien modifier si des
+  réservations en double existent déjà : la requête pour les lister figure dans
+  le fichier. Les réservations sont désormais auditées.
 - Pénalités de retard : non sourcées et non calculées (le champ
   `Emprunt.montantPenalite` n'est alimenté par aucun code) — hors B-09.
 

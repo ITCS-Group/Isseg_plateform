@@ -6,6 +6,8 @@ import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client'
 import { CONFIG_REGULARITE_TEST, constaterPaiementTest } from '../../../test/regularite-test';
 import { RegularityService } from '../../scolarite/regularity/regularity.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { OuvrageService } from '../ouvrages/ouvrage.service';
+import { ReservationService } from '../reservations/reservation.service';
 import { EmpruntService } from './emprunt.service';
 
 let seq = 0;
@@ -285,6 +287,145 @@ describe('Intégration — EmpruntService (isseg_test)', () => {
 
     const retour = await service.retour(emprunt.id, acteurId);
     expect(retour.retardJours).toBeGreaterThanOrEqual(5);
+  });
+
+  // ── Appels simultanés ─────────────────────────────────────────────────────
+  describe('appels simultanés', () => {
+    /** Répartit les issues ; tout refus doit être un conflit métier (409). */
+    async function issues(appels: Array<Promise<unknown>>) {
+      const resultats = await Promise.allSettled(appels);
+      const refus = resultats.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+      for (const r of refus) expect(r.reason).toBeInstanceOf(ConflictException);
+      return { reussis: resultats.length - refus.length, refuses: refus.length };
+    }
+
+    it('5 prêts du même exemplaire : un seul accordé, stock à zéro', async () => {
+      const service = makeService();
+      const ouvrage = await makeOuvrage((await makeSection()).id, 1);
+      const abonnes = await Promise.all(Array.from({ length: 5 }, () => makeEnseignantAbonne()));
+
+      const bilan = await issues(
+        abonnes.map(({ user }) => service.create({ ouvrageId: ouvrage.id, emprunteurId: user.id }, acteurId)),
+      );
+
+      expect(bilan).toEqual({ reussis: 1, refuses: 4 });
+      expect(await prisma.emprunt.count({ where: { ouvrageId: ouvrage.id } })).toBe(1);
+      const apres = await prisma.ouvrage.findUniqueOrThrow({ where: { id: ouvrage.id } });
+      expect(apres.exemplairesDisponibles).toBe(0);
+      expect(apres.statut).toBe(StatutOuvrage.EMPRUNTE);
+      expect(await prisma.auditLog.count({ where: { entity: 'Emprunt' } })).toBe(1);
+    });
+
+    it('3 prêts d’un ouvrage à 5 exemplaires : aucun décompte perdu', async () => {
+      const service = makeService();
+      const ouvrage = await makeOuvrage((await makeSection()).id, 5);
+      const abonnes = await Promise.all(Array.from({ length: 3 }, () => makeEnseignantAbonne()));
+
+      await issues(
+        abonnes.map(({ user }) => service.create({ ouvrageId: ouvrage.id, emprunteurId: user.id }, acteurId)),
+      );
+
+      const apres = await prisma.ouvrage.findUniqueOrThrow({ where: { id: ouvrage.id } });
+      expect(apres.exemplairesDisponibles).toBe(2);
+      expect(apres.statut).toBe(StatutOuvrage.DISPONIBLE);
+    });
+
+    it('6 prêts d’un abonné plafonné à 2 : deux accordés, stock des refus intact', async () => {
+      const service = makeService();
+      const section = await makeSection();
+      const { user, abonne } = await makeEnseignantAbonne();
+      await prisma.abonne.update({ where: { id: abonne.id }, data: { limiteEmprunts: 2 } });
+      const ouvrages = await Promise.all(Array.from({ length: 6 }, () => makeOuvrage(section.id, 1)));
+
+      const bilan = await issues(
+        ouvrages.map((o) => service.create({ ouvrageId: o.id, emprunteurId: user.id }, acteurId)),
+      );
+
+      expect(bilan).toEqual({ reussis: 2, refuses: 4 });
+      expect(await prisma.emprunt.count({ where: { emprunteurId: user.id } })).toBe(2);
+      expect(await prisma.ouvrage.count({ where: { exemplairesDisponibles: 1 } })).toBe(4);
+    });
+
+    it('3 retours du même prêt : un seul compté, un seul audit', async () => {
+      const service = makeService();
+      const ouvrage = await makeOuvrage((await makeSection()).id, 5);
+      const prets: Array<{ id: string }> = [];
+      for (let i = 0; i < 3; i += 1) {
+        const { user } = await makeEnseignantAbonne();
+        prets.push(await service.create({ ouvrageId: ouvrage.id, emprunteurId: user.id }, acteurId));
+      }
+
+      const bilan = await issues([1, 2, 3].map(() => service.retour(prets[0].id, acteurId)));
+
+      expect(bilan).toEqual({ reussis: 1, refuses: 2 });
+      const apres = await prisma.ouvrage.findUniqueOrThrow({ where: { id: ouvrage.id } });
+      expect(apres.exemplairesDisponibles).toBe(3);
+      expect(
+        await prisma.auditLog.count({ where: { entity: 'Emprunt', entityId: prets[0].id, action: 'UPDATE' } }),
+      ).toBe(1);
+    });
+
+    it('prêts, retours et ajout d’exemplaires mêlés : le stock reste exact', async () => {
+      const service = makeService();
+      const ouvrages = new OuvrageService(prisma as never, new AuditService());
+      const ouvrage = await makeOuvrage((await makeSection()).id, 4);
+      const abonnes = await Promise.all(Array.from({ length: 4 }, () => makeEnseignantAbonne()));
+      const prets = await Promise.all(
+        abonnes
+          .slice(0, 2)
+          .map(({ user }) => service.create({ ouvrageId: ouvrage.id, emprunteurId: user.id }, acteurId)),
+      );
+
+      await issues([
+        ...prets.map((p) => service.retour(p.id, acteurId)),
+        ...abonnes
+          .slice(2)
+          .map(({ user }) => service.create({ ouvrageId: ouvrage.id, emprunteurId: user.id }, acteurId)),
+        ouvrages.update(ouvrage.id, { nombreExemplaires: 6 }, acteurId),
+      ]);
+
+      const apres = await prisma.ouvrage.findUniqueOrThrow({ where: { id: ouvrage.id } });
+      const enCours = await prisma.emprunt.count({
+        where: { ouvrageId: ouvrage.id, statut: StatutEmprunt.EN_COURS },
+      });
+      expect(enCours).toBe(2);
+      expect(apres.exemplairesDisponibles).toBe(6 - enCours);
+    });
+
+    it('4 réservations identiques : une seule en attente, auditée une fois', async () => {
+      const reservations = new ReservationService(prisma as never, new AuditService());
+      const ouvrage = await makeOuvrage((await makeSection()).id, 1);
+      await prisma.ouvrage.update({ where: { id: ouvrage.id }, data: { exemplairesDisponibles: 0 } });
+      const { user, abonne } = await makeEnseignantAbonne();
+
+      const bilan = await issues(
+        [1, 2, 3, 4].map(() => reservations.create({ ouvrageId: ouvrage.id }, user.id)),
+      );
+
+      expect(bilan).toEqual({ reussis: 1, refuses: 3 });
+      expect(await prisma.reservation.count({ where: { abonneId: abonne.id } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { entity: 'Reservation', utilisateurId: user.id } })).toBe(1);
+    });
+
+    it('la base refuse une seconde réservation en attente, mais accepte une réservation close', async () => {
+      const ouvrage = await makeOuvrage((await makeSection()).id, 1);
+      const { abonne } = await makeEnseignantAbonne();
+      const data = { ouvrageId: ouvrage.id, abonneId: abonne.id };
+      const premiere = await prisma.reservation.create({ data });
+
+      await expect(prisma.reservation.create({ data })).rejects.toMatchObject({ code: 'P2002' });
+      await prisma.reservation.update({ where: { id: premiere.id }, data: { statut: 'ANNULEE' } });
+      await expect(prisma.reservation.create({ data })).resolves.toBeDefined();
+    });
+
+    it('la base refuse un stock négatif ou supérieur au nombre d’exemplaires', async () => {
+      const ouvrage = await makeOuvrage((await makeSection()).id, 1);
+      for (const exemplairesDisponibles of [-1, 2]) {
+        await expect(
+          prisma.ouvrage.update({ where: { id: ouvrage.id }, data: { exemplairesDisponibles } }),
+        ).rejects.toThrow('Ouvrage_exemplairesDisponibles_check');
+      }
+    });
   });
 
   // ── findAll — pagination (BACK-02-A) ────────────────────────────────────────
