@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { listerAnomaliesDelaiReprise } from '../auth/renouvellement.config';
 import { listerAnomaliesConfigDocuments } from '../documents/documents.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
@@ -126,6 +127,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
   return [
     ...productionIssues,
     ...readLoanRules(config).issues,
+    ...listerAnomaliesDelaiReprise(config),
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigCircuitNotes(config),

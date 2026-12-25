@@ -1,4 +1,5 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
+import { lireDelaiReprise } from '../auth/renouvellement.config';
 import { lireConfigDocuments } from '../documents/documents.config';
 import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
@@ -42,6 +43,8 @@ export default () => ({
     expiresIn: process.env.JWT_EXPIRES_IN ?? '15m',
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'CHANGE_ME_REFRESH_IN_PRODUCTION',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
+    // Reprise d'un renouvellement dont la réponse s'est perdue (P1.3).
+    refreshRepriseS: lireDelaiReprise(process.env),
   },
   cookie: {
     name: process.env.COOKIE_NAME ?? 'refreshToken',
