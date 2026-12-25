@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { StatutEmprunt, StatutReservation } from '@prisma/client';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { BibliothequeStatsResponseDto } from './dto/bibliotheque-stats.response.dto';
 
@@ -7,36 +6,25 @@ import { BibliothequeStatsResponseDto } from './dto/bibliotheque-stats.response.
 export class StatsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Une seule requête : sept en parallèle occupaient sept connexions par affichage. */
   async dashboard(): Promise<BibliothequeStatsResponseDto> {
-    const [
-      totalOuvrages,
-      exemplairesAgg,
-      empruntsEnCours,
-      empruntsEnRetard,
-      reservationsEnAttente,
-      totalAbonnes,
-      totalDocumentsAcademiques,
-    ] = await Promise.all([
-      this.prisma.ouvrage.count(),
-      this.prisma.ouvrage.aggregate({
-        _sum: { nombreExemplaires: true, exemplairesDisponibles: true },
-      }),
-      this.prisma.emprunt.count({ where: { statut: StatutEmprunt.EN_COURS } }),
-      this.prisma.emprunt.count({ where: { statut: StatutEmprunt.EN_RETARD } }),
-      this.prisma.reservation.count({ where: { statut: StatutReservation.EN_ATTENTE } }),
-      this.prisma.abonne.count(),
-      this.prisma.documentAcademique.count(),
-    ]);
-
-    return {
-      totalOuvrages,
-      totalExemplaires: exemplairesAgg._sum.nombreExemplaires ?? 0,
-      exemplairesDisponibles: exemplairesAgg._sum.exemplairesDisponibles ?? 0,
-      empruntsEnCours,
-      empruntsEnRetard,
-      reservationsEnAttente,
-      totalAbonnes,
-      totalDocumentsAcademiques,
-    };
+    const [stats] = await this.prisma.$queryRaw<[BibliothequeStatsResponseDto]>`
+      SELECT ouvrages.*, emprunts.*,
+        (SELECT COUNT(*)::int FROM "Reservation"
+          WHERE "statut" = 'EN_ATTENTE') AS "reservationsEnAttente",
+        (SELECT COUNT(*)::int FROM "Abonne") AS "totalAbonnes",
+        (SELECT COUNT(*)::int FROM "DocumentAcademique") AS "totalDocumentsAcademiques"
+      FROM (
+        SELECT COUNT(*)::int AS "totalOuvrages",
+          COALESCE(SUM("nombreExemplaires"), 0)::int AS "totalExemplaires",
+          COALESCE(SUM("exemplairesDisponibles"), 0)::int AS "exemplairesDisponibles"
+        FROM "Ouvrage"
+      ) ouvrages
+      CROSS JOIN (
+        SELECT COUNT(*) FILTER (WHERE "statut" = 'EN_COURS')::int AS "empruntsEnCours",
+          COUNT(*) FILTER (WHERE "statut" = 'EN_RETARD')::int AS "empruntsEnRetard"
+        FROM "Emprunt"
+      ) emprunts`;
+    return stats;
   }
 }
