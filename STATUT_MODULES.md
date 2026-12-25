@@ -648,8 +648,9 @@ métier consommateur : relevés de notes (N-08).
   l'`ADMIN` par l'API) au moment où il est livré.
 - **Modèles versionnés** : un document garde à vie le modèle demandé
   (`RELEVE_NOTES_V1`) ; une nouvelle mise en page est une nouvelle version.
-  Modèles existants : `DEMONSTRATION_V1` (B-06b) et `RELEVE_NOTES_V1`
-  (relevé de notes annuel, N-08b).
+  Modèles existants : `DEMONSTRATION_V1` (B-06b), `RELEVE_NOTES_V1`
+  (relevé de notes annuel, N-08b) et `LIQUIDATION_V1` (bon de liquidation,
+  F-04b).
 - **Vérification publique** : renvoie numéro, type (libellé du registre),
   date, empreinte SHA-256 et validité (`GENERE`), jamais le contenu ni le
   titulaire. Aucune révocation ou annulation d'un document généré n'existe
@@ -961,9 +962,13 @@ mandat de paiement par l'agence comptable. Aucun écran.
   à la création, les comptes de l'agence comptable (« mandat à préparer ») ;
   au paiement et à l'annulation, les comptes des rôles de liquidation (DAF)
   et l'auteur de la liquidation, jamais l'auteur de l'action.
-- **Hors périmètre** : PDF du bon de liquidation (il faudrait un modèle
-  `LIQUIDATION_V1` dans le worker, B-06b — chantier worker distinct), numéro
-  propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
+- **PDF du bon de liquidation (F-04b)** : modèle `LIQUIDATION_V1` livré dans
+  le worker, mise en page **provisoire** (modèle officiel de la DAF non
+  reçu ; aucune signature). La demande de génération par l'API reste à faire :
+  tant qu'elle n'existe pas, aucun bon n'est produit. Le document doit porter
+  le numéro déjà attribué à la liquidation, ce que `DocumentsService.demander`
+  ne permet pas encore (il attribue toujours un nouveau numéro).
+- **Hors périmètre** : numéro propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
   lien avec le Trésor ou la banque, mode dégradé hors ligne.
 - Contraintes CHECK en base en second rideau (montant, version, motif
   d'annulation, date et référence de paiement, motif de l'historique).
