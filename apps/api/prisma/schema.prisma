@@ -183,6 +183,13 @@ model Utilisateur {
   diplomesSignesDept      Diplome[]                  @relation("DiplomeSigneDepartementPar")
   diplomesSignesDg        Diplome[]                  @relation("DiplomeSigneDirectionPar")
   actionsDiplomes         JournalDiplome[]           @relation("JournalDiplomeActeur")
+  // Ordres de recettes et subventions trimestrielles (F-05)
+  ordresRecettesSaisis    OrdreRecettes[]            @relation("OrdreRecettesCreateur")
+  actionsOrdresRecettes   HistoriqueOrdreRecettes[]  @relation("HistoriqueOrdreRecettesActeur")
+  piecesRecettesAjoutees  PieceOrdreRecettes[]       @relation("PieceOrdreRecettesAjoutePar")
+  subventionsCreees       SubventionTrimestrielle[]  @relation("SubventionCreePar")
+  receptionsSaisies       ReceptionSubvention[]      @relation("ReceptionSubventionSaisiePar")
+  receptionsAnnulees      ReceptionSubvention[]      @relation("ReceptionSubventionAnnuleePar")
 }
 
 model Role {
@@ -1842,6 +1849,8 @@ model FichierStocke {
   pieceTravaux  PieceTravaux?
   /// Pièce justificative d'une demande de congé académique (S-06).
   pieceConge    PieceConge?
+  /// Pièce jointe à un ordre de recettes (F-05).
+  pieceRecette  PieceOrdreRecettes?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -1961,6 +1970,7 @@ model RegistreNumerotation {
   courriers    Courrier[]
   depenses     EngagementDepense[]
   liquidations LiquidationDepense[]
+  recettes     OrdreRecettes[]
 }
 
 /// Dernier numéro attribué par registre et par année civile : la séquence
@@ -3244,4 +3254,169 @@ model JournalDiplome {
   acteur  Utilisateur @relation("JournalDiplomeActeur", fields: [acteurId], references: [id], onDelete: Restrict)
 
   @@index([diplomeId, createdAt])
+}
+
+// ─── Finance : ordre de recettes et subventions trimestrielles (F-05) ───────
+// Les frais d'inscription et de réinscription sont payés exclusivement sur
+// parcoursupguinee.org : l'ISSEG ne les encaisse pas, ils ne font l'objet
+// d'aucun ordre de recettes.
+
+/// Origine d'une recette. Liste minimale de première version, en attendant
+/// le fichier de l'ordre de recettes de la DAF (D-08).
+enum OrigineRecette {
+  SUBVENTION_ETAT
+  AUTRE
+}
+
+/// Ordre de recettes : saisi en brouillon, émis (numéroté, signataires
+/// notifiés), puis recouvré par l'agence comptable ; ou annulé avec motif.
+enum StatutOrdreRecettes {
+  BROUILLON
+  EMIS
+  RECOUVRE
+  ANNULE
+}
+
+enum ActionOrdreRecettes {
+  CREATION
+  MODIFICATION
+  EMISSION
+  RECOUVREMENT
+  ANNULATION
+}
+
+/// Ordre de recettes. Le numéro est attribué à l'émission (numérotation
+/// contrôlée B-06a, registre ORDRES_RECETTES), jamais saisi.
+model OrdreRecettes {
+  id                     String              @id @default(uuid())
+  numero                 String?             @unique
+  registreNumerotationId String?
+  annee                  Int?
+  sequence               Int?
+  objet                  String
+  origine                OrigineRecette
+  /// Partie versante (obligatoire pour une origine AUTRE).
+  debiteur               String?
+  /// Montant en francs guinéens.
+  montant                Decimal             @db.Decimal(15, 2)
+  /// Exercice budgétaire (année).
+  exercice               Int
+  /// Ligne budgétaire d'imputation (texte libre en première version).
+  imputationBudgetaire   String?
+  observations           String?
+  statut                 StatutOrdreRecettes @default(BROUILLON)
+  /// Recouvrement constaté par l'agence comptable.
+  dateRecouvrement       DateTime?           @db.Date
+  referenceRecouvrement  String?
+  motifAnnulation        String?
+  createurId             String
+  /// Clé fournie par le client pour rejouer une création sans doublon.
+  cleIdempotence         String?             @unique
+  /// Verrou optimiste de toutes les modifications et transitions.
+  version                Int                 @default(1)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  registreNumerotation RegistreNumerotation?     @relation(fields: [registreNumerotationId], references: [id], onDelete: Restrict)
+  createur             Utilisateur               @relation("OrdreRecettesCreateur", fields: [createurId], references: [id], onDelete: Restrict)
+  historique           HistoriqueOrdreRecettes[]
+  pieces               PieceOrdreRecettes[]
+  receptionsSubvention ReceptionSubvention[]
+
+  @@unique([registreNumerotationId, annee, sequence])
+  @@index([statut, updatedAt])
+  @@index([exercice, origine])
+  @@index([createurId, createdAt])
+}
+
+/// Historique d'un ordre de recettes : chaque action, son auteur, son motif.
+model HistoriqueOrdreRecettes {
+  id          String               @id @default(uuid())
+  ordreId     String
+  action      ActionOrdreRecettes
+  statutAvant StatutOrdreRecettes?
+  statutApres StatutOrdreRecettes
+  motif       String?
+  /// Valeurs avant / après d'une modification.
+  details     Json?
+  acteurId    String
+  createdAt   DateTime             @default(now())
+
+  ordre  OrdreRecettes @relation(fields: [ordreId], references: [id], onDelete: Restrict)
+  acteur Utilisateur   @relation("HistoriqueOrdreRecettesActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([ordreId, createdAt])
+}
+
+/// Pièce jointe à un ordre de recettes (fichier déposé par B-04).
+model PieceOrdreRecettes {
+  id          String   @id @default(uuid())
+  ordreId     String
+  fichierId   String   @unique
+  ajouteParId String
+  createdAt   DateTime @default(now())
+
+  ordre     OrdreRecettes @relation(fields: [ordreId], references: [id], onDelete: Restrict)
+  fichier   FichierStocke @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajoutePar Utilisateur   @relation("PieceOrdreRecettesAjoutePar", fields: [ajouteParId], references: [id], onDelete: Restrict)
+
+  @@index([ordreId, createdAt])
+}
+
+/// Subvention trimestrielle attendue de l'État (échéancier par exercice et
+/// trimestre). Les versements sont irréguliers (entretien Finances) : les
+/// réceptions constatées s'ajoutent jusqu'à couvrir le montant attendu.
+model SubventionTrimestrielle {
+  id               String    @id @default(uuid())
+  exercice         Int
+  /// Trimestre de l'exercice, de 1 à 4.
+  trimestre        Int
+  montantAttendu   Decimal   @db.Decimal(15, 2)
+  /// Somme des réceptions non annulées, tenue dans la transaction de chaque
+  /// réception ou annulation.
+  montantRecu      Decimal   @default(0) @db.Decimal(15, 2)
+  /// Date au-delà de laquelle un trimestre non entièrement reçu est en retard
+  /// (par défaut, dernier jour du trimestre).
+  dateEcheance     DateTime  @db.Date
+  observations     String?
+  creeParId        String
+  /// Alertes de retard envoyées et date de la dernière.
+  alertes          Int       @default(0)
+  derniereAlerteLe DateTime?
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  creePar    Utilisateur           @relation("SubventionCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  receptions ReceptionSubvention[]
+
+  @@unique([exercice, trimestre])
+  @@index([dateEcheance])
+}
+
+/// Réception constatée d'une subvention (versement total ou partiel). Aucune
+/// suppression : une réception erronée est annulée avec motif.
+model ReceptionSubvention {
+  id              String    @id @default(uuid())
+  subventionId    String
+  dateReception   DateTime  @db.Date
+  montant         Decimal   @db.Decimal(15, 2)
+  /// Ordre de recettes correspondant, s'il est connu.
+  ordreRecettesId String?
+  /// Référence du versement (avis de crédit, virement…).
+  reference       String?
+  observations    String?
+  saisieParId     String
+  annuleeLe       DateTime?
+  annuleeParId    String?
+  motifAnnulation String?
+  createdAt       DateTime  @default(now())
+
+  subvention    SubventionTrimestrielle @relation(fields: [subventionId], references: [id], onDelete: Restrict)
+  ordreRecettes OrdreRecettes?          @relation(fields: [ordreRecettesId], references: [id], onDelete: Restrict)
+  saisiePar     Utilisateur             @relation("ReceptionSubventionSaisiePar", fields: [saisieParId], references: [id], onDelete: Restrict)
+  annuleePar    Utilisateur?            @relation("ReceptionSubventionAnnuleePar", fields: [annuleeParId], references: [id], onDelete: Restrict)
+
+  @@index([subventionId, dateReception])
+  @@index([ordreRecettesId])
 }
