@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { OutboxEventStatus } from '@prisma/client';
 import type { PrismaService } from '../database/prisma/prisma.service';
 import {
@@ -363,6 +364,44 @@ describe('OutboxRelaisService — activation', () => {
     await jest.advanceTimersByTimeAsync(5 * CONFIG.intervalleMs);
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
     expect(publicateur.fermer).toHaveBeenCalled();
+  });
+
+  it('lot plein : le cycle suivant part aussitôt, puis reprend l’intervalle', async () => {
+    jest.useFakeTimers();
+    const { relais, prisma, publicateur } = construire({ config: { tailleLot: 2 } });
+    const lot = () => [evenement({ id: 'evt-1' }), evenement({ id: 'evt-2', ordre: 2 })];
+    prisma.$queryRaw.mockResolvedValueOnce(lot()).mockResolvedValueOnce(lot()).mockResolvedValueOnce([evenement()]);
+
+    relais.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(CONFIG.intervalleMs + 10);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
+    expect(publicateur.publier).toHaveBeenCalledTimes(5);
+    await jest.advanceTimersByTimeAsync(CONFIG.intervalleMs);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(4);
+    await relais.onModuleDestroy();
+  });
+
+  it('lot plein en échec (Redis coupé) : l’intervalle est respecté', async () => {
+    jest.useFakeTimers();
+    const { relais, prisma, publicateur } = construire({ config: { tailleLot: 2 } });
+    prisma.$queryRaw.mockResolvedValue([evenement({ id: 'evt-1' }), evenement({ id: 'evt-2', ordre: 2 })]);
+    publicateur.publier.mockRejectedValue(new Error('Redis coupé'));
+
+    relais.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(CONFIG.intervalleMs + 10);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    await relais.onModuleDestroy();
+  });
+
+  it('désactivé en production : avertissement', () => {
+    const { relais } = construire({ config: { relaisActif: false } });
+    const avertir = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    relais.onApplicationBootstrap();
+    expect(avertir).not.toHaveBeenCalled();
+    jest.spyOn(relais as unknown as { enProduction(): boolean }, 'enProduction').mockReturnValue(true);
+    relais.onApplicationBootstrap();
+    expect(avertir).toHaveBeenCalledWith(expect.stringContaining('OUTBOX_RELAIS_ACTIF=false'));
+    avertir.mockRestore();
   });
 
   it('un cycle en erreur (base indisponible) ne stoppe pas le relais', async () => {

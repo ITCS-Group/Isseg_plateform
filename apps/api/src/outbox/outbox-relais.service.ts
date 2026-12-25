@@ -89,8 +89,8 @@ export function delaiAvantNouvelleTentative(tentatives: number): number {
  * Relais d'outbox (chantier B-05a) : lit `OutboxEvent` et publie chaque
  * événement dans la file BullMQ de son type.
  *
- * Cycle, toutes les `OUTBOX_INTERVALLE_MS` (jamais deux cycles simultanés
- * dans un même processus) :
+ * Cycle, toutes les `OUTBOX_INTERVALLE_MS`, ou aussitôt si le lot précédent
+ * était plein (jamais deux cycles simultanés dans un même processus) :
  * 1. **reprise** des événements restés en `PROCESSING` au-delà de
  *    `OUTBOX_DELAI_REPRISE_MS` (arrêt brutal pendant une publication) ;
  * 2. **réservation** d'au plus `OUTBOX_TAILLE_LOT` événements `PENDING`
@@ -133,9 +133,11 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.relaisActif) {
-      this.logger.log(
-        "Relais d'outbox désactivé (OUTBOX_RELAIS_ACTIF=false) : les événements restent en attente",
-      );
+      const message =
+        "Relais d'outbox désactivé (OUTBOX_RELAIS_ACTIF=false) : les événements restent en attente";
+      // En production, aucun e-mail, PDF ni synchronisation Moodle ne partirait.
+      if (this.enProduction()) this.logger.warn(`${message}, aucun envoi ne partira`);
+      else this.logger.log(message);
       return;
     }
     this.logger.log(
@@ -152,22 +154,29 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
     await this.publicateur.fermer();
   }
 
-  private planifier(): void {
+  private planifier(delaiMs = this.config.intervalleMs): void {
     if (this.arrete) return;
-    this.minuterie = setTimeout(() => void this.tourner(), this.config.intervalleMs);
+    this.minuterie = setTimeout(() => void this.tourner(), delaiMs);
     this.minuterie.unref();
   }
 
   private async tourner(): Promise<void> {
+    let resteAPublier = false;
     this.cycleEnCours = this.executerCycle()
-      .then((bilan) => this.journaliser(bilan))
+      .then((bilan) => {
+        this.journaliser(bilan);
+        // Lot plein et publié : d'autres événements attendent sans doute.
+        // Après un échec, on garde l'intervalle normal.
+        resteAPublier =
+          bilan.reserves === this.config.tailleLot && bilan.reportes === 0 && bilan.liberes === 0;
+      })
       .catch((erreur: unknown) => {
         // Base indisponible, par exemple : on retente au cycle suivant.
         this.logger.error(`Cycle du relais interrompu : ${this.messageSur(erreur)}`);
       });
     await this.cycleEnCours;
     this.cycleEnCours = undefined;
-    this.planifier();
+    this.planifier(resteAPublier ? 0 : undefined);
   }
 
   // ── Cycle ─────────────────────────────────────────────────────────────────
@@ -421,6 +430,10 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
   }
 
   // ── Utilitaires ───────────────────────────────────────────────────────────
+
+  protected enProduction(): boolean {
+    return process.env.NODE_ENV === 'production';
+  }
 
   /** Horloge, isolée pour les tests. */
   protected maintenant(): Date {
