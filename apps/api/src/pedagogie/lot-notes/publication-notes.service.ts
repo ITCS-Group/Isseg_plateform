@@ -29,9 +29,23 @@ const NOTE_PUBLIEE_SELECT = {
   inscription: { select: { etudiantId: true, anneeId: true } },
 } satisfies Prisma.NoteEtudiantSelect;
 
-type NotePublieeRow = Prisma.NoteEtudiantGetPayload<{
-  select: typeof NOTE_PUBLIEE_SELECT;
-}>;
+/** Lot publié communiqué à l'étudiant appelant. */
+interface LotCommunique extends CleLotNotes {
+  id: string;
+  consulteLe: Date | null;
+  lotId: string;
+  publieLe: Date | null;
+  codeCours: string;
+  titre: string;
+  anneeLibelle: string;
+}
+
+interface NoteLue {
+  noteBrute: Prisma.Decimal;
+  type: TypeEpreuve;
+  coursClasseId: string;
+  anneeId: string;
+}
 
 /**
  * Attente d'une connexion pour dater une première consultation (2 s par défaut
@@ -136,7 +150,12 @@ export class PublicationNotesService {
         prenom: c.etudiant.utilisateur.prenom,
         misADispositionLe: c.misADispositionLe,
         consulteLe: c.consulteLe,
-        notes: versNotesPubliees(notesParEtudiant.get(c.etudiant.id) ?? []),
+        notes: versNotesPubliees(
+          (notesParEtudiant.get(c.etudiant.id) ?? []).map((n) => ({
+            type: n.epreuve.type,
+            noteBrute: n.noteBrute,
+          })),
+        ),
       })),
       meta: buildMeta(total, query),
     };
@@ -161,29 +180,19 @@ export class PublicationNotesService {
       lot: { etapeCourante: EtapeCircuitNotes.PUBLIE },
     };
     const [communications, total] = await Promise.all([
-      this.prisma.communicationNotesEtudiant.findMany({
-        where,
-        select: {
-          id: true,
-          consulteLe: true,
-          lot: {
-            select: {
-              id: true,
-              coursClasseId: true,
-              anneeId: true,
-              session: true,
-              publieLe: true,
-              coursClasse: {
-                select: { cours: { select: { codeCours: true, titre: true } } },
-              },
-              anneeUniversitaire: { select: { libelle: true } },
-            },
-          },
-        },
-        orderBy: [{ misADispositionLe: 'desc' }, { id: 'asc' }],
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-      }),
+      // En SQL, comme les notes ci-dessous : des `select` imbriqués feraient une
+      // requête par table, au moment où toute une promotion ouvre cet écran.
+      this.prisma.$queryRaw<LotCommunique[]>`
+        SELECT c."id", c."consulteLe", l."id" AS "lotId", l."coursClasseId", l."anneeId",
+               l."session", l."publieLe", co."codeCours", co."titre", a."libelle" AS "anneeLibelle"
+        FROM "CommunicationNotesEtudiant" c
+        JOIN "LotNotes" l ON l."id" = c."lotId"
+        JOIN "CoursClasse" cc ON cc."id" = l."coursClasseId"
+        JOIN "CoursScenarise" co ON co."id" = cc."coursId"
+        JOIN "AnneeUniversitaire" a ON a."id" = l."anneeId"
+        WHERE c."etudiantId" = ${etudiant.id} AND l."etapeCourante" = 'PUBLIE'
+        ORDER BY c."misADispositionLe" DESC, c."id"
+        LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`,
       this.prisma.communicationNotesEtudiant.count({ where }),
     ]);
 
@@ -194,19 +203,15 @@ export class PublicationNotesService {
     const notes =
       communications.length === 0
         ? []
-        : await this.prisma.noteEtudiant.findMany({
-            where: {
-              inscription: {
-                etudiantId: etudiant.id,
-                anneeId: { in: distincts(communications.map((c) => c.lot.anneeId)) },
-              },
-              epreuve: {
-                coursClasseId: { in: distincts(communications.map((c) => c.lot.coursClasseId)) },
-              },
-            },
-            select: NOTE_PUBLIEE_SELECT,
-          });
-    const notesParLot = grouper(notes, (n) => cleTexte(cleLotDeNote(n.epreuve, n.inscription)));
+        : await this.prisma.$queryRaw<NoteLue[]>`
+            SELECT n."noteBrute", ep."type", ep."coursClasseId", i."anneeId"
+            FROM "Inscription" i
+            JOIN "NoteEtudiant" n ON n."inscriptionId" = i."id"
+            JOIN "Epreuve" ep ON ep."id" = n."epreuveId"
+            WHERE i."etudiantId" = ${etudiant.id}
+              AND i."anneeId" = ANY(${distincts(communications.map((c) => c.anneeId))}::text[])
+              AND ep."coursClasseId" = ANY(${distincts(communications.map((c) => c.coursClasseId))}::text[])`;
+    const notesParLot = grouper(notes, (n) => cleTexte(cleLotDeNote(n, n)));
 
     const consultations = await this.journaliserLecture(
       etudiant.id,
@@ -217,15 +222,15 @@ export class PublicationNotesService {
 
     return {
       data: communications.map((c) => ({
-        lotId: c.lot.id,
-        coursCode: c.lot.coursClasse.cours.codeCours,
-        coursTitre: c.lot.coursClasse.cours.titre,
-        anneeLibelle: c.lot.anneeUniversitaire.libelle,
-        session: c.lot.session,
+        lotId: c.lotId,
+        coursCode: c.codeCours,
+        coursTitre: c.titre,
+        anneeLibelle: c.anneeLibelle,
+        session: c.session,
         // Non nul : le lot est publié (contrainte CHECK de la migration N-04).
-        publieLe: c.lot.publieLe as Date,
+        publieLe: c.publieLe as Date,
         consulteLe: (c.consulteLe ?? consultations.get(c.id)) as Date,
-        notes: versNotesPubliees(notesParLot.get(cleTexte(c.lot)) ?? []),
+        notes: versNotesPubliees(notesParLot.get(cleTexte(c)) ?? []),
       })),
       meta: buildMeta(total, query),
     };
@@ -319,9 +324,9 @@ function grouper<T>(lignes: T[], cle: (ligne: T) => string): Map<string, T[]> {
   return groupes;
 }
 
-function versNotesPubliees(notes: NotePublieeRow[]): NotePublieeResponseDto[] {
+function versNotesPubliees(notes: Pick<NoteLue, 'type' | 'noteBrute'>[]): NotePublieeResponseDto[] {
   return notes
-    .map((n) => ({ epreuveType: n.epreuve.type, note: Number(n.noteBrute) }))
+    .map((n) => ({ epreuveType: n.type, note: Number(n.noteBrute) }))
     .sort((a, b) => ORDRE_EPREUVES[a.epreuveType] - ORDRE_EPREUVES[b.epreuveType]);
 }
 

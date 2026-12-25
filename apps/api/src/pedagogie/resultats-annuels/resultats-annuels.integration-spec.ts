@@ -333,6 +333,17 @@ describe('Intégration — résultats annuels (N-07)', () => {
     }
   });
 
+  it('sans dossier étudiant ou sans inscription : 404 distincts', async () => {
+    const s = await scenario();
+    await expect(resultats.mesResultats(undefined, s.dga)).rejects.toThrow(/Aucun dossier étudiant/);
+    const sansInscription = await compte(['ETUDIANT']);
+    await prisma.etudiant.create({
+      data: { userId: sansInscription.id, dateNaissance: new Date(Date.UTC(2001, 0, 1)) },
+    });
+    await expect(resultats.mesResultats(undefined, sansInscription)).rejects.toThrow(/Aucune inscription/);
+    await expect(resultats.mesResultats('autre-annee', s.alpha.compte)).rejects.toThrow(/Aucune inscription/);
+  });
+
   it('périmètre : chef de son département oui, autre chef et enseignant non', async () => {
     const s = await scenario();
     await saisirParametres(s);

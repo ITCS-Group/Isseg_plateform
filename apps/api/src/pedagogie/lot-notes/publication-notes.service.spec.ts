@@ -162,15 +162,33 @@ describe('PublicationNotesService.depot (N-04)', () => {
 });
 
 describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
-  const lot = (id: string, coursClasseId: string, session: SessionNotes = SessionNotes.NORMALE) => ({
+  const communique = (
+    id: string,
+    consulteLe: Date | null,
+    lotId: string,
+    coursClasseId: string,
+    session: SessionNotes = SessionNotes.NORMALE,
+  ) => ({
     id,
+    consulteLe,
+    lotId,
     coursClasseId,
     anneeId: 'annee-1',
     session,
     publieLe: PUBLIE_LE,
-    coursClasse: { cours: { codeCours: `C-${id}`, titre: `Cours ${id}` } },
-    anneeUniversitaire: { libelle: '2026-2027' },
+    codeCours: `C-${lotId}`,
+    titre: `Cours ${lotId}`,
+    anneeLibelle: '2026-2027',
   });
+  const noteLue = (type: TypeEpreuve, valeur: string, coursClasseId = 'cc-1') => ({
+    noteBrute: new Prisma.Decimal(valeur),
+    type,
+    coursClasseId,
+    anneeId: 'annee-1',
+  });
+  /** Requêtes SQL dans l'ordre : lots communiqués, notes, puis première consultation. */
+  const repondre = (prisma: ReturnType<typeof setup>['prisma'], ...reponses: unknown[][]) =>
+    reponses.forEach((r) => prisma.$queryRaw.mockResolvedValueOnce(r));
 
   it('compte sans fiche étudiant : liste vide, sans autre requête', async () => {
     const { service, prisma } = setup();
@@ -180,23 +198,26 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
       data: [],
       meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
     });
-    expect(prisma.communicationNotesEtudiant.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('ses seuls lots publiés, plus récents d’abord, notes rattachées à chaque lot', async () => {
     const { service, prisma } = setup();
     const deja = new Date('2026-12-22T18:00:00.000Z');
-    prisma.communicationNotesEtudiant.findMany.mockResolvedValue([
-      { id: 'com-1', consulteLe: deja, lot: lot('lot-1', 'cc-1') },
-      { id: 'com-2', consulteLe: deja, lot: lot('lot-2', 'cc-2', SessionNotes.RATTRAPAGE) },
-    ]);
+    repondre(
+      prisma,
+      [
+        communique('com-1', deja, 'lot-1', 'cc-1'),
+        communique('com-2', deja, 'lot-2', 'cc-2', SessionNotes.RATTRAPAGE),
+      ],
+      [
+        noteLue(TypeEpreuve.EXAMEN, '11'),
+        noteLue(TypeEpreuve.RATTRAPAGE, '13', 'cc-2'),
+        // Note de session normale du cours 2 : hors du lot de rattrapage.
+        noteLue(TypeEpreuve.EXAMEN, '6', 'cc-2'),
+      ],
+    );
     prisma.communicationNotesEtudiant.count.mockResolvedValue(2);
-    prisma.noteEtudiant.findMany.mockResolvedValue([
-      note('etu-1', TypeEpreuve.EXAMEN, '11'),
-      note('etu-1', TypeEpreuve.RATTRAPAGE, '13', 'cc-2'),
-      // Note de session normale du cours 2 : hors du lot de rattrapage.
-      note('etu-1', TypeEpreuve.EXAMEN, '6', 'cc-2'),
-    ]);
 
     const resultat = await service.resultatsEtudiant(PAGE, ETUDIANT);
 
@@ -204,14 +225,16 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
       where: { userId: ETUDIANT.id },
       select: { id: true },
     });
-    const args = prisma.communicationNotesEtudiant.findMany.mock.calls[0][0];
-    expect(args.where).toEqual({ etudiantId: 'etu-1', lot: { etapeCourante: 'PUBLIE' } });
-    expect(args.orderBy).toEqual([{ misADispositionLe: 'desc' }, { id: 'asc' }]);
-    // Une seule condition, quel que soit le nombre de lots affichés.
-    expect(prisma.noteEtudiant.findMany.mock.calls[0][0].where).toEqual({
-      inscription: { etudiantId: 'etu-1', anneeId: { in: ['annee-1'] } },
-      epreuve: { coursClasseId: { in: ['cc-1', 'cc-2'] } },
+    expect(prisma.communicationNotesEtudiant.count).toHaveBeenCalledWith({
+      where: { etudiantId: 'etu-1', lot: { etapeCourante: 'PUBLIE' } },
     });
+    // Le filtre et l'ordre sont en SQL : vérifiés par transitions-lot-notes.integration-spec.ts.
+    const parametres = prisma.$queryRaw.mock.calls.map((appel) => appel.slice(1));
+    expect(parametres).toEqual([
+      ['etu-1', 20, 0],
+      // Une seule requête de notes, quel que soit le nombre de lots affichés.
+      ['etu-1', ['annee-1'], ['cc-1', 'cc-2']],
+    ]);
 
     expect(resultat.data).toEqual([
       {
@@ -236,17 +259,18 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
     const { service, prisma, audit } = setup();
     const deja = new Date('2026-12-22T18:00:00.000Z');
     const maintenant = new Date('2026-12-23T09:00:00.000Z');
-    prisma.communicationNotesEtudiant.findMany.mockResolvedValue([
-      { id: 'com-1', consulteLe: null, lot: lot('lot-1', 'cc-1') },
-      { id: 'com-2', consulteLe: deja, lot: lot('lot-2', 'cc-2') },
-    ]);
-    prisma.$queryRaw.mockResolvedValue([{ id: 'com-1', consulteLe: maintenant }]);
+    repondre(
+      prisma,
+      [communique('com-1', null, 'lot-1', 'cc-1'), communique('com-2', deja, 'lot-2', 'cc-2')],
+      [],
+      [{ id: 'com-1', consulteLe: maintenant }],
+    );
 
     const resultat = await service.resultatsEtudiant(PAGE, ETUDIANT);
 
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
-    // Seules les communications non consultées sont passées à la requête.
-    expect(prisma.$queryRaw.mock.calls[0].slice(1)).toEqual([['com-1']]);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
+    // Seules les communications non consultées sont passées à la mise à jour.
+    expect(prisma.$queryRaw.mock.calls[2].slice(1)).toEqual([['com-1']]);
     expect(audit.recordMany).toHaveBeenCalledWith(prisma, [
       {
         action: 'UPDATE',
@@ -267,13 +291,12 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
 
   it('tout déjà consulté : aucune mise à jour, la lecture reste journalisée', async () => {
     const { service, prisma, audit } = setup();
-    prisma.communicationNotesEtudiant.findMany.mockResolvedValue([
-      { id: 'com-1', consulteLe: PUBLIE_LE, lot: lot('lot-1', 'cc-1') },
-    ]);
+    repondre(prisma, [communique('com-1', PUBLIE_LE, 'lot-1', 'cc-1')]);
 
     await service.resultatsEtudiant(PAGE, ETUDIANT);
 
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    // Les deux lectures, sans la mise à jour.
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
     expect(audit.recordMany).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(audit.recordConsultation).toHaveBeenCalledTimes(1);
@@ -289,10 +312,10 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
   it('consultée entre-temps par une lecture simultanée : date relue, pas de second audit', async () => {
     const { service, prisma, audit } = setup();
     const autreOnglet = new Date('2026-12-23T09:00:00.000Z');
-    prisma.communicationNotesEtudiant.findMany
-      .mockResolvedValueOnce([{ id: 'com-1', consulteLe: null, lot: lot('lot-1', 'cc-1') }])
-      .mockResolvedValueOnce([{ id: 'com-1', consulteLe: autreOnglet }]);
-    prisma.$queryRaw.mockResolvedValue([]);
+    repondre(prisma, [communique('com-1', null, 'lot-1', 'cc-1')]);
+    prisma.communicationNotesEtudiant.findMany.mockResolvedValueOnce([
+      { id: 'com-1', consulteLe: autreOnglet },
+    ]);
 
     const resultat = await service.resultatsEtudiant(PAGE, ETUDIANT);
 
@@ -305,8 +328,8 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
     const { service, prisma, audit } = setup();
     const resultat = await service.resultatsEtudiant(PAGE, ETUDIANT);
     expect(resultat.data).toEqual([]);
-    expect(prisma.noteEtudiant.findMany).not.toHaveBeenCalled();
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    // Seule la liste des lots est lue.
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     expect(audit.recordConsultation).toHaveBeenCalledTimes(1);
   });
 });
