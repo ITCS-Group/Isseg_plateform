@@ -9,6 +9,7 @@ import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-an
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigLimitation } from '../limitation/limitation.config';
 import { lireConfigObservabilite } from '../observabilite/observabilite.config';
+import { lireConfigServeurHttp } from './serveur-http.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireDelaiReprise } from '../auth/renouvellement.config';
@@ -48,6 +49,9 @@ export default () => ({
   // Journaux et suivi des requêtes (P1.1) : LOG_* ; contrôlés par
   // env.validation.ts.
   observabilite: lireConfigObservabilite(process.env),
+  // Connexions HTTP inactives : HTTP_CONNEXION_INACTIVE_S ; contrôlée par
+  // env.validation.ts.
+  serveurHttp: lireConfigServeurHttp(process.env),
   cors: {
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
   },
