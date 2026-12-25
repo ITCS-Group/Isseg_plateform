@@ -38,6 +38,7 @@ export type AuditEntity =
   // Bibliothèque
   | 'Ouvrage'
   | 'Emprunt'
+  | 'Reservation'
   | 'DocumentAcademique'
   | 'Abonne'
   // Pédagogie

@@ -5,10 +5,18 @@ import { AuditService } from '../../common/audit/audit.service';
 import { EmpruntService } from './emprunt.service';
 
 interface PrismaMock {
-  ouvrage: { findUnique: jest.Mock; update: jest.Mock; findUniqueOrThrow: jest.Mock };
+  ouvrage: { findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock; findUniqueOrThrow: jest.Mock };
   abonne: { findUnique: jest.Mock };
   etudiant: { findUnique: jest.Mock };
-  emprunt: { count: jest.Mock; findUnique: jest.Mock; create: jest.Mock; update: jest.Mock; findMany: jest.Mock };
+  emprunt: {
+    count: jest.Mock;
+    findUnique: jest.Mock;
+    findUniqueOrThrow: jest.Mock;
+    create: jest.Mock;
+    updateMany: jest.Mock;
+    findMany: jest.Mock;
+  };
+  $queryRaw: jest.Mock;
   $transaction: jest.Mock;
   auditLog: {
     create: jest.Mock;
@@ -76,6 +84,7 @@ describe('EmpruntService', () => {
       ouvrage: {
         findUnique: jest.fn().mockResolvedValue(OUVRAGE),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUniqueOrThrow: jest.fn().mockResolvedValue(OUVRAGE),
       },
       abonne: { findUnique: jest.fn().mockResolvedValue(ABONNE) },
@@ -84,9 +93,11 @@ describe('EmpruntService', () => {
         count: jest.fn().mockResolvedValue(0),
         findUnique: jest.fn().mockResolvedValue(EMPRUNT_ROW),
         create: jest.fn().mockResolvedValue(EMPRUNT_ROW),
-        update: jest.fn().mockResolvedValue(EMPRUNT_ROW),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(EMPRUNT_ROW),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
@@ -209,23 +220,47 @@ describe('EmpruntService', () => {
       );
     });
 
-    it('création : décrémente exemplairesDisponibles, ne passe pas EMPRUNTE si encore disponible', async () => {
+    it('création : décompte conditionnel en base, EMPRUNTE seulement si le stock est à zéro', async () => {
       await service.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
 
-      expect(prisma.ouvrage.update).toHaveBeenCalledWith({
-        where: { id: 'ouv-1' },
-        data: { exemplairesDisponibles: 1, statut: StatutOuvrage.DISPONIBLE },
-      });
+      expect(prisma.ouvrage.updateMany.mock.calls).toEqual([
+        [
+          {
+            where: { id: 'ouv-1', exemplairesDisponibles: { gt: 0 } },
+            data: { exemplairesDisponibles: { decrement: 1 } },
+          },
+        ],
+        [{ where: { id: 'ouv-1', exemplairesDisponibles: 0 }, data: { statut: StatutOuvrage.EMPRUNTE } }],
+      ]);
     });
 
-    it('création : dernier exemplaire → ouvrage passe en statut EMPRUNTE', async () => {
-      prisma.ouvrage.findUnique.mockResolvedValue({ ...OUVRAGE, exemplairesDisponibles: 1 });
+    it('dernier exemplaire pris entre-temps → ConflictException, aucun emprunt ni audit', async () => {
+      prisma.ouvrage.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(prisma.emprunt.create).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('abonnement désactivé entre-temps → ForbiddenException, stock intact', async () => {
+      prisma.abonne.findUnique
+        .mockResolvedValueOnce(ABONNE)
+        .mockResolvedValueOnce({ ...ABONNE, statutActif: false });
+
+      await expect(service.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.ouvrage.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('le plafond est compté après le verrou sur l’abonné', async () => {
       await service.create({ ouvrageId: 'ouv-1', emprunteurId: 'user-1' }, acteurId);
 
-      expect(prisma.ouvrage.update).toHaveBeenCalledWith({
-        where: { id: 'ouv-1' },
-        data: { exemplairesDisponibles: 0, statut: StatutOuvrage.EMPRUNTE },
-      });
+      expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.emprunt.count.mock.invocationCallOrder[0],
+      );
     });
 
     it('dateRetourPrevue = dateEmprunt + dureePretJours de l’abonné', async () => {
@@ -334,14 +369,22 @@ describe('EmpruntService', () => {
       await expect(service.retour('emp-1', acteurId)).rejects.toBeInstanceOf(ConflictException);
     });
 
+    it('retour simultané déjà enregistré → ConflictException, stock et audit intacts', async () => {
+      prisma.emprunt.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.retour('emp-1', acteurId)).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.ouvrage.update).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
     it('retour à temps → retardJours = 0', async () => {
       const futur = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
       prisma.emprunt.findUnique.mockResolvedValue({ ...EMPRUNT_ROW, dateRetourPrevue: futur });
 
       await service.retour('emp-1', acteurId);
 
-      expect(prisma.emprunt.update.mock.calls[0][0].data.retardJours).toBe(0);
-      expect(prisma.emprunt.update.mock.calls[0][0].data.statut).toBe(StatutEmprunt.RETOURNE);
+      expect(prisma.emprunt.updateMany.mock.calls[0][0].data.retardJours).toBe(0);
+      expect(prisma.emprunt.updateMany.mock.calls[0][0].data.statut).toBe(StatutEmprunt.RETOURNE);
     });
 
     it('retour en retard → retardJours > 0', async () => {
@@ -350,7 +393,7 @@ describe('EmpruntService', () => {
 
       await service.retour('emp-1', acteurId);
 
-      expect(prisma.emprunt.update.mock.calls[0][0].data.retardJours).toBeGreaterThanOrEqual(3);
+      expect(prisma.emprunt.updateMany.mock.calls[0][0].data.retardJours).toBeGreaterThanOrEqual(3);
     });
 
     it('retour : incrémente exemplairesDisponibles et repasse DISPONIBLE si EMPRUNTE', async () => {

@@ -36,6 +36,10 @@ const EMPRUNT_SELECT = {
 
 type EmpruntRow = Prisma.EmpruntGetPayload<{ select: typeof EMPRUNT_SELECT }>;
 
+const MESSAGE_STOCK_EPUISE = 'Aucun exemplaire disponible pour cet ouvrage.';
+const MESSAGE_ABONNEMENT_INACTIF = 'Abonnement inactif.';
+const MESSAGE_DEJA_RETOURNE = 'Cet emprunt a déjà été retourné.';
+
 const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -83,13 +87,20 @@ export class EmpruntService {
 
   // ── Création (emprunt) ───────────────────────────────────────────────────
 
+  /**
+   * Enregistre un prêt. Les contrôles qui précèdent la transaction refusent tôt
+   * les demandes irrecevables ; ceux dont dépend l'intégrité (abonnement actif,
+   * plafond, stock) sont faits ou refaits DANS la transaction, sous verrou :
+   * deux demandes simultanées ne peuvent ni dépasser le plafond, ni prêter le
+   * même exemplaire. Ordre des verrous : abonné, puis ouvrage.
+   */
   async create(dto: CreateEmpruntDto, actorId: string): Promise<EmpruntResponseDto> {
     const ouvrage = await this.prisma.ouvrage.findUnique({ where: { id: dto.ouvrageId } });
     if (!ouvrage) {
       throw new NotFoundException(`Ouvrage introuvable (id: ${dto.ouvrageId})`);
     }
     if (ouvrage.exemplairesDisponibles <= 0) {
-      throw new ConflictException('Aucun exemplaire disponible pour cet ouvrage.');
+      throw new ConflictException(MESSAGE_STOCK_EPUISE);
     }
 
     const abonne = await this.prisma.abonne.findUnique({
@@ -101,7 +112,7 @@ export class EmpruntService {
       );
     }
     if (!abonne.statutActif) {
-      throw new ForbiddenException('Abonnement inactif.');
+      throw new ForbiddenException(MESSAGE_ABONNEMENT_INACTIF);
     }
 
     // Prêt à domicile réservé aux types d'abonné listés en configuration
@@ -136,23 +147,48 @@ export class EmpruntService {
     // Quota et durée : valeurs propres à l'abonné si renseignées, sinon règle
     // de son type (configuration, valeurs de travail à confirmer).
     const rule = this.loanRules.ruleFor(abonne.typeAbonne);
-    const limiteEmprunts = abonne.limiteEmprunts ?? rule.limiteEmprunts;
     const dureePretJours = abonne.dureePretJours ?? rule.dureePretJours;
     const renouvellementsMax = rule.renouvellementsMax;
-
-    const empruntsEnCours = await this.prisma.emprunt.count({
-      where: { emprunteurId: dto.emprunteurId, statut: { in: ACTIVE_STATUTS } },
-    });
-    if (empruntsEnCours >= limiteEmprunts) {
-      throw new ConflictException(
-        `Quota d'emprunts atteint (${empruntsEnCours}/${limiteEmprunts}).`,
-      );
-    }
 
     const dateEmprunt = new Date();
     const dateRetourPrevue = new Date(dateEmprunt.getTime() + dureePretJours * MS_PAR_JOUR);
 
     const created = await this.prisma.$transaction(async (tx) => {
+      // Les prêts d'un même abonné passent un par un : le plafond compté
+      // ci-dessous reste vrai jusqu'à la fin de la transaction.
+      await tx.$queryRaw`SELECT "id" FROM "Abonne" WHERE "id" = ${abonne.id} FOR UPDATE`;
+      const abonneActuel = await tx.abonne.findUnique({
+        where: { utilisateurId: dto.emprunteurId },
+        select: { statutActif: true, limiteEmprunts: true },
+      });
+      if (!abonneActuel?.statutActif) {
+        throw new ForbiddenException(MESSAGE_ABONNEMENT_INACTIF);
+      }
+
+      const limiteEmprunts = abonneActuel.limiteEmprunts ?? rule.limiteEmprunts;
+      const empruntsEnCours = await tx.emprunt.count({
+        where: { emprunteurId: dto.emprunteurId, statut: { in: ACTIVE_STATUTS } },
+      });
+      if (empruntsEnCours >= limiteEmprunts) {
+        throw new ConflictException(
+          `Quota d'emprunts atteint (${empruntsEnCours}/${limiteEmprunts}).`,
+        );
+      }
+
+      // Décompte conditionnel en une requête : la base arbitre entre deux
+      // demandes du dernier exemplaire.
+      const { count: exemplairePris } = await tx.ouvrage.updateMany({
+        where: { id: dto.ouvrageId, exemplairesDisponibles: { gt: 0 } },
+        data: { exemplairesDisponibles: { decrement: 1 } },
+      });
+      if (exemplairePris === 0) {
+        throw new ConflictException(MESSAGE_STOCK_EPUISE);
+      }
+      await tx.ouvrage.updateMany({
+        where: { id: dto.ouvrageId, exemplairesDisponibles: 0 },
+        data: { statut: StatutOuvrage.EMPRUNTE },
+      });
+
       const emprunt = await tx.emprunt.create({
         data: {
           ouvrageId: dto.ouvrageId,
@@ -163,15 +199,6 @@ export class EmpruntService {
           statut: StatutEmprunt.EN_COURS,
         },
         select: EMPRUNT_SELECT,
-      });
-
-      const exemplairesDisponibles = ouvrage.exemplairesDisponibles - 1;
-      await tx.ouvrage.update({
-        where: { id: dto.ouvrageId },
-        data: {
-          exemplairesDisponibles,
-          statut: exemplairesDisponibles === 0 ? StatutOuvrage.EMPRUNTE : ouvrage.statut,
-        },
       });
 
       // `emprunteurId` est l'EMPRUNTEUR, jamais l'acteur : c'est le
@@ -203,7 +230,7 @@ export class EmpruntService {
       throw new NotFoundException(`Emprunt introuvable (id: ${id})`);
     }
     if (emprunt.statut === StatutEmprunt.RETOURNE) {
-      throw new ConflictException('Cet emprunt a déjà été retourné.');
+      throw new ConflictException(MESSAGE_DEJA_RETOURNE);
     }
 
     const dateRetourEffectif = new Date();
@@ -213,16 +240,23 @@ export class EmpruntService {
     );
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.emprunt.update({
-        where: { id },
+      // Condition dans l'écriture elle-même : un second retour simultané attend
+      // le premier, puis ne trouve plus rien à modifier.
+      const { count } = await tx.emprunt.updateMany({
+        where: { id, statut: { not: StatutEmprunt.RETOURNE } },
         data: {
           dateRetourEffectif,
           retardJours,
           statut: StatutEmprunt.RETOURNE,
         },
-        select: EMPRUNT_SELECT,
       });
+      if (count === 0) {
+        throw new ConflictException(MESSAGE_DEJA_RETOURNE);
+      }
 
+      // Stock lu sous verrou : un prêt ou un autre retour ne peut pas le
+      // modifier entre cette lecture et l'écriture qui suit.
+      await tx.$queryRaw`SELECT "id" FROM "Ouvrage" WHERE "id" = ${emprunt.ouvrageId} FOR UPDATE`;
       const ouvrage = await tx.ouvrage.findUniqueOrThrow({ where: { id: emprunt.ouvrageId } });
       const exemplairesDisponibles = Math.min(
         ouvrage.nombreExemplaires,
@@ -244,7 +278,7 @@ export class EmpruntService {
         details: { statut: StatutEmprunt.RETOURNE, retardJours },
       });
 
-      return row;
+      return tx.emprunt.findUniqueOrThrow({ where: { id }, select: EMPRUNT_SELECT });
     });
 
     this.logger.log(`Emprunt retourné : ${id} (retard: ${retardJours}j)`);

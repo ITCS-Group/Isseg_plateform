@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, StatutReservation } from '@prisma/client';
+import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { ReservationResponseDto } from './dto/reservation.response.dto';
@@ -17,17 +18,53 @@ const RESERVATION_SELECT = {
 
 type ReservationRow = Prisma.ReservationGetPayload<{ select: typeof RESERVATION_SELECT }>;
 
+const MESSAGE_DEJA_RESERVE = 'Une réservation en attente existe déjà pour cet ouvrage.';
+
 @Injectable()
 export class ReservationService {
   private readonly logger = new Logger(ReservationService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
-  /** Réserve pour l'utilisateur authentifié (résolu en Abonne). */
+  /**
+   * Réserve pour l'utilisateur authentifié (résolu en Abonne).
+   *
+   * Contrôles et création dans une transaction qui verrouille l'abonné : deux
+   * demandes simultanées du même abonné passent l'une après l'autre. L'index
+   * unique partiel `Reservation_abonneId_ouvrageId_en_attente_key` (créé par la
+   * migration, Prisma ne sait pas le décrire) reste le dernier rempart.
+   */
   async create(dto: CreateReservationDto, utilisateurId: string): Promise<ReservationResponseDto> {
-    const ouvrage = await this.prisma.ouvrage.findUnique({ where: { id: dto.ouvrageId } });
+    let created: ReservationRow;
+    try {
+      created = await this.prisma.$transaction((tx) => this.reserver(tx, dto.ouvrageId, utilisateurId));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException(MESSAGE_DEJA_RESERVE);
+      }
+      throw error;
+    }
+
+    this.logger.log(`Reservation créée (ouvrageId: ${created.ouvrageId}, abonneId: ${created.abonneId})`);
+    return this.toDto(created);
+  }
+
+  private async reserver(
+    tx: Prisma.TransactionClient,
+    ouvrageId: string,
+    utilisateurId: string,
+  ): Promise<ReservationRow> {
+    await tx.$queryRaw`SELECT "id" FROM "Abonne" WHERE "utilisateurId" = ${utilisateurId} FOR UPDATE`;
+
+    const ouvrage = await tx.ouvrage.findUnique({
+      where: { id: ouvrageId },
+      select: { exemplairesDisponibles: true },
+    });
     if (!ouvrage) {
-      throw new NotFoundException(`Ouvrage introuvable (id: ${dto.ouvrageId})`);
+      throw new NotFoundException(`Ouvrage introuvable (id: ${ouvrageId})`);
     }
     if (ouvrage.exemplairesDisponibles > 0) {
       throw new ConflictException(
@@ -35,27 +72,33 @@ export class ReservationService {
       );
     }
 
-    const abonne = await this.prisma.abonne.findUnique({ where: { utilisateurId } });
+    const abonne = await tx.abonne.findUnique({ where: { utilisateurId }, select: { id: true } });
     if (!abonne) {
       throw new NotFoundException(
         `Aucun profil abonné pour cet utilisateur (id: ${utilisateurId}).`,
       );
     }
 
-    const existing = await this.prisma.reservation.findFirst({
-      where: { ouvrageId: dto.ouvrageId, abonneId: abonne.id, statut: StatutReservation.EN_ATTENTE },
+    const existing = await tx.reservation.findFirst({
+      where: { ouvrageId, abonneId: abonne.id, statut: StatutReservation.EN_ATTENTE },
+      select: { id: true },
     });
     if (existing) {
-      throw new ConflictException('Une réservation en attente existe déjà pour cet ouvrage.');
+      throw new ConflictException(MESSAGE_DEJA_RESERVE);
     }
 
-    const created = await this.prisma.reservation.create({
-      data: { ouvrageId: dto.ouvrageId, abonneId: abonne.id },
+    const reservation = await tx.reservation.create({
+      data: { ouvrageId, abonneId: abonne.id },
       select: RESERVATION_SELECT,
     });
-
-    this.logger.log(`Reservation créée (ouvrageId: ${dto.ouvrageId}, abonneId: ${abonne.id})`);
-    return this.toDto(created);
+    await this.audit.record(tx, {
+      action: 'CREATE',
+      entity: 'Reservation',
+      entityId: reservation.id,
+      actorId: utilisateurId,
+      details: { ouvrageId, abonneId: abonne.id },
+    });
+    return reservation;
   }
 
   private toDto(row: ReservationRow): ReservationResponseDto {

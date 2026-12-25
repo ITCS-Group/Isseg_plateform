@@ -132,7 +132,7 @@ export class OuvrageService {
     dto: UpdateOuvrageDto,
     actorId: string,
   ): Promise<OuvrageResponseDto> {
-    const existing = await this.findRowOrThrow(id);
+    await this.findRowOrThrow(id);
 
     if (dto.sectionId) {
       const section = await this.prisma.sectionBibliotheque.findUnique({
@@ -143,16 +143,23 @@ export class OuvrageService {
       }
     }
 
-    // Si nombreExemplaires change, exemplairesDisponibles suit le même delta
-    // (jamais recalculé depuis les emprunts en cours ici — cohérence assurée
-    // par EmpruntService lors de chaque emprunt/retour).
-    let exemplairesDisponibles = existing.exemplairesDisponibles;
-    if (dto.nombreExemplaires !== undefined) {
-      const delta = dto.nombreExemplaires - existing.nombreExemplaires;
-      exemplairesDisponibles = Math.max(0, existing.exemplairesDisponibles + delta);
-    }
-
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Si nombreExemplaires change, exemplairesDisponibles suit le même delta
+      // (jamais recalculé depuis les emprunts en cours ici — cohérence assurée
+      // par EmpruntService lors de chaque emprunt/retour). Sinon, le stock n'est
+      // pas réécrit. Lecture sous verrou : un prêt ou un retour simultané ne
+      // peut pas être effacé par cette modification.
+      let exemplairesDisponibles: number | undefined;
+      if (dto.nombreExemplaires !== undefined) {
+        await tx.$queryRaw`SELECT "id" FROM "Ouvrage" WHERE "id" = ${id} FOR UPDATE`;
+        const existing = await tx.ouvrage.findUniqueOrThrow({
+          where: { id },
+          select: { nombreExemplaires: true, exemplairesDisponibles: true },
+        });
+        const delta = dto.nombreExemplaires - existing.nombreExemplaires;
+        exemplairesDisponibles = Math.max(0, existing.exemplairesDisponibles + delta);
+      }
+
       const row = await tx.ouvrage.update({
       where: { id },
       data: {

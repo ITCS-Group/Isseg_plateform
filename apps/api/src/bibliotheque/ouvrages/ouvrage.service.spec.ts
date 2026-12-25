@@ -7,6 +7,7 @@ interface PrismaMock {
   ouvrage: {
     findMany: jest.Mock;
     findUnique: jest.Mock;
+    findUniqueOrThrow: jest.Mock;
     create: jest.Mock;
     update: jest.Mock;
     delete: jest.Mock;
@@ -19,6 +20,7 @@ interface PrismaMock {
   };
   /** Transaction interactive : le callback reçoit le mock lui-même. */
   $transaction: jest.Mock;
+  $queryRaw: jest.Mock;
 }
 
 /** Pagination par défaut (cf. PaginationDto) — page 1, 20 éléments. */
@@ -60,6 +62,7 @@ describe('OuvrageService', () => {
       ouvrage: {
         findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValue(OUVRAGE_ROW),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(OUVRAGE_ROW),
         create: jest.fn().mockResolvedValue(OUVRAGE_ROW),
         update: jest.fn().mockResolvedValue(OUVRAGE_ROW),
         delete: jest.fn(),
@@ -70,6 +73,7 @@ describe('OuvrageService', () => {
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
@@ -141,10 +145,20 @@ describe('OuvrageService', () => {
     });
 
     it('réduction de nombreExemplaires : exemplairesDisponibles ne descend jamais sous 0', async () => {
-      prisma.ouvrage.findUnique.mockResolvedValue({ ...OUVRAGE_ROW, exemplairesDisponibles: 1, nombreExemplaires: 2 });
+      prisma.ouvrage.findUniqueOrThrow.mockResolvedValue({
+        ...OUVRAGE_ROW,
+        exemplairesDisponibles: 1,
+        nombreExemplaires: 2,
+      });
       await service.update('ouv-1', { nombreExemplaires: 0 }, acteurId);
 
       expect(prisma.ouvrage.update.mock.calls[0][0].data.exemplairesDisponibles).toBe(0);
+    });
+
+    it('sans nombreExemplaires : le stock n’est ni lu ni réécrit', async () => {
+      await service.update('ouv-1', { titre: 'Nouveau titre' }, acteurId);
+
+      expect(prisma.ouvrage.update.mock.calls[0][0].data.exemplairesDisponibles).toBeUndefined();
     });
   });
 
