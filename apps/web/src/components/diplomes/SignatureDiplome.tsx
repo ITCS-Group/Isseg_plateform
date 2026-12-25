@@ -10,19 +10,21 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
-import { MOTIF_REFUS_MAX } from "../_lib/diplomes";
+import { MOTIF_REFUS_MAX, type Signataire } from "./signataire";
 
 /**
- * Seconde signature d'un diplôme, ou refus motivé. La signature attribue un
- * numéro définitif : elle se confirme.
+ * Signature d'un diplôme, ou refus motivé. La signature ne se retire pas : elle
+ * se confirme.
  */
 export function SignatureDiplome({
   diplome: d,
+  signataire,
   onDone,
   onRefresh,
   refreshing,
 }: {
   diplome: DiplomeInstruitDetail;
+  signataire: Signataire;
   /** Reçoit le diplôme renvoyé par l'API après une action réussie. */
   onDone: (message: string, diplome: DiplomeInstruitDetail) => void;
   onRefresh: () => void;
@@ -37,7 +39,7 @@ export function SignatureDiplome({
     setMode(null);
   }, [d.version, reset]);
 
-  async function executer(action: "signature-direction" | "rejet", message: string, body: object = {}) {
+  async function executer(action: Signataire["signature"] | "rejet", message: string, body: object = {}) {
     const resultat = await run<DiplomeInstruitDetail>(`/diplomes/${d.id}/${action}`, "POST", {
       version: d.version,
       ...body,
@@ -72,14 +74,11 @@ export function SignatureDiplome({
 
       {mode === "signer" && (
         <div className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
-          <p className="text-sm text-navy">
-            Votre signature attribue au diplôme son numéro définitif et lance l&rsquo;édition du PDF. Elle ne se
-            retire pas : seule une annulation motivée par la Scolarité reste possible ensuite.
-          </p>
+          <p className="text-sm text-navy">{signataire.portee}</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
-              onClick={() => executer("signature-direction", "Diplôme signé. La Scolarité le remettra au titulaire.")}
+              onClick={() => executer(signataire.signature, signataire.succes)}
               disabled={submitting}
               className={PRIMARY_BUTTON_CLASS}
             >

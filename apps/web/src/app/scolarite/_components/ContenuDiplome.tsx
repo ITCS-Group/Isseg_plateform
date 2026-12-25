@@ -11,10 +11,13 @@ import { fichierValide } from "@/app/etudiant/_lib/documents";
 export function ContenuDiplome({
   diplome: d,
   sansNumero,
+  litPdf = true,
 }: {
   diplome: DiplomeInstruitDetail;
   /** Affiché tant que le numéro n'est pas attribué. */
   sansNumero: string;
+  /** Faux pour un lecteur à qui l'API refuse le PDF. */
+  litPdf?: boolean;
 }) {
   const { donnees } = d;
   const fichierId = fichierValide(d.document);
@@ -53,7 +56,7 @@ export function ContenuDiplome({
             </DetailItem>
           )}
         </dl>
-        {fichierId && d.document && (
+        {litPdf && fichierId && d.document && (
           <div className="mt-4">
             <BoutonPdf fichierId={fichierId} numero={d.document.numero} />
           </div>

@@ -4,10 +4,15 @@ import { CalendarClock, CalendarDays, GraduationCap, PackageCheck } from "lucide
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { CIRCUIT_CONGE, VUE_A_DECIDER } from "./_lib/conges";
-import { STATUT_A_SIGNER } from "./_lib/diplomes";
+import { SIGNATAIRE_DIRECTION } from "./_lib/diplomes";
 
 const DIPLOMES: Compteur[] = [
-  { statut: STATUT_A_SIGNER, label: "À signer", icon: GraduationCap, lien: "Voir les diplômes à signer" },
+  {
+    statut: SIGNATAIRE_DIRECTION.aSigner,
+    label: "À signer",
+    icon: GraduationCap,
+    lien: "Voir les diplômes à signer",
+  },
   {
     statut: "SIGNE_DIRECTION",
     label: "Signés, à remettre",
