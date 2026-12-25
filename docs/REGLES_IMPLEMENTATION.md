@@ -436,6 +436,12 @@ reste applicable.
   encadrant, jury, validations) et prévention des doublons de sujets.
 - Laboratoires : commencer par le suivi des TP, des consommations et des
   équipements.
+- **25/12/2026 (E-01)** : éditions universitaires livrées côté API
+  (`/publications`) — comité de lecture par tours, décision motivée, ISBN
+  attribué par le service (saisie tracée, clé et unicité contrôlées), code
+  d'archive automatique ou saisi, copie à la Bibliothèque, catalogue des
+  parutions, audit de chaque étape. Rôle de la DGA Recherche et formats à
+  confirmer : hypothèses suivies dans `STATUT_MODULES.md`.
 
 ### 6.9 Support IT et maintenance des bâtiments — P1 (§ 4.5, § 4.7.2)
 - Tout signalement devient un ticket avec statut, responsable, horodatage de

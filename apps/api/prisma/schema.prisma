@@ -161,6 +161,10 @@ model Utilisateur {
   installationsAnnulees   InstallationEtudiant[]     @relation("InstallationAnnuleePar")
   piecesDossierConstatees PieceDossier[]             @relation("PieceDossierConstateePar")
   piecesDossierRetirees   PieceDossier[]             @relation("PieceDossierRetireePar")
+  // Éditions universitaires (E-01)
+  publicationsDeposees    Publication[]              @relation("PublicationEnregistreePar")
+  avisLectureSaisis       AvisLecture[]              @relation("AvisLectureSaisiPar")
+  piecesPublications      PiecePublication[]         @relation("PiecePublicationAjouteePar")
   // Demandes de travaux (MB-01)
   travauxSignales         DemandeTravaux[]           @relation("TravauxSignalePar")
   travauxConstates        DemandeTravaux[]           @relation("TravauxConstatePar")
@@ -1985,6 +1989,8 @@ model FichierStocke {
   justificatif     PieceDepense?
   /// Pièce d'un dossier d'inscription (S-03).
   pieceDossier     PieceDossier?
+  /// Manuscrit, rapport de lecture ou version finale d'une publication (E-01).
+  piecePublication PiecePublication?
   /// Pièce d'une demande de travaux : photo, facture, reçu… (MB-01).
   pieceTravaux     PieceTravaux?
   /// Pièce justificative d'une demande de congé académique (S-06).
@@ -2857,6 +2863,121 @@ model DecisionCircuit {
   auteur   Utilisateur     @relation("DecisionCircuitAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
 
   @@unique([instanceId, etapeIndex])
+}
+
+// ─── Éditions universitaires (E-01) ──────────────────────────────────────────
+
+enum TypePublication {
+  OUVRAGE
+  /// Numéro d'une revue de l'établissement.
+  NUMERO_REVUE
+  AUTRE
+}
+
+enum StatutPublication {
+  /// Manuscrit enregistré par le service des Éditions.
+  DEPOSEE
+  /// Transmise au comité de lecture.
+  EN_LECTURE
+  /// Révision demandée par le comité : nouvelle version attendue.
+  A_REVISER
+  ACCEPTEE
+  /// Publiée et archivée sous son code.
+  PUBLIEE
+  REJETEE
+  /// Retirée avant publication, avec motif.
+  RETIREE
+}
+
+enum SensAvisLecture {
+  FAVORABLE
+  A_REVISER
+  DEFAVORABLE
+}
+
+enum TypePiecePublication {
+  MANUSCRIT
+  RAPPORT_LECTURE
+  VERSION_FINALE
+}
+
+/// Publication universitaire suivie par le service des Éditions, du dépôt du
+/// manuscrit à l'archivage. Jamais supprimée : un abandon est un retrait motivé.
+/// - Service propriétaire : Éditions universitaires (rôle RESPONSABLE_PUBLICATIONS
+///   par défaut), seul à créer et à modifier.
+model Publication {
+  id                      String            @id @default(uuid())
+  type                    TypePublication
+  titre                   String
+  /// Noms des auteurs, dans l'ordre de signature (pas forcément de compte).
+  auteurs                 String[]
+  resume                  String?
+  /// Revue et numéro, pour un NUMERO_REVUE seulement.
+  revue                   String?
+  numeroRevue             String?
+  statut                  StatutPublication @default(DEPOSEE)
+  /// Tour de lecture en cours : augmente à chaque révision demandée.
+  tour                    Int               @default(1)
+  /// Date de réunion et motif de la dernière décision du comité.
+  dateDecision            DateTime?         @db.Date
+  motifDecision           String?
+  /// ISBN-13 sans tiret, attribué par le service lui-même (aucune API externe).
+  isbn                    String?           @unique
+  isbnAttribueLe          DateTime?
+  datePublication         DateTime?         @db.Date
+  /// Code d'archive, attribué par le registre PUBLICATIONS ou saisi.
+  codeArchive             String?           @unique
+  /// Copie remise à la Bibliothèque.
+  depotBibliothequeLe     DateTime?         @db.Date
+  exemplairesBibliotheque Int?
+  motifRetrait            String?
+  enregistreeParId        String
+  /// Verrou optimiste de chaque action.
+  version                 Int               @default(1)
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  enregistreePar Utilisateur        @relation("PublicationEnregistreePar", fields: [enregistreeParId], references: [id], onDelete: Restrict)
+  avis           AvisLecture[]
+  pieces         PiecePublication[]
+
+  @@index([statut, createdAt])
+  @@index([datePublication])
+}
+
+/// Avis d'un membre du comité de lecture, saisi par le service : les membres
+/// n'ont pas forcément de compte. Un avis par lecteur et par tour.
+model AvisLecture {
+  id            String          @id @default(uuid())
+  publicationId String
+  tour          Int
+  lecteur       String
+  sens          SensAvisLecture
+  commentaire   String?
+  saisiParId    String
+  createdAt     DateTime        @default(now())
+
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  saisiPar    Utilisateur @relation("AvisLectureSaisiPar", fields: [saisiParId], references: [id], onDelete: Restrict)
+
+  @@unique([publicationId, tour, lecteur])
+}
+
+model PiecePublication {
+  id            String               @id @default(uuid())
+  publicationId String
+  fichierId     String               @unique
+  type          TypePiecePublication
+  /// Tour de lecture auquel la pièce se rapporte.
+  tour          Int
+  ajouteeParId  String
+  createdAt     DateTime             @default(now())
+
+  publication Publication   @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  fichier     FichierStocke @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  ajouteePar  Utilisateur   @relation("PiecePublicationAjouteePar", fields: [ajouteeParId], references: [id], onDelete: Restrict)
+
+  @@index([publicationId, tour, type])
 }
 
 // ─── Maintenance des bâtiments : demandes de travaux (MB-01) ─────────────────
