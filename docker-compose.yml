@@ -61,6 +61,15 @@ services:
   redis:
     image: redis:7
     container_name: isseg-redis
+    # noeviction : arrivé au plafond, Redis refuse les écritures au lieu
+    # d'effacer des tâches BullMQ. Un événement non publié reste dans la table
+    # OutboxEvent, d'où le relais le reprend.
+    command:
+      - redis-server
+      - --maxmemory
+      - ${REDIS_MEMOIRE_MAX:-256mb}
+      - --maxmemory-policy
+      - noeviction
     ports:
       - "127.0.0.1:${REDIS_PORT_HOTE:-6379}:6379"
     volumes:
