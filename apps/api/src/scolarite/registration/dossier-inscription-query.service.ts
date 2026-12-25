@@ -9,6 +9,7 @@ import {
   PaginatedDossiersInscriptionResponseDto,
 } from './dto/dossier-inscription.response.dto';
 import { DossierInscriptionStatsResponseDto } from './dto/dossier-inscription-stats.response.dto';
+import { etudiantsContenant } from '../etudiants/recherche-etudiants';
 
 const DOSSIER_LIST_SELECT = {
   id: true,
@@ -93,26 +94,16 @@ export class DossierInscriptionQueryService {
     }
 
     const skip = (page - 1) * limit;
-    const where: Prisma.DossierInscriptionWhereInput = { anneeId };
-    if (query.statut) where.statutDossier = query.statut;
-    if (query.typeDossier) where.typeDossier = query.typeDossier;
     // Chaque mot doit être trouvé : « Fatou Camara » vaut « Camara Fatou ».
     const mots = (query.q ?? '').split(/\s+/).filter(Boolean);
     if (mots.length > 0) {
-      where.AND = mots.map((mot) => {
-        const contient = { contains: mot, mode: 'insensitive' as const };
-        return {
-          etudiant: {
-            OR: [
-              { utilisateur: { nom: contient } },
-              { utilisateur: { prenom: contient } },
-              { matriculeUnique: contient },
-              { ine: contient },
-            ],
-          },
-        };
-      });
+      const [data, total] = await this.rechercher(mots, anneeId, query);
+      return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
     }
+
+    const where: Prisma.DossierInscriptionWhereInput = { anneeId };
+    if (query.statut) where.statutDossier = query.statut;
+    if (query.typeDossier) where.typeDossier = query.typeDossier;
 
     const [rows, total] = await Promise.all([
       this.prisma.dossierInscription.findMany({
@@ -129,6 +120,43 @@ export class DossierInscriptionQueryService {
       data: rows.map((row) => this.toListItemDto(row)),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  /** Recherche par mots, avec les mêmes filtres et le même ordre que la liste. */
+  private async rechercher(
+    mots: string[],
+    anneeId: string,
+    { page, limit, statut, typeDossier }: QueryDossierInscriptionDto,
+  ): Promise<[DossierInscriptionListItemDto[], number]> {
+    const conditions = Prisma.join(
+      [
+        Prisma.sql`d."anneeId" = ${anneeId}`,
+        ...(statut ? [Prisma.sql`d."statutDossier" = ${statut}::"StatutDossier"`] : []),
+        ...(typeDossier
+          ? [Prisma.sql`d."typeDossier" = ${typeDossier}::"TypeDossierInscription"`]
+          : []),
+        ...mots.map((mot) => Prisma.sql`d."etudiantId" IN (${etudiantsContenant(mot)})`),
+      ],
+      ' AND ',
+    );
+    const [data, [{ total }]] = await Promise.all([
+      this.prisma.$queryRaw<DossierInscriptionListItemDto[]>`
+        SELECT d."id", e."matriculeUnique" AS "matricule",
+               u."nom" AS "etudiantNom", u."prenom" AS "etudiantPrenom",
+               f."nom" AS "filiere", c."libelle" AS "classeLibelle",
+               d."statutDossier", d."dateSoumission"
+        FROM "DossierInscription" d
+        JOIN "Etudiant" e ON e."id" = d."etudiantId"
+        JOIN "Utilisateur" u ON u."id" = e."userId"
+        JOIN "Classe" c ON c."id" = d."classeId"
+        JOIN "Filiere" f ON f."id" = c."filiereId"
+        WHERE ${conditions}
+        ORDER BY d."createdAt" DESC, d."id"
+        LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+      this.prisma.$queryRaw<[{ total: number }]>`
+        SELECT COUNT(*)::int AS "total" FROM "DossierInscription" d WHERE ${conditions}`,
+    ]);
+    return [data, total];
   }
 
   /** Fiche d'un dossier, avec la version exigée par les transitions. Consultation journalisée. */

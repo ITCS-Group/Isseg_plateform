@@ -24,6 +24,7 @@ interface PrismaMock {
   role: { findUnique: jest.Mock };
   auditLog: { create: jest.Mock };
   $transaction: jest.Mock;
+  $queryRaw: jest.Mock;
 }
 
 const ACTEUR = 'acteur-scolarite';
@@ -98,6 +99,7 @@ describe('EtudiantService', () => {
       },
       role: { findUnique: jest.fn().mockResolvedValue({ id: 'role-etudiant' }) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
+      $queryRaw: jest.fn(),
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
@@ -261,8 +263,7 @@ describe('EtudiantService', () => {
       const resultat = await service.findAll({ page: 3, limit: 20 });
 
       const args = prisma.etudiant.findMany.mock.calls[0][0];
-      expect(args).toMatchObject({ skip: 40, take: 20, where: {} });
-      expect(prisma.etudiant.count).toHaveBeenCalledWith({ where: {} });
+      expect(args).toMatchObject({ skip: 40, take: 20, orderBy: [{ utilisateur: { nom: 'asc' } }, { utilisateur: { prenom: 'asc' } }, { id: 'asc' }] });
       expect(resultat).toEqual({
         data: [{ id: 'etu-1', nom: 'Diallo', prenom: 'Fatoumata', matricule: 'ISSEG-2026-0001', ine: 'INE-1' }],
         meta: { total: 41, page: 3, limit: 20, totalPages: 3 },
@@ -271,20 +272,17 @@ describe('EtudiantService', () => {
       expect(Object.keys(args.select).sort()).toEqual(['id', 'ine', 'matriculeUnique', 'utilisateur']);
     });
 
-    it('filtre `q` sur nom, prénom, matricule et INE (insensible à la casse)', async () => {
-      await service.findAll({ page: 1, limit: 20, q: 'dia' });
+    it('avec `q` : passe par la recherche indexée, même forme de réponse', async () => {
+      const ligne = { id: 'etu-1', nom: 'Diallo', prenom: 'Fatoumata', matricule: null, ine: null };
+      prisma.$queryRaw.mockResolvedValueOnce([ligne]).mockResolvedValueOnce([{ total: 21 }]);
 
-      const where = prisma.etudiant.findMany.mock.calls[0][0].where;
-      const contient = { contains: 'dia', mode: 'insensitive' };
-      expect(where).toEqual({
-        OR: [
-          { utilisateur: { nom: contient } },
-          { utilisateur: { prenom: contient } },
-          { matriculeUnique: contient },
-          { ine: contient },
-        ],
+      const resultat = await service.findAll({ page: 2, limit: 20, q: 'dia' });
+
+      expect(resultat).toEqual({
+        data: [ligne],
+        meta: { total: 21, page: 2, limit: 20, totalPages: 2 },
       });
-      expect(prisma.etudiant.count).toHaveBeenCalledWith({ where });
+      expect(prisma.etudiant.findMany).not.toHaveBeenCalled();
     });
 
     it('liste vide : totalPages vaut 1', async () => {

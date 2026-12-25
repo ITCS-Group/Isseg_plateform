@@ -5,6 +5,7 @@ import { DossierInscriptionQueryService } from './dossier-inscription-query.serv
 interface PrismaMock {
   anneeUniversitaire: { findFirst: jest.Mock };
   dossierInscription: { findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
+  $queryRaw: jest.Mock;
 }
 
 const ACTIVE_ANNEE_ID = 'annee-active-1';
@@ -35,6 +36,7 @@ describe('DossierInscriptionQueryService', () => {
     prisma = {
       anneeUniversitaire: { findFirst: jest.fn() },
       dossierInscription: { findMany: jest.fn(), count: jest.fn(), findUnique: jest.fn() },
+      $queryRaw: jest.fn(),
     };
     audit = { recordConsultation: jest.fn() };
     service = new DossierInscriptionQueryService(prisma as never, audit as never);
@@ -76,15 +78,24 @@ describe('DossierInscriptionQueryService', () => {
 
   describe('findAll', () => {
     it("année demandée : l'année active n'est pas lue ; filtres et mots combinés", async () => {
+      prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]);
+      const result = await service.findAll({ page: 1, limit: 20, anneeId: 'a-1', statut: 'SOUMIS', q: '  Fatou   Camara ' });
+      expect(result).toEqual({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } });
+      expect(prisma.anneeUniversitaire.findFirst).not.toHaveBeenCalled();
+      expect(prisma.dossierInscription.findMany).not.toHaveBeenCalled();
+      const conditions = prisma.$queryRaw.mock.calls[1][1];
+      const fois = (mot: string) => Array(4).fill(`%${mot}%`);
+      expect(conditions.values).toEqual(['a-1', 'SOUMIS', ...fois('Fatou'), ...fois('Camara')]);
+    });
+
+    it('statut seul, sans recherche : filtre Prisma', async () => {
       prisma.dossierInscription.findMany.mockResolvedValue([]);
       prisma.dossierInscription.count.mockResolvedValue(0);
-      await service.findAll({ page: 1, limit: 20, anneeId: 'a-1', statut: 'SOUMIS', q: '  Fatou   Camara ' });
-      expect(prisma.anneeUniversitaire.findFirst).not.toHaveBeenCalled();
+      await service.findAll({ page: 1, limit: 20, anneeId: 'a-1', statut: 'SOUMIS', q: '   ' });
       const { where } = prisma.dossierInscription.findMany.mock.calls[0][0];
-      expect(where).toMatchObject({ anneeId: 'a-1', statutDossier: 'SOUMIS' });
-      expect(where.AND).toHaveLength(2);
-      expect(where.AND[0].etudiant.OR).toHaveLength(4);
+      expect(where).toEqual({ anneeId: 'a-1', statutDossier: 'SOUMIS' });
       expect(prisma.dossierInscription.count).toHaveBeenCalledWith({ where });
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
     });
 
     it("aucune année active → page vide, aucune requête findMany/count", async () => {

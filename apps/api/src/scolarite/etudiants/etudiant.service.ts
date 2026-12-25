@@ -19,6 +19,7 @@ import {
 } from './dto/etudiant.response.dto';
 import { ListEtudiantQueryDto } from './dto/list-etudiant-query.dto';
 import { UpdateEtudiantDto } from './dto/update-etudiant.dto';
+import { etudiantsContenant } from './recherche-etudiants';
 
 // ── Sélections Prisma ────────────────────────────────────────────────────────
 
@@ -77,20 +78,24 @@ export class EtudiantService {
   // ── Lecture ───────────────────────────────────────────────────────────────
 
   async findAll(query: ListEtudiantQueryDto): Promise<PaginatedEtudiantResponseDto> {
-    const where: Prisma.EtudiantWhereInput = query.q
-      ? {
-          OR: [
-            { utilisateur: { nom: { contains: query.q, mode: 'insensitive' } } },
-            { utilisateur: { prenom: { contains: query.q, mode: 'insensitive' } } },
-            { matriculeUnique: { contains: query.q, mode: 'insensitive' } },
-            { ine: { contains: query.q, mode: 'insensitive' } },
-          ],
-        }
-      : {};
+    const [data, total] = query.q
+      ? await this.rechercher(query.q, query)
+      : await this.lister(query);
 
+    return {
+      data,
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  private async lister(query: ListEtudiantQueryDto): Promise<[EtudiantListItemDto[], number]> {
     const [rows, total] = await Promise.all([
       this.prisma.etudiant.findMany({
-        where,
         select: ETUDIANT_LIST_SELECT,
         orderBy: [
           { utilisateur: { nom: 'asc' } },
@@ -100,18 +105,28 @@ export class EtudiantService {
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),
-      this.prisma.etudiant.count({ where }),
+      this.prisma.etudiant.count(),
     ]);
+    return [rows.map((row) => this.toListItem(row)), total];
+  }
 
-    return {
-      data: rows.map((row) => this.toListItem(row)),
-      meta: {
-        total,
-        page: query.page,
-        limit: query.limit,
-        totalPages: Math.max(1, Math.ceil(total / query.limit)),
-      },
-    };
+  private async rechercher(
+    q: string,
+    { page, limit }: ListEtudiantQueryDto,
+  ): Promise<[EtudiantListItemDto[], number]> {
+    const trouves = etudiantsContenant(q);
+    const [data, [{ total }]] = await Promise.all([
+      this.prisma.$queryRaw<EtudiantListItemDto[]>`
+        SELECT e."id", u."nom", u."prenom", e."matriculeUnique" AS "matricule", e."ine"
+        FROM "Etudiant" e
+        JOIN "Utilisateur" u ON u."id" = e."userId"
+        WHERE e."id" IN (${trouves})
+        ORDER BY u."nom", u."prenom", e."id"
+        LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+      this.prisma.$queryRaw<[{ total: number }]>`
+        SELECT COUNT(*)::int AS "total" FROM (${trouves}) trouves`,
+    ]);
+    return [data, total];
   }
 
   async findOne(id: string): Promise<EtudiantResponseDto> {
