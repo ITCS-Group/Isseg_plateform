@@ -34,17 +34,17 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 |---|---|---|
 | `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
-| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite`, `GET /signalements-scolarite/:id`, `POST .../:id/transmission`, `POST .../:id/cloture` (rôles configurables `SIGNALEMENT_ROLES_*`, lecture aussi pour `ADMIN`). |
+| `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite`, `GET /signalements-scolarite/:id`, `POST .../:id/transmission`, `POST .../:id/cloture` (rôles configurables `SIGNALEMENT_ROLES_*`, lecture aussi pour `ADMIN`). Documents officiels (S-05) : `POST/GET /demandes-documents`, `GET /demandes-documents/:id`, `POST .../:id/{conformite,paiement,generation,delivrance,rejet}` (rôles configurables `DOCUMENTS_OFFICIELS_ROLES_*`) ; diplômes : `POST/GET /diplomes`, `GET /diplomes/:id`, `POST /diplomes/:id/{rejet,delivrance}` (`DIPLOME_ROLES_ELABORATION`) ; lecture des PDF d'attestations, certificats et diplômes. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
-| `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. |
+| `CHEF_DEPARTEMENT` | Pédagogie, référentiels, personnel (lecture) ; circuit des notes (décision au conseil de département, N-03) | Backend livré, aucun écran dédié. **Depuis B-03, lecture restreinte à son périmètre** : le département qu'il dirige (`Departement.directeurId`), ses sections, ses filières, leurs classes, cours-classes, épreuves, notes et lots de notes, et le personnel rattaché à ce département. Sans département dirigé (ou fiche du personnel désactivée), il ne voit rien. Diplômes (S-05) : première signature des diplômes des filières de son département (`POST /diplomes/:id/signature-departement`), refus motivé (`POST /diplomes/:id/rejet`), lecture limitée à son département (`GET /diplomes`, `GET /diplomes/:id`). |
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Signature ou renvoi des projets d'actes (C-03, `POST /projets-actes/:id/decision`, rôle configurable `PROJETS_ACTES_ROLES_SIGNATURE`) ; la signature numérote l'acte au registre des actes. Aucun écran. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Signature ou renvoi des projets d'actes (C-03, `POST /projets-actes/:id/decision`, rôle configurable `PROJETS_ACTES_ROLES_SIGNATURE`) ; la signature numérote l'acte au registre des actes. Aucun écran. Diplômes (S-05) : seconde signature après celle du chef de département (`POST /diplomes/:id/signature-direction`, rôle configurable `DIPLOME_ROLES_SIGNATURE_DIRECTION`), qui numérote le diplôme et en demande le PDF ; refus motivé ; lecture de tous les diplômes. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
-| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite/mes-signalements`, `GET /signalements-scolarite/:id` (les siens). Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
+| `ETUDIANT` | Bibliothèque (lecture catalogue, réservation) | ✅ Backend livré (même chantier) pour la partie Bibliothèque uniquement : `GET /ouvrages`, `GET /emprunts` (scopé à ses propres emprunts, actuellement toujours vide), `POST /reservations`, lecture `/documents-academiques` diffusés. **Ne peut plus emprunter à domicile depuis le 20/08** (restriction ENSEIGNANT-only, réactivable par configuration sans nouveau code). Notes publiées : `GET /resultats` (N-04, ses seuls lots publiés ; la première lecture d'un lot date la preuve de communication). Notes présentées avant la section (N-02b) : `GET /presentations-notes`, `POST /presentations-notes/:reponseId/reponse` (valider ou contester, une fois, avant l'échéance). Relevés de notes (N-08) : `POST /releves-notes/moi`, `GET /releves-notes/moi`, lecture de ses PDF. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite/mes-signalements`, `GET /signalements-scolarite/:id` (les siens). Documents officiels (S-05) : `POST/GET /demandes-documents/mes-demandes`, `GET /demandes-documents/:id` (les siennes), `GET /diplomes/mes-diplomes`, `GET /diplomes/:id` (les siens) ; PDF lisible une fois le document délivré. Le reste du **Portail Étudiant** (profil, autres documents) reste non implémenté — aucun écran frontend. |
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Projets d'actes (C-03) : `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`, `POST/GET /projets-actes`, `GET/PATCH /projets-actes/:id`, `GET /projets-actes/:id/revisions/:numero`, `POST /projets-actes/:id/soumission`, `POST /projets-actes/:id/abandon` (rôle configurable `PROJETS_ACTES_ROLES_REDACTION`). Aucun écran. |
@@ -619,6 +619,79 @@ déposé par l'étudiant ou par la Scolarité, instruit par la Scolarité. Aucun
   5. délivrance réservée à la Scolarité (ni `ADMIN`, ni rôles de
      département) ; aucune notification à la génération ;
   6. signature numérique non traitée (socle B-06).
+
+## Points ouverts — documents officiels et diplômes (S-05)
+
+Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
+écran. Documents produits par le socle B-06 ; relevé délégué à N-08.
+
+- **Sources** : analyse des entretiens (§ 4.2, Groupe 4) — attestations de
+  niveau, d'inscription, de réinscription, d'orientation de fin de cycle et de
+  soutenance ; certificat de scolarité ; relevés en extrait ou en bulletin ;
+  « délivrance payante » ; diplômes « élaborés par la Scolarité, signés par le
+  chef de département puis par le DG ». CLAUDE.md : numéro unique, trace de
+  signature, PDF archivé, journal de délivrance ; régularité pour recevoir
+  relevés et certificats.
+- **Demandes** (`DemandeDocument`, journal `JournalDemandeDocument`) :
+  déposées par l'étudiant pour lui-même (`/demandes-documents/mes-demandes`)
+  ou par la Scolarité (par matricule), pour une année où l'étudiant est
+  inscrit. Cycle `DEPOSEE` → `CONFORME` (mention complémentaire facultative,
+  ex. soutenance) → `PAIEMENT_CONSTATE` (types payants : référence de reçu,
+  date, montant s'il figure ; un reçu ne paie qu'une demande en vigueur) →
+  génération (`POST .../generation` : numéro et `DocumentGenere` B-06, statut
+  inchangé) → `DELIVREE` (PDF archivé exigé ; à qui, par qui, quand).
+  `REJETEE` avec motif à toute étape avant la génération ; après, le document
+  numéroté ne peut plus qu'être délivré. Verrou `version`, audit et
+  notifications dans la transaction ; l'usage déclaré n'est copié ni dans
+  l'audit ni dans les données du document.
+- **Génération** : registres `ATTESTATIONS` (modèle `ATTESTATION_V1`, les cinq
+  attestations) et `CERTIFICATS_SCOLARITE` (`CERTIFICAT_SCOLARITE_V1`) ; le
+  relevé en extrait annuel est demandé à N-08 (`RELEVE_NOTES`,
+  `RELEVE_NOTES_V1`), qui applique ses conditions (résultats complets et
+  clôturés, régularité) et réutilise un relevé de résultats identiques.
+  Matricule ISSEG exigé ; régularité exigée pour les types configurés.
+- **Diplômes** (`Diplome`, journal `JournalDiplome`) : élaborés par la
+  Scolarité (intitulé, mention ; identité, filière, département et année
+  figés avec leur empreinte SHA-256), un seul en vigueur par étudiant et par
+  année. `ELABORE` → `SIGNE_DEPARTEMENT` (chef du département de la filière,
+  fiche du personnel active) → `SIGNE_DIRECTION` (direction, personne
+  distincte ; numéro `DIPLOMES` et document `DIPLOME_V1` demandés dans la
+  même transaction, avec les deux signataires et l'empreinte) → `DELIVRE`.
+  `REJETE` motivé avant la signature de la direction, par la Scolarité ou le
+  signataire attendu ; une nouvelle élaboration est alors possible.
+- **Lecture des PDF** : agents de la Scolarité (et rôles de lecture des
+  diplômes) ; l'étudiant seulement une fois le document délivré.
+- **Contraintes CHECK** : conformité, paiement, génération, délivrance et
+  rejet cohérents avec le statut ; signatures ordonnées et document présent
+  exactement après la signature de la direction.
+- **Prérequis d'exploitation** : l'`ADMIN` crée les registres `ATTESTATIONS`,
+  `CERTIFICATS_SCOLARITE` et `DIPLOMES` (et `RELEVE_NOTES` pour N-08) ; sans
+  eux, génération ou signature de la direction répondent `409`.
+- **Manque côté worker (branche séparée à ouvrir)** : modèles PDF
+  `ATTESTATION_V1`, `CERTIFICAT_SCOLARITE_V1` et `DIPLOME_V1` (contrat :
+  données construites par `demandes-documents.service.ts` et
+  `diplomes.service.ts`). D'ici là, le worker signale ces documents en
+  `ECHEC` (modèle inconnu) ; ils se relancent avec le même numéro
+  (`POST /documents/:id/relancer`) une fois les modèles livrés.
+- **Hypothèses V1 (configurables)** : `DOCUMENTS_OFFICIELS_ROLES_INSTRUCTION`
+  et `..._ROLES_LECTURE` (`SCOLARITE`), `DOCUMENTS_OFFICIELS_TYPES_PAYANTS`
+  (tous les types ; `AUCUN` possible ; aucun montant fixé),
+  `DOCUMENTS_OFFICIELS_TYPES_REGULARITE` (certificat et relevé),
+  `DOCUMENTS_OFFICIELS_MAX_EN_COURS_ETUDIANT` (10), `DIPLOME_ROLES_ELABORATION`
+  (`SCOLARITE`), `DIPLOME_ROLES_SIGNATURE_DIRECTION` (`DIRECTEUR_GENERAL`),
+  `DIPLOME_ROLES_LECTURE` (`SCOLARITE`, `DIRECTEUR_GENERAL`). Non
+  configurables : la première signature par `CHEF_DEPARTEMENT` (sourcée) ; un
+  registre par famille de documents.
+- **Non traité, à confirmer avec la Scolarité** : relevé en extrait
+  semestriel et bulletin (tout le cursus) ; formulaire commun LMD / ancien
+  système ; montants, lieu et mode de paiement (seul le reçu est constaté) ;
+  contenu exact de chaque attestation et modèles officiels (D-07) ; contrôle
+  académique avant le diplôme (crédits, délibération), laissé à la Scolarité ;
+  annulation d'un document déjà numéroté ; signature numérique (l'empreinte
+  et le QR code B-06 en tiennent lieu) ; moteur de circuits C-04 non utilisé
+  pour le diplôme (deux signatures fixes et sourcées, un refus de signer, PDF
+  demandé à la dernière signature : un circuit à étapes surchargeables
+  aurait permis de retirer ou d'inverser les signatures).
 
 ## Points ouverts — numérotation et documents générés (B-06)
 

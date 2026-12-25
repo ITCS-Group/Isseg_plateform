@@ -176,6 +176,13 @@ model Utilisateur {
   signalementsSignales    SignalementScolarite[]     @relation("SignalementSignalePar")
   signalementsTransmis    SignalementScolarite[]     @relation("SignalementTransmisPar")
   signalementsClos        SignalementScolarite[]     @relation("SignalementClosPar")
+  // Documents officiels : demandes et diplômes (S-05)
+  demandesDocDeposees     DemandeDocument[]          @relation("DemandeDocumentDeposePar")
+  actionsDemandesDoc      JournalDemandeDocument[]   @relation("JournalDemandeDocumentActeur")
+  diplomesElabores        Diplome[]                  @relation("DiplomeElaborePar")
+  diplomesSignesDept      Diplome[]                  @relation("DiplomeSigneDepartementPar")
+  diplomesSignesDg        Diplome[]                  @relation("DiplomeSigneDirectionPar")
+  actionsDiplomes         JournalDiplome[]           @relation("JournalDiplomeActeur")
 }
 
 model Role {
@@ -340,6 +347,8 @@ model Departement {
   personnels Personnel[]         @relation("PersonnelDepartement")
   filieres   Filiere[]
   sections   SectionAcademique[]
+  /// Diplômes à signer par le chef de ce département (S-05).
+  diplomes   Diplome[]
 }
 
 /// Section académique (objet maître, REGLES_IMPLEMENTATION § 3 règle 1 ;
@@ -404,6 +413,9 @@ model AnneeUniversitaire {
   lotsNotes                 LotNotes[]
   /// Paramètres de calcul des résultats de l'année, par filière (N-07).
   parametresCalculResultats ParametresCalculResultats[]
+  /// Documents officiels de l'année (S-05).
+  demandesDocuments         DemandeDocument[]
+  diplomes                  Diplome[]
 }
 
 model Filiere {
@@ -470,6 +482,9 @@ model Etudiant {
   congesAcademiques         CongeAcademique[]
   /// Signalements d'état civil et de bourse (S-09).
   signalementsScolarite     SignalementScolarite[]
+  /// Demandes de documents officiels et diplômes (S-05).
+  demandesDocuments         DemandeDocument[]
+  diplomes                  Diplome[]
 
   parents Parent[] @relation("ParentEtudiant")
 
@@ -2006,6 +2021,11 @@ model DocumentGenere {
   fichier   FichierStocke?       @relation(fields: [fichierId], references: [id], onDelete: Restrict)
   demandeur Utilisateur          @relation("DocumentDemandePar", fields: [demandeurId], references: [id], onDelete: Restrict)
 
+  /// Demandes de documents officiels servies par ce document (S-05).
+  demandesDocuments DemandeDocument[]
+  /// Diplôme dont ce document est la copie PDF (S-05).
+  diplome           Diplome?
+
   /// Une séquence n'est attribuée qu'une fois par registre et par année.
   @@unique([registreId, annee, sequence])
   @@index([entity, entityId])
@@ -3040,4 +3060,188 @@ model HistoriqueProjetActe {
   acteur Utilisateur @relation("HistoriqueProjetActeActeur", fields: [acteurId], references: [id], onDelete: Restrict)
 
   @@index([projetId, createdAt])
+}
+
+// ─── Scolarité : documents officiels (S-05) ──────────────────────────────────
+
+/// Documents délivrés sur demande (entretien Groupe 4, Scolarité) :
+/// attestations, certificat de scolarité, relevé de notes en extrait annuel.
+/// L'extrait semestriel et le bulletin (tout le cursus) ne sont pas encore
+/// produits.
+enum TypeDocumentOfficiel {
+  ATTESTATION_NIVEAU
+  ATTESTATION_INSCRIPTION
+  ATTESTATION_REINSCRIPTION
+  ATTESTATION_ORIENTATION
+  ATTESTATION_SOUTENANCE
+  CERTIFICAT_SCOLARITE
+  RELEVE_EXTRAIT_ANNUEL
+}
+
+/// Cycle d'une demande : contrôle de conformité, paiement constaté (types
+/// payants), génération du document (B-06), délivrance. Rejet motivé avant
+/// la génération.
+enum StatutDemandeDocument {
+  DEPOSEE
+  CONFORME
+  PAIEMENT_CONSTATE
+  DELIVREE
+  REJETEE
+}
+
+enum ActionDemandeDocument {
+  DEPOT
+  CONFORMITE
+  PAIEMENT
+  GENERATION
+  DELIVRANCE
+  REJET
+}
+
+model DemandeDocument {
+  id                         String                @id @default(uuid())
+  etudiantId                 String
+  type                       TypeDocumentOfficiel
+  /// Année universitaire concernée (inscription de l'étudiant cette année).
+  anneeId                    String
+  /// Usage déclaré par le demandeur, facultatif.
+  motifDemande               String?
+  statut                     StatutDemandeDocument @default(DEPOSEE)
+  /// Type payant au dépôt (configuration figée sur la demande).
+  payante                    Boolean
+  deposeParId                String
+  /// Mention complémentaire imprimée (ex. soutenance), saisie à la conformité.
+  complement                 String?
+  conformeLe                 DateTime?
+  /// Reçu de paiement constaté par la Scolarité ; référence normalisée.
+  paiementReference          String?
+  /// Copie de la référence tant que la demande n'est pas rejetée : un reçu
+  /// ne paie qu'une demande en vigueur.
+  paiementReferenceEnVigueur String?               @unique
+  paiementDate               DateTime?             @db.Date
+  /// Montant en francs guinéens, s'il figure sur le reçu.
+  paiementMontant            Int?
+  paiementConstateLe         DateTime?
+  /// Document numéroté (B-06) ; un relevé identique peut servir plusieurs demandes.
+  documentId                 String?
+  genereLe                   DateTime?
+  delivreLe                  DateTime?
+  /// Personne à qui le document a été remis.
+  remisA                     String?
+  rejeteLe                   DateTime?
+  motifRejet                 String?
+  /// Verrou optimiste des transitions.
+  version                    Int                   @default(1)
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+
+  etudiant  Etudiant                 @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  annee     AnneeUniversitaire       @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  deposePar Utilisateur              @relation("DemandeDocumentDeposePar", fields: [deposeParId], references: [id], onDelete: Restrict)
+  document  DocumentGenere?          @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  journal   JournalDemandeDocument[]
+
+  @@index([etudiantId, createdAt])
+  @@index([statut, type, createdAt])
+  @@index([documentId])
+}
+
+/// Journal de traitement et de délivrance d'une demande : chaque action, son
+/// auteur, sa date, son motif. Jamais modifié ni supprimé.
+model JournalDemandeDocument {
+  id          String                 @id @default(uuid())
+  demandeId   String
+  action      ActionDemandeDocument
+  statutAvant StatutDemandeDocument?
+  statutApres StatutDemandeDocument
+  motif       String?
+  acteurId    String
+  createdAt   DateTime               @default(now())
+
+  demande DemandeDocument @relation(fields: [demandeId], references: [id], onDelete: Restrict)
+  acteur  Utilisateur     @relation("JournalDemandeDocumentActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([demandeId, createdAt])
+}
+
+/// Diplôme élaboré par la Scolarité, signé par le chef de département puis
+/// par le directeur général (entretien Groupe 4), dans cet ordre ; le PDF
+/// numéroté est demandé à la signature de la direction. Rejet motivé avant.
+enum StatutDiplome {
+  ELABORE
+  SIGNE_DEPARTEMENT
+  SIGNE_DIRECTION
+  DELIVRE
+  REJETE
+}
+
+enum ActionDiplome {
+  ELABORATION
+  SIGNATURE_DEPARTEMENT
+  SIGNATURE_DIRECTION
+  DELIVRANCE
+  REJET
+}
+
+model Diplome {
+  id                    String        @id @default(uuid())
+  etudiantId            String
+  /// Année d'obtention (inscription de l'étudiant cette année).
+  anneeId               String
+  /// Département de la filière : son chef signe en premier.
+  departementId         String
+  intitule              String
+  mention               String?
+  /// Données arrêtées à l'élaboration (identité, filière, année), imprimées
+  /// telles quelles ; jamais modifiées ensuite.
+  donnees               Json
+  /// SHA-256 des données : chaque signature porte sur cette empreinte.
+  empreinte             String
+  statut                StatutDiplome @default(ELABORE)
+  elaboreParId          String
+  signeDepartementLe    DateTime?
+  signeDepartementParId String?
+  signeDirectionLe      DateTime?
+  signeDirectionParId   String?
+  documentId            String?       @unique
+  delivreLe             DateTime?
+  remisA                String?
+  rejeteLe              DateTime?
+  motifRejet            String?
+  /// « etudiantId:anneeId » tant que le diplôme n'est pas rejeté : un seul
+  /// diplôme en vigueur par étudiant et par année.
+  cleEnVigueur          String?       @unique
+  /// Verrou optimiste des transitions.
+  version               Int           @default(1)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  etudiant            Etudiant           @relation(fields: [etudiantId], references: [id], onDelete: Restrict)
+  annee               AnneeUniversitaire @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  departement         Departement        @relation(fields: [departementId], references: [id], onDelete: Restrict)
+  elaborePar          Utilisateur        @relation("DiplomeElaborePar", fields: [elaboreParId], references: [id], onDelete: Restrict)
+  signeDepartementPar Utilisateur?       @relation("DiplomeSigneDepartementPar", fields: [signeDepartementParId], references: [id], onDelete: Restrict)
+  signeDirectionPar   Utilisateur?       @relation("DiplomeSigneDirectionPar", fields: [signeDirectionParId], references: [id], onDelete: Restrict)
+  document            DocumentGenere?    @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  journal             JournalDiplome[]
+
+  @@index([etudiantId, createdAt])
+  @@index([statut, departementId, createdAt])
+}
+
+/// Journal d'un diplôme : élaboration, signatures, délivrance, rejet.
+model JournalDiplome {
+  id          String         @id @default(uuid())
+  diplomeId   String
+  action      ActionDiplome
+  statutAvant StatutDiplome?
+  statutApres StatutDiplome
+  motif       String?
+  acteurId    String
+  createdAt   DateTime       @default(now())
+
+  diplome Diplome     @relation(fields: [diplomeId], references: [id], onDelete: Restrict)
+  acteur  Utilisateur @relation("JournalDiplomeActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([diplomeId, createdAt])
 }

@@ -10,6 +10,7 @@ import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
 import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
+import { lireConfigDocumentsOfficiels } from '../scolarite/documents-officiels/documents-officiels.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
@@ -105,6 +106,12 @@ export default () => ({
   // SIGNALEMENT_ETAT_CIVIL_CHAMPS, SIGNALEMENT_ETAT_CIVIL_DESTINATAIRE,
   // SIGNALEMENT_BOURSE_DESTINATAIRE, SIGNALEMENT_MAX_OUVERTS_ETUDIANT.
   signalements: lireConfigSignalements(process.env),
+  // Documents officiels et diplômes (chantier S-05, hypothèses) :
+  // DOCUMENTS_OFFICIELS_ROLES_INSTRUCTION, DOCUMENTS_OFFICIELS_ROLES_LECTURE,
+  // DOCUMENTS_OFFICIELS_TYPES_PAYANTS, DOCUMENTS_OFFICIELS_TYPES_REGULARITE,
+  // DOCUMENTS_OFFICIELS_MAX_EN_COURS_ETUDIANT, DIPLOME_ROLES_ELABORATION,
+  // DIPLOME_ROLES_SIGNATURE_DIRECTION, DIPLOME_ROLES_LECTURE.
+  documentsOfficiels: lireConfigDocumentsOfficiels(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),

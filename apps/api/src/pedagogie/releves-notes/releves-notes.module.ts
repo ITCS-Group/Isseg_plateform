@@ -25,5 +25,7 @@ import { CONFIG_RELEVES_RECLAMATIONS, RelevesNotesService } from './releves-note
     },
     RelevesNotesService,
   ],
+  // Exporté pour les demandes de relevé des documents officiels (S-05).
+  exports: [RelevesNotesService],
 })
 export class RelevesNotesModule {}
