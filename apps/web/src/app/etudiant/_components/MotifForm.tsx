@@ -14,6 +14,8 @@ interface MotifFormProps {
   id: string;
   label: string;
   hint: string;
+  /** Limite de l'API pour ce motif. */
+  max?: number;
   submitLabel: string;
   pending: boolean;
   error: string;
@@ -21,8 +23,18 @@ interface MotifFormProps {
   onCancel: () => void;
 }
 
-/** Saisie d'un motif obligatoire : contestation de notes présentées ou réclamation. */
-export function MotifForm({ id, label, hint, submitLabel, pending, error, onSubmit, onCancel }: MotifFormProps) {
+/** Saisie d'un motif obligatoire : contestation de notes présentées, réclamation, retrait d'un sujet. */
+export function MotifForm({
+  id,
+  label,
+  hint,
+  max = MOTIF_MAX,
+  submitLabel,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: MotifFormProps) {
   const [motif, setMotif] = useState("");
 
   function handleSubmit(e: FormEvent) {
@@ -37,7 +49,7 @@ export function MotifForm({ id, label, hint, submitLabel, pending, error, onSubm
           id={id}
           required
           rows={4}
-          maxLength={MOTIF_MAX}
+          maxLength={max}
           value={motif}
           onChange={(e) => setMotif(e.target.value)}
           disabled={pending}
