@@ -1,5 +1,4 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
-import { listerAnomaliesDelaiReprise } from '../auth/renouvellement.config';
 import { listerAnomaliesConfigDocuments } from '../documents/documents.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
@@ -8,6 +7,7 @@ import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamation
 import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
 import { listerAnomaliesConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { listerAnomaliesConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { listerAnomaliesDelaiReprise } from '../auth/renouvellement.config';
 import { listerAnomaliesConfigConges } from '../scolarite/conges/conges.config';
 import { listerAnomaliesConfigAuthentificationDiplomes } from '../scolarite/authentification-diplomes/authentification-diplomes.config';
 import { listerAnomaliesConfigSignalements } from '../scolarite/signalements/signalements.config';
@@ -127,7 +127,6 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
   return [
     ...productionIssues,
     ...readLoanRules(config).issues,
-    ...listerAnomaliesDelaiReprise(config),
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigCircuitNotes(config),
@@ -136,6 +135,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigResultats(config),
     ...listerAnomaliesConfigDocuments(config),
     ...listerAnomaliesConfigRegularite(config),
+    ...listerAnomaliesDelaiReprise(config),
     ...listerAnomaliesConfigConges(config),
     ...listerAnomaliesConfigSignalements(config),
     ...listerAnomaliesConfigDocumentsOfficiels(config),

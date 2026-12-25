@@ -1,5 +1,4 @@
 import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
-import { lireDelaiReprise } from '../auth/renouvellement.config';
 import { lireConfigDocuments } from '../documents/documents.config';
 import { lireConfigMoodle } from '../lms-moodle/moodle.config';
 import { lireConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
@@ -9,6 +8,7 @@ import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-an
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { lireDelaiReprise } from '../auth/renouvellement.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
 import { lireConfigAuthentificationDiplomes } from '../scolarite/authentification-diplomes/authentification-diplomes.config';
 import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
