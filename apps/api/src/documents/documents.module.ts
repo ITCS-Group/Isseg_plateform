@@ -28,13 +28,15 @@ import { RegistresService } from './registres.service';
   imports: [
     StorageModule,
     // Réception du PDF du worker : en mémoire, plafonnée à la taille
-    // maximale du stockage, un seul fichier et le champ sha256.
+    // maximale du stockage, un seul fichier et le champ sha256. `parts` vaut un
+    // de plus que les parties attendues : busboy compte aussi la fin du
+    // formulaire et refuse dès que la limite est atteinte.
     MulterModule.registerAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const config = configService.getOrThrow<ConfigStockage>('storage');
         return {
-          limits: { fileSize: config.tailleMaxOctets, files: 1, fields: 1, fieldSize: 128, parts: 2 },
+          limits: { fileSize: config.tailleMaxOctets, files: 1, fields: 1, fieldSize: 128, parts: 3 },
         };
       },
     }),
