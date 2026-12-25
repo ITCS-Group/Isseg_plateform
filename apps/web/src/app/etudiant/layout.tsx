@@ -8,6 +8,7 @@ import {
   BookOpen,
   ClipboardCheck,
   FileText,
+  Flag,
   GraduationCap,
   LayoutDashboard,
   MessageSquare,
@@ -28,6 +29,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "reclamations", label: "Réclamations", icon: MessageSquare, href: "/etudiant/reclamations" },
   { key: "releves", label: "Relevés de notes", icon: ScrollText, href: "/etudiant/releves" },
   { key: "documents", label: "Documents officiels", icon: Award, href: "/etudiant/documents" },
+  { key: "signalements", label: "Signalements", icon: Flag, href: "/etudiant/signalements" },
   { key: "bibliotheque", label: "Bibliothèque", icon: BookOpen, href: "/bibliotheque" },
 ];
 
