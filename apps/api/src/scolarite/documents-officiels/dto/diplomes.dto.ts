@@ -96,7 +96,35 @@ export class EntreeJournalDiplomeDto {
   @ApiProperty() createdAt: Date;
 }
 
+export class FiliereDiplomeDto {
+  @ApiProperty() code: string;
+  @ApiProperty() nom: string;
+}
+
+export class TitulaireDiplomeDto {
+  @ApiProperty() nom: string;
+  @ApiProperty() prenom: string;
+  @ApiProperty({ example: '2002-03-04', description: 'Date seule' }) dateNaissance: string;
+  @ApiProperty({ nullable: true, type: String }) matricule: string | null;
+  @ApiProperty({ nullable: true, type: String }) ine: string | null;
+}
+
+/** Contenu du diplôme arrêté à l'élaboration : ce que chaque signataire signe. */
+export class DonneesDiplomeDto {
+  @ApiProperty() intitule: string;
+  @ApiProperty({ nullable: true, type: String }) mention: string | null;
+  @ApiProperty({ type: TitulaireDiplomeDto }) etudiant: TitulaireDiplomeDto;
+  @ApiProperty() anneeUniversitaire: string;
+  @ApiProperty({ type: FiliereDiplomeDto }) filiere: FiliereDiplomeDto;
+  @ApiProperty({ description: 'Nom du département' }) departement: string;
+}
+
 export class DiplomeDetailDto extends DiplomeDto {
+  @ApiProperty({
+    type: DonneesDiplomeDto,
+    description: 'Contenu figé à l’élaboration, imprimé tel quel : à relire avant de signer',
+  })
+  donnees: DonneesDiplomeDto;
   @ApiProperty({ description: 'SHA-256 des données arrêtées à l’élaboration, objet des signatures' })
   empreinte: string;
   @ApiProperty({ format: 'uuid' }) elaboreParId: string;

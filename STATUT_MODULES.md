@@ -716,8 +716,9 @@ délégué à N-08.
   Matricule ISSEG exigé ; régularité exigée pour les types configurés.
 - **Diplômes** (`Diplome`, journal `JournalDiplome`) : élaborés par la
   Scolarité (intitulé, mention ; identité, filière, département et année
-  figés avec leur empreinte SHA-256), un seul en vigueur par étudiant et par
-  année. `ELABORE` → `SIGNE_DEPARTEMENT` (chef du département de la filière,
+  figés avec leur empreinte SHA-256 ; `GET /diplomes/:id` les renvoie dans
+  `donnees`, pour que chaque signataire relise ce qu'il signe), un seul en
+  vigueur par étudiant et par année. `ELABORE` → `SIGNE_DEPARTEMENT` (chef du département de la filière,
   fiche du personnel active) → `SIGNE_DIRECTION` (direction, personne
   distincte ; numéro `DIPLOMES` et document `DIPLOME_V1` demandés dans la
   même transaction, avec les deux signataires et l'empreinte) → `DELIVRE`.

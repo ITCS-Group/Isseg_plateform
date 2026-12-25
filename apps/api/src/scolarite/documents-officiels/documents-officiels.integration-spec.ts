@@ -524,6 +524,19 @@ describe('Diplômes (S-05)', () => {
     expect((await diplomes.lister(PAGE, autreChef)).meta.total).toBe(0);
     expect((await diplomes.lister(PAGE, s.chef)).meta.total).toBe(1);
 
+    // Chaque signataire relit tout ce qu'il signe : filière et département compris.
+    expect((await diplomes.detail(dip.id, s.chef)).donnees).toEqual(dip.donnees);
+    expect(dip.donnees).toMatchObject({
+      intitule: 'Licence professionnelle en Sciences de l’Éducation',
+      mention: 'Bien',
+      etudiant: {
+        matricule: elaboration(s).matricule,
+        dateNaissance: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      },
+      filiere: { nom: expect.any(String) },
+      departement: s.departement.nom,
+    });
+
     const signe = await diplomes.signerDepartement(dip.id, { version: 1 }, s.chef);
     expect(signe.signatureDepartement).toMatchObject({ parId: s.chef.id });
     const notifDg = await prisma.notification.findFirst({

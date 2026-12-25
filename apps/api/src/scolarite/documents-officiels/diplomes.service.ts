@@ -27,6 +27,7 @@ import type {
   DelivranceDto,
   DiplomeDetailDto,
   DiplomeDto,
+  DonneesDiplomeDto,
   ElaborerDiplomeDto,
   ListDiplomesQueryDto,
   MesDiplomesQueryDto,
@@ -220,7 +221,7 @@ export class DiplomesService implements OnModuleInit {
       anneeUniversitaire: inscription.anneeUniversitaire.libelle,
       filiere: { code: filiere.code, nom: filiere.nom },
       departement: filiere.departement.nom,
-    };
+    } satisfies DonneesDiplomeDto;
     const empreinte = empreinteDonnees(donnees);
     const departementId = filiere.departement.id;
 
@@ -758,6 +759,7 @@ export class DiplomesService implements OnModuleInit {
   private versDetail(l: LigneDetail): DiplomeDetailDto {
     return {
       ...this.versDto(l),
+      donnees: l.donnees as unknown as DonneesDiplomeDto,
       empreinte: l.empreinte,
       elaboreParId: l.elaboreParId,
       delivreLe: l.delivreLe,
