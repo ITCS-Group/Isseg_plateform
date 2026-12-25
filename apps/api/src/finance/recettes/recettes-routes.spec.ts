@@ -86,7 +86,7 @@ describe('Routes /ordres-recettes et /subventions-trimestrielles (F-05)', () => 
       .overrideModule(NotificationsModule)
       .useModule(class NotificationsSimule {})
       .overrideProvider(PrismaService)
-      .useValue({})
+      .useValue({ auditLog: { create: jest.fn() } })
       .overrideProvider(OrdresRecettesService)
       .useValue(ordres)
       .overrideProvider(SubventionsService)

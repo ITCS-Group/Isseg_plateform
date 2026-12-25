@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import { JournaliserConsultations } from '../../common/audit/journaliser-consultations.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -40,6 +41,7 @@ import { SubventionsService } from './subventions.service';
 @ApiBearerAuth('JWT')
 @Roles()
 @ApiResponse({ status: 403, description: 'Rôle non autorisé' })
+@JournaliserConsultations('SubventionTrimestrielle')
 @Controller({ path: 'subventions-trimestrielles', version: '1' })
 export class SubventionsController {
   constructor(private readonly subventions: SubventionsService) {}

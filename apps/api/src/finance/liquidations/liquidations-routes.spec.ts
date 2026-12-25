@@ -66,7 +66,7 @@ describe('Routes /liquidations-depense (F-04)', () => {
       .overrideModule(NotificationsModule)
       .useModule(class NotificationsSimule {})
       .overrideProvider(PrismaService)
-      .useValue({})
+      .useValue({ auditLog: { create: jest.fn() } })
       .overrideProvider(LiquidationsService)
       .useValue(liquidations)
       .compile();
