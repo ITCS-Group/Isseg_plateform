@@ -45,7 +45,7 @@ bloqué faute de travail, sauf arbitrage explicite consigné dans la PR.
 | **P1** | Notes / scolarité / parcours étudiant | Circuit complet de validation des notes, réclamations, documents académiques |
 | **P1** | Finance / courrier / notifications | Chaîne de dépense, registre électronique du courrier, notifications transverses |
 | **P1** | Utilisateurs / droits / audit | RBAC, journal d'audit, politiques d'accès (déjà en place, à maintenir) |
-| **P1** | Support IT / maintenance | Tickets, statuts, indicateurs (Support IT livré ; la maintenance des bâtiments reste à faire) |
+| **P1** | Support IT / maintenance | Tickets, statuts, indicateurs (livrés côté API ; voir § 10) |
 | **P2** | Bibliothèque, éditions, qualité, recherche, laboratoires | Extensions à prioriser selon le rapport valeur / effort |
 | **P2** | Poste médical | **Interdit de développer** sans étude dédiée de confidentialité et de périmètre (voir § 6.6) |
 
@@ -554,74 +554,75 @@ paramétrable et le point est suivi dans `STATUT_MODULES.md` :
 
 ---
 
-## 10. État de conformité du code au 18/12/2026
+## 10. État de conformité du code au 25/12/2026
 
-Comparaison du diagnostic avec la branche `main` au commit `d8740c2`. **À
+Comparaison du diagnostic avec la branche `main` au commit `f2e5935`. **À
 mettre à jour à chaque PR qui change l'état d'une ligne** (même règle que
 `STATUT_MODULES.md`).
 
-**Lecture d'ensemble** : le socle de sécurité (rôles, connexion, journal
-d'audit) et le Support IT sont conformes. Les chaînes classées **P1 par le
-diagnostic — notes et finance — ne sont pas implémentées**, alors que des
-modules P2 (bibliothèque) sont livrés : l'ordre de réalisation devra être
-réaligné sur le § 1.
+**Lecture d'ensemble** : les chaînes classées P0 et P1 par le diagnostic (notes,
+scolarité, documents officiels, dépense, marchés, courrier, notifications,
+maintenance) sont livrées **côté API**. Il manque leurs écrans, sauf pour
+l'inscription, l'enseignant, la bibliothèque, l'administration et le Support IT,
+et les confirmations de l'ISSEG (§ 7) : les règles non sourcées restent des
+hypothèses paramétrables, suivies dans `STATUT_MODULES.md`. « Partiel » signifie
+ici : code livré, écrans ou confirmations manquants.
 
 ### 10.1 Processus critiques (Tableau 12 du diagnostic)
 
 | Processus (priorité) | Attendu par le diagnostic | Existant dans le code | Verdict |
 |---|---|---|---|
-| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Validation au niveau du **cours** uniquement (`statutValidation`), pas des notes : notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12) ; relevés de notes annuels numérotés, délivrés après clôture des résultats (N-08, 24/12) | ⚠️ Partiel |
+| Validation des notes (P1) | 6 niveaux (enseignant → section → comité de programme → conseil de département → commission pédagogique → Grand Conseil), réclamations, preuve de communication | Saisie et modification des notes, historique `NoteEtudiantHistory`. Notes verrouillées dès que leur lot quitte la saisie enseignant (N-02, 23/12). Circuit (`LotNotes`, historique `DecisionLotNotes`) posé le 19/12 (N-01) ; transitions jusqu'au Grand Conseil avec rôles par étape en configuration (N-03, 23/12) ; publication, preuve de communication et dépôt (N-04, 23/12) ; présentation aux étudiants avant la section, validation ou absence de réaction tracée (N-02b, 23/12) ; réclamations bornées dans le temps, instruites par la section (N-05, 24/12) ; correction formelle après publication, versions rectificatives, solde des réclamations fondées (N-06, 24/12) ; calcul des résultats annuels sur les lots publiés (N-07, 24/12) ; relevés de notes annuels numérotés, délivrés après clôture des résultats (N-08, 24/12) | ⚠️ Partiel |
 | Inscription / rattachement (P1) | Référentiel étudiant porté par la Scolarité, import Parcoursup, contrôle des pièces, écart inscription / présence | Workflow de dossier en 5 états, motif de rejet obligatoire, `RegistrationHistory`, abandons et reprises ; création d'étudiant (avec INE) et de dossier ; preuve de paiement Parcoursup constatée sur le dossier et exigée pour `INSCRIT`, régularité recalculée (S-01b, 24/12) ; la validation d'un dossier crée l'`Inscription` de l'année (24/12) ; pièces requises paramétrables, constatées sur le dossier et exigées pour `SOUMIS` et `INSCRIT` (S-03, 24/12) ; import des exports Parcoursup par fichier CSV, validé par la Scolarité, avec rapport de réconciliation (S-02, 25/12 ; format officiel de l'export à confirmer, D-05) ; écart inscrits / installés en section (S-04) | ⚠️ Partiel |
-| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Types réels : relevés de notes (N-08), attestations, certificats de scolarité et diplômes (S-05, modèles PDF du worker à livrer) ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
+| Documents académiques (P1) | Attestations, relevés, diplômes numérotés et tracés | Socle transverse livré (B-06a, 24/12) : registres de numérotation, documents numérotés générés en PDF par le worker (B-06b), archivés avec empreinte, audités, vérifiables publiquement par QR code. Types réels : relevés de notes (N-08), attestations, certificats de scolarité et diplômes avec leurs modèles PDF (S-05), authentification des diplômes (S-08). Modèles officiels à confirmer (§ 7) ; `DocumentAcademique` = thèses et mémoires de la bibliothèque ; attestation provisoire Support IT hors socle | ⚠️ Partiel |
 | Calcul des résultats (P1, § 4.3) | Moyennes, crédits par année, dettes et rattrapages selon les règles de l'ISSEG | Calcul à la demande sur les lots publiés (N-07, 24/12) : paramètres saisis par la DGA Études par filière et par année (D-03, aucun défaut), coefficients et crédits par cours, dettes, rattrapage, progression vers 129 crédits. Règles non sourcées en hypothèses paramétrables, à confirmer | ⚠️ Partiel |
-| Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | `apps/api/src/finance/*` vides. `FraisScolarite` et `Transaction` existent sans route et ne sont plus lus par la régularité (S-01b) | ❌ Non fait |
-| Marchés publics (P1) | Cycle complet avec alertes | Ni modèle ni code | ❌ Non fait |
-| Courrier / actes (P1) | Registre électronique, numérotation automatique, preuve de transmission | Aucun modèle de courrier ; numérotation contrôlée réutilisable disponible (B-06a) | ❌ Non fait |
+| Dépense (P1) | Chaîne DAF → Contrôle Financier → Direction → Agence Comptable, pièces requises, rejet motivé | Engagement : constitution, visa, signature, prise en charge, rejet motivé (F-02) ; pièces exigées par type de dépense (F-03) ; liquidation et mandats (F-04) ; ordres de recettes et subventions trimestrielles avec alertes (F-05). Liste officielle des pièces à obtenir (D-08) ; aucun écran | ⚠️ Partiel |
+| Marchés publics (P1) | Cycle complet avec alertes | Plans de passation, cycle de la passation à la liquidation, retards et alertes de dépassement (F-06). Formulaires officiels à obtenir ; aucun écran | ⚠️ Partiel |
+| Courrier / actes (P1) | Registre électronique, numérotation automatique, preuve de transmission | Registres du courrier numérotés (C-01), diffusion des actes avec accusé (C-02), projets d'actes révisés et signés (C-03), circuits paramétrables (C-04). Format des numéros à confirmer ; aucun écran | ⚠️ Partiel |
 | Preuves qualité — SIAC (P2) | Dépôt des preuves par les services, lien ANAQ | Ni modèle ni code | ❌ Non fait (P2) |
 | Support informatique (P1) | Tickets et statistiques | Requêtes, interventions, techniciens, parc de postes, formations, synthèse mensuelle, 8 écrans `/it` | ✅ Conforme |
-| Maintenance des bâtiments (P1) | Signalement → constat → devis → validation DAF → clôture, utilisable sans poste sur place | Ni modèle ni code | ❌ Non fait |
+| Maintenance des bâtiments (P1) | Signalement → constat → devis → validation DAF → clôture, utilisable sans poste sur place | Circuit complet avec saisie relais (MB-01), suivi de l'énergie (MB-02). Aucun écran, dont l'écran mobile attendu | ⚠️ Partiel |
 | Suivi médical (P2) | Interdit sans étude de confidentialité | Aucun module | ✅ Conforme (abstention voulue) |
 
-Hors priorités P0/P1 mais déjà réalisés : bibliothèque (P2, backend complet,
-aucun écran), messagerie interne. Portail Parent (hors diagnostic) : modèles
+Hors priorités P0/P1 mais déjà réalisés : bibliothèque (P2, API et écrans),
+éditions universitaires (P2, E-01, aucun écran), messagerie interne. Recherche,
+mémoires et laboratoires (P2) : non faits. Portail Parent (hors diagnostic) : modèles
 seulement, dossiers de code vides.
 
 ### 10.2 Points de contrôle à préserver (§ 5.1)
 
 | Point de contrôle | Verdict |
 |---|---|
-| Séparation des rôles et niveaux de validation (notes, finance) | ❌ Aucune des deux chaînes n'existe |
+| Séparation des rôles et niveaux de validation (notes, finance) | ✅ Circuit des notes (N-03) et chaîne de dépense (F-02, F-04) : un rôle par étape, configurable |
 | Période de réclamation avant clôture des résultats | ⚠️ Période bornée et clôture calculée (N-05, 24/12) ; une réclamation fondée est soldée par la correction formelle qui la cite (N-06, 24/12) |
-| Contrôle de complétude des pièces | ❌ Texte libre |
+| Contrôle de complétude des pièces | ✅ Pièces obligatoires exigées à l'inscription (S-03) et par type de dépense (F-03) ; listes officielles à confirmer |
 | Validation réglementaire des programmes | ⚠️ Validation des cours, pas des programmes |
 | Confidentialité des données médicales | ✅ Pas de module |
-| Historique des décisions et modifications | ✅ `AuditLog` dans 18 services, historique des notes et des dossiers. Exception : le workflow d'inscription n'écrit pas dans `AuditLog` |
+| Historique des décisions et modifications | ✅ `AuditLog` écrit dans la transaction de chaque mutation, workflow d'inscription compris ; historiques des notes et des dossiers |
 
 ### 10.3 Exigences transversales
 
 | Exigence | Verdict |
 |---|---|
 | RBAC, authentification, verrouillage après échecs | ✅ |
-| Journalisation des opérations sensibles | ✅ pour les mutations, ❌ pour les **consultations** de données sensibles |
-| Notifications transverses (§ 3.6 du diagnostic) | ❌ Le worker ne traite que la synchronisation Moodle |
+| Journalisation des opérations sensibles | ✅ pour les mutations ; ⚠️ pour les **consultations** : journalisées pour les notes, les résultats, les relevés, les dossiers, les preuves de paiement, la régularité et les fichiers, pas encore pour les données financières |
+| Notifications transverses (§ 3.6 du diagnostic) | ✅ Centre de notifications, diffusions ciblées (B-07) et e-mails envoyés par le worker. SMS : pas de passerelle choisie |
 | Résistance aux coupures | ✅ Transactions, `OutboxEvent` et `ProcessedJob` |
 | Sauvegardes et restauration (P0) | ⚠️ Scripts et procédure livrés (`scripts/backup-db.sh`, `restore-db.sh`, `verify-backup.sh`, `.claude/agent-devops.md`) ; premier test réel sur le serveur cible et copie hors site restant à faire |
 | Indépendance vis-à-vis de l'hébergeur | ✅ Docker, configuration par variables d'environnement |
-| Aucun secret par défaut en production | ❌ Valeurs `CHANGE_ME_*` acceptées |
+| Aucun secret par défaut en production | ✅ Valeurs d'exemple, trop courtes ou identiques refusées au démarrage en production |
 | Référentiels communs (P0) | ⚠️ `Departement`, `Filiere`, `Classe` : routes de gestion en place (P0-04) ; `Personnel` : routes de gestion en place (B-02), salaire jamais exposé ni journalisé ; `SectionAcademique` : routes de gestion en place (B-03), filière rattachable à une section de son département ; lectures de `CHEF_DEPARTEMENT`, `CHEF_SECTION` et `SECRETAIRE_DEPARTEMENT` filtrées par périmètre. Arborescence réelle département → section → filière encore à valider (§ 7) |
 | Ne pas présumer le LMS (§ 7 du diagnostic) | ✅ Moodle retenu le 22/12/2026 ; synchronisation en cours (B-10) ; ⚠️ jeton d'accès expiré le 24/09/2026, à renouveler |
-| Écrans pour tous les profils | ⚠️ Admin, enseignant et IT seulement ; rien pour la Scolarité, la Bibliothèque, les étudiants ni la Finance |
+| Écrans pour tous les profils | ⚠️ Administration, enseignant, Support IT, Bibliothèque et inscription (Scolarité) ; rien pour les étudiants, la Finance, le Secrétariat Central, les circuits de validation ni la maintenance |
 
 ### 10.4 Ordre de reprise recommandé
 
-1. **P0** : procédure de sauvegarde et de restauration ; refus des secrets par
-   défaut ; routes de gestion des référentiels (département, filière, classe,
-   étudiant avec INE unique).
-2. **P1 notes** : circuit de validation à 6 niveaux, verrouillage après
-   validation, publication et période de réclamation.
-3. **P1 scolarité** : création des dossiers, import des exports Parcoursup,
-   liste des pièces requises, documents officiels numérotés.
-4. **P1 finance, courrier, notifications** : chaîne de dépense, registre
-   électronique du courrier, notifications transverses via le worker.
-5. Avant chacun de ces chantiers, faire confirmer par l'ISSEG les points
-   ouverts du § 7 (circuit définitif des notes, modèles officiels).
+1. **P0** : premier test réel de restauration sur le serveur cible et copie hors
+   site, dès que l'hébergement est choisi.
+2. **Écrans des chaînes P1** déjà livrées côté API : circuit des notes et
+   résultats, étudiants, documents officiels, finance, courrier, maintenance.
+3. **Confirmations de l'ISSEG** (§ 7) : elles remplacent les hypothèses par
+   configuration, sans nouveau développement dans la plupart des cas.
+4. **P1** : journaliser les consultations des données financières (§ 5.3).
+5. **P2** : mémoires, laboratoires, SIAC (grille d'évaluation à clarifier avec
+   le service avant tout code).
