@@ -18,6 +18,7 @@ import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
 import { lireConfigLiquidations } from '../finance/liquidations/liquidations.config';
 import { lireConfigRecettes } from '../finance/recettes/recettes.config';
+import { lireConfigMarches } from '../finance/marches/marches.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
 import { lireConfigEnergie } from '../energie/energie.config';
@@ -131,6 +132,9 @@ export default () => ({
   // Ordre de recettes et subventions trimestrielles (chantier F-05, hypothèses) :
   // RECETTES_ROLES_*, SUBVENTIONS_ROLES_*, SUBVENTIONS_ALERTE_INTERVALLE_JOURS.
   recettes: lireConfigRecettes(process.env),
+  // Marchés publics (chantier F-06, hypothèses) : MARCHES_ROLES_GESTION, MARCHES_ROLES_LECTURE,
+  // MARCHES_DELAI_JOURS_<ETAPE>, MARCHES_ALERTE_INTERVALLE_JOURS, MARCHES_TYPES, MARCHES_MODES_PASSATION.
+  marches: lireConfigMarches(process.env),
   // Circuits paramétrables (chantier C-04, hypothèses) : CIRCUITS_ROLES_SUIVI,
   // CIRCUITS_RELANCE_INTERVALLE_JOURS, CIRCUIT_<CODE>_ETAPES|ROLES_<ETAPE>|DELAI_JOURS_<ETAPE>.
   circuits: lireConfigCircuits(process.env),

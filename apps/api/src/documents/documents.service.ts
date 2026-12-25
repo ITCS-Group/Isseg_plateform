@@ -23,7 +23,7 @@ import type {
   PaginatedDocumentResponseDto,
   VerificationDocumentResponseDto,
 } from './dto/document.dto';
-import { NumerotationService } from './numerotation.service';
+import { type NumeroAttribue, NumerotationService } from './numerotation.service';
 
 /**
  * Identifiant d'un modèle de document : nom en majuscules suivi de sa
@@ -56,6 +56,13 @@ export interface DemandeDocument {
   demandeurId: string;
   /** Date de la demande (année de numérotation) ; maintenant par défaut. */
   date?: Date;
+  /**
+   * Numéro déjà attribué à l'objet métier, dans le registre `registre` et
+   * dans la même transaction (ex. liquidation F-04) : le document le porte,
+   * aucun second numéro n'est consommé. Un numéro ne sert qu'à un document
+   * (contraintes uniques de `DocumentGenere`).
+   */
+  numeroAttribue?: NumeroAttribue;
 }
 
 export interface DocumentDemande {
@@ -166,7 +173,7 @@ export class DocumentsService implements OnModuleInit {
   // ── Demande (appelée par les modules métier, dans leur transaction) ──────
 
   /**
-   * Attribue le numéro, crée le document à l'état `DEMANDE`, écrit
+   * Attribue le numéro (ou reprend `numeroAttribue`), crée le document à l'état `DEMANDE`, écrit
    * l'événement `DocumentGenerationDemandee` et l'audit `CREATE`, le tout dans
    * la transaction `tx` de l'appelant : si sa mutation est annulée, le numéro,
    * le document et l'événement le sont aussi (aucun trou, aucun PDF pour une
@@ -193,7 +200,7 @@ export class DocumentsService implements OnModuleInit {
     }
 
     const date = demande.date ?? new Date();
-    const numero = await this.numerotation.attribuer(tx, demande.registre, date);
+    const numero = demande.numeroAttribue ?? (await this.numerotation.attribuer(tx, demande.registre, date));
 
     const document = await tx.documentGenere.create({
       data: {
@@ -236,7 +243,10 @@ export class DocumentsService implements OnModuleInit {
   }
 
   /** Document de démonstration (ADMIN) : exerce la chaîne de bout en bout. */
-  async demanderDemonstration(dto: DemandeDemonstrationDto, actorId: string): Promise<DocumentDetailResponseDto> {
+  async demanderDemonstration(
+    dto: DemandeDemonstrationDto,
+    actorId: string,
+  ): Promise<DocumentDetailResponseDto> {
     const { id } = await this.prisma.$transaction(
       (tx) =>
         this.demander(tx, {

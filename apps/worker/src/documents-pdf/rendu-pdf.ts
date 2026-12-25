@@ -60,7 +60,12 @@ export function dessinerQrCode(doc: DocumentPdf, texte: string, x: number, y: nu
   doc.restore();
 }
 
-function dessinerEnTete<D>(doc: DocumentPdf, modele: ModeleDocument<D>, entete: EnTeteDocument): void {
+function dessinerEnTete(
+  doc: DocumentPdf,
+  intitule: string,
+  mention: string | undefined,
+  entete: EnTeteDocument,
+): void {
   const largeur = doc.page.width - 2 * MARGE;
   doc.fillColor('#0B2559').font('Helvetica-Bold').fontSize(12);
   doc.text(NOM_ETABLISSEMENT.toUpperCase(), MARGE, MARGE, { width: largeur, align: 'center' });
@@ -71,9 +76,9 @@ function dessinerEnTete<D>(doc: DocumentPdf, modele: ModeleDocument<D>, entete: 
   doc.moveDown(1.2);
 
   doc.fillColor('#000000').font('Helvetica-Bold').fontSize(16);
-  doc.text(modele.intitule, MARGE, doc.y, { width: largeur, align: 'center' });
-  if (modele.mention) {
-    doc.font('Helvetica-Oblique').fontSize(10).text(modele.mention, { width: largeur, align: 'center' });
+  doc.text(intitule, MARGE, doc.y, { width: largeur, align: 'center' });
+  if (mention) {
+    doc.font('Helvetica-Oblique').fontSize(10).text(mention, { width: largeur, align: 'center' });
   }
   doc.moveDown(1);
   doc.font('Helvetica').fontSize(10);
@@ -126,13 +131,14 @@ function dessinerPied(doc: DocumentPdf, entete: EnTeteDocument, page: number, to
  * le modèle (`modele.valider`).
  */
 export function rendrePdf<D>(modele: ModeleDocument<D>, donnees: D, entete: EnTeteDocument): Promise<Buffer> {
+  const intitule = modele.intituler?.(donnees) ?? modele.intitule;
   return new Promise<Buffer>((resoudre, rejeter) => {
     const doc = new PDFDocument({
       size: 'A4',
       margins: { top: MARGE, left: MARGE, right: MARGE, bottom: MARGE + HAUTEUR_PIED },
       bufferPages: true,
       info: {
-        Title: `${modele.intitule} n° ${entete.numero}`,
+        Title: `${intitule} n° ${entete.numero}`,
         Author: SIGLE_ETABLISSEMENT,
         Creator: 'ISSEG Platform',
         Producer: 'ISSEG Platform',
@@ -147,7 +153,7 @@ export function rendrePdf<D>(modele: ModeleDocument<D>, donnees: D, entete: EnTe
     doc.on('error', rejeter);
 
     try {
-      dessinerEnTete(doc, modele, entete);
+      dessinerEnTete(doc, intitule, modele.mention, entete);
       modele.dessiner(doc, donnees);
       const { start, count } = doc.bufferedPageRange();
       for (let i = start; i < start + count; i++) {

@@ -23,6 +23,7 @@ import { CourrierModule } from './courrier/courrier.module';
 import { EngagementsModule } from './finance/engagements/engagements.module';
 import { LiquidationsModule } from './finance/liquidations/liquidations.module';
 import { RecettesModule } from './finance/recettes/recettes.module';
+import { MarchesModule } from './finance/marches/marches.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { TravauxModule } from './travaux/travaux.module';
 import { EnergieModule } from './energie/energie.module';
@@ -115,6 +116,7 @@ import { SupportItModule } from './support-it/support-it.module';
     EngagementsModule,
     LiquidationsModule,
     RecettesModule,
+    MarchesModule,
     CircuitsModule,
     TravauxModule,
     EnergieModule,

@@ -117,6 +117,10 @@ export type AuditEntity =
   // Liquidations et mandats de paiement (F-04)
   | 'LiquidationDepense'
   | 'MandatPaiement'
+  // Plans de passation et marchés publics (F-06)
+  | 'PlanPassation'
+  | 'LignePlanPassation'
+  | 'Marche'
   // Types de dépense et pièces exigées (F-03)
   | 'TypeDepense'
   // Ordres de recettes et subventions trimestrielles (F-05)

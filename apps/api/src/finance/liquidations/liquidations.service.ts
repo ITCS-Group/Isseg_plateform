@@ -5,12 +5,14 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ActionMandat, CategorieNotification, Prisma, StatutEngagement, StatutMandat } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { DocumentsService } from '../../documents/documents.service';
 import { NumerotationService } from '../../documents/numerotation.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import {
@@ -23,6 +25,7 @@ import {
   PayerMandatDto,
   VersionMandatDto,
 } from './dto/liquidations.dto';
+import { construireDonneesBon, MODELE_LIQUIDATION } from './donnees-bon';
 import { CONFIG_LIQUIDATIONS, type ConfigLiquidations } from './liquidations.config';
 
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
@@ -34,6 +37,9 @@ type Tx = Prisma.TransactionClient;
  * LIQ) : aucun n'est créé par le seed.
  */
 export const REGISTRE_LIQUIDATIONS = 'LIQUIDATIONS';
+
+/** Objet métier du bon (`DocumentGenere.entity`), même vocabulaire que l'audit. */
+const ENTITE_LIQUIDATION = 'LiquidationDepense';
 
 /** Seul état de F-02 à partir duquel une liquidation est possible. */
 export const STATUT_ENGAGEMENT_LIQUIDABLE = StatutEngagement.PRIS_EN_CHARGE;
@@ -97,6 +103,8 @@ const MESSAGE_VERSION = 'Le mandat a été modifié entre-temps : relire puis re
  *   liquidations partielles dont le cumul (mandats non annulés) ne dépasse
  *   jamais le montant engagé, contrôlé sous verrou de la ligne de
  *   l'engagement ;
+ * - **PDF du bon** (F-04c) demandé dans la même transaction, avec le numéro
+ *   de la liquidation : ses montants sont ceux du moment où elle est établie ;
  * - **mandat** créé avec la liquidation (`EN_PREPARATION`), suivi par
  *   l'agence comptable : `PRET_A_PAYER`, `PAYE`, ou `ANNULE` avec motif ;
  * - **séparation des tâches** : l'auteur de la liquidation ne passe pas son
@@ -107,14 +115,24 @@ const MESSAGE_VERSION = 'Le mandat a été modifié entre-temps : relire puis re
  * - historique, audit dans la transaction, notifications (catégorie FINANCE).
  */
 @Injectable()
-export class LiquidationsService {
+export class LiquidationsService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly numerotation: NumerotationService,
     private readonly notifications: NotificationsService,
+    private readonly documents: DocumentsService,
     @Inject(CONFIG_LIQUIDATIONS) private readonly config: ConfigLiquidations,
   ) {}
+
+  /** Bon (métadonnées et PDF) : mêmes lecteurs que les liquidations. */
+  onModuleInit(): void {
+    this.documents.enregistrerRegleLecture(
+      MODELE_LIQUIDATION,
+      (utilisateur, document) =>
+        document.entity === ENTITE_LIQUIDATION && this.aUnRole(utilisateur, this.rolesLecture()),
+    );
+  }
 
   rolesCreation(): readonly string[] {
     return this.config.rolesCreation;
@@ -144,7 +162,16 @@ export class LiquidationsService {
         await tx.$queryRaw`SELECT "id" FROM "EngagementDepense" WHERE "id" = ${dto.engagementId} FOR UPDATE`;
         const engagement = await tx.engagementDepense.findUnique({
           where: { id: dto.engagementId },
-          select: { id: true, statut: true, montant: true },
+          select: {
+            id: true,
+            statut: true,
+            montant: true,
+            numero: true,
+            objet: true,
+            beneficiaire: true,
+            imputationBudgetaire: true,
+            typeDepense: { select: { libelle: true } },
+          },
         });
         if (!engagement) throw new UnprocessableEntityException('Engagement inconnu');
         if (engagement.statut !== STATUT_ENGAGEMENT_LIQUIDABLE) {
@@ -153,7 +180,8 @@ export class LiquidationsService {
               '(pris en charge par l’agence comptable seulement)',
           );
         }
-        const reste = engagement.montant.minus(await this.montantLiquide(tx, engagement.id));
+        const dejaLiquide = await this.montantLiquide(tx, engagement.id);
+        const reste = engagement.montant.minus(dejaLiquide);
         if (montant.gt(reste)) {
           throw new UnprocessableEntityException(
             `Montant supérieur au reste à liquider de l’engagement (${reste.toFixed(2)} GNF)`,
@@ -169,7 +197,8 @@ export class LiquidationsService {
               "l'administrateur doit le créer (POST /registres-numerotation) avant toute liquidation.",
           );
         }
-        const numero = await this.numerotation.attribuer(tx, REGISTRE_LIQUIDATIONS, new Date());
+        const maintenant = new Date();
+        const numero = await this.numerotation.attribuer(tx, REGISTRE_LIQUIDATIONS, maintenant);
         const liquidation = await tx.liquidationDepense.create({
           data: {
             numero: numero.numero,
@@ -198,6 +227,29 @@ export class LiquidationsService {
             montant: liquidation.montant.toString(),
             mandatId: mandat.id,
           },
+        });
+        const auteur = await tx.utilisateur.findUniqueOrThrow({
+          where: { id: user.id },
+          select: { nom: true, prenom: true },
+        });
+        await this.documents.demander(tx, {
+          registre: REGISTRE_LIQUIDATIONS,
+          modele: MODELE_LIQUIDATION,
+          entity: ENTITE_LIQUIDATION,
+          entityId: liquidation.id,
+          donnees: {
+            ...construireDonneesBon({
+              // Attribué dès la soumission du dossier : jamais nul une fois pris en charge.
+              engagement: { ...engagement, numero: engagement.numero ?? '' },
+              montant,
+              dejaLiquide,
+              observations: liquidation.observations,
+              auteur,
+            }),
+          },
+          demandeurId: user.id,
+          date: maintenant,
+          numeroAttribue: numero,
         });
         await this.notifier(
           tx,
@@ -303,7 +355,7 @@ export class LiquidationsService {
     });
     if (!liquidation) throw new NotFoundException(MESSAGE_INTROUVABLE);
     const mandat = this.mandatDe(liquidation);
-    const [historique, liquide] = await Promise.all([
+    const [historique, liquide, bon] = await Promise.all([
       this.prisma.historiqueMandat.findMany({
         where: { mandatId: mandat.id },
         select: {
@@ -319,6 +371,10 @@ export class LiquidationsService {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
       this.montantLiquide(this.prisma, liquidation.engagementId),
+      this.prisma.documentGenere.findFirst({
+        where: { entity: ENTITE_LIQUIDATION, entityId: id, modele: MODELE_LIQUIDATION },
+        select: { id: true, statut: true, fichierId: true, genereLe: true },
+      }),
     ]);
     const { montant: montantEngage, ...engagement } = liquidation.engagement;
     return {
@@ -329,6 +385,7 @@ export class LiquidationsService {
         resteALiquider: montantEngage.minus(liquide).toFixed(2),
       },
       historique,
+      bon,
     };
   }
 

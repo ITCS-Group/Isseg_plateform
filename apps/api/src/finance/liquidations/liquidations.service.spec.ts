@@ -24,6 +24,7 @@ describe('LiquidationsService (F-04)', () => {
   let prisma: Record<string, unknown>;
   const audit = { record: jest.fn() };
   const numerotation = { attribuer: jest.fn() };
+  const documents = { demander: jest.fn(), enregistrerRegleLecture: jest.fn() };
   const notifications = { notifier: jest.fn() };
   let service: LiquidationsService;
 
@@ -58,6 +59,11 @@ describe('LiquidationsService (F-04)', () => {
           id: ENG,
           statut: 'PRIS_EN_CHARGE',
           montant: new Prisma.Decimal('1000000'),
+          numero: 'ENG-2026-00001',
+          objet: 'Fournitures',
+          beneficiaire: 'Papeterie',
+          imputationBudgetaire: null,
+          typeDepense: null,
         }),
       },
       liquidationDepense: {
@@ -69,7 +75,10 @@ describe('LiquidationsService (F-04)', () => {
       registreNumerotation: { findUnique: jest.fn().mockResolvedValue({ actif: true }) },
       historiqueMandat: { create: jest.fn() },
       mandatPaiement: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      utilisateur: { findMany: jest.fn().mockResolvedValue([{ id: daf.id }, { id: 'daf-2' }]) },
+      utilisateur: {
+        findMany: jest.fn().mockResolvedValue([{ id: daf.id }, { id: 'daf-2' }]),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ nom: 'Diallo', prenom: 'Mariama' }),
+      },
     };
     numerotation.attribuer.mockResolvedValue({
       registreId: 'r-1',
@@ -90,8 +99,36 @@ describe('LiquidationsService (F-04)', () => {
       audit as never,
       numerotation as never,
       notifications as never,
+      documents as never,
       lireConfigLiquidations({}),
     );
+  });
+
+  describe('PDF du bon (F-04c)', () => {
+    it('demandé dans la transaction, avec le numéro de la liquidation et la situation du moment', async () => {
+      await service.creer({ engagementId: ENG, montant: '100000' }, daf);
+      expect(documents.demander).toHaveBeenCalledTimes(1);
+      const [client, demande] = documents.demander.mock.calls[0];
+      expect(client).toBe(tx);
+      expect(demande).toMatchObject({
+        registre: 'LIQUIDATIONS',
+        modele: 'LIQUIDATION_V1',
+        entity: 'LiquidationDepense',
+        demandeurId: daf.id,
+        numeroAttribue: { registreId: 'r-1', annee: 2026, sequence: 1, numero: 'LIQ-2026-00001' },
+        donnees: { montant: '100000.00', cumulLiquide: '700000.00', resteALiquider: '300000.00' },
+      });
+    });
+
+    it('lisible par les rôles de lecture des liquidations seulement', () => {
+      service.onModuleInit();
+      const [modele, regle] = documents.enregistrerRegleLecture.mock.calls[0];
+      expect(modele).toBe('LIQUIDATION_V1');
+      const bon = { entity: 'LiquidationDepense' };
+      expect(regle({ roles: ['CONTROLEUR_FINANCIER'] }, bon)).toBe(true);
+      expect(regle({ roles: ['ETUDIANT'] }, bon)).toBe(false);
+      expect(regle({ roles: ['DAF'] }, { entity: 'Inscription' })).toBe(false);
+    });
   });
 
   describe('création du bon de liquidation', () => {

@@ -32,7 +32,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 
 | Rôle | Module métier | État |
 |---|---|---|
-| `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. Lecture des ordres de recettes et des subventions trimestrielles (F-05, `GET /ordres-recettes`, `GET /subventions-trimestrielles…`, `RECETTES_ROLES_LECTURE`) ; création du registre de numérotation `ORDRES_RECETTES` (`POST /registres-numerotation`) avant la première émission. |
+| `ADMIN` | Identity (users/roles/permissions) ; référentiels académiques (départements, filières, classes, années universitaires) ; référentiel du personnel | ✅ Livré. Référentiels : API `/departements`, `/filieres`, `/classes`, `/annees-universitaires` (P0-04, écriture ADMIN, lecture ADMIN/SCOLARITE/DGA_ETUDES/CHEF_DEPARTEMENT) et écrans `/admin/referentiels` (P0-08, ADMIN uniquement — aucun écran de consultation pour les rôles en lecture seule, désignation du directeur de département non disponible). Référentiel du personnel : API `/personnels` (B-02, écriture ADMIN/RH), aucun écran. Sections académiques : API `/sections` (B-03, écriture ADMIN/DGA_ETUDES), aucun écran. Lecture des ordres de recettes et des subventions trimestrielles (F-05, `GET /ordres-recettes`, `GET /subventions-trimestrielles…`, `RECETTES_ROLES_LECTURE`) ; création du registre de numérotation `ORDRES_RECETTES` (`POST /registres-numerotation`) avant la première émission. Lecture des plans de passation et des marchés publics (F-06, `GET /plans-passation`, `GET /marches`, `GET /marches/retards` ; rôle configurable `MARCHES_ROLES_LECTURE`). |
 | `RH` | Référentiel du personnel (fiches, sans salaire) | Backend livré (B-02) : `GET/POST /personnels`, `GET/PATCH /personnels/:id` (écriture ADMIN et RH ; lecture ADMIN, RH, DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT). Paie, congés et carrière non implémentés. Aucun écran frontend. |
 | `SCOLARITE` | Scolarité (inscription) ; dépôt des notes publiées (N-04, lecture) | Backend livré, aucun écran frontend. Dépôt de tout lot publié : `GET /lots-notes/:id/depot` (N-04), notifié à chaque publication. Actions du workflow (`/dossiers-inscription/:id/{submit,start-processing,register,reject}`) + lecture (`GET /dossiers-inscription` listing paginé, `GET /dossiers-inscription/stats` effectif INSCRIT) — les deux endpoints de lecture scopés à l'année universitaire active (`estActive=true`), chantier `feat/scolarite-inscriptions-listing`, 22/08. Relevés de notes (N-08) : `POST /releves-notes`, `GET /releves-notes?etudiantId=`, lecture des PDF de relevés. Preuves de paiement Parcoursup (S-01b) : `POST /dossiers-inscription/:id/preuves-paiement`, `POST .../preuves-paiement/:preuveId/annulation`, `GET .../preuves-paiement` (lecture aussi pour `ADMIN`) ; `register` exige une preuve en vigueur et crée l'`Inscription` de l'année. Pièces requises (S-03) : référentiel `/pieces-requises` (avec `ADMIN`), constat et retrait des pièces `/dossiers-inscription/:id/pieces` ; `submit` et `register` exigent les pièces obligatoires. Signalements d'état civil et de bourse (S-09) : `POST/GET /signalements-scolarite`, `GET /signalements-scolarite/:id`, `POST .../:id/transmission`, `POST .../:id/cloture` (rôles configurables `SIGNALEMENT_ROLES_*`, lecture aussi pour `ADMIN`). Documents officiels (S-05) : `POST/GET /demandes-documents`, `GET /demandes-documents/:id`, `POST .../:id/{conformite,paiement,generation,delivrance,rejet}` (rôles configurables `DOCUMENTS_OFFICIELS_ROLES_*`) ; diplômes : `POST/GET /diplomes`, `GET /diplomes/:id`, `POST /diplomes/:id/{rejet,delivrance}` (`DIPLOME_ROLES_ELABORATION`) ; lecture des PDF d'attestations, certificats et diplômes. |
 | `ENSEIGNANT` | Pédagogie (cours/notes) | ✅ Livré (backend + frontend `/enseignant`, renommé depuis `/teacher` le 21/08) |
@@ -40,7 +40,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `CHEF_SECTION` | Sections académiques (lecture) ; circuit des notes (décision) | Backend livré (B-03, N-03) : `GET /sections`, `GET /sections/:id`, limités aux sections actives dont il est le chef ; lecture des notes et des lots de notes des filières de ses sections ; décision aux étapes section et comité de programme (configuration par défaut) ; dépôt des lots publiés de son périmètre (`GET /lots-notes/:id/depot`, N-04, lecture sans notification). Installation en section (S-04) : `GET/POST /installations`, `POST /installations/:id/annulation`, `GET /installations/ecarts`, `POST /installations/alertes`, limités à ses sections (rôle de saisie configurable). Aucun accès aux filières, classes et personnel en dehors de ces fiches. Aucun écran. |
 | `SECRETAIRE_DEPARTEMENT` | Sections académiques (lecture) ; dépôt des notes publiées de son département (N-04) | Backend livré en lecture seulement (B-03, N-04) : `GET /sections`, `GET /sections/:id`, limités au département de sa fiche du personnel (hypothèse de première version, voir les points ouverts B-03) ; `GET /lots-notes/:id/depot` pour les lots publiés de ce département, notifié à chaque publication. Aucun écran. |
 | `DGA_ETUDES` | Pédagogie (lecture + écriture) ; sections académiques (écriture, B-03) | Backend livré, aucun écran dédié |
-| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Signature ou renvoi des projets d'actes (C-03, `POST /projets-actes/:id/decision`, rôle configurable `PROJETS_ACTES_ROLES_SIGNATURE`) ; la signature numérote l'acte au registre des actes. Ordres de recettes (F-05) : signataire notifié à l'émission (`RECETTES_ROLES_SIGNATAIRES`), lecture des ordres et des subventions, alertes de trimestre en retard (`SUBVENTIONS_ROLES_ALERTE`). Aucun écran. Diplômes (S-05) : seconde signature après celle du chef de département (`POST /diplomes/:id/signature-direction`, rôle configurable `DIPLOME_ROLES_SIGNATURE_DIRECTION`), qui numérote le diplôme et en demande le PDF ; refus motivé ; lecture de tous les diplômes. |
+| `DIRECTEUR_GENERAL` | Pédagogie — circuit de validation des notes (lecture, décision au Grand Conseil) | Backend livré (N-01, N-03) : `GET /lots-notes`, `GET /lots-notes/:id`, `GET /lots-notes/a-decider`, `POST /lots-notes/:id/decisions` au Grand Conseil (approbation = publication, N-04 ; rejet ou renvoi), `GET /lots-notes/:id/depot` (dépôt des lots publiés, N-04) ; décision des corrections après publication (`GET /corrections-notes/a-decider`, `POST /corrections-notes/:id/decision`, N-06, rôle configurable). Aucune lecture du détail des notes avant publication. Signature des engagements de dépense visés (F-02, `POST /engagements-depense/:id/decision`, rôle configurable `ENGAGEMENT_ROLES_SIGNATURE`). Signature ou renvoi des projets d'actes (C-03, `POST /projets-actes/:id/decision`, rôle configurable `PROJETS_ACTES_ROLES_SIGNATURE`) ; la signature numérote l'acte au registre des actes. Ordres de recettes (F-05) : signataire notifié à l'émission (`RECETTES_ROLES_SIGNATAIRES`), lecture des ordres et des subventions, alertes de trimestre en retard (`SUBVENTIONS_ROLES_ALERTE`). Aucun écran. Lecture des plans de passation et des marchés publics (F-06, `GET /plans-passation`, `GET /marches`, `GET /marches/retards` ; rôle configurable `MARCHES_ROLES_LECTURE`). Diplômes (S-05) : seconde signature après celle du chef de département (`POST /diplomes/:id/signature-direction`, rôle configurable `DIPLOME_ROLES_SIGNATURE_DIRECTION`), qui numérote le diplôme et en demande le PDF ; refus motivé ; lecture de tous les diplômes. |
 | `BIBLIOTHECAIRE` | Bibliothèque (catalogue, emprunts, abonnés) | ✅ Backend livré (`feature/bibliotheque`, 19-20/08) : `SectionBibliotheque`/`Ouvrage`/`Emprunt`/`Abonne`/`DocumentAcademique`/`Reservation`, endpoints `/ouvrages`, `/emprunts`(+`/retour`), `/abonnes`, `/bibliotheque/stats/dashboard`. Aucun écran frontend. |
 | `RESPONSABLE_BIBLIOTHEQUE` | Bibliothèque (supervision — mêmes routes que BIBLIOTHECAIRE) | ✅ Backend livré (même chantier) — rôle distinct, pas fusionné dans `BIBLIOTHECAIRE`/`ADMIN` (décision explicite). Compte de test : `responsable_bibliotheque@isseg.local`. Aucun écran frontend. |
 | `RESPONSABLE_NUMERISATION` | Bibliothèque (documents académiques — thèses/mémoires) | ✅ Backend livré (même chantier) : `/documents-academiques` (CRUD, visibilité conditionnée à `diffusionAutorisee`/embargo). Aucun écran frontend. |
@@ -48,9 +48,10 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RESPONSABLE_IT` | Support Informatique (supervision — tous sous-services) | ✅ Backend livré (`feat/support-it-module`, 25-26/08) : `Requete`/`Intervention`/`Technicien`/`CoursSupportIT`/`InscriptionCoursSupportIT`/`EvaluationSupportIT`/`Poste`, endpoints `/requetes`(+`/cloturer`), `/requetes/:id/interventions`, `/cours-support-it`(+`/inscriptions`), `/inscriptions-support-it`(+`/evaluation`), `/postes`(+`/statut`, `/stats/disponibilite`), `/support-it/stats/synthese-mensuelle`. Sort d'auth-only à cette occasion. Aucun écran frontend. |
 | `TECHNICIEN` | Support Informatique (traitement des requêtes de son sous-service) | ✅ Backend livré (même chantier) — rôle nouveau, distinct de `RESPONSABLE_IT` (spécialisation de `Personnel`, `Technicien.sousService`). Compte de test : `technicien@isseg.local`. Aucun écran frontend. |
 | `SECRETARIAT_CENTRAL` | Registres du courrier et des actes (C-01) ; diffusions ciblées (B-07) | Backend livré (C-01) : `POST/GET /courriers`, `GET /courriers/rubriques`, `GET/PATCH /courriers/:id`, `POST /courriers/:id/annulation`, `POST /courriers/:id/pieces` (rôle d'écriture configurable). Diffusion d'annonces : `POST /diffusions` (B-07). Diffusion des actes avec accusé (C-02) : `POST/GET /courriers/:id/diffusions`, `GET /courriers/:id/diffusions/:diffusionId/accuses`. Projets d'actes (C-03) : `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`, `POST/GET /projets-actes`, `GET/PATCH /projets-actes/:id`, `GET /projets-actes/:id/revisions/:numero`, `POST /projets-actes/:id/soumission`, `POST /projets-actes/:id/abandon` (rôle configurable `PROJETS_ACTES_ROLES_REDACTION`). Aucun écran. |
-| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04), ordre de recettes (F-05) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Bon de liquidation d'un engagement pris en charge (F-04, `POST /liquidations-depense`, rôle configurable `LIQUIDATION_ROLES_CREATION`), lecture des liquidations et mandats ; notifiée du paiement et de l'annulation des mandats. Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Ordres de recettes (F-05) : saisie, modification, pièces, émission et annulation (`/ordres-recettes`, `RECETTES_ROLES_SAISIE`) ; échéancier et réceptions des subventions trimestrielles, alertes de retard (`/subventions-trimestrielles`, `SUBVENTIONS_ROLES_GESTION`). Aucun écran. |
-| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04, lecture), ordre de recettes (F-05, lecture) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Lecture des liquidations et mandats (F-04, `GET /liquidations-depense`, `LIQUIDATION_ROLES_LECTURE`). Lecture des ordres de recettes et des subventions trimestrielles (F-05). Aucun écran. |
+| `DAF` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04), ordre de recettes (F-05) ; demandes de travaux (MB-01) : validation des devis | Backend livré (F-02) : constitution du dossier (`POST /engagements-depense`, `PATCH /engagements-depense/:id`, `POST .../pieces`, `PATCH .../pieces/:fichierId`, `POST .../transmission`, `POST .../annulation`) et lecture (`GET /engagements-depense`, `GET /engagements-depense/:id`). Rôle configurable (`ENGAGEMENT_ROLES_CONSTITUTION`). Référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`), avec le contrôle financier (`ENGAGEMENT_TYPES_ROLES_GESTION`). Bon de liquidation d'un engagement pris en charge (F-04, `POST /liquidations-depense`, rôle configurable `LIQUIDATION_ROLES_CREATION`), lecture des liquidations et mandats ; notifiée du paiement et de l'annulation des mandats. Demandes de travaux (MB-01) : `GET /demandes-travaux/devis-a-valider`, `POST /demandes-travaux/:id/devis/:devisId/decision` (validation ou refus motivé), lecture des demandes ; rôle configurable (`TRAVAUX_ROLES_VALIDATION`, pour ajouter un suppléant). Ordres de recettes (F-05) : saisie, modification, pièces, émission et annulation (`/ordres-recettes`, `RECETTES_ROLES_SAISIE`) ; échéancier et réceptions des subventions trimestrielles, alertes de retard (`/subventions-trimestrielles`, `SUBVENTIONS_ROLES_GESTION`). Aucun écran. Lecture des plans de passation et des marchés publics (F-06, `GET /plans-passation`, `GET /marches`, `GET /marches/retards` ; rôle configurable `MARCHES_ROLES_LECTURE`). |
+| `CONTROLEUR_FINANCIER` | Finance — engagement de dépense (F-02), pièces par type de dépense (F-03), liquidation (F-04, lecture), ordre de recettes (F-05, lecture) | Backend livré (F-02) : visa ou rejet motivé (`POST /engagements-depense/:id/decision` sur un dossier `SOUMIS_CONTROLE`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_CONTROLE`). Tient avec la DAF le référentiel des types de dépense et des pièces exigées (F-03, `/types-depense`, `ENGAGEMENT_TYPES_ROLES_GESTION`). Lecture des liquidations et mandats (F-04, `GET /liquidations-depense`, `LIQUIDATION_ROLES_LECTURE`). Lecture des ordres de recettes et des subventions trimestrielles (F-05). Aucun écran. Lecture des plans de passation et des marchés publics (F-06, `GET /plans-passation`, `GET /marches`, `GET /marches/retards` ; rôle configurable `MARCHES_ROLES_LECTURE`). |
 | `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02), mandats (F-04), ordre de recettes (F-05) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Suivi des mandats (F-04) : `POST /liquidations-depense/:id/mandat/pret-a-payer`, `.../paiement`, `.../annulation` (motivée), lecture ; jamais le paiement d'une liquidation qu'il a établie. Rôle configurable (`LIQUIDATION_ROLES_MANDAT`). Ordres de recettes (F-05) : notifié à l'émission (signataire), constat du recouvrement (`POST /ordres-recettes/:id/recouvrement`, `RECETTES_ROLES_RECOUVREMENT`), pièces ; réceptions des subventions trimestrielles avec la DAF (`SUBVENTIONS_ROLES_GESTION`). Aucun écran. |
+| `RESPONSABLE_MARCHES` | Finance — marchés publics (F-06) | Backend livré (F-06) : plans de passation par exercice et leurs lignes (`POST/GET /plans-passation`, `GET/PATCH /plans-passation/:id`, `POST/GET /plans-passation/:id/lignes`, `PATCH /plans-passation/:id/lignes/:ligneId`), marchés et transitions (`POST/GET /marches`, `GET /marches/:id`, `POST /marches/:id/{passation,attribution,execution,reception,liquidation,infructueux,annulation}`), retards (`GET /marches/retards`) et déclenchement des alertes de dépassement (`POST /marches/alertes`). Rôle configurable (`MARCHES_ROLES_GESTION`). Aucun écran. |
 | `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) ; énergie (MB-02) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Énergie (MB-02) : relevés de carburant et coupures (`POST /groupes-electrogenes/:id/releves`, `POST /coupures-courant`), gestion des groupes électrogènes, alerte de niveau bas ; rôles configurables (`ENERGIE_ROLES_*`). Aucun écran. |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
@@ -722,8 +723,11 @@ métier consommateur : relevés de notes (N-08).
 - **Modèles versionnés** : un document garde à vie le modèle demandé
   (`RELEVE_NOTES_V1`) ; une nouvelle mise en page est une nouvelle version.
   Modèles existants : `DEMONSTRATION_V1` (B-06b), `RELEVE_NOTES_V1`
-  (relevé de notes annuel, N-08b) et `LIQUIDATION_V1` (bon de liquidation,
-  F-04b).
+  (relevé de notes annuel, N-08b), `LIQUIDATION_V1` (bon de liquidation,
+  F-04b), `ATTESTATION_V1` (cinq types), `CERTIFICAT_SCOLARITE_V1` et
+  `DIPLOME_V1` (documents officiels, S-05b). Hors démonstration, toutes les
+  mises en page sont **provisoires** : aucun modèle officiel reçu (D-07),
+  aucune formule réglementaire, signature ni cachet supposés.
 - **Vérification publique** : renvoie numéro, type (libellé du registre),
   date, empreinte SHA-256 et validité (`GENERE`), jamais le contenu ni le
   titulaire. Aucune révocation ou annulation d'un document généré n'existe
@@ -1037,10 +1041,16 @@ mandat de paiement par l'agence comptable. Aucun écran.
   et l'auteur de la liquidation, jamais l'auteur de l'action.
 - **PDF du bon de liquidation (F-04b)** : modèle `LIQUIDATION_V1` livré dans
   le worker, mise en page **provisoire** (modèle officiel de la DAF non
-  reçu ; aucune signature). La demande de génération par l'API reste à faire :
-  tant qu'elle n'existe pas, aucun bon n'est produit. Le document doit porter
-  le numéro déjà attribué à la liquidation, ce que `DocumentsService.demander`
-  ne permet pas encore (il attribue toujours un nouveau numéro).
+  reçu ; aucune signature).
+- **Demande du PDF (F-04c)** : faite par l'API à la création de la
+  liquidation, dans la même transaction et avec le même numéro
+  (`numeroAttribue` de `DocumentsService.demander`). Les montants imprimés sont
+  ceux de ce moment et ne changent plus. `GET /liquidations-depense/:id`
+  renvoie `bon` (document, statut, fichier), `null` pour une liquidation
+  antérieure ; PDF par `GET /fichiers/:id/contenu`, lisible par les rôles de
+  lecture des liquidations. **Limite** : le bon d'un mandat annulé reste
+  « valide » à la vérification publique, aucune révocation de document
+  n'existant encore (voir « Vérification publique » de B-06).
 - **Hors périmètre** : numéro propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
   lien avec le Trésor ou la banque, mode dégradé hors ligne.
 - Contraintes CHECK en base en second rideau (montant, version, motif
@@ -1113,6 +1123,62 @@ minimaux.
   une fois (pas de recouvrement partiel) ; une réception peut dépasser
   l'attendu (écart négatif). Montants en GNF, deux décimales, contraintes
   CHECK en base en second rideau.
+
+## Points ouverts — marchés publics (F-06)
+
+Backend livré (F-06, `apps/api/src/finance/marches/`) : plan de passation
+par exercice, marchés suivis de la planification à la liquidation, retards et
+alertes de dépassement. Aucun écran. Sources : plan § 6 (F-06), REGLES § 6.3,
+entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
+été reçus.
+
+- **Plan de passation** : un par exercice (409 sinon), intitulé et
+  observations modifiables (version exigée). **Lignes** (marchés prévus) :
+  objet, type de marché, mode de passation, montant estimé (GNF, > 0), dates
+  prévisionnelles de lancement, d'attribution et de fin d'exécution (dans cet
+  ordre, 400 sinon) ; rang attribué par le système sous verrou du plan ;
+  modifiables avec la version.
+- **Référentiels (hypothèse V1, configurable)** : aucun type de marché, aucun
+  mode de passation ni aucun seuil réglementaire n'est sourcé. `MARCHES_TYPES`
+  et `MARCHES_MODES_PASSATION` (codes) ferment la saisie une fois remplis
+  (422 hors liste) ; vides par défaut, la saisie est libre. Aucun seuil de
+  montant n'oriente vers un mode de passation.
+- **Marché** : ouvert depuis une ligne (`PLANIFIE`), au plus un marché en
+  cours ou liquidé par ligne, contrôlé sous verrou de la ligne (409) ; un
+  nouveau marché est possible après un marché infructueux ou annulé.
+  Référence officielle facultative, unique, saisie à l'ouverture ou à
+  l'attribution. Étapes : `PLANIFIE` → `EN_PASSATION` → `ATTRIBUE`
+  (titulaire, montant, date) → `EN_EXECUTION` (engagement F-02 facultatif,
+  ni rejeté ni annulé ; fin contractuelle facultative) → `CONTROLE` (date de
+  réception) → `LIQUIDE` (liquidations F-04 facultatives : mandat non annulé,
+  même engagement que le marché s'il est renseigné, une liquidation pour un
+  seul marché) ; `INFRUCTUEUX` depuis la passation, `ANNULE` depuis toute
+  étape en cours, motif obligatoire. Chaque transition : version exigée,
+  conditionnée au statut lu, historisée (statuts, échéance fixée, acteur,
+  motif), journalisée dans la même transaction.
+- **Délais internes (hypothèse V1, configurable)** :
+  `MARCHES_DELAI_JOURS_<ETAPE>` pour `PLANIFIE` (30 j), `EN_PASSATION` (60),
+  `ATTRIBUE` (15), `EN_EXECUTION` (90), `CONTROLE` (15) — valeurs
+  arbitraires, à confirmer avec le responsable des marchés. L'échéance est
+  figée à l'entrée dans l'étape ; elle suit la date de lancement prévue de la
+  ligne pour `PLANIFIE` et la fin contractuelle saisie pour `EN_EXECUTION`.
+- **Retards et alertes** : `GET /marches/retards` (échéance dépassée, plus
+  anciens d'abord, paginé, jours de retard) ; `POST /marches/alertes`
+  (déclenchement manuel, aucun planificateur dans l'API) notifie les comptes
+  de `MARCHES_ROLES_GESTION` et l'auteur du marché (catégorie `FINANCE`,
+  lien `/marches/<id>`), au plus une fois par marché et par
+  `MARCHES_ALERTE_INTERVALLE_JOURS` (défaut 2) ; le compteur repart à zéro à
+  chaque changement d'étape. Une alerte ne change pas la version du marché.
+- **Rôles (hypothèse V1, configurable)** : gestion `MARCHES_ROLES_GESTION`
+  (défaut `RESPONSABLE_MARCHES`) ; lecture `MARCHES_ROLES_LECTURE` (`DAF`,
+  `CONTROLEUR_FINANCIER`, `DIRECTEUR_GENERAL`, `ADMIN`).
+- **Hors périmètre** : seuils réglementaires et contrôle a priori (DNCMP ou
+  autre organe), pièces du dossier d'appel d'offres, avenants, révision
+  formelle du plan, numérotation contrôlée des marchés, retrait d'une ligne
+  du plan.
+- Contraintes CHECK en base en second rideau (exercice, montants, rang,
+  versions, motif de clôture, échéance absente des seules étapes finales,
+  attribution et réception renseignées, motif de l'historique).
 
 ## Points ouverts — installation en section (S-04)
 
