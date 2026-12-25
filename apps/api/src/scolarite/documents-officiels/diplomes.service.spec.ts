@@ -213,6 +213,26 @@ describe('DiplomesService (S-05)', () => {
     await expect(service().rejeter(ID, dto, SCOL)).rejects.toThrow(/statut SIGNE_DIRECTION/);
   });
 
+  it('délivrance : refusée pour un diplôme dont le document est révoqué', async () => {
+    tx.diplome.findUnique.mockResolvedValue(
+      ligne({
+        statut: 'SIGNE_DIRECTION',
+        documentId: 'doc-1',
+        document: {
+          id: 'doc-1',
+          numero: 'DIP-1',
+          statut: 'GENERE',
+          fichierId: 'f-1',
+          revoqueLe: new Date('2026-12-02'),
+        },
+      }),
+    );
+    await expect(service().delivrer(ID, { version: 1, remisA: 'Titulaire' }, SCOL)).rejects.toThrow(
+      /révoqué/,
+    );
+    expect(tx.diplome.updateMany).not.toHaveBeenCalled();
+  });
+
   it('liste : le chef de département ne voit que son département, rien sans fiche active', async () => {
     prisma.diplome.findMany = jest.fn().mockResolvedValue([]);
     prisma.diplome.count = jest.fn().mockResolvedValue(0);

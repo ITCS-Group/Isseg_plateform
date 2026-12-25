@@ -277,6 +277,35 @@ describe('Demandes de documents (S-05)', () => {
     expect(await prisma.auditLog.count({ where: { entity: 'DemandeDocument', entityId: d.id } })).toBe(5);
   });
 
+  it('document révoqué avant sa délivrance : jamais délivré, régénéré sous un nouveau numéro', async () => {
+    const s = await scenario();
+    const d = await demandes.creer(
+      { type: 'CERTIFICAT_SCOLARITE', anneeId: s.annee.id, matricule: s.matricule },
+      s.scolarite,
+    );
+    await demandes.constaterConformite(d.id, { version: 1 }, s.scolarite);
+    await demandes.constaterPaiement(
+      d.id,
+      { version: 2, referenceRecu: 'Q-REV', datePaiement: '2026-12-01' },
+      s.scolarite,
+    );
+    const premiere = await demandes.generer(d.id, { version: 3 }, s.scolarite);
+    const ancienId = premiere.document?.id as string;
+    await interne.deposerFichier(ancienId, recu(), SHA);
+    await documents.revoquerParAdmin(ancienId, 'Identité erronée', s.scolarite.id);
+
+    const remise = { version: 4, remisA: 'Le titulaire' };
+    await expect(demandes.delivrer(d.id, remise, s.scolarite)).rejects.toThrow(/révoqué/);
+    const seconde = await demandes.generer(d.id, { version: 4 }, s.scolarite);
+    expect(seconde).toMatchObject({ statut: 'PAIEMENT_CONSTATE', version: 5 });
+    expect(seconde.document).toMatchObject({ statut: 'DEMANDE', revoqueLe: null });
+    expect(seconde.document?.numero).not.toBe(premiere.document?.numero);
+    await interne.deposerFichier(seconde.document?.id as string, recu(), SHA);
+    await expect(demandes.delivrer(d.id, { ...remise, version: 5 }, s.scolarite)).resolves.toMatchObject({
+      statut: 'DELIVREE',
+    });
+  });
+
   it('régularité exigée pour le certificat ; rejet motivé qui libère le reçu', async () => {
     const s = await scenario({ regulier: false });
     const d = await demandes.creer(

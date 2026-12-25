@@ -68,7 +68,7 @@ const SELECT_RESUME = {
     },
   },
   annee: { select: { libelle: true } },
-  document: { select: { id: true, numero: true, statut: true, fichierId: true } },
+  document: { select: { id: true, numero: true, statut: true, fichierId: true, revoqueLe: true } },
 } satisfies Prisma.DiplomeSelect;
 
 const SELECT_DETAIL = {
@@ -420,6 +420,11 @@ export class DiplomesService implements OnModuleInit {
       if (actuel.document?.statut !== StatutDocumentGenere.GENERE) {
         throw new ConflictException(
           `Le PDF du diplôme ${actuel.document?.numero ?? ''} n'est pas archivé (statut ${actuel.document?.statut ?? 'absent'})`,
+        );
+      }
+      if (actuel.document.revoqueLe) {
+        throw new ConflictException(
+          `Le document du diplôme ${actuel.document.numero} est révoqué : il ne peut plus être délivré`,
         );
       }
       const apres = StatutDiplome.DELIVRE;

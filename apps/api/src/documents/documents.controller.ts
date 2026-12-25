@@ -23,6 +23,7 @@ import {
   DocumentDetailResponseDto,
   ListDocumentsQueryDto,
   PaginatedDocumentResponseDto,
+  RevoquerDocumentDto,
   VerificationDocumentResponseDto,
 } from './dto/document.dto';
 
@@ -31,7 +32,8 @@ import {
  *
  * Les documents sont demandés par les modules métier
  * (`DocumentsService.demander`) ; ce contrôleur n'expose que le suivi,
- * la relance, un document de démonstration et la vérification publique.
+ * la relance, la révocation, un document de démonstration et la vérification
+ * publique.
  */
 @ApiTags('Documents')
 @Controller({ path: 'documents', version: '1' })
@@ -48,7 +50,8 @@ export class DocumentsController {
     summary: "Vérifier l'authenticité d'un document (public)",
     description:
       'Jeton lu dans le QR code imprimé. Renvoie le numéro, le type, la date, l’empreinte ' +
-      'SHA-256 du PDF authentique et sa validité ; jamais le contenu ni le titulaire. ' +
+      'SHA-256 du PDF authentique, sa validité et sa date de révocation éventuelle ; jamais le ' +
+      'contenu, le titulaire ni le motif de révocation. ' +
       'Limité à 20 requêtes par minute et par IP.',
   })
   @ApiParam({ name: 'jeton' })
@@ -128,11 +131,35 @@ export class DocumentsController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: DocumentDetailResponseDto })
   @ApiResponse({ status: 404, description: 'Document introuvable' })
-  @ApiResponse({ status: 409, description: "Le document n'est pas en ECHEC" })
+  @ApiResponse({ status: 409, description: "Le document n'est pas en ECHEC, ou est révoqué" })
   relancer(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') actorId: string,
   ): Promise<DocumentDetailResponseDto> {
     return this.documents.relancer(id, actorId);
+  }
+
+  // ── POST /api/v1/documents/:id/revocation (ADMIN) ────────────────────────
+
+  @Post(':id/revocation')
+  @Roles(ROLE_ADMIN_DOCUMENTS)
+  @ApiBearerAuth('JWT')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Révoquer un document (définitif)',
+    description:
+      'Le document garde son numéro et son PDF archivé, mais la vérification publique le déclare ' +
+      'non valide. Motif obligatoire, lisible par les lecteurs du document. Journalisé (UPDATE).',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: DocumentDetailResponseDto })
+  @ApiResponse({ status: 404, description: 'Document introuvable' })
+  @ApiResponse({ status: 409, description: 'Document déjà révoqué' })
+  revoquer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RevoquerDocumentDto,
+    @CurrentUser('id') actorId: string,
+  ): Promise<DocumentDetailResponseDto> {
+    return this.documents.revoquerParAdmin(id, dto.motif, actorId);
   }
 }

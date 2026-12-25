@@ -38,6 +38,12 @@ export class ReleveNotesResponseDto {
     description: 'PDF archivé, une fois généré (GET /fichiers/:id/contenu)',
   })
   fichierId: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'Relevé révoqué (ex. remplacé après une correction) : il ne fait plus foi',
+  })
+  revoqueLe: Date | null;
 }
 
 export class DemandeReleveResponseDto extends ReleveNotesResponseDto {

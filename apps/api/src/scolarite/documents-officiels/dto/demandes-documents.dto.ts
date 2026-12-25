@@ -166,6 +166,8 @@ export class DocumentLieDto {
   @ApiProperty({ enum: StatutDocumentGenere }) statut: StatutDocumentGenere;
   @ApiProperty({ nullable: true, type: String, format: 'uuid', description: 'PDF archivé, une fois généré' })
   fichierId: string | null;
+  @ApiProperty({ nullable: true, type: Date, description: 'Document révoqué : il ne fait plus foi' })
+  revoqueLe: Date | null;
 }
 
 export class DemandeDocumentDto {

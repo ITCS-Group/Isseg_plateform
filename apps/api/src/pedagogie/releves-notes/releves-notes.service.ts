@@ -85,6 +85,7 @@ const DOCUMENT_SELECT = {
   demandeLe: true,
   genereLe: true,
   fichierId: true,
+  revoqueLe: true,
 } satisfies Prisma.DocumentGenereSelect;
 
 type DocumentRow = Prisma.DocumentGenereGetPayload<{ select: typeof DOCUMENT_SELECT }>;
@@ -118,7 +119,9 @@ interface LotVerrouille {
  *
  * Des résultats identiques désignent le même relevé (aucun nouveau numéro) ;
  * des résultats différents (ex. après une correction N-06) donnent un
- * nouveau relevé qui indique le numéro de celui qu'il remplace.
+ * nouveau relevé qui indique le numéro de celui qu'il remplace, et les
+ * relevés antérieurs de l'année sont révoqués (B-06c). Un relevé révoqué
+ * n'est jamais réutilisé.
  */
 @Injectable()
 export class RelevesNotesService implements OnModuleInit {
@@ -236,6 +239,7 @@ export class RelevesNotesService implements OnModuleInit {
             entity: ENTITE_RELEVE_NOTES,
             entityId: inscription.id,
             modele: MODELE_RELEVE_NOTES,
+            revoqueLe: null,
             donnees: { path: ['empreinteResultats'], equals: donnees.empreinteResultats },
           },
           select: DOCUMENT_SELECT,
@@ -263,6 +267,24 @@ export class RelevesNotesService implements OnModuleInit {
           donnees: { ...donnees, remplace } as unknown as Record<string, unknown>,
           demandeurId: user.id,
         });
+        // Y compris un relevé en échec : relancé, il éditerait des résultats périmés.
+        const perimes = await tx.documentGenere.findMany({
+          where: {
+            entity: ENTITE_RELEVE_NOTES,
+            entityId: inscription.id,
+            modele: MODELE_RELEVE_NOTES,
+            revoqueLe: null,
+            id: { not: document.id },
+          },
+          select: { id: true },
+        });
+        for (const { id } of perimes) {
+          await this.documents.revoquer(tx, {
+            documentId: id,
+            motif: `Remplacé par le relevé n° ${document.numero}`,
+            acteurId: user.id,
+          });
+        }
         return { documentId: document.id, nouveau: true, remplace };
       },
       { timeout: DELAI_TRANSACTION_MS, maxWait: 5_000 },
@@ -473,5 +495,6 @@ function versReponse(
     demandeLe: document.demandeLe,
     genereLe: document.genereLe,
     fichierId: document.fichierId,
+    revoqueLe: document.revoqueLe,
   };
 }

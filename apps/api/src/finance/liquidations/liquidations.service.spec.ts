@@ -24,7 +24,7 @@ describe('LiquidationsService (F-04)', () => {
   let prisma: Record<string, unknown>;
   const audit = { record: jest.fn() };
   const numerotation = { attribuer: jest.fn() };
-  const documents = { demander: jest.fn(), enregistrerRegleLecture: jest.fn() };
+  const documents = { demander: jest.fn(), revoquer: jest.fn(), enregistrerRegleLecture: jest.fn() };
   const notifications = { notifier: jest.fn() };
   let service: LiquidationsService;
 
@@ -74,6 +74,7 @@ describe('LiquidationsService (F-04)', () => {
       },
       registreNumerotation: { findUnique: jest.fn().mockResolvedValue({ actif: true }) },
       historiqueMandat: { create: jest.fn() },
+      documentGenere: { findFirst: jest.fn().mockResolvedValue(null) },
       mandatPaiement: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       utilisateur: {
         findMany: jest.fn().mockResolvedValue([{ id: daf.id }, { id: 'daf-2' }]),
@@ -253,8 +254,15 @@ describe('LiquidationsService (F-04)', () => {
         expect.objectContaining({ data: expect.objectContaining({ statut: 'PRET_A_PAYER' }) }),
       );
       expect(notifications.notifier).not.toHaveBeenCalled();
+      expect(documents.revoquer).not.toHaveBeenCalled();
 
+      t('documentGenere').findFirst.mockResolvedValue({ id: 'bon-1' });
       await service.annuler(LIQ, { version: 1, motif: 'Facture erronée' }, ac);
+      expect(documents.revoquer).toHaveBeenCalledWith(tx, {
+        documentId: 'bon-1',
+        motif: 'Mandat annulé : Facture erronée',
+        acteurId: ac.id,
+      });
       expect(t('mandatPaiement').updateMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ statut: 'ANNULE', motifAnnulation: 'Facture erronée' }),

@@ -186,7 +186,16 @@ describe('LiquidationsService — liquidation et mandats (F-04)', () => {
       statut: 'DEMANDE',
       fichierId: null,
       genereLe: null,
+      revoqueLe: null,
     });
+    // Le bon du mandat annulé ne fait plus foi, celui de l'autre reste en vigueur.
+    expect(documents[0]).toMatchObject({
+      revoqueLe: expect.any(Date),
+      revoqueParId: s.ac.id,
+      motifRevocation: 'Mandat annulé : Facture erronée',
+    });
+    expect(documents[1].revoqueLe).toBeNull();
+    expect((await service.detail(a.id)).bon).toMatchObject({ revoqueLe: expect.any(Date) });
   });
 
   it('séparation des tâches : l’auteur de la liquidation ne paie pas, même agent comptable', async () => {
