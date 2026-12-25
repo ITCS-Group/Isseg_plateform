@@ -4,12 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, Lock, AlertCircle } from "lucide-react";
 import { IssegLogo } from "@isseg/ui";
-import { login } from "@/lib/auth";
+import { login, useAuthStore } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { resolveDashboardRoute } from "@/lib/routes";
+import { MESSAGE_SESSION_EXPIREE } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
+  const sessionExpiree = useAuthStore((s) => s.expiree);
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -67,6 +69,12 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
         <h2 className="mb-1 text-xl font-semibold text-navy">Connexion</h2>
         <p className="mb-6 text-sm text-navy/60">Accédez à votre espace académique</p>
+
+        {sessionExpiree && !error && (
+          <p role="status" className="mb-4 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-navy">
+            {MESSAGE_SESSION_EXPIREE}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

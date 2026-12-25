@@ -1,4 +1,5 @@
-import { API_URL, ApiError } from "./api";
+import { ApiError } from "./api";
+import { fetchAvecSession } from "./session";
 
 /** Types acceptés par défaut par l'API (STORAGE_TYPES_AUTORISES) ; elle reste seule juge. */
 export const TYPES_FICHIER_ACCEPTES = "application/pdf,image/jpeg,image/png";
@@ -28,11 +29,7 @@ export async function deposerFichier(
   corps.append("entity", cible.entity);
   corps.append("entityId", cible.entityId);
   corps.append("fichier", fichier);
-  const res = await fetch(`${API_URL}/fichiers`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: corps,
-  });
+  const res = await fetchAvecSession("/fichiers", { method: "POST", body: corps }, token);
   if (!res.ok) throw await erreurApi(res);
   return res.json();
 }
@@ -44,10 +41,7 @@ export async function deposerFichier(
  * navigateur refuserait avec des identifiants.
  */
 export async function telechargerFichier(id: string, nom: string, token: string): Promise<void> {
-  const res = await fetch(`${API_URL}/fichiers/${id}/contenu`, {
-    credentials: "omit",
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const res = await fetchAvecSession(`/fichiers/${id}/contenu`, { credentials: "omit" }, token);
   if (!res.ok) throw await erreurApi(res);
   const url = URL.createObjectURL(await res.blob());
   const lien = document.createElement("a");

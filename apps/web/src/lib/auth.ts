@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { apiFetch, ApiError } from "./api";
+import { definirSurExpiration, demanderJeton, fermerSession, ouvrirSession } from "./session";
 
 export interface AuthUser {
   id: string;
@@ -12,9 +13,15 @@ export interface AuthUser {
 }
 
 interface AuthState {
+  /**
+   * Jeton reçu à l'ouverture de la session. Il reste le même après un
+   * renouvellement : apiFetch lui substitue le jeton à jour (cf. session.ts).
+   */
   accessToken: string | null;
   user: AuthUser | null;
   status: "idle" | "loading" | "ready";
+  /** La session a pris fin sans déconnexion volontaire : l'écran de connexion l'explique. */
+  expiree: boolean;
   setSession: (accessToken: string, user: AuthUser) => void;
   clearSession: () => void;
   setStatus: (status: AuthState["status"]) => void;
@@ -27,10 +34,23 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   user: null,
   status: "idle",
-  setSession: (accessToken, user) => set({ accessToken, user, status: "ready" }),
-  clearSession: () => set({ accessToken: null, user: null, status: "ready" }),
+  expiree: false,
+  setSession: (accessToken, user) => {
+    ouvrirSession(accessToken);
+    set({ accessToken, user, status: "ready", expiree: false });
+  },
+  clearSession: () => {
+    fermerSession();
+    set({ accessToken: null, user: null, status: "ready" });
+  },
   setStatus: (status) => set({ status }),
 }));
+
+// Les gardes de page renvoient vers /login dès que la session est vidée.
+definirSurExpiration(() => {
+  useAuthStore.getState().clearSession();
+  useAuthStore.setState({ expiree: true });
+});
 
 export async function login(email: string, motDePasse: string): Promise<AuthUser> {
   const { accessToken } = await apiFetch<{ accessToken: string }>("/auth/login", {
@@ -70,9 +90,7 @@ export async function ensureSession(): Promise<AuthUser | null> {
   store.setStatus("loading");
   inFlightRefresh = (async () => {
     try {
-      const { accessToken } = await apiFetch<{ accessToken: string }>("/auth/refresh", {
-        method: "POST",
-      });
+      const accessToken = await demanderJeton();
       const user = await apiFetch<AuthUser>("/auth/me", { token: accessToken });
       store.setSession(accessToken, user);
       return user;

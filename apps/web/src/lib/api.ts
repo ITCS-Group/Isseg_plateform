@@ -1,32 +1,30 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1";
+import { ApiError } from "./apiError";
+import { fetchAvecSession } from "./session";
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { API_URL, ApiError } from "./apiError";
 
-interface ApiFetchOptions extends Omit<RequestInit, "body"> {
+interface ApiFetchOptions extends Omit<RequestInit, "body" | "headers"> {
   token?: string | null;
   body?: unknown;
+  headers?: Record<string, string>;
 }
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { token, body, headers, ...rest } = options;
 
-  const res = await fetch(`${API_URL}${path}`, {
-    ...rest,
-    credentials: "include",
-    headers: {
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
+  const res = await fetchAvecSession(
+    path,
+    {
+      ...rest,
+      credentials: "include",
+      headers: {
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+    token,
+  );
 
   if (res.status === 204) {
     return undefined as T;
