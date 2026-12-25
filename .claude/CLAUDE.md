@@ -78,8 +78,10 @@ préfixe `isseg-` :
 | `status.red` | `#E24B4A` | `bg-status-red`, `text-status-red` (en retard / erreur) |
 | `status.neutral` | `#5F5E5A` | `bg-status-neutral`, `text-status-neutral` |
 
-- **Police** : Inter, chargée via `next/font/google` dans `apps/web/src/app/layout.tsx` — pas de
-  `<link>`/`@import` externe (évite le rendu bloquant et la dépendance à un CDN tiers).
+- **Police** : Inter, servie depuis le dépôt (`apps/web/src/app/fonts/`) via `next/font/local`
+  dans `apps/web/src/app/layout.tsx` — pas de `next/font/google` (le build échouait dès que Google
+  Fonts répondait mal), ni de `<link>`/`@import` externe (évite le rendu bloquant et la dépendance à
+  un CDN tiers).
 - **Composants partagés** (header, sidebar, logo…) vivent dans `packages/ui` (package `@isseg/ui`),
   importés par `apps/web` via `transpilePackages` dans `next.config.mjs` — jamais dupliqués entre
   écrans.
