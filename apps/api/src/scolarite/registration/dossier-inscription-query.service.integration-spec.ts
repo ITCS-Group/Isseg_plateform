@@ -1,5 +1,6 @@
 import { PrismaClient, StatutDossier } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
+import { AuditService } from '../../common/audit/audit.service';
 import { DossierInscriptionQueryService } from './dossier-inscription-query.service';
 
 // ── Utilitaires ──────────────────────────────────────────────────────────────
@@ -70,7 +71,7 @@ async function makeDossier(opts: DossierOpts) {
 // ── Setup ────────────────────────────────────────────────────────────────────
 beforeAll(() => {
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
-  service = new DossierInscriptionQueryService(prisma as never);
+  service = new DossierInscriptionQueryService(prisma as never, new AuditService());
 });
 
 afterAll(async () => {
@@ -109,6 +110,55 @@ describe('Intégration — DossierInscriptionQueryService (isseg_test)', () => {
       const result = await service.stats();
 
       expect(result).toEqual({ effectifInscrit: 0 });
+    });
+  });
+
+  describe('findOne()', () => {
+    it('fiche complète, historique ordonné avec son auteur, consultation journalisée', async () => {
+      const annee = await makeAnnee(true);
+      const { filiere, classe } = await makeFiliereClasse();
+      const { dossier, user } = await makeDossier({
+        anneeId: annee.id,
+        classeId: classe.id,
+        statut: StatutDossier.REJETE,
+        nom: 'Camara',
+        prenom: 'Fatou',
+      });
+      await prisma.dossierInscription.update({
+        where: { id: dossier.id },
+        data: { version: 4, motifRejet: 'Pièce illisible' },
+      });
+      const etape = (fromStatus: StatutDossier, toStatus: StatutDossier, jour: number) => ({
+        dossierId: dossier.id,
+        fromStatus,
+        toStatus,
+        changedBy: user.id,
+        changedAt: new Date(Date.UTC(2026, 9, jour)),
+      });
+      await prisma.registrationHistory.createMany({
+        data: [
+          etape(StatutDossier.SOUMIS, StatutDossier.EN_TRAITEMENT, 2),
+          etape(StatutDossier.BROUILLON, StatutDossier.SOUMIS, 1),
+        ],
+      });
+
+      const fiche = await service.findOne(dossier.id, user.id);
+      expect(fiche).toMatchObject({
+        id: dossier.id,
+        statutDossier: 'REJETE',
+        version: 4,
+        motifRejet: 'Pièce illisible',
+        etudiant: { nom: 'Camara', prenom: 'Fatou', matricule: null },
+        classe: { id: classe.id, niveau: 'L1', filiere: filiere.nom },
+        annee: { id: annee.id, libelle: annee.libelle },
+      });
+      expect(fiche.historique.map((h) => [h.de, h.vers, h.par])).toEqual([
+        ['BROUILLON', 'SOUMIS', 'Fatou Camara'],
+        ['SOUMIS', 'EN_TRAITEMENT', 'Fatou Camara'],
+      ]);
+      expect(await prisma.auditLog.findMany({ where: { entityId: dossier.id } })).toEqual([
+        expect.objectContaining({ action: 'READ', entity: 'DossierInscription' }),
+      ]);
     });
   });
 
@@ -221,6 +271,34 @@ describe('Intégration — DossierInscriptionQueryService (isseg_test)', () => {
 
       expect(result.data[0].id).toBe(second.id);
       expect(result.data[1].id).toBe(first.id);
+    });
+
+    it('filtres : statut, année passée, recherche par mots dans un ordre quelconque', async () => {
+      const active = await makeAnnee(true);
+      const passee = await makeAnnee(false, new Date(Date.UTC(2025, 8, 1)));
+      const { classe } = await makeFiliereClasse();
+      const base = { anneeId: active.id, classeId: classe.id };
+      const { dossier } = await makeDossier({
+        ...base,
+        statut: StatutDossier.SOUMIS,
+        nom: 'Camara',
+        prenom: 'Fatou',
+      });
+      await makeDossier({ ...base, statut: StatutDossier.BROUILLON, nom: 'Camara', prenom: 'Ibrahima' });
+      const { dossier: ancien } = await makeDossier({
+        ...base,
+        anneeId: passee.id,
+        statut: StatutDossier.INSCRIT,
+      });
+      const ids = async (filtres: object) =>
+        (await service.findAll({ page: 1, limit: 20, ...filtres })).data.map((d) => d.id);
+
+      expect(await ids({ statut: StatutDossier.SOUMIS })).toEqual([dossier.id]);
+      expect(await ids({ q: 'fatou camara' })).toEqual([dossier.id]);
+      expect(await ids({ q: 'camara' })).toHaveLength(2);
+      expect(await ids({ q: 'camara', statut: StatutDossier.INSCRIT })).toEqual([]);
+      expect(await ids({ anneeId: passee.id })).toEqual([ancien.id]);
+      expect(await ids({ typeDossier: 'REINSCRIPTION' })).toEqual([]);
     });
 
     it("renvoie une page vide si aucune année n'est active", async () => {
