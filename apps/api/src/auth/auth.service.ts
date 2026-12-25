@@ -9,6 +9,7 @@ import { AuditAction, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, createHmac, randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma/prisma.service';
+import { BCRYPT_ROUNDS, comparerMotDePasse, empreinteARenforcer } from './mot-de-passe';
 import type { LoginDto } from './dto/login.dto';
 import type { RefreshTokenDto } from './dto/refresh-token.dto';
 import type {
@@ -86,16 +87,8 @@ export class AuthService {
       include: INCLUDE_ROLES_PERMISSIONS,
     });
 
-    if (!user) {
-      return null;
-    }
-
-    if (!user.estActif) {
-      return null;
-    }
-
-    const passwordValid = await bcrypt.compare(motDePasse, user.motDePasseHash);
-    if (!passwordValid) {
+    const passwordValid = await comparerMotDePasse(motDePasse, user);
+    if (!user || !user.estActif || !passwordValid) {
       return null;
     }
 
@@ -111,6 +104,10 @@ export class AuthService {
       where: { email: dto.email },
       include: INCLUDE_ROLES_PERMISSIONS,
     });
+
+    // Comparé avant tout refus, même quand le résultat ne servira pas : la
+    // durée de la réponse ne doit pas distinguer les cas ci-dessous.
+    const passwordValid = await comparerMotDePasse(dto.motDePasse, user);
 
     // ─────────────────────────────────────────────────────────────────────
     // CAS 1 : Compte inexistant
@@ -162,8 +159,6 @@ export class AuthService {
     // ─────────────────────────────────────────────────────────────────────
     // CAS 4 & 5 : Vérification du mot de passe
     // ─────────────────────────────────────────────────────────────────────
-    const passwordValid = await bcrypt.compare(dto.motDePasse, user.motDePasseHash);
-
     if (!passwordValid) {
       // Incrémenter loginAttempts de manière atomique
       const updatedUser = await this.prisma.utilisateur.update({
@@ -231,6 +226,17 @@ export class AuthService {
         lastLoginAt: new Date(),
       },
     });
+
+    // Empreinte plus faible que le coût actuel (comptes du seed) : recalculée
+    // tant que le mot de passe est connu. Même mot de passe, sessions gardées.
+    // Le filtre sur l'ancienne empreinte évite d'écraser un changement de mot
+    // de passe fait au même moment.
+    if (empreinteARenforcer(user.motDePasseHash)) {
+      await this.prisma.utilisateur.updateMany({
+        where: { id: user.id, motDePasseHash: user.motDePasseHash },
+        data: { motDePasseHash: await bcrypt.hash(dto.motDePasse, BCRYPT_ROUNDS) },
+      });
+    }
 
     // Générer les tokens
     const profile = this.buildUserProfile(user);
