@@ -289,6 +289,50 @@ describe('Intégration — résultats annuels (N-07)', () => {
     await expect(resultats.mesResultats(anterieure.id, s.alpha.compte)).rejects.toThrow(ConflictException);
   });
 
+  it('épreuve notée une autre année seulement : elle ne compte pas cette année', async () => {
+    const s = await scenario();
+    await saisirParametres(s);
+    await publier(s.c2.id, s.anneeCourante.id, SessionNotes.NORMALE);
+    const avant = await resultats.mesResultats(undefined, s.alpha.compte);
+
+    // Même classe, année précédente : un examen de plus en C1, jamais noté cette
+    // année. Compté à tort, il rendrait le cours incomplet.
+    const anterieure = await annee(2025);
+    const ancienne = await prisma.inscription.create({
+      data: { etudiantId: s.alpha.etudiant.id, classeId: s.classe.id, anneeId: anterieure.id },
+    });
+    const ancienExamen = await prisma.epreuve.create({
+      data: { coursClasseId: s.c1.id, type: TypeEpreuve.EXAMEN },
+    });
+    await prisma.noteEtudiant.create({
+      data: { epreuveId: ancienExamen.id, inscriptionId: ancienne.id, noteBrute: 5 },
+    });
+
+    const apres = await resultats.mesResultats(undefined, s.alpha.compte);
+    expect(apres.cours).toEqual(avant.cours);
+    expect(apres.moyenneGenerale).toBe(13.67);
+
+    // Notée cette année pour un seul étudiant, elle devient organisée pour tous.
+    await prisma.noteEtudiant.create({
+      data: { epreuveId: ancienExamen.id, inscriptionId: s.bah.inscription.id, noteBrute: 10 },
+    });
+    const incomplet = await resultats.mesResultats(undefined, s.alpha.compte);
+    expect(incomplet.cours.find((c) => c.coursClasseId === s.c1.id)?.statut).toBe('INCOMPLET');
+  });
+
+  it('les notes de la classe ne sont pas lues pour un seul étudiant', async () => {
+    const s = await scenario();
+    await saisirParametres(s);
+    const lectures = jest.spyOn(prisma.noteEtudiant, 'findMany');
+    try {
+      await resultats.mesResultats(undefined, s.alpha.compte);
+      expect(lectures).toHaveBeenCalledTimes(1);
+      expect(lectures.mock.calls[0][0]?.where?.inscriptionId).toEqual({ in: [s.alpha.inscription.id] });
+    } finally {
+      lectures.mockRestore();
+    }
+  });
+
   it('périmètre : chef de son département oui, autre chef et enseignant non', async () => {
     const s = await scenario();
     await saisirParametres(s);
