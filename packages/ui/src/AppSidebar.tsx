@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { LogOut, X } from "lucide-react";
 import { IssegLogo } from "./IssegLogo";
@@ -19,6 +20,8 @@ export interface AppSidebarProps {
   userName: string;
   userRole: string;
   onLogout: () => void;
+  /** Zone toujours visible entre le menu et le compte (ex. passage à un autre espace). */
+  footer?: ReactNode;
   /**
    * Contrôle l'affichage du tiroir sous md (768px). Absent = pas de logique
    * mobile (repli permanent hors flux) : à fournir avec onMobileClose dès
@@ -36,6 +39,7 @@ export function AppSidebar({
   userName,
   userRole,
   onLogout,
+  footer,
   mobileOpen = false,
   onMobileClose,
 }: AppSidebarProps) {
@@ -107,6 +111,8 @@ export function AppSidebar({
             );
           })}
         </nav>
+
+        {footer}
 
         <div className="border-t border-white/10 px-4 py-4">
           <div className="mb-3">

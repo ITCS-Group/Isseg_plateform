@@ -17,6 +17,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { IssegLogo } from "@isseg/ui";
+import { AutresEspaces } from "@/components/AutresEspaces";
 import { hasCapability } from "@/lib/support-it-permissions";
 
 interface NavEntry {
@@ -99,6 +100,8 @@ export function ItSidebar({ userName, userRole, roles, onLogout }: ItSidebarProp
           );
         })}
       </nav>
+
+      <AutresEspaces replie={!open} />
 
       <div className="border-t border-white/10 px-4 py-4">
         {open && (

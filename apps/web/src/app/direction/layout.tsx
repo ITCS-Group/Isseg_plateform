@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, GraduationCap, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
+import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_DIRECTION } from "./_lib/diplomes";
@@ -83,6 +84,7 @@ export default function DirectionLayout({ children }: { children: ReactNode }) {
         userName={userName}
         userRole={userRole}
         onLogout={logout}
+        footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
       />

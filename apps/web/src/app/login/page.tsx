@@ -6,7 +6,7 @@ import { Eye, EyeOff, Mail, Lock, AlertCircle } from "lucide-react";
 import { IssegLogo } from "@isseg/ui";
 import { login, useAuthStore } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
-import { resolveDashboardRoute } from "@/lib/routes";
+import { resolveDashboardRoute } from "@/lib/espaces";
 import { MESSAGE_SESSION_EXPIREE } from "@/lib/session";
 
 export default function LoginPage() {

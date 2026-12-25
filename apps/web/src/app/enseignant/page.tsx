@@ -6,6 +6,7 @@ import { AppSidebar, AppHeader, type AppSidebarItem } from "@isseg/ui";
 import { apiFetch, ApiError } from "@/lib/api";
 import type { Paginated } from "@/lib/pagination";
 import { useProtectedRoute } from "@/lib/useProtectedRoute";
+import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 
 interface CoursClasse {
@@ -126,6 +127,7 @@ export default function TeacherDashboardPage() {
         userName={`${user.prenom} ${user.nom}`}
         userRole={user.roles.join(", ")}
         onLogout={logout}
+        footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
       />
