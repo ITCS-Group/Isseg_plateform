@@ -9,6 +9,7 @@ import { AuditAction, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma/prisma.service';
+import { BCRYPT_ROUNDS, comparerMotDePasse, empreinteARenforcer } from './mot-de-passe';
 import type { LoginDto } from './dto/login.dto';
 import type { RefreshTokenDto } from './dto/refresh-token.dto';
 import type {
@@ -17,7 +18,6 @@ import type {
   JwtPayload,
   RefreshPayload,
 } from './interfaces/auth.interfaces';
-import { BCRYPT_ROUNDS, comparerMotDePasse, empreinteARenforcer } from './mot-de-passe';
 
 /** Type Prisma pour un utilisateur avec ses rôles et permissions imbriqués */
 type UtilisateurAvecRoles = Prisma.UtilisateurGetPayload<{
