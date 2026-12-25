@@ -3,7 +3,16 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, ClipboardCheck, FileText, GraduationCap, LayoutDashboard, MessageSquare } from "lucide-react";
+import {
+  Award,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquare,
+  ScrollText,
+} from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
@@ -15,10 +24,14 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "resultats", label: "Notes publiées", icon: FileText, href: "/etudiant/resultats" },
   { key: "annuels", label: "Résultats de l'année", icon: GraduationCap, href: "/etudiant/resultats-annuels" },
   { key: "reclamations", label: "Réclamations", icon: MessageSquare, href: "/etudiant/reclamations" },
+  { key: "releves", label: "Relevés de notes", icon: ScrollText, href: "/etudiant/releves" },
+  { key: "documents", label: "Documents officiels", icon: Award, href: "/etudiant/documents" },
   { key: "bibliotheque", label: "Bibliothèque", icon: BookOpen, href: "/bibliotheque" },
 ];
 
 function activeKeyFor(pathname: string): string {
+  // Un diplôme s'ouvre depuis la page « Documents officiels ».
+  if (pathname.startsWith("/etudiant/diplomes/")) return "documents";
   const match = NAV_ENTRIES.filter((e) => e.key !== "dashboard").find(
     (e) => pathname === e.href || pathname.startsWith(`${e.href}/`),
   );
