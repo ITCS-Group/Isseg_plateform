@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen, FileText, LayoutDashboard, Repeat, Users } from "lucide-react";
+import { BookOpen, FileText, LayoutDashboard, Repeat, Users } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
+import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useBibliothequeGuard } from "./_lib/useBibliothequeGuard";
 import { hasBibliothequeCapability } from "./_lib/permissions";
@@ -43,13 +44,6 @@ const NAV_ENTRIES: NavEntry[] = [
     icon: FileText,
     href: "/bibliotheque/documents",
     visible: (roles) => hasBibliothequeCapability(roles, "documents", "view"),
-  },
-  {
-    key: "etudiant",
-    label: "Mon espace étudiant",
-    icon: ArrowLeft,
-    href: "/etudiant",
-    visible: (roles) => roles.includes("ETUDIANT"),
   },
 ];
 
@@ -125,6 +119,7 @@ export default function BibliothequeLayout({ children }: { children: ReactNode }
         userName={userName}
         userRole={userRole}
         onLogout={logout}
+        footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
       />

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
-  BookOpen,
   CalendarDays,
   ClipboardCheck,
   FileText,
@@ -17,6 +16,7 @@ import {
   ScrollText,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
+import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_ETUDIANT } from "./_lib/notes";
@@ -32,7 +32,6 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "conges", label: "Congés", icon: CalendarDays, href: "/etudiant/conges" },
   { key: "documents", label: "Documents officiels", icon: Award, href: "/etudiant/documents" },
   { key: "signalements", label: "Signalements", icon: Flag, href: "/etudiant/signalements" },
-  { key: "bibliotheque", label: "Bibliothèque", icon: BookOpen, href: "/bibliotheque" },
 ];
 
 function activeKeyFor(pathname: string): string {
@@ -104,6 +103,7 @@ export default function EtudiantLayout({ children }: { children: ReactNode }) {
         userName={userName}
         userRole="Étudiant"
         onLogout={logout}
+        footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
       />

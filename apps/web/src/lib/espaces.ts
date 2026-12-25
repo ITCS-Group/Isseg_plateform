@@ -1,0 +1,58 @@
+import {
+  ClipboardList,
+  GraduationCap,
+  Landmark,
+  Library,
+  LifeBuoy,
+  Network,
+  Presentation,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
+import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
+import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
+import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
+import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
+import { ROLES_ESPACE_SCOLARITE } from "@/app/scolarite/_lib/inscriptions";
+import { ROLE_DASHBOARD_ROUTES } from "./routes";
+
+export interface Espace {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Rôles admis par la garde de l'espace : la même liste, jamais une copie. */
+  roles: readonly string[];
+}
+
+/** Rôles d'un espace gardé par useProtectedRoute, donc par ROLE_DASHBOARD_ROUTES. */
+const rolesDeLaRoute = (route: string) =>
+  Object.keys(ROLE_DASHBOARD_ROUTES).filter((role) => ROLE_DASHBOARD_ROUTES[role] === route);
+
+/** Espaces qui ont une page. Un nouvel espace s'ajoute ici pour figurer dans les menus. */
+export const ESPACES: readonly Espace[] = [
+  { href: "/admin", label: "Administration", icon: ShieldCheck, roles: rolesDeLaRoute("/admin") },
+  { href: "/direction", label: "Direction", icon: Landmark, roles: ROLES_ESPACE_DIRECTION },
+  { href: "/pedagogie", label: "Pédagogie", icon: Network, roles: ROLES_ESPACE_PEDAGOGIE },
+  { href: "/scolarite", label: "Scolarité", icon: ClipboardList, roles: ROLES_ESPACE_SCOLARITE },
+  { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: rolesDeLaRoute("/enseignant") },
+  { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
+  { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
+  { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
+];
+
+/** Espaces ouverts à au moins un des rôles. */
+export function espacesDe(roles: readonly string[]): Espace[] {
+  return ESPACES.filter((e) => e.roles.some((r) => roles.includes(r)));
+}
+
+/**
+ * Route d'arrivée après connexion : le tableau de bord du premier rôle dont la
+ * page existe, sinon le premier espace ouvert au compte. À défaut, la route
+ * enregistrée du premier rôle reconnu, même sans page (cf. routes.ts), ou
+ * `null` si aucun rôle n'est reconnu.
+ */
+export function resolveDashboardRoute(roles: readonly string[]): string | null {
+  const routes = roles.map((r) => ROLE_DASHBOARD_ROUTES[r]).filter(Boolean);
+  const existante = routes.find((route) => ESPACES.some((e) => e.href === route));
+  return existante ?? espacesDe(roles)[0]?.href ?? routes[0] ?? null;
+}

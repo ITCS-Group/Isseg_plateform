@@ -10,13 +10,12 @@
  * (cf. @Roles() sur chaque controller NestJS). Ce mapping ne détermine que
  * l'expérience de redirection post-connexion, jamais une permission.
  *
- * Ont une page réelle : /admin, /enseignant, /scolarite, /bibliotheque, /it,
- * /etudiant, /direction et /pedagogie. Les autres routes ci-dessous sont enregistrées pour la
- * résolution de dashboard mais n'ont pas encore de page : une redirection
- * vers l'une d'elles aboutit au 404 natif de Next.js tant que la page
- * correspondante n'existe pas. C'est un comportement assumé, pas un bug —
- * ne pas masquer ces routes manquantes par un repli arbitraire vers
- * /enseignant.
+ * Les espaces qui ont une page sont listés dans lib/espaces.ts, qui choisit la
+ * route d'arrivée. Les autres routes ci-dessous sont enregistrées mais n'ont
+ * pas encore de page : un compte dont aucun rôle n'ouvre un espace existant
+ * aboutit au 404 natif de Next.js. C'est un comportement assumé, pas un bug —
+ * ne pas masquer ces routes manquantes par un repli arbitraire vers un espace
+ * que le compte ne peut pas ouvrir.
  */
 export const ROLE_DASHBOARD_ROUTES: Record<string, string> = {
   SUPER_ADMIN: "/admin",
@@ -38,15 +37,6 @@ export const ROLE_DASHBOARD_ROUTES: Record<string, string> = {
   TECHNICIEN: "/it",
   PARENT: "/parent",
 };
-
-/** Route du tableau de bord pour le premier rôle reconnu de l'utilisateur, ou `null` si aucun. */
-export function resolveDashboardRoute(roles: string[]): string | null {
-  for (const role of roles) {
-    const route = ROLE_DASHBOARD_ROUTES[role];
-    if (route) return route;
-  }
-  return null;
-}
 
 /** Vrai si au moins un des rôles de l'utilisateur donne accès à cette route. */
 export function isRoleAllowedForRoute(roles: string[], route: string): boolean {
