@@ -12,7 +12,7 @@ import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { AuditService } from '../../common/audit/audit.service';
 import { CONSULTATION_SANS_PERIMETRE } from '../../common/audit/audit.types';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { cleLotDeNote, verifierSaisieOuverte } from '../lot-notes/verrou-notes';
+import { cleLotDeNote, filtreNotesDuLot, verifierSaisieOuverte } from '../lot-notes/verrou-notes';
 import { PorteeLecture, resoudrePorteeLecture } from '../portee-lecture';
 import { CreateNoteEtudiantDto } from './dto/create-note-etudiant.dto';
 import { ListNoteEtudiantQueryDto } from './dto/list-note-etudiant-query.dto';
@@ -81,6 +81,15 @@ const NOTE_ETUDIANT_SELECT = {
     },
   },
 } satisfies Prisma.NoteEtudiantSelect;
+
+/** Notes d'un lot regroupées par étudiant, dans un ordre stable d'une page à l'autre. */
+const ORDRE_NOTES_DU_LOT = [
+  { inscription: { etudiant: { utilisateur: { nom: 'asc' } } } },
+  { inscription: { etudiant: { utilisateur: { prenom: 'asc' } } } },
+  { inscriptionId: 'asc' },
+  { epreuve: { type: 'asc' } },
+  { id: 'asc' },
+] satisfies Prisma.NoteEtudiantOrderByWithRelationInput[];
 
 type NoteEtudiantRow = Prisma.NoteEtudiantGetPayload<{ select: typeof NOTE_ETUDIANT_SELECT }>;
 
@@ -178,19 +187,22 @@ export class NoteEtudiantService {
     }
     const enseignantId = portee.type === 'enseignant' ? portee.enseignantId : query.enseignantId;
     const restriction = restrictionNotes(portee);
+    const filtreLot = query.lotId ? await this.filtreLot(query.lotId) : null;
+    // En AND : le filtre du lot s'ajoute à la portée de lecture, sans la remplacer.
+    const conditions = [restriction, filtreLot].filter((c) => c !== null);
 
     const where: Prisma.NoteEtudiantWhereInput = {
       epreuveId: query.epreuveId,
       inscriptionId: query.inscriptionId,
       ...(enseignantId ? { epreuve: { coursClasse: { cours: { enseignantId } } } } : {}),
-      ...(restriction && { AND: [restriction] }),
+      ...(conditions.length > 0 && { AND: conditions }),
     };
 
     const [rows, total] = await Promise.all([
       this.prisma.noteEtudiant.findMany({
         where,
         select: NOTE_ETUDIANT_SELECT,
-        orderBy: { createdAt: 'desc' },
+        orderBy: query.lotId ? ORDRE_NOTES_DU_LOT : { createdAt: 'desc' },
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),
@@ -207,11 +219,20 @@ export class NoteEtudiantService {
     return { data: rows.map(this.toDto), meta: this.buildMeta(total, query) };
   }
 
+  /** Notes d'un lot ; aucune pour un lot inconnu, comme pour les autres filtres. */
+  private async filtreLot(lotId: string): Promise<Prisma.NoteEtudiantWhereInput> {
+    const lot = await this.prisma.lotNotes.findUnique({
+      where: { id: lotId },
+      select: { coursClasseId: true, anneeId: true, session: true },
+    });
+    return lot ? filtreNotesDuLot(lot) : { id: { in: [] } };
+  }
+
   /**
    * Journalise une consultation de liste de notes.
    *
    * `entityId` = le périmètre filtré le plus précis (épreuve, puis inscription,
-   * puis enseignant), sinon `'*'` ; `details.perimetre` indique lequel, pour
+   * puis lot, puis enseignant), sinon `'*'` ; `details.perimetre` indique lequel, pour
    * que l'identifiant reste interprétable.
    */
   private async auditConsultationListe(
@@ -223,6 +244,7 @@ export class NoteEtudiantService {
     const perimetres: Array<[string, string | null | undefined]> = [
       ['epreuve', query.epreuveId],
       ['inscription', query.inscriptionId],
+      ['lot', query.lotId],
       ['enseignant', scope.enseignantId],
     ];
     const perimetre = perimetres.find(([, id]) => !!id);
@@ -236,6 +258,7 @@ export class NoteEtudiantService {
         filtres: {
           epreuveId: query.epreuveId ?? null,
           inscriptionId: query.inscriptionId ?? null,
+          ...(query.lotId && { lotId: query.lotId }),
           enseignantId: scope.enseignantId,
           enseignantImpose: scope.forced,
           // Présent seulement pour un rôle à périmètre (B-03) : la liste a été
