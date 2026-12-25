@@ -146,6 +146,9 @@ export type AuditEntity =
   // Éditions universitaires (E-01) : enregistrement (CREATE), puis UPDATE à
   // chaque étape. Ni nom de lecteur ni commentaire dans le journal.
   | 'Publication'
+  // Mémoires de fin d'études (R-01) : proposition (CREATE), puis UPDATE à
+  // chaque étape
+  | 'Memoire'
   // Demandes de travaux, maintenance des bâtiments (MB-01)
   | 'DemandeTravaux'
   // Énergie : groupes électrogènes, relevés de carburant, coupures (MB-02)
