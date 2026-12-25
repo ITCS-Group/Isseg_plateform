@@ -14,6 +14,7 @@ import { lireConfigSignalements } from '../scolarite/signalements/signalements.c
 import { lireConfigDocumentsOfficiels } from '../scolarite/documents-officiels/documents-officiels.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
+import { lireConfigMessagerie } from '../messagerie/messagerie.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
 import { lireConfigProjetsActes } from '../courrier/projets-actes/projets-actes.config';
 import { lireConfigEngagements } from '../finance/engagements/engagements.config';
@@ -124,6 +125,9 @@ export default () => ({
   // Diffusions ciblées (chantier B-07, hypothèses) : DIFFUSION_ROLES_EMETTEURS,
   // DIFFUSION_DESTINATAIRES_MAX ; contrôlées par env.validation.ts.
   diffusions: lireConfigDiffusions(process.env),
+  // Messagerie interne (P1.4, hypothèses) : MESSAGERIE_DESTINATAIRES_MAX,
+  // MESSAGERIE_DESTINATAIRES_PAR_HEURE, MESSAGERIE_CONTENU_MAX.
+  messagerie: lireConfigMessagerie(process.env),
   // Registres du Secrétariat central (chantier C-01, hypothèses) :
   // COURRIER_ROLES_ECRITURE, COURRIER_ROLES_LECTURE, COURRIER_RUBRIQUES.
   courrier: lireConfigCourrier(process.env),
