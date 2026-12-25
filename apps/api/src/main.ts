@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { type ConfigServeurHttp, reglerServeurHttp } from './config/serveur-http.config';
 import type { ConfigLimitation } from './limitation/limitation.config';
 import { ENTETE_REQUETE } from './observabilite/contexte-requete';
 import { JournalApi } from './observabilite/journal-api';
@@ -134,6 +135,11 @@ async function bootstrap() {
 
   // ── Arrêt propre ────────────────────────────────────────────────────────────
   app.enableShutdownHooks();
+
+  reglerServeurHttp(
+    app.getHttpServer(),
+    app.get(ConfigService).getOrThrow<ConfigServeurHttp>('serveurHttp'),
+  );
 
   const port = process.env.PORT ?? 3001;
   await app.listen(port);

@@ -5,6 +5,7 @@ import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
 import { listerAnomaliesConfigLimitation } from '../limitation/limitation.config';
 import { listerAnomaliesConfigObservabilite } from '../observabilite/observabilite.config';
+import { listerAnomaliesConfigServeurHttp } from './serveur-http.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
 import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
@@ -144,6 +145,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigOutbox(config),
     ...listerAnomaliesConfigLimitation(config),
     ...listerAnomaliesConfigObservabilite(config),
+    ...listerAnomaliesConfigServeurHttp(config),
     ...listerAnomaliesConfigCircuitNotes(config),
     ...listerAnomaliesConfigReclamationsNotes(config),
     ...listerAnomaliesConfigCorrectionNotes(config),
