@@ -43,7 +43,7 @@ export class NoteEtudiantController {
   @Get()
   @Roles('ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'CHEF_SECTION', 'ENSEIGNANT')
   @ApiOperation({
-    summary: 'Lister les notes, filtrables par épreuve et/ou inscription',
+    summary: 'Lister les notes, filtrables par épreuve, inscription et/ou lot de notes',
     description:
       "Un appelant ENSEIGNANT ne voit que les notes de ses propres cours, quel que soit le " +
       "filtre `enseignantId` fourni (ignoré et remplacé par son propre id). Un " +

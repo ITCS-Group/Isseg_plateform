@@ -318,6 +318,106 @@ describe('Intégration — NoteEtudiantService (isseg_test)', () => {
   });
 
   // ── findOne ───────────────────────────────────────────────────────────────
+  describe('findAll — filtre lotId', () => {
+    /** Un lot NORMALE de deux étudiants, et des notes voisines qui n'en font pas partie. */
+    async function makeLot() {
+      const scenario = await makeScenario();
+      const { coursClasse, epreuve } = scenario;
+      const insA = await makeInscription();
+      const { anneeId } = insA;
+      const autreAnnee = await makeInscription();
+      const etuB = await makeInscription();
+      const insB = await prisma.inscription.create({
+        data: { etudiantId: etuB.etudiantId, classeId: etuB.classeId, anneeId },
+      });
+      const nommer = async (etudiantId: string, nom: string) => {
+        const { userId } = await prisma.etudiant.findUniqueOrThrow({ where: { id: etudiantId } });
+        await prisma.utilisateur.update({ where: { id: userId }, data: { nom } });
+      };
+      await nommer(insA.etudiantId, 'Zoumanigui');
+      await nommer(insB.etudiantId, 'Bah');
+
+      const examen = await prisma.epreuve.create({
+        data: { coursClasseId: coursClasse.id, type: TypeEpreuve.EXAMEN },
+      });
+      const rattrapage = await prisma.epreuve.create({
+        data: { coursClasseId: coursClasse.id, type: TypeEpreuve.RATTRAPAGE },
+      });
+      const { epreuve: autreCours } = await makeScenario();
+      const noter = (epreuveId: string, inscriptionId: string, noteBrute: number) =>
+        prisma.noteEtudiant.create({ data: { epreuveId, inscriptionId, noteBrute } });
+      await noter(examen.id, insA.id, 11);
+      await noter(epreuve.id, insB.id, 12);
+      await noter(epreuve.id, insA.id, 13);
+      await noter(examen.id, insB.id, 14);
+      await noter(rattrapage.id, insA.id, 1);
+      await noter(epreuve.id, autreAnnee.id, 2);
+      await noter(autreCours.id, insA.id, 3);
+
+      const lot = await prisma.lotNotes.create({
+        data: { coursClasseId: coursClasse.id, anneeId, session: SessionNotes.NORMALE },
+      });
+      return { ...scenario, lot };
+    }
+
+    it('seules les notes du cours-classe, de l’année et de la session, groupées par étudiant', async () => {
+      const { lot } = await makeLot();
+
+      const { data, meta } = await service.findAll({ ...PAGE_DEFAUT, lotId: lot.id }, ADMIN);
+
+      expect(meta.total).toBe(4);
+      expect(data.map((n) => [n.etudiantNom, n.epreuveType, n.noteBrute])).toEqual([
+        ['Bah', 'CC', 12],
+        ['Bah', 'EXAMEN', 14],
+        ['Zoumanigui', 'CC', 13],
+        ['Zoumanigui', 'EXAMEN', 11],
+      ]);
+      const journal = await prisma.auditLog.findFirstOrThrow({ where: { action: 'READ' } });
+      expect(journal.entityId).toBe(lot.id);
+    });
+
+    it('n’élargit pas la portée : enseignant titulaire oui, autre enseignant et chef hors périmètre non', async () => {
+      const { lot, teacherUserId, coursClasse } = await makeLot();
+      const autre = await makeScenario();
+      const query = { ...PAGE_DEFAUT, lotId: lot.id };
+
+      const total = async (id: string, role: string) =>
+        (await service.findAll(query, { id, roles: [role] })).meta.total;
+      expect(await total(teacherUserId, 'ENSEIGNANT')).toBe(4);
+      expect(await total(autre.teacherUserId, 'ENSEIGNANT')).toBe(0);
+      expect(await total(autre.teacherUserId, 'CHEF_DEPARTEMENT')).toBe(0);
+
+      // Le même compte, une fois directeur du département de la filière du lot.
+      const directeur = await prisma.personnel.findUniqueOrThrow({
+        where: { userId: autre.teacherUserId },
+      });
+      const { classe } = await prisma.coursClasse.findUniqueOrThrow({
+        where: { id: coursClasse.id },
+        select: { classe: { select: { filiereId: true } } },
+      });
+      const departement = await prisma.departement.create({
+        data: { code: uid('D'), nom: 'Dép', description: 'd', directeurId: directeur.id },
+      });
+      await prisma.filiere.update({
+        where: { id: classe.filiereId },
+        data: { departementId: departement.id },
+      });
+      expect(await total(autre.teacherUserId, 'CHEF_DEPARTEMENT')).toBe(4);
+    });
+
+    it('lot inconnu : liste vide, jamais toutes les notes', async () => {
+      await makeLot();
+
+      const { data, meta } = await service.findAll(
+        { ...PAGE_DEFAUT, lotId: '00000000-0000-4000-8000-000000000000' },
+        ADMIN,
+      );
+
+      expect(data).toEqual([]);
+      expect(meta.total).toBe(0);
+    });
+  });
+
   describe('findOne', () => {
     it('note existante : données conformes', async () => {
       const { epreuve } = await makeScenario();

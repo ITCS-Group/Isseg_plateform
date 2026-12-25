@@ -106,6 +106,12 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   sans note. Séparation des rôles : le titulaire du cours ne décide qu'à la
   saisie et à la présentation aux étudiants (N-02b). ADMIN ne décide que s'il
   est configuré.
+- **Notes d'un lot** : `GET /notes-etudiant?lotId=` renvoie les notes du
+  cours-classe, de l'année et de la session du lot, groupées par étudiant, dans
+  la portée de lecture habituelle (B-03) ; consultation journalisée. **À décider
+  par l'ISSEG** : `DIRECTEUR_GENERAL` ne lit pas les notes avant publication, il
+  décide donc au Grand Conseil sur l'état du lot, son historique et la
+  présentation aux étudiants, sans voir les notes.
 - **Publication (N-04, livrée le 23/12/2026)** : l'approbation au Grand Conseil
   fait passer le lot à `PUBLIE` et date `publieLe` (contrainte CHECK : date
   renseignée si et seulement si le lot est publié). Dans la même transaction
