@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../../common/audit/audit.service';
+import type { PaginationDto } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { UsersService } from '../../identity/users/users.service';
 import { CreateEtudiantDto } from './dto/create-etudiant.dto';
@@ -18,6 +19,7 @@ import {
   PaginatedEtudiantResponseDto,
 } from './dto/etudiant.response.dto';
 import { ListEtudiantQueryDto } from './dto/list-etudiant-query.dto';
+import { PaginatedMesInscriptionsDto } from './dto/mes-inscriptions.dto';
 import { UpdateEtudiantDto } from './dto/update-etudiant.dto';
 import { etudiantsContenant } from './recherche-etudiants';
 
@@ -96,6 +98,40 @@ export class EtudiantService {
 
     return {
       data,
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  /** Inscriptions du compte connecté, l'année la plus récente d'abord. */
+  async mesInscriptions(userId: string, query: PaginationDto): Promise<PaginatedMesInscriptionsDto> {
+    const where: Prisma.InscriptionWhereInput = { etudiant: { userId } };
+    const [lignes, total] = await Promise.all([
+      this.prisma.inscription.findMany({
+        where,
+        select: {
+          anneeId: true,
+          anneeUniversitaire: { select: { libelle: true } },
+          classe: { select: { libelle: true, niveau: true, filiere: { select: { nom: true } } } },
+        },
+        orderBy: [{ anneeUniversitaire: { dateDebut: 'desc' } }, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.inscription.count({ where }),
+    ]);
+    return {
+      data: lignes.map((l) => ({
+        anneeId: l.anneeId,
+        anneeLibelle: l.anneeUniversitaire.libelle,
+        classeLibelle: l.classe.libelle,
+        niveau: l.classe.niveau,
+        filiereNom: l.classe.filiere.nom,
+      })),
       meta: {
         total,
         page: query.page,

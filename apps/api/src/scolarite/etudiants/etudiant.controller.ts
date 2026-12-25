@@ -7,13 +7,16 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 import { CreateEtudiantDto } from './dto/create-etudiant.dto';
 import { EtudiantResponseDto, PaginatedEtudiantResponseDto } from './dto/etudiant.response.dto';
 import { ListEtudiantQueryDto } from './dto/list-etudiant-query.dto';
+import { PaginatedMesInscriptionsDto } from './dto/mes-inscriptions.dto';
 import { UpdateEtudiantDto } from './dto/update-etudiant.dto';
-import { EtudiantService } from './etudiant.service';
+import { EtudiantService, ROLE_ETUDIANT } from './etudiant.service';
 
 /**
  * Rôles autorisés sur le référentiel étudiant : la Scolarité, service
@@ -27,8 +30,9 @@ export const ROLES_REFERENTIEL_ETUDIANT = ['SCOLARITE', 'ADMIN'] as const;
  *
  * Partage le préfixe `/etudiants` avec `RegularityController`
  * (`GET /etudiants/:matricule/statut-regularite`) sans collision : toutes les
- * routes ci-dessous ont au plus un segment après `/etudiants`, et `:id` est
- * contrôlé comme UUID (cf. etudiant-routes.spec.ts).
+ * routes ci-dessous ont au plus un segment après `/etudiants`, sauf
+ * `moi/inscriptions` dont le second segment diffère, et `:id` est contrôlé
+ * comme UUID (cf. etudiant-routes.spec.ts).
  */
 @ApiTags('Étudiants')
 @ApiBearerAuth('JWT')
@@ -49,6 +53,25 @@ export class EtudiantController {
   @ApiResponse({ status: 400, description: 'Paramètres de requête invalides' })
   findAll(@Query() query: ListEtudiantQueryDto): Promise<PaginatedEtudiantResponseDto> {
     return this.etudiantService.findAll(query);
+  }
+
+  // ── GET /api/v1/etudiants/moi/inscriptions ───────────────────────────────
+
+  /** Seule route de ce contrôleur ouverte à l'étudiant, et à lui seul : ses propres années. */
+  @Get('moi/inscriptions')
+  @Roles(ROLE_ETUDIANT)
+  @ApiOperation({
+    summary: 'Mes inscriptions, par année universitaire (étudiant connecté, paginé)',
+    description:
+      'Années les plus récentes d’abord. Donne l’`anneeId` attendu par les demandes de documents, de ' +
+      'relevés et les résultats annuels. Liste vide si le compte n’a pas de fiche étudiant.',
+  })
+  @ApiResponse({ status: 200, type: PaginatedMesInscriptionsDto })
+  mesInscriptions(
+    @Query() query: PaginationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedMesInscriptionsDto> {
+    return this.etudiantService.mesInscriptions(user.id, query);
   }
 
   // ── GET /api/v1/etudiants/:id ────────────────────────────────────────────

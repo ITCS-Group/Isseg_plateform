@@ -76,3 +76,54 @@ describe('EtudiantService.findAll — recherche (base réelle)', () => {
     expect(parRecherche).toEqual(await service.findAll({ page: 1, limit: 20 }));
   });
 });
+
+describe('EtudiantService.mesInscriptions (base réelle)', () => {
+  it('ne renvoie que les inscriptions du compte, année la plus récente d’abord, paginées', async () => {
+    const [mariama, alpha] = await Promise.all(
+      ['Mariama', 'Alpha'].map((prenom) =>
+        prisma.etudiant.findFirstOrThrow({ where: { utilisateur: { nom: 'Diallo', prenom } } }),
+      ),
+    );
+    const filiere = await prisma.filiere.create({ data: { code: 'F1', nom: 'Filière 1' } });
+    const inscrire = async (etudiantId: string, debut: number, niveau: string) => {
+      const libelle = `${debut}-${debut + 1}`;
+      const annee = await prisma.anneeUniversitaire.upsert({
+        where: { libelle },
+        update: {},
+        create: {
+          libelle,
+          dateDebut: new Date(Date.UTC(debut, 9, 1)),
+          dateFin: new Date(Date.UTC(debut + 1, 6, 1)),
+        },
+      });
+      const classe = await prisma.classe.upsert({
+        where: { codeClasse: niveau },
+        update: {},
+        create: { codeClasse: niveau, libelle: `Classe ${niveau}`, niveau, filiereId: filiere.id },
+      });
+      await prisma.inscription.create({ data: { etudiantId, classeId: classe.id, anneeId: annee.id } });
+      return annee.id;
+    };
+    // Créées dans le désordre : l'ordre rendu est celui des années.
+    const recente = await inscrire(mariama.id, 2026, 'L2');
+    const ancienne = await inscrire(mariama.id, 2025, 'L1');
+    await inscrire(alpha.id, 2026, 'L3');
+
+    const page = await service.mesInscriptions(mariama.userId, { page: 1, limit: 20 });
+    expect(page.meta.total).toBe(2);
+    expect(page.data).toEqual([
+      { anneeId: recente, anneeLibelle: '2026-2027', classeLibelle: 'Classe L2', niveau: 'L2', filiereNom: 'Filière 1' },
+      { anneeId: ancienne, anneeLibelle: '2025-2026', classeLibelle: 'Classe L1', niveau: 'L1', filiereNom: 'Filière 1' },
+    ]);
+    const deuxieme = await service.mesInscriptions(mariama.userId, { page: 2, limit: 1 });
+    expect(deuxieme.data.map((i) => i.anneeId)).toEqual([ancienne]);
+  });
+
+  it('compte sans fiche étudiant : liste vide', async () => {
+    const agent = await prisma.utilisateur.findUniqueOrThrow({ where: { email: 'agent@t.local' } });
+    expect(await service.mesInscriptions(agent.id, { page: 1, limit: 20 })).toEqual({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+    });
+  });
+});
