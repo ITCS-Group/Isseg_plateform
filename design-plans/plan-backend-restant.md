@@ -179,6 +179,7 @@ second sur le `main` à jour).
 | Instance Moodle de production | Hébergement, base et nouveau jeton du Web Service (l'ancien a expiré le 24/09/2026) à fournir avant la mise en service | ISSEG, équipe projet |
 | Signalements d'état civil et de bourse (S-09) | Instruits par la Scolarité ; transmission en texte libre (service des examens par défaut pour l'état civil, aucun défaut pour une bourse) ; six champs d'état civil ; 5 signalements en cours au plus par étudiant ; aucune correction automatique de l'état civil | Scolarité |
 | Seuil de validation des devis de maintenance | Tous les devis validés par la DAF | DAF |
+| Ordre de recettes et subventions (F-05) | Saisie et émission par la DAF, signataires notifiés : DG et agent comptable, recouvrement constaté par l'agent comptable ; une subvention attendue par exercice et trimestre, échéance au dernier jour du trimestre ; alertes de retard déclenchées par une route (pas de planificateur) | DAF, agence comptable (D-08, fichier de l'ordre de recettes) |
 | Hébergement de production | Supabase (Francfort) pour la première version | ISSEG / MESRSI (D-01) |
 
 ## 11. Risques
