@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   MessageSquare,
+  PenLine,
   ScrollText,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
@@ -23,6 +24,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "presentations", label: "Notes à vérifier", icon: ClipboardCheck, href: "/etudiant/presentations-notes" },
   { key: "resultats", label: "Notes publiées", icon: FileText, href: "/etudiant/resultats" },
   { key: "annuels", label: "Résultats de l'année", icon: GraduationCap, href: "/etudiant/resultats-annuels" },
+  { key: "memoire", label: "Mémoire", icon: PenLine, href: "/etudiant/memoire" },
   { key: "reclamations", label: "Réclamations", icon: MessageSquare, href: "/etudiant/reclamations" },
   { key: "releves", label: "Relevés de notes", icon: ScrollText, href: "/etudiant/releves" },
   { key: "documents", label: "Documents officiels", icon: Award, href: "/etudiant/documents" },

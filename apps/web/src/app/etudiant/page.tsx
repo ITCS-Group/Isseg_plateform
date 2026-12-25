@@ -8,6 +8,7 @@ import {
   FileText,
   GraduationCap,
   MessageSquare,
+  PenLine,
   ScrollText,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +33,12 @@ const RACCOURCIS: { href: string; label: string; description: string; icon: Luci
     label: "Résultats de l'année",
     description: "Moyennes, crédits, cours non validés et progression vers le diplôme.",
     icon: GraduationCap,
+  },
+  {
+    href: "/etudiant/memoire",
+    label: "Mémoire de fin d'études",
+    description: "Le sujet, l'encadrant, le manuscrit et la soutenance.",
+    icon: PenLine,
   },
   {
     href: "/etudiant/reclamations",
