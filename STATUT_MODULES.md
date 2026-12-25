@@ -96,6 +96,11 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   et session) et `DecisionLotNotes` (historique : étape, décision, approbateur,
   date, motif). Routes `POST /lots-notes` (enseignant titulaire ou ADMIN),
   `GET /lots-notes`, `GET /lots-notes/:id`.
+- **Feuille de notes de l'enseignant** : `GET /cours-classes/:id/annees` (années
+  où constituer un lot) et `GET /cours-classes/:id/etudiants?anneeId=` (étudiants
+  de la classe avec leurs notes dans ce cours, consultation journalisée).
+  `ENSEIGNANT` titulaire du cours uniquement, aucun rôle dispensé : le
+  référentiel des années et la liste des inscriptions restent fermés à ce rôle.
 - **Transitions (N-03, livrées le 23/12/2026)** :
   `POST /lots-notes/:id/decisions` (`APPROUVE`, `REJETE`, `RENVOYE`, motif
   obligatoire pour les deux derniers, version du lot exigée) et
