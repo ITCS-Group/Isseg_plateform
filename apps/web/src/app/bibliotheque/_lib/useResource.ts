@@ -14,17 +14,21 @@ export function useResource<T>(path: string, token: string | null, enabled = tru
   const [data, setData] = useState<T | null>(null);
   const [status, setStatus] = useState<ResourceStatus>("loading");
   const [error, setError] = useState("");
+  /** Code HTTP du dernier échec ; null en cas de panne réseau. */
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!token || !enabled) return;
     setStatus("loading");
     setError("");
+    setErrorStatus(null);
     try {
       const result = await apiFetch<T>(path, { token });
       setData(result);
       setStatus("ready");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur réseau — vérifiez votre connexion.");
+      setErrorStatus(e instanceof ApiError ? e.status : null);
       setStatus("error");
     }
   }, [path, token, enabled]);
@@ -33,7 +37,7 @@ export function useResource<T>(path: string, token: string | null, enabled = tru
     load();
   }, [load]);
 
-  return { data, status, error, reload: load };
+  return { data, status, error, errorStatus, reload: load };
 }
 
 /** Message d'erreur lisible pour une mutation (POST/PATCH/DELETE). */
