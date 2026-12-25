@@ -37,6 +37,13 @@ export const ROLES_RESULTATS_SANS_RESTRICTION = ['SCOLARITE', 'DGA_ETUDES', 'DIR
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
 type Client = PrismaService | Prisma.TransactionClient;
 
+/** Classe et année d'un calcul, avec la filière dont dépendent les paramètres. */
+interface ClasseAnnee {
+  classeId: string;
+  anneeId: string;
+  filiereId: string;
+}
+
 const INSCRIPTION_SELECT = {
   id: true,
   etudiantId: true,
@@ -91,7 +98,16 @@ export class ResultatsAnnuelsService {
   ): Promise<Map<string, ResultatAnnuelCalcule>> {
     const classe = await client.classe.findUnique({ where: { id: classeId }, select: { filiereId: true } });
     if (!classe) throw new NotFoundException(`Classe introuvable (id: ${classeId})`);
-    const parametres = await this.parametres.parametresDeCalcul(client, classe.filiereId, anneeId);
+    return this.calculer(client, { classeId, anneeId, filiereId: classe.filiereId }, inscriptionIds);
+  }
+
+  /** Calcul proprement dit, pour un appelant qui connaît déjà la filière de la classe. */
+  private async calculer(
+    client: Client,
+    { classeId, anneeId, filiereId }: ClasseAnnee,
+    inscriptionIds: string[],
+  ): Promise<Map<string, ResultatAnnuelCalcule>> {
+    const parametres = await this.parametres.parametresDeCalcul(client, filiereId, anneeId);
 
     // Un cours fait partie de l'année de la classe s'il a un lot de session
     // normale pour cette année (hypothèse : les cours-classes ne sont pas
@@ -140,15 +156,17 @@ export class ResultatsAnnuelsService {
     const [organisees, notes] = await Promise.all([
       // Épreuves organisées pour l'année : au moins une note d'une inscription
       // de l'année (hypothèse : les épreuves ne sont pas rattachées à une année).
+      // La question est posée aux épreuves, pas aux notes : un `distinct` sur
+      // les notes les ferait toutes remonter, Prisma dédoublonnant en mémoire.
       idsNormaux.length === 0
         ? Promise.resolve([])
-        : client.noteEtudiant.findMany({
+        : client.epreuve.findMany({
             where: {
-              inscription: { anneeId },
-              epreuve: { coursClasseId: { in: idsNormaux }, type: { not: TypeEpreuve.RATTRAPAGE } },
+              coursClasseId: { in: idsNormaux },
+              type: { not: TypeEpreuve.RATTRAPAGE },
+              notes: { some: { inscription: { anneeId } } },
             },
-            distinct: ['epreuveId'],
-            select: { epreuve: { select: { id: true, type: true, coursClasseId: true } } },
+            select: { id: true, type: true, coursClasseId: true },
           }),
       inscriptionIds.length === 0 || idsNormaux.length === 0
         ? Promise.resolve([])
@@ -162,9 +180,16 @@ export class ResultatsAnnuelsService {
           }),
     ]);
 
+    const notesParInscription = new Map<string, (typeof notes)[number][]>();
+    for (const note of notes) {
+      const deja = notesParInscription.get(note.inscriptionId);
+      if (deja) deja.push(note);
+      else notesParInscription.set(note.inscriptionId, [note]);
+    }
+
     const resultats = new Map<string, ResultatAnnuelCalcule>();
     for (const inscriptionId of inscriptionIds) {
-      const sesNotes = notes.filter((n) => n.inscriptionId === inscriptionId);
+      const sesNotes = notesParInscription.get(inscriptionId) ?? [];
       const cours: CoursEntree[] = normaux.map((lot) => {
         const id = lot.coursClasseId;
         const maquette = lot.coursClasse.maquette;
@@ -178,8 +203,8 @@ export class ResultatsAnnuelsService {
           lotNormalePublie: publie(SessionNotes.NORMALE, id),
           lotRattrapagePublie: rattrapagesPublies.includes(id),
           epreuvesNormales: organisees
-            .filter((o) => o.epreuve.coursClasseId === id)
-            .map((o) => ({ id: o.epreuve.id, type: o.epreuve.type as TypeSessionNormale })),
+            .filter((e) => e.coursClasseId === id)
+            .map((e) => ({ id: e.id, type: e.type as TypeSessionNormale })),
           notesNormales: new Map(
             duCours
               .filter((n) => n.epreuve.type !== TypeEpreuve.RATTRAPAGE)
@@ -236,10 +261,9 @@ export class ResultatsAnnuelsService {
       this.prisma.inscription.count({ where }),
     ]);
 
-    const resultats = await this.calculerPourInscriptions(
+    const resultats = await this.calculer(
       this.prisma,
-      classeId,
-      query.anneeId,
+      { classeId, anneeId: query.anneeId, filiereId: classe.filiereId },
       inscriptions.map((i) => i.id),
     );
 
@@ -351,7 +375,13 @@ export class ResultatsAnnuelsService {
         id: { not: courante.id },
         anneeUniversitaire: { dateDebut: { lt: courante.anneeUniversitaire.dateDebut } },
       },
-      select: INSCRIPTION_SELECT,
+      select: {
+        id: true,
+        classeId: true,
+        anneeId: true,
+        anneeUniversitaire: { select: { libelle: true } },
+        classe: { select: { filiereId: true } },
+      },
       orderBy: { anneeUniversitaire: { dateDebut: 'asc' } },
     });
 
@@ -368,11 +398,16 @@ export class ResultatsAnnuelsService {
     return { creditsCumules, creditsObjectifDiplome: this.config.creditsObjectifDiplome, anneesNonCalculees };
   }
 
-  private async calculerUne(inscription: InscriptionRow): Promise<ResultatAnnuelCalcule> {
-    const resultats = await this.calculerPourInscriptions(
+  private async calculerUne(inscription: {
+    id: string;
+    classeId: string;
+    anneeId: string;
+    classe: { filiereId: string };
+  }): Promise<ResultatAnnuelCalcule> {
+    const { classeId, anneeId, classe } = inscription;
+    const resultats = await this.calculer(
       this.prisma,
-      inscription.classeId,
-      inscription.anneeId,
+      { classeId, anneeId, filiereId: classe.filiereId },
       [inscription.id],
     );
     return resultats.get(inscription.id) as ResultatAnnuelCalcule;

@@ -661,6 +661,7 @@ model Inscription {
   installation InstallationEtudiant?
 
   @@unique([etudiantId, anneeId])
+  @@index([classeId, anneeId])
 }
 
 // ----------------------------------------------------
@@ -774,6 +775,7 @@ model CoursClasse {
   maquette  MaquetteCoursClasse?
 
   @@unique([coursId, classeId])
+  @@index([classeId])
 }
 
 enum TypeEpreuve {
@@ -793,6 +795,8 @@ model Epreuve {
 
   coursClasse CoursClasse    @relation(fields: [coursClasseId], references: [id])
   notes       NoteEtudiant[]
+
+  @@index([coursClasseId])
 }
 
 model NoteEtudiant {
@@ -813,6 +817,7 @@ model NoteEtudiant {
   lignesCorrection LigneCorrectionNotes[]
 
   @@unique([epreuveId, inscriptionId])
+  @@index([inscriptionId])
 }
 
 model NoteEtudiantHistory {
