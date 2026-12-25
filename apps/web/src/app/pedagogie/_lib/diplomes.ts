@@ -6,10 +6,13 @@ import {
   type Signataire,
 } from "@/components/diplomes/signataire";
 
-/** Rôles conduits à cet espace après la connexion (lib/routes.ts). */
-export const ROLES_ESPACE_PEDAGOGIE = ["CHEF_DEPARTEMENT", "DGA_ETUDES"];
+/**
+ * Validateurs du circuit des notes. Le directeur général a son propre espace et
+ * vient ici pour les notes, dont l'API y adresse toutes les notifications.
+ */
+export const ROLES_ESPACE_PEDAGOGIE = ["CHEF_SECTION", "CHEF_DEPARTEMENT", "DGA_ETUDES", "DIRECTEUR_GENERAL"];
 
-/** Seul le chef de département signe : l'API refuse les diplômes à `DGA_ETUDES`. */
+/** Seul le chef de département signe : l'API refuse les diplômes aux autres rôles de l'espace, hors direction. */
 export const ROLES_SIGNATURE_DEPARTEMENT = ["CHEF_DEPARTEMENT"];
 
 /** Première signature, limitée par l'API au département que le compte dirige. */

@@ -3,6 +3,7 @@
 import { CalendarClock, CalendarDays, GraduationCap, PackageCheck } from "lucide-react";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
+import { COMPTEURS_LOTS, PAGE_LOTS } from "@/app/pedagogie/_lib/lots-notes";
 import { CIRCUIT_CONGE, VUE_A_DECIDER } from "./_lib/conges";
 import { SIGNATAIRE_DIRECTION } from "./_lib/diplomes";
 
@@ -37,6 +38,13 @@ export default function DirectionDashboardPage() {
   return (
     <div>
       <PageHeader title="Tableau de bord" description="Ce qui attend votre signature ou votre décision." />
+      <GroupeCompteurs
+        id="titre-lots"
+        titre="Validation des notes"
+        api="/lots-notes"
+        page={PAGE_LOTS}
+        compteurs={COMPTEURS_LOTS}
+      />
       <GroupeCompteurs
         id="titre-diplomes"
         titre="Diplômes"
