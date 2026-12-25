@@ -207,10 +207,11 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
     const args = prisma.communicationNotesEtudiant.findMany.mock.calls[0][0];
     expect(args.where).toEqual({ etudiantId: 'etu-1', lot: { etapeCourante: 'PUBLIE' } });
     expect(args.orderBy).toEqual([{ misADispositionLe: 'desc' }, { id: 'asc' }]);
-    expect(prisma.noteEtudiant.findMany.mock.calls[0][0].where.AND[0]).toEqual({
-      inscription: { etudiantId: 'etu-1' },
+    // Une seule condition, quel que soit le nombre de lots affichés.
+    expect(prisma.noteEtudiant.findMany.mock.calls[0][0].where).toEqual({
+      inscription: { etudiantId: 'etu-1', anneeId: { in: ['annee-1'] } },
+      epreuve: { coursClasseId: { in: ['cc-1', 'cc-2'] } },
     });
-    expect(prisma.noteEtudiant.findMany.mock.calls[0][0].where.AND[1].OR).toHaveLength(2);
 
     expect(resultat.data).toEqual([
       {
@@ -273,6 +274,29 @@ describe('PublicationNotesService.resultatsEtudiant (N-04)', () => {
     await service.resultatsEtudiant(PAGE, ETUDIANT);
 
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(audit.recordMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(audit.recordConsultation).toHaveBeenCalledTimes(1);
+  });
+
+  it('trace de lecture impossible : aucune note n’est rendue', async () => {
+    const { service, prisma } = setup();
+    prisma.auditLog.create.mockRejectedValue(new Error('audit indisponible'));
+
+    await expect(service.resultatsEtudiant(PAGE, ETUDIANT)).rejects.toThrow('audit indisponible');
+  });
+
+  it('consultée entre-temps par une lecture simultanée : date relue, pas de second audit', async () => {
+    const { service, prisma, audit } = setup();
+    const autreOnglet = new Date('2026-12-23T09:00:00.000Z');
+    prisma.communicationNotesEtudiant.findMany
+      .mockResolvedValueOnce([{ id: 'com-1', consulteLe: null, lot: lot('lot-1', 'cc-1') }])
+      .mockResolvedValueOnce([{ id: 'com-1', consulteLe: autreOnglet }]);
+    prisma.$queryRaw.mockResolvedValue([]);
+
+    const resultat = await service.resultatsEtudiant(PAGE, ETUDIANT);
+
+    expect(resultat.data[0].consulteLe).toEqual(autreOnglet);
     expect(audit.recordMany).not.toHaveBeenCalled();
     expect(audit.recordConsultation).toHaveBeenCalledTimes(1);
   });

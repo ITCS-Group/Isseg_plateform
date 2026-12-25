@@ -508,4 +508,31 @@ describe('Intégration — publication des notes (N-04)', () => {
     await prisma.etudiant.create({ data: { userId: autre.id, dateNaissance: new Date(Date.UTC(2001, 0, 1)) } });
     await expect(publication.resultatsEtudiant(PAGE, autre)).resolves.toMatchObject({ data: [] });
   });
+
+  it('résultats : premières lectures simultanées, une seule date, un audit par lecture', async () => {
+    const s = await scenario();
+    const version = await jusquAuGrandConseil(s);
+    await transitions.decider(s.lot.id, approuver(version), s.dg);
+
+    const lectures = await Promise.all(
+      Array.from({ length: 6 }, () => publication.resultatsEtudiant(PAGE, s.compteEtudiant)),
+    );
+
+    const { id, consulteLe } = await prisma.communicationNotesEtudiant.findFirstOrThrow({
+      where: { lotId: s.lot.id, etudiantId: s.etudiant.id },
+      select: { id: true, consulteLe: true },
+    });
+    expect(consulteLe).toBeInstanceOf(Date);
+    for (const lecture of lectures) {
+      expect(lecture.data).toHaveLength(1);
+      expect(lecture.data[0].consulteLe).toEqual(consulteLe);
+      expect(lecture.data[0].notes).toMatchObject([{ epreuveType: 'EXAMEN', note: 12 }]);
+    }
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'CommunicationNotesEtudiant', entityId: id, action: 'UPDATE' } }),
+    ).toBe(1);
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'Etudiant', entityId: s.etudiant.id, action: 'READ' } }),
+    ).toBe(lectures.length);
+  });
 });
