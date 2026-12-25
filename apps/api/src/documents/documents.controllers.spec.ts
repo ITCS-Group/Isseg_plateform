@@ -1,6 +1,8 @@
 import { RequestMethod } from '@nestjs/common';
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
+import { lireConfigLimitation } from '../limitation/limitation.config';
+import { QUOTA_KEY } from '../limitation/quota.decorator';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator';
 import { ROLES_KEY } from '../common/decorators/roles.decorator';
 import { DocumentsInterneController } from './documents-interne.controller';
@@ -60,8 +62,8 @@ describe('DocumentsController — RBAC', () => {
   });
 
   it('la vérification publique est limitée en débit', () => {
-    const limite = Reflect.getMetadata('THROTTLER:LIMITdefault', DocumentsController.prototype.verifier);
-    expect(limite).toBe(20);
+    expect(Reflect.getMetadata(QUOTA_KEY, DocumentsController.prototype.verifier)).toBe('verification');
+    expect(lireConfigLimitation({}).quotas.verification.max).toBe(20);
   });
 });
 

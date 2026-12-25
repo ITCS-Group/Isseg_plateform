@@ -10,12 +10,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { QuotaRequetes } from '../limitation/quota.decorator';
 import { ROLE_ADMIN_DOCUMENTS } from './documents.roles';
 import { DocumentsService } from './documents.service';
 import {
@@ -44,7 +44,7 @@ export class DocumentsController {
 
   @Get('verification/:jeton')
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @QuotaRequetes('verification')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: "Vérifier l'authenticité d'un document (public)",
@@ -52,7 +52,7 @@ export class DocumentsController {
       'Jeton lu dans le QR code imprimé. Renvoie le numéro, le type, la date, l’empreinte ' +
       'SHA-256 du PDF authentique, sa validité et sa date de révocation éventuelle ; jamais le ' +
       'contenu, le titulaire ni le motif de révocation. ' +
-      'Limité à 20 requêtes par minute et par IP.',
+      'Limité à 20 requêtes par minute et par IP, sauf configuration contraire.',
   })
   @ApiParam({ name: 'jeton' })
   @ApiResponse({ status: 200, type: VerificationDocumentResponseDto })
@@ -80,6 +80,7 @@ export class DocumentsController {
   // ── POST /api/v1/documents/demonstration (ADMIN) ─────────────────────────
 
   @Post('demonstration')
+  @QuotaRequetes('sensible')
   @Roles(ROLE_ADMIN_DOCUMENTS)
   @ApiBearerAuth('JWT')
   @ApiOperation({
@@ -121,6 +122,7 @@ export class DocumentsController {
   // ── POST /api/v1/documents/:id/relancer (ADMIN) ──────────────────────────
 
   @Post(':id/relancer')
+  @QuotaRequetes('sensible')
   @Roles(ROLE_ADMIN_DOCUMENTS)
   @ApiBearerAuth('JWT')
   @HttpCode(HttpStatus.OK)

@@ -1,17 +1,32 @@
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger, VersioningType } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import type { ConfigLimitation } from './limitation/limitation.config';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
   });
+
+  // ── Proxys de confiance ─────────────────────────────────────────────────────
+  // `X-Forwarded-For` n'est lu que s'il vient d'une adresse déclarée
+  // (PROXYS_DE_CONFIANCE) ; sinon l'IP retenue est celle de la connexion.
+  const { proxysDeConfiance } = app.get(ConfigService).getOrThrow<ConfigLimitation>('limitation');
+  app.set('trust proxy', proxysDeConfiance.length > 0 ? proxysDeConfiance : false);
+  if (process.env.NODE_ENV === 'production' && proxysDeConfiance.length === 0) {
+    logger.warn(
+      'PROXYS_DE_CONFIANCE est vide : derrière un proxy inverse, tous les utilisateurs ' +
+        "partageraient les quotas de l'adresse du proxy.",
+    );
+  }
 
   // ── Sécurité : Headers HTTP ─────────────────────────────────────────────────
   app.use(helmet());
@@ -57,8 +72,9 @@ async function bootstrap() {
         '2. Copiez la valeur `accessToken` reçue\n' +
         '3. Cliquez sur le bouton **Authorize 🔒** ci-dessus et collez : `Bearer <accessToken>`\n' +
         '4. Toutes les routes protégées seront automatiquement authentifiées\n\n' +
-        '### Rate limiting\n' +
-        'Maximum **100 requêtes / minute / IP**',
+        '### Limitation des requêtes\n' +
+        'Quotas par utilisateur connecté, par compte pour la connexion et par IP sinon. ' +
+        'Au-delà : `429` avec `Retry-After` (secondes).',
       )
       .setVersion('1.0')
       .setContact('ISSEG Platform', '', 'support@isseg.edu')

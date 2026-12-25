@@ -12,7 +12,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { SkipThrottle } from '@nestjs/throttler';
 import {
   ApiBody,
   ApiConsumes,
@@ -22,6 +21,7 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { Public } from '../common/decorators/public.decorator';
+import { QuotaRequetes } from '../limitation/quota.decorator';
 import type { FichierRecu } from '../storage/storage.types';
 import { DocumentsInterneService, type EtatDocument } from './documents-interne.service';
 import { ContenuDocumentDto, DepotDocumentDto, EchecDocumentDto } from './dto/interne.dto';
@@ -38,7 +38,7 @@ import { JetonServiceGuard } from './jeton-service.guard';
  */
 @ApiExcludeController()
 @Public()
-@SkipThrottle()
+@QuotaRequetes('aucun')
 @UseGuards(JetonServiceGuard)
 @Controller({ path: 'interne/documents', version: '1' })
 export class DocumentsInterneController {

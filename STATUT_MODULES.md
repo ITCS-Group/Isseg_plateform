@@ -1620,6 +1620,16 @@ rédige des projets d'actes, qui sont signés par l'autorité hiérarchique »
   première piste (timeout de test étendu à 120s), succès confirmé en ~8s
   au ré-essai.
 
+- **Limitation des requêtes** (`apps/api/src/limitation/`) : quotas par
+  utilisateur connecté, par compte et par IP pour la connexion, par IP sinon ;
+  compteurs dans Redis en production, repli par instance si Redis est coupé.
+  Variables et valeurs par défaut dans `.env.example`. À faire au déploiement :
+  renseigner `PROXYS_DE_CONFIANCE`. Les valeurs par défaut sont des choix
+  techniques de départ, à ajuster d'après l'usage réel. Limite connue : des
+  connexions lancées au même instant depuis une IP peuvent dépasser un peu le
+  plafond d'échecs, qui n'est compté qu'une fois le mot de passe vérifié ;
+  `LIMITE_CONNEXION_IP_PAR_MINUTE` borne ce dépassement.
+
 ## Notes opérationnelles
 
 - **Token API Moodle** généré le 25/08/2026, expire le 24/09/2026 — à

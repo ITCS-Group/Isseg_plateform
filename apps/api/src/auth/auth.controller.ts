@@ -17,10 +17,11 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { EchecsConnexionService } from '../limitation/echecs-connexion.service';
+import { QuotaRequetes } from '../limitation/quota.decorator';
 import { AuthService } from './auth.service';
 import { AccessTokenResponseDto } from './dto/access-token.response.dto';
 import { LoginDto } from './dto/login.dto';
@@ -33,6 +34,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly config: ConfigService,
+    private readonly echecsConnexion: EchecsConnexionService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -42,15 +44,15 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  // Throttling strict : 5 tentatives / minute / IP (protection brute-force)
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  // Force brute : limité par compte et IP, par compte, et par échecs d'une IP
+  @QuotaRequetes('connexion')
   @ApiOperation({
     summary: 'Connexion',
     description:
       'Authentifie un utilisateur et retourne un access token JWT.' +
       '\n\n**Access token** : durée de vie courte (15 min), à inclure dans `Authorization: Bearer <token>`.' +
       '\n\n**Refresh token** : stocké automatiquement dans un cookie HttpOnly sécurisé.' +
-      '\n\n⚠️ Limité à **5 tentatives / minute / IP**.',
+      '\n\n⚠️ Limité par compte et par adresse IP.',
   })
   @ApiBody({ type: LoginDto })
   @ApiResponse({
@@ -60,12 +62,18 @@ export class AuthController {
   })
   @ApiResponse({ status: 400, description: 'Corps de requête invalide (validation DTO)' })
   @ApiResponse({ status: 401, description: 'Identifiants invalides ou compte désactivé' })
-  @ApiResponse({ status: 429, description: 'Trop de tentatives — réessayez dans 60 secondes' })
+  @ApiResponse({ status: 429, description: 'Trop de tentatives — délai dans l’en-tête Retry-After' })
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AccessTokenResponseDto> {
-    const { accessToken, refreshToken } = await this.authService.login(dto);
+    const { accessToken, refreshToken } = await this.authService
+      .login(dto)
+      .catch(async (erreur: unknown) => {
+        if (erreur instanceof UnauthorizedException) await this.echecsConnexion.signaler(req.ip);
+        throw erreur;
+      });
 
     // Stocker le refresh token dans un cookie HttpOnly
     res.cookie(
@@ -91,8 +99,8 @@ export class AuthController {
   @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  // Throttling modéré : 10 refresh / minute / IP (les clients légitimes refreshent rarement)
-  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  // Compté par utilisateur du cookie, et par IP si le jeton est absent ou falsifié
+  @QuotaRequetes('rafraichissement')
   @ApiOperation({
     summary: 'Rafraîchissement des tokens',
     description:
