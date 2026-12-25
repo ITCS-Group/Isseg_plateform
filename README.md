@@ -58,7 +58,7 @@ Cette solution monorepo moderne intègre :
 - ✅ Système de rôles et permissions granulaires
 - ✅ Protection contre les attaques par force brute
 - ✅ Audit complet des actions utilisateurs
-- ✅ Rate limiting (100 requêtes/minute/IP)
+- ✅ Limitation des requêtes par utilisateur, par compte et par IP
 - ✅ Stockage sécurisé des tokens de rafraîchissement
 
 ### 💰 Gestion financière

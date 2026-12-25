@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { QuotaRequetes } from '../limitation/quota.decorator';
 import {
   ResynchronisationMoodleResponseDto,
   ResynchroniserMoodleDto,
@@ -18,6 +19,7 @@ export class MoodleController {
   // ── POST /api/v1/moodle/resynchroniser ────────────────────────────────────
 
   @Post('resynchroniser')
+  @QuotaRequetes('sensible')
   @Roles('ADMIN')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({

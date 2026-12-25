@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AcademicModule } from './academic/academic.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
@@ -14,6 +13,8 @@ import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { DocumentsModule } from './documents/documents.module';
 import { IdentityModule } from './identity/identity.module';
+import { LimitationModule } from './limitation/limitation.module';
+import { LimitationRequetesGuard } from './limitation/limitation-requetes.guard';
 import { LmsMoodleModule } from './lms-moodle/lms-moodle.module';
 import { LocauxModule } from './locaux/locaux.module';
 import { MessageModule } from './messagerie/message.module';
@@ -56,8 +57,8 @@ import { SupportItModule } from './support-it/support-it.module';
       validate: validateEnv,
     }),
 
-    // ── Rate limiting : 100 requêtes / minute / IP ─────────────────────────
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    // ── Limitation des requêtes : par utilisateur, par compte et par IP ────
+    LimitationModule,
 
     // ── Base de données (global — PrismaService disponible partout) ────────
     PrismaModule,
@@ -136,8 +137,8 @@ import { SupportItModule } from './support-it/support-it.module';
   ],
   controllers: [],
   providers: [
-    // ── Guards globaux (ordre : Throttler → JWT → Roles → Permissions) ─────
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // ── Guards globaux (ordre : limitation → JWT → Roles → Permissions) ────
+    { provide: APP_GUARD, useClass: LimitationRequetesGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },

@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } 
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { QuotaRequetes } from '../../limitation/quota.decorator';
 import { EmetteurDiffusionGuard } from './diffusions.guards';
 import { DiffusionsService } from './diffusions.service';
 import {
@@ -30,6 +31,7 @@ export class DiffusionsController {
   constructor(private readonly diffusions: DiffusionsService) {}
 
   @Post()
+  @QuotaRequetes('sensible')
   @ApiOperation({
     summary: 'Diffuser une annonce à un rôle, un département ou une section',
     description:

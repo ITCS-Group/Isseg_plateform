@@ -2,6 +2,7 @@ import { readLoanRules } from '../bibliotheque/common/loan-rules.config';
 import { listerAnomaliesConfigDocuments } from '../documents/documents.config';
 import { listerAnomaliesConfigMoodle } from '../lms-moodle/moodle.config';
 import { listerAnomaliesConfigOutbox } from '../outbox/outbox.config';
+import { listerAnomaliesConfigLimitation } from '../limitation/limitation.config';
 import { listerAnomaliesConfigCircuitNotes } from '../pedagogie/lot-notes/circuit-notes.config';
 import { listerAnomaliesConfigReclamationsNotes } from '../pedagogie/reclamations-notes/reclamations-notes.config';
 import { listerAnomaliesConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
@@ -46,6 +47,9 @@ import { listerAnomaliesConfigAbandon } from '../scolarite/abandon/abandon.confi
  *   `LMS_MOODLE_ACTIF=true` ;
  * - **relais d'outbox et Redis** (`outbox/outbox.config.ts`) : contrôlés dans
  *   tous les environnements, pour la même raison que les règles de prêt ;
+ * - **limitation des requêtes** (`limitation/limitation.config.ts`) : quotas,
+ *   stockage des compteurs et proxys de confiance, contrôlés dans tous les
+ *   environnements ;
  * - **rôles du circuit des notes** (`pedagogie/lot-notes/circuit-notes.config.ts`,
  *   N-03) : une variable `CIRCUIT_NOTES_ROLES_<ETAPE>` présente mais vide ou
  *   mal formée est refusée dans tous les environnements ;
@@ -128,6 +132,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...readLoanRules(config).issues,
     ...listerAnomaliesConfigMoodle(config),
     ...listerAnomaliesConfigOutbox(config),
+    ...listerAnomaliesConfigLimitation(config),
     ...listerAnomaliesConfigCircuitNotes(config),
     ...listerAnomaliesConfigReclamationsNotes(config),
     ...listerAnomaliesConfigCorrectionNotes(config),

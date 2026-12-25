@@ -6,6 +6,7 @@ import { lireConfigReclamationsNotes } from '../pedagogie/reclamations-notes/rec
 import { lireConfigCorrectionNotes } from '../pedagogie/correction-notes/correction-notes.config';
 import { lireConfigResultats } from '../pedagogie/resultats-annuels/resultats-annuels.config';
 import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
+import { lireConfigLimitation } from '../limitation/limitation.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
@@ -34,6 +35,9 @@ export default () => ({
   // Connexion Redis du relais d'outbox (chantier B-05a) : hôte, port, mot de
   // passe facultatif. Contrôlée au démarrage par env.validation.ts.
   redis: lireConfigRedis(process.env),
+  // Limitation des requêtes (P0.2) : LIMITATION_STOCKAGE, LIMITE_*,
+  // PROXYS_DE_CONFIANCE ; contrôlés par env.validation.ts.
+  limitation: lireConfigLimitation(process.env),
   cors: {
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
   },
