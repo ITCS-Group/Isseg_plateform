@@ -18,6 +18,8 @@ interface MotifFormProps {
   min?: number;
   max?: number;
   submitLabel: string;
+  /** À préciser quand l'action est elle-même une annulation. */
+  cancelLabel?: string;
   pending: boolean;
   error: string;
   onSubmit: (motif: string) => void;
@@ -32,6 +34,7 @@ export function MotifForm({
   min = 1,
   max = MOTIF_MAX,
   submitLabel,
+  cancelLabel = "Annuler",
   pending,
   error,
   onSubmit,
@@ -64,7 +67,7 @@ export function MotifForm({
           {pending ? "Envoi…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
-          Annuler
+          {cancelLabel}
         </button>
       </div>
     </form>

@@ -10,6 +10,8 @@ import {
   Flag,
   GraduationCap,
   Inbox,
+  PackageCheck,
+  PenLine,
   Receipt,
   Send,
 } from "lucide-react";
@@ -17,6 +19,7 @@ import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { useAuthStore } from "@/lib/auth";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { LinkButton } from "@/app/bibliotheque/_components/ui";
+import { ROLES_DIPLOMES } from "./_lib/diplomes";
 import { ROLES_DEMANDES_DOCUMENTS } from "./_lib/documents";
 
 const DOSSIERS: Compteur[] = [
@@ -30,6 +33,12 @@ const DEMANDES: Compteur[] = [
   { statut: "DEPOSEE", label: "À examiner", icon: FileSearch, lien: "Voir les demandes à examiner" },
   { statut: "CONFORME", label: "Conformes", icon: FileCheck, lien: "Voir les demandes conformes" },
   { statut: "PAIEMENT_CONSTATE", label: "Paiement constaté", icon: Receipt, lien: "Voir les demandes payées" },
+];
+
+const DIPLOMES: Compteur[] = [
+  { statut: "ELABORE", label: "Attendent le département", icon: PenLine, lien: "Voir les diplômes au département" },
+  { statut: "SIGNE_DEPARTEMENT", label: "Attendent la direction", icon: PenLine, lien: "Voir les diplômes à la direction" },
+  { statut: "SIGNE_DIRECTION", label: "Signés, à remettre", icon: PackageCheck, lien: "Voir les diplômes signés" },
 ];
 
 const SIGNALEMENTS: Compteur[] = [
@@ -46,6 +55,7 @@ const CONGES: Compteur[] = [
 export default function ScolariteDashboardPage() {
   const { user } = useAuthStore();
   const voitDemandes = ROLES_DEMANDES_DOCUMENTS.some((r) => user?.roles.includes(r));
+  const voitDiplomes = ROLES_DIPLOMES.some((r) => user?.roles.includes(r));
   return (
     <div>
       <PageHeader
@@ -67,6 +77,15 @@ export default function ScolariteDashboardPage() {
           api="/demandes-documents"
           page="/scolarite/documents"
           compteurs={DEMANDES}
+        />
+      )}
+      {voitDiplomes && (
+        <GroupeCompteurs
+          id="titre-diplomes"
+          titre="Diplômes"
+          api="/diplomes"
+          page="/scolarite/diplomes"
+          compteurs={DIPLOMES}
         />
       )}
       <GroupeCompteurs
