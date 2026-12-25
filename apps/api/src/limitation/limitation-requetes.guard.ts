@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { isIPv6 } from 'node:net';
 import { type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,14 +10,11 @@ import {
   type ThrottlerModuleOptions,
 } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { AppareilsConnusService, COOKIE_APPAREIL } from './appareils-connus.service';
+import { cleCompteur } from './cle-compteur';
 import type { ConfigLimitation, NomQuota } from './limitation.config';
 import type { StockageCompteurs } from './limitation.stockage';
 import { QUOTA_KEY, type QuotaRoute } from './quota.decorator';
-
-/** Clé de compteur : ni IP, ni e-mail, ni identifiant en clair dans Redis. */
-export function cleCompteur(quota: NomQuota, sujet: string): string {
-  return `${quota}:${createHash('sha256').update(sujet).digest('base64url').slice(0, 27)}`;
-}
 
 /**
  * Adresse à compter : une IPv4 vue en IPv6 est ramenée à l'IPv4 ; une IPv6
@@ -52,6 +48,9 @@ export function adresseComptee(ip: string | undefined): string {
  *   requête est comptée sur l'IP.
  * - Connexion : comptée par IP, par compte et IP, puis par compte. Les échecs
  *   ont leur propre compteur par IP, alimenté par `AuthController`.
+ * - Connexion depuis un appareil connu du compte : comptée par appareil
+ *   seulement. Un tiers qui épuise les quotas du compte ou de l'IP commune ne
+ *   bloque donc pas son titulaire.
  *
  * Ce guard n'accorde aucun accès : l'authentification et les rôles restent
  * contrôlés par les guards suivants. `@Throttle` et `@SkipThrottle` ne sont
@@ -68,6 +67,7 @@ export class LimitationRequetesGuard extends ThrottlerGuard {
     reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly configService: ConfigService,
+    private readonly appareils: AppareilsConnusService,
   ) {
     super(options, stockage, reflector);
     this.config = configService.getOrThrow<ConfigLimitation>('limitation');
@@ -88,6 +88,11 @@ export class LimitationRequetesGuard extends ThrottlerGuard {
   }
 
   private async limiterConnexion(context: ExecutionContext, req: Request, ip: string): Promise<boolean> {
+    // Corps lu avant sa validation : seul un texte est retenu.
+    const email = (req.body as { email?: unknown } | undefined)?.email;
+    const appareil = this.appareils.lire(req.cookies?.[COOKIE_APPAREIL], email);
+    if (appareil) return this.compter(context, 'connexionCompteIp', `appareil|${appareil.id}`);
+
     await this.compter(context, 'connexionIp', ip);
 
     const { max, fenetreMs } = this.config.quotas.connexionEchecsIp;
@@ -105,8 +110,6 @@ export class LimitationRequetesGuard extends ThrottlerGuard {
       });
     }
 
-    // Corps lu avant sa validation : seul un texte est retenu.
-    const email = (req.body as { email?: unknown } | undefined)?.email;
     if (typeof email !== 'string') return true;
     const compte = email.trim().toLowerCase();
     // Par IP d'abord : une fois refusée, une IP n'use plus le quota du compte.

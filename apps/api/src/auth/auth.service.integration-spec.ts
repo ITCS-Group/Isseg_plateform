@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash } from 'crypto';
+import { appareilsDeTest } from '../../test/appareils-de-test';
 import { createTestPrisma, truncateAll } from '../../test/prisma-test-client';
 import { AuthService } from './auth.service';
 
@@ -45,13 +46,15 @@ function emailFor(role: string): string {
   return `${role.toLowerCase()}@isseg-test.local`;
 }
 
-async function makeUserWithRole(role: string) {
+/** Calculée une fois : au coût actuel, aucune connexion de test ne la recalcule. */
+let empreinteDeTest: string;
+
+async function makeUserWithRole(role: string, motDePasseHash = empreinteDeTest) {
   const roleRow = await prisma.role.upsert({
     where: { nomRole: role },
     update: {},
     create: { nomRole: role },
   });
-  const motDePasseHash = await bcrypt.hash(TEST_PASSWORD, 10);
   const user = await prisma.utilisateur.create({
     data: {
       nom: 'Test',
@@ -67,11 +70,12 @@ async function makeUserWithRole(role: string) {
   return user;
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+  empreinteDeTest = await bcrypt.hash(TEST_PASSWORD, 12);
   prisma = createTestPrisma(); // garde-fou : refuse si != isseg_test
   jwtService = new JwtService({});
   const configService = new ConfigService(JWT_TEST_CONFIG);
-  authService = new AuthService(prisma as never, jwtService, configService);
+  authService = new AuthService(prisma as never, jwtService, configService, appareilsDeTest(configService));
 });
 
 afterAll(async () => {
@@ -118,7 +122,7 @@ describe('AuthService — empreinte de mot de passe plus faible que le coût act
     prisma.utilisateur.findUniqueOrThrow({ where: { id } }).then((u) => u.motDePasseHash);
 
   it('la recalcule à la première connexion réussie, sans changer le mot de passe', async () => {
-    const user = await makeUserWithRole('PARENT');
+    const user = await makeUserWithRole('PARENT', await bcrypt.hash(TEST_PASSWORD, 10));
     const identifiants = { email: user.email, motDePasse: TEST_PASSWORD };
 
     const { refreshToken } = await authService.login(identifiants);
@@ -155,6 +159,78 @@ describe('AuthService — empreinte de mot de passe plus faible que le coût act
  * collision peut se manifester : un test unitaire à `JwtService` mocké ne
  * prouverait rien.
  */
+describe('AuthService — verrouillage et appareil connu (P1.3)', () => {
+  const lire = (id: string) => prisma.utilisateur.findUniqueOrThrow({ where: { id } });
+  let user: Awaited<ReturnType<typeof makeUserWithRole>>;
+  let bon: { email: string; motDePasse: string };
+  let mauvais: { email: string; motDePasse: string };
+  let appareil: string | undefined;
+
+  const refuse = (dto: typeof bon, jeton?: string) =>
+    expect(authService.login(dto, jeton)).rejects.toThrow('Identifiants invalides');
+
+  beforeEach(async () => {
+    user = await makeUserWithRole('ETUDIANT');
+    bon = { email: user.email, motDePasse: TEST_PASSWORD };
+    mauvais = { ...bon, motDePasse: 'Mauvais-1' };
+    appareil = (await authService.login(bon)).jetonAppareil;
+    // Un tiers verrouille le compte.
+    for (let i = 0; i < 5; i++) await refuse(mauvais);
+  });
+
+  it('le titulaire entre depuis son appareil ; le verrou reste entier pour les autres', async () => {
+    const avant = await lire(user.id);
+    expect(avant.lockedUntil).not.toBeNull();
+    await refuse(bon);
+
+    const { accessToken, jetonAppareil } = await authService.login(bon, appareil);
+    expect(accessToken).toEqual(expect.any(String));
+    expect(jwtService.decode(jetonAppareil as string).jti).toBe(jwtService.decode(appareil as string).jti);
+
+    const apres = await lire(user.id);
+    expect(apres.lockedUntil).toEqual(avant.lockedUntil);
+    expect(apres.loginAttempts).toBe(5);
+    await refuse(bon);
+    const journal = await prisma.auditLog.findFirst({
+      where: { utilisateurId: user.id, action: 'LOGIN_SUCCESS' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(journal?.details).toMatchObject({ compteVerrouille: true, appareilConnu: true });
+  });
+
+  it('un appareil connu n’a que cinq essais pendant le verrouillage', async () => {
+    for (let i = 0; i < 5; i++) await refuse(mauvais, appareil);
+    await refuse(bon, appareil);
+    expect((await lire(user.id)).loginAttempts).toBe(5);
+  });
+
+  it('mot de passe changé, compte désactivé, jeton d’un autre compte ou refresh token : refusés', async () => {
+    const autre = await makeUserWithRole('PARENT');
+    const { jetonAppareil, refreshToken } = await authService.login({ email: autre.email, motDePasse: TEST_PASSWORD });
+    await refuse(bon, jetonAppareil);
+    await refuse({ email: user.email, motDePasse: TEST_PASSWORD }, refreshToken);
+
+    await prisma.utilisateur.update({ where: { id: user.id }, data: { estActif: false } });
+    await refuse(bon, appareil);
+    await prisma.utilisateur.update({
+      where: { id: user.id },
+      data: { estActif: true, motDePasseHash: await bcrypt.hash(TEST_PASSWORD, 12) },
+    });
+    await refuse(bon, appareil);
+  });
+
+  it('un jeton d’appareil ne renouvelle aucune session', async () => {
+    await expect(authService.refresh({ refreshToken: appareil as string })).rejects.toThrow();
+  });
+
+  it('hors verrouillage, un appareil connu compte ses échecs comme les autres', async () => {
+    await prisma.utilisateur.update({ where: { id: user.id }, data: { loginAttempts: 0, lockedUntil: null } });
+    for (let i = 0; i < 5; i++) await refuse(mauvais, appareil);
+    expect((await lire(user.id)).lockedUntil).not.toBeNull();
+    await refuse(bon, appareil);
+  });
+});
+
 describe('AuthService — unicité des refresh tokens émis dans la même seconde', () => {
   const ROLE = 'ETUDIANT';
 
@@ -162,8 +238,11 @@ describe('AuthService — unicité des refresh tokens émis dans la même second
     await makeUserWithRole(ROLE);
     const credentials = { email: emailFor(ROLE), motDePasse: TEST_PASSWORD };
 
+    // Heure figée : deux vérifications bcrypt peuvent franchir une seconde.
+    const heure = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
     const premier = await authService.login(credentials);
     const second = await authService.login(credentials);
+    heure.mockRestore();
 
     // Même seconde : c'est la condition même de l'ancienne collision.
     const iatPremier = (await jwtService.verifyAsync<{ iat: number; jti?: string }>(
@@ -345,6 +424,7 @@ describe('AuthService — renouvellement sur réseau instable (P1.3)', () => {
       prisma as never,
       jwtService,
       new ConfigService({ jwt: { ...JWT_TEST_CONFIG.jwt, refreshRepriseS: 0 } }),
+      appareilsDeTest(new ConfigService(JWT_TEST_CONFIG)),
     );
     const t0 = await connecter();
     const { refreshToken: t1 } = await strict.refresh({ refreshToken: t0 });

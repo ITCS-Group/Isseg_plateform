@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { createHash, createHmac, randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma/prisma.service';
 import { BCRYPT_ROUNDS, comparerMotDePasse, empreinteARenforcer } from './mot-de-passe';
+import { AppareilsConnusService } from '../limitation/appareils-connus.service';
 import type { LoginDto } from './dto/login.dto';
 import type { RefreshTokenDto } from './dto/refresh-token.dto';
 import type {
@@ -69,6 +70,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly appareils: AppareilsConnusService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -99,7 +101,11 @@ export class AuthService {
   // Authentification
   // ─────────────────────────────────────────────────────────────────────────────
 
-  async login(dto: LoginDto): Promise<AuthTokens> {
+  /**
+   * @param jetonAppareil Cookie d'appareil connu, s'il y en a un : voir
+   *   `AppareilsConnusService`.
+   */
+  async login(dto: LoginDto, jetonAppareil?: unknown): Promise<AuthTokens & { jetonAppareil?: string }> {
     const user = await this.prisma.utilisateur.findUnique({
       where: { email: dto.email },
       include: INCLUDE_ROLES_PERMISSIONS,
@@ -140,14 +146,18 @@ export class AuthService {
     // ─────────────────────────────────────────────────────────────────────
     // CAS 3 : Compte verrouillé
     // ─────────────────────────────────────────────────────────────────────
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
+    // Un appareil déjà utilisé pour ce compte peut encore essayer, dans la
+    // limite de son propre plafond d'échecs.
+    const appareil = this.appareils.reconnaitre(jetonAppareil, user);
+    const verrouille = user.lockedUntil !== null && user.lockedUntil > new Date();
+    if (verrouille && (!appareil || (await this.appareils.plafondAtteint(appareil)))) {
       await this.createAuditLog({
         utilisateurId: user.id,
         action: 'LOGIN_FAILED',
         details: {
           email: user.email,
           raison: 'Compte verrouillé',
-          lockedUntil: user.lockedUntil.toISOString(),
+          lockedUntil: user.lockedUntil?.toISOString(),
         },
       });
 
@@ -160,6 +170,18 @@ export class AuthService {
     // CAS 4 & 5 : Vérification du mot de passe
     // ─────────────────────────────────────────────────────────────────────
     if (!passwordValid) {
+      if (appareil) await this.appareils.signalerEchec(appareil);
+      if (verrouille) {
+        // Déjà verrouillé : le compteur du compte ne bouge pas, comme pour les
+        // tentatives refusées plus haut.
+        await this.createAuditLog({
+          utilisateurId: user.id,
+          action: 'LOGIN_FAILED',
+          details: { email: user.email, raison: 'Mot de passe incorrect', compteVerrouille: true, appareilConnu: true },
+        });
+        throw new UnauthorizedException('Identifiants invalides');
+      }
+
       // Incrémenter loginAttempts de manière atomique
       const updatedUser = await this.prisma.utilisateur.update({
         where: { id: user.id },
@@ -217,12 +239,13 @@ export class AuthService {
     // CAS 6 : Connexion réussie
     // ─────────────────────────────────────────────────────────────────────
 
-    // Réinitialiser les compteurs et mettre à jour lastLoginAt
+    // Réinitialiser les compteurs et mettre à jour lastLoginAt. Pendant un
+    // verrouillage, seul l'appareil connu passe : le verrou reste en place, sinon
+    // chaque connexion du titulaire rendrait cinq essais à l'attaquant.
     await this.prisma.utilisateur.update({
       where: { id: user.id },
       data: {
-        loginAttempts: 0,
-        lockedUntil: null,
+        ...(!verrouille && { loginAttempts: 0, lockedUntil: null }),
         lastLoginAt: new Date(),
       },
     });
@@ -231,11 +254,14 @@ export class AuthService {
     // tant que le mot de passe est connu. Même mot de passe, sessions gardées.
     // Le filtre sur l'ancienne empreinte évite d'écraser un changement de mot
     // de passe fait au même moment.
-    if (empreinteARenforcer(user.motDePasseHash)) {
-      await this.prisma.utilisateur.updateMany({
-        where: { id: user.id, motDePasseHash: user.motDePasseHash },
-        data: { motDePasseHash: await bcrypt.hash(dto.motDePasse, BCRYPT_ROUNDS) },
+    let { motDePasseHash } = user;
+    if (empreinteARenforcer(motDePasseHash)) {
+      const renforcee = await bcrypt.hash(dto.motDePasse, BCRYPT_ROUNDS);
+      const { count } = await this.prisma.utilisateur.updateMany({
+        where: { id: user.id, motDePasseHash },
+        data: { motDePasseHash: renforcee },
       });
+      if (count === 1) motDePasseHash = renforcee;
     }
 
     // Générer les tokens
@@ -249,11 +275,11 @@ export class AuthService {
     await this.createAuditLog({
       utilisateurId: user.id,
       action: 'LOGIN_SUCCESS',
-      details: { email: user.email },
+      details: { email: user.email, ...(verrouille && { compteVerrouille: true, appareilConnu: true }) },
     });
 
     this.logger.log(`Connexion réussie : ${user.email}`);
-    return tokens;
+    return { ...tokens, jetonAppareil: this.appareils.emettre({ ...user, motDePasseHash }, appareil) };
   }
 
   // ─────────────────────────────────────────────────────────────────────────────

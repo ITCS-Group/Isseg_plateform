@@ -5,6 +5,7 @@ import { getOptionsToken, getStorageToken } from '@nestjs/throttler';
 import Redis from 'ioredis';
 import type { ConfigRedis } from '../outbox/outbox.config';
 import { optionsConnexionRedis } from '../outbox/publicateur-files';
+import { AppareilsConnusService } from './appareils-connus.service';
 import { EchecsConnexionService } from './echecs-connexion.service';
 import type { ConfigLimitation } from './limitation.config';
 import {
@@ -35,8 +36,9 @@ function creerStockage(config: ConfigService): StockageCompteurs {
     { provide: getStorageToken(), useExisting: STOCKAGE_COMPTEURS },
     // Les quotas sont choisis par requête dans LimitationRequetesGuard.
     { provide: getOptionsToken(), useValue: [] },
+    AppareilsConnusService,
     EchecsConnexionService,
   ],
-  exports: [JwtModule, EchecsConnexionService, getStorageToken(), getOptionsToken()],
+  exports: [JwtModule, AppareilsConnusService, EchecsConnexionService, getStorageToken(), getOptionsToken()],
 })
 export class LimitationModule {}

@@ -20,6 +20,7 @@ import {
 import type { Request, Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { AppareilsConnusService, COOKIE_APPAREIL } from '../limitation/appareils-connus.service';
 import { EchecsConnexionService } from '../limitation/echecs-connexion.service';
 import { QuotaRequetes } from '../limitation/quota.decorator';
 import { AuthService } from './auth.service';
@@ -35,6 +36,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly config: ConfigService,
     private readonly echecsConnexion: EchecsConnexionService,
+    private readonly appareils: AppareilsConnusService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -52,7 +54,8 @@ export class AuthController {
       'Authentifie un utilisateur et retourne un access token JWT.' +
       '\n\n**Access token** : durée de vie courte (15 min), à inclure dans `Authorization: Bearer <token>`.' +
       '\n\n**Refresh token** : stocké automatiquement dans un cookie HttpOnly sécurisé.' +
-      '\n\n⚠️ Limité par compte et par adresse IP.',
+      '\n\n⚠️ Limité par compte et par adresse IP. Cinq échecs verrouillent le compte 15 minutes, ' +
+      'sauf pour un appareil déjà utilisé pour s’y connecter (cookie `appareilConnu`).',
   })
   @ApiBody({ type: LoginDto })
   @ApiResponse({
@@ -68,8 +71,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AccessTokenResponseDto> {
-    const { accessToken, refreshToken } = await this.authService
-      .login(dto)
+    const { accessToken, refreshToken, jetonAppareil } = await this.authService
+      .login(dto, req.cookies?.[COOKIE_APPAREIL])
       .catch(async (erreur: unknown) => {
         if (erreur instanceof UnauthorizedException) await this.echecsConnexion.signaler(req.ip);
         throw erreur;
@@ -87,6 +90,17 @@ export class AuthController {
         path: '/api/v1/auth',
       },
     );
+
+    // Conservé à la déconnexion : il ne donne aucun accès sans le mot de passe.
+    if (jetonAppareil) {
+      res.cookie(COOKIE_APPAREIL, jetonAppareil, {
+        httpOnly: true,
+        secure: this.config.get<boolean>('cookie.secure', false),
+        sameSite: this.config.get<'strict' | 'lax' | 'none'>('cookie.sameSite', 'strict'),
+        maxAge: this.appareils.dureeMs,
+        path: '/api/v1/auth',
+      });
+    }
 
     // Retourner uniquement l'access token dans le body
     return { accessToken };

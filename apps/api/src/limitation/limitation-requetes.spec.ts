@@ -10,6 +10,7 @@ import { AuthService } from '../auth/auth.service';
 import configuration from '../config/configuration';
 import { DocumentsController } from '../documents/documents.controller';
 import { DocumentsService } from '../documents/documents.service';
+import { AppareilsConnusService } from './appareils-connus.service';
 import { LimitationModule } from './limitation.module';
 import { adresseComptee, LimitationRequetesGuard } from './limitation-requetes.guard';
 
@@ -80,10 +81,10 @@ describe('Limitation des requêtes (P0.2)', () => {
     fetch(`${baseUrl}/v1/auth/me`, {
       headers: { 'x-forwarded-for': ip, ...(jeton && { authorization: `Bearer ${jeton}` }) },
     });
-  const connexion = (email: unknown, ip = '41.0.0.1') =>
+  const connexion = (email: unknown, ip = '41.0.0.1', cookie = '') =>
     fetch(`${baseUrl}/v1/auth/login`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, cookie },
       body: JSON.stringify({ email, motDePasse: 'motdepasse' }),
     });
   const statuts = async (n: number, appel: (i: number) => Promise<Response>) => {
@@ -147,6 +148,41 @@ describe('Limitation des requêtes (P0.2)', () => {
       auth.login.mockRejectedValue(new UnauthorizedException());
       expect(await statuts(5, (i) => connexion(`e${i}@isseg.gn`))).toEqual([401, 401, 401, 401, 429]);
       expect((await connexion('e9@isseg.gn', '41.0.0.2')).status).toBe(401);
+    });
+
+    describe('appareil connu', () => {
+      const titulaire = { id: 'u1', email: 'a@isseg.gn', motDePasseHash: 'h' };
+      const cookie = (compte = titulaire) =>
+        `appareilConnu=${app.get(AppareilsConnusService, { strict: false }).emettre(compte, null)}`;
+
+      it('passe malgré les quotas du compte et de l’IP épuisés par un tiers', async () => {
+        auth.login.mockRejectedValue(new UnauthorizedException());
+        await statuts(4, (i) => connexion('a@isseg.gn', `41.0.1.${i}`));
+        await statuts(5, (i) => connexion(`e${i}@isseg.gn`));
+        auth.login.mockResolvedValue({ accessToken: 'a', refreshToken: 'r' });
+        expect((await connexion('a@isseg.gn')).status).toBe(429);
+        expect((await connexion('a@isseg.gn', '41.0.0.1', cookie())).status).toBe(200);
+      });
+
+      it('garde sa propre limite par minute', async () => {
+        const unique = cookie();
+        const essais = await statuts(3, (i) => connexion('a@isseg.gn', `41.0.3.${i}`, unique));
+        expect(essais).toEqual([200, 200, 429]);
+      });
+
+      it('ne sert à rien pour un autre compte, ni falsifié', async () => {
+        const faux = `appareilConnu=${jwt.sign({ sub: 'u1', type: 'appareil', jti: 'x' }, { secret: 'autre' })}`;
+        expect(await statuts(3, () => connexion('b@isseg.gn', '41.0.0.1', cookie()))).toEqual([200, 200, 429]);
+        expect(await statuts(3, () => connexion('c@isseg.gn', '41.0.0.1', faux))).toEqual([200, 200, 429]);
+      });
+
+      it('le cookie est posé, HttpOnly, seulement si la connexion réussit', async () => {
+        auth.login.mockResolvedValueOnce({ accessToken: 'a', refreshToken: 'r', jetonAppareil: 'jeton' });
+        const pose = (await connexion('a@isseg.gn')).headers.get('set-cookie') ?? '';
+        expect(pose).toMatch(/appareilConnu=jeton; Max-Age=7776000; Path=\/api\/v1\/auth;.*HttpOnly; SameSite=Strict/);
+        auth.login.mockRejectedValueOnce(new UnauthorizedException());
+        expect((await connexion('b@isseg.gn')).headers.get('set-cookie')).toBeNull();
+      });
     });
 
     it('connexion : une panne du serveur n’est pas comptée comme un échec', async () => {
