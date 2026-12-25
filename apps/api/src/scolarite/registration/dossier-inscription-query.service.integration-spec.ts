@@ -297,8 +297,30 @@ describe('Intégration — DossierInscriptionQueryService (isseg_test)', () => {
       expect(await ids({ q: 'fatou camara' })).toEqual([dossier.id]);
       expect(await ids({ q: 'camara' })).toHaveLength(2);
       expect(await ids({ q: 'camara', statut: StatutDossier.INSCRIT })).toEqual([]);
+      expect(await ids({ q: 'camara', typeDossier: 'INSCRIPTION' })).toHaveLength(2);
+      expect(await ids({ q: 'camara', typeDossier: 'REINSCRIPTION' })).toEqual([]);
       expect(await ids({ anneeId: passee.id })).toEqual([ancien.id]);
       expect(await ids({ typeDossier: 'REINSCRIPTION' })).toEqual([]);
+    });
+
+    it('la recherche renvoie les mêmes lignes et la même pagination que la liste', async () => {
+      const annee = await makeAnnee(true);
+      const { classe } = await makeFiliereClasse('Didactique');
+      const base = { anneeId: annee.id, classeId: classe.id, statut: StatutDossier.INSCRIT };
+      for (const n of [1, 2, 3]) {
+        await makeDossier({
+          ...base,
+          nom: 'Bangoura',
+          matriculeUnique: n === 1 ? null : `ISSEG-${n}`,
+          dateSoumission: n === 1 ? null : new Date(Date.UTC(2026, 8, n)),
+        });
+      }
+      for (const page of [1, 2, 3]) {
+        const pagination = { page, limit: 2 };
+        expect(await service.findAll({ ...pagination, q: 'BANGOURA' })).toEqual(
+          await service.findAll(pagination),
+        );
+      }
     });
 
     it("renvoie une page vide si aucune année n'est active", async () => {
