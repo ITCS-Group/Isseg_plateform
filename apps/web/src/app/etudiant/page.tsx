@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  CalendarDays,
   FileText,
   Flag,
   GraduationCap,
@@ -52,6 +53,12 @@ const RACCOURCIS: { href: string; label: string; description: string; icon: Luci
     label: "Relevés de notes",
     description: "La demande et le téléchargement de vos relevés annuels.",
     icon: ScrollText,
+  },
+  {
+    href: "/etudiant/conges",
+    label: "Congés académiques",
+    description: "L'avancement de vos demandes de congé.",
+    icon: CalendarDays,
   },
   {
     href: "/etudiant/documents",

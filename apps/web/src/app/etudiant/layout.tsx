@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
   BookOpen,
+  CalendarDays,
   ClipboardCheck,
   FileText,
   Flag,
@@ -28,6 +29,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "memoire", label: "Mémoire", icon: PenLine, href: "/etudiant/memoire" },
   { key: "reclamations", label: "Réclamations", icon: MessageSquare, href: "/etudiant/reclamations" },
   { key: "releves", label: "Relevés de notes", icon: ScrollText, href: "/etudiant/releves" },
+  { key: "conges", label: "Congés", icon: CalendarDays, href: "/etudiant/conges" },
   { key: "documents", label: "Documents officiels", icon: Award, href: "/etudiant/documents" },
   { key: "signalements", label: "Signalements", icon: Flag, href: "/etudiant/signalements" },
   { key: "bibliotheque", label: "Bibliothèque", icon: BookOpen, href: "/bibliotheque" },
