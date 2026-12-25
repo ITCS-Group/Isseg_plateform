@@ -41,6 +41,7 @@ import { CongesModule } from './scolarite/conges/conges.module';
 import { AuthentificationDiplomesModule } from './scolarite/authentification-diplomes/authentification-diplomes.module';
 import { SignalementsModule } from './scolarite/signalements/signalements.module';
 import { DocumentsOfficielsModule } from './scolarite/documents-officiels/documents-officiels.module';
+import { ImportParcoursupModule } from './scolarite/import-parcoursup/import-parcoursup.module';
 import { InstallationModule } from './scolarite/installation/installation.module';
 import { PiecesRequisesModule } from './scolarite/pieces-requises/pieces-requises.module';
 import { StorageModule } from './storage/storage.module';
@@ -91,6 +92,7 @@ import { SupportItModule } from './support-it/support-it.module';
     // ── Domaine : Scolarité — workflow d'inscription ───────────────────────
     RegistrationModule,
     PreuvesPaiementModule,
+    ImportParcoursupModule,
     InstallationModule,
     PiecesRequisesModule,
     CongesModule,

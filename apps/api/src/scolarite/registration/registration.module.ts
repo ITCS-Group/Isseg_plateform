@@ -27,6 +27,7 @@ import { RegistrationWorkflowService } from './registration-workflow.service';
     DossierInscriptionQueryService,
     DossierInscriptionCreationService,
   ],
-  exports: [RegistrationWorkflowService],
+  // Création d'un dossier : utilisée par l'import Parcoursup (S-02).
+  exports: [RegistrationWorkflowService, DossierInscriptionCreationService],
 })
 export class RegistrationModule {}

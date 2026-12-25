@@ -45,6 +45,18 @@ const ETUDIANT_DETAIL_SELECT = {
 type EtudiantListRow = Prisma.EtudiantGetPayload<{ select: typeof ETUDIANT_LIST_SELECT }>;
 type EtudiantDetailRow = Prisma.EtudiantGetPayload<{ select: typeof ETUDIANT_DETAIL_SELECT }>;
 
+/** Identité d'un étudiant à créer, date de naissance déjà vérifiée. */
+export type DonneesEtudiant = Pick<
+  CreateEtudiantDto,
+  'nom' | 'prenom' | 'email' | 'telephone' | 'ine'
+> & { dateNaissance: Date };
+
+/** Rôle et mot de passe haché (inconnu de tous) d'un compte étudiant inactif. */
+export interface CompteInitial {
+  roleEtudiantId: string;
+  motDePasseHash: string;
+}
+
 /** Rôle attribué au compte créé avec l'étudiant. */
 export const ROLE_ETUDIANT = 'ETUDIANT';
 
@@ -143,75 +155,99 @@ export class EtudiantService {
     // reste la garantie finale (course entre deux requêtes, cf. P2002 plus bas).
     await this.users.assertEmailFree(dto.email);
     if (dto.ine !== undefined) await this.assertIneLibre(dto.ine);
-    const roleEtudiantId = await this.findRoleEtudiantId();
-
-    // Mot de passe aléatoire, haché puis oublié : le compte est inactif et
-    // l'étudiant n'en a jamais connaissance. L'activation (définition du mot de
-    // passe par l'étudiant) est une étape distincte, hors de cette route.
-    const motDePasseHash = await this.users.hashPassword(
-      randomBytes(OCTETS_MOT_DE_PASSE_INITIAL).toString('base64url'),
-    );
+    const compteInitial = await this.preparerCompteInitial();
 
     try {
-      const etudiant = await this.prisma.$transaction(async (tx) => {
-        const compte = await this.users.createAccountInTransaction(tx, {
-          nom: dto.nom,
-          prenom: dto.prenom,
-          email: dto.email,
-          motDePasseHash,
-          estActif: false,
-          roleIds: [roleEtudiantId],
-        });
-
-        const cree = await tx.etudiant.create({
-          data: {
-            userId: compte.id,
-            dateNaissance,
-            telephone: dto.telephone ?? null,
-            ine: dto.ine ?? null,
-          },
-          select: ETUDIANT_DETAIL_SELECT,
-        });
-
-        // Deux entrées : le compte (ce qui est arrivé à cet utilisateur) et
-        // l'étudiant (l'objet maître de la Scolarité). Aucune donnée
-        // personnelle : ni nom, ni e-mail, ni date de naissance, ni téléphone.
-        await this.audit.record(tx, {
-          action: 'CREATE',
-          entity: 'Utilisateur',
-          entityId: compte.id,
-          actorId,
-          details: {
-            origine: 'Etudiant',
-            etudiantId: cree.id,
-            roles: [ROLE_ETUDIANT],
-            estActif: false,
-          },
-        });
-
-        await this.audit.record(tx, {
-          action: 'CREATE',
-          entity: 'Etudiant',
-          entityId: cree.id,
-          actorId,
-          details: {
-            utilisateurId: compte.id,
-            // Valeur initiale de l'identifiant national : point de départ de
-            // l'historique de l'INE, dont chaque modification porte l'avant et
-            // l'après.
-            ine: cree.ine,
-            compteActif: false,
-          },
-        });
-
-        return cree;
-      });
+      const etudiant = await this.prisma.$transaction((tx) =>
+        this.creerDansTransaction(tx, { ...dto, dateNaissance }, compteInitial, actorId),
+      );
 
       this.logger.log(`Étudiant créé : ${etudiant.id} (compte ${etudiant.userId}, inactif)`);
       return this.toDetail(etudiant);
     } catch (error) {
       throw this.traduireConflit(error);
     }
+  }
+
+  /**
+   * Rôle et mot de passe initial d'un compte étudiant créé par la Scolarité.
+   *
+   * Mot de passe aléatoire, haché puis oublié : le compte est inactif et
+   * l'étudiant n'en a jamais connaissance. L'activation (définition du mot de
+   * passe par l'étudiant) est une étape distincte. À appeler hors transaction :
+   * le hachage est volontairement lent. Un import (S-02) peut réutiliser la
+   * même valeur pour plusieurs comptes, puisque personne ne la connaît.
+   */
+  async preparerCompteInitial(): Promise<CompteInitial> {
+    const roleEtudiantId = await this.findRoleEtudiantId();
+    const motDePasseHash = await this.users.hashPassword(
+      randomBytes(OCTETS_MOT_DE_PASSE_INITIAL).toString('base64url'),
+    );
+    return { roleEtudiantId, motDePasseHash };
+  }
+
+  /**
+   * Crée le compte et l'étudiant dans la transaction de l'appelant, avec leurs
+   * deux entrées d'audit. L'unicité (e-mail, INE) est garantie par la base :
+   * l'appelant traduit l'éventuelle violation (P2002).
+   */
+  async creerDansTransaction(
+    tx: Prisma.TransactionClient,
+    donnees: DonneesEtudiant,
+    { roleEtudiantId, motDePasseHash }: CompteInitial,
+    actorId: string,
+  ): Promise<EtudiantDetailRow> {
+    const compte = await this.users.createAccountInTransaction(tx, {
+      nom: donnees.nom,
+      prenom: donnees.prenom,
+      email: donnees.email,
+      motDePasseHash,
+      estActif: false,
+      roleIds: [roleEtudiantId],
+    });
+
+    const cree = await tx.etudiant.create({
+      data: {
+        userId: compte.id,
+        dateNaissance: donnees.dateNaissance,
+        telephone: donnees.telephone ?? null,
+        ine: donnees.ine ?? null,
+      },
+      select: ETUDIANT_DETAIL_SELECT,
+    });
+
+    // Deux entrées : le compte (ce qui est arrivé à cet utilisateur) et
+    // l'étudiant (l'objet maître de la Scolarité). Aucune donnée
+    // personnelle : ni nom, ni e-mail, ni date de naissance, ni téléphone.
+    await this.audit.record(tx, {
+      action: 'CREATE',
+      entity: 'Utilisateur',
+      entityId: compte.id,
+      actorId,
+      details: {
+        origine: 'Etudiant',
+        etudiantId: cree.id,
+        roles: [ROLE_ETUDIANT],
+        estActif: false,
+      },
+    });
+
+    await this.audit.record(tx, {
+      action: 'CREATE',
+      entity: 'Etudiant',
+      entityId: cree.id,
+      actorId,
+      details: {
+        utilisateurId: compte.id,
+        // Valeur initiale de l'identifiant national : point de départ de
+        // l'historique de l'INE, dont chaque modification porte l'avant et
+        // l'après.
+        ine: cree.ine,
+        compteActif: false,
+      },
+    });
+
+    return cree;
   }
 
   // ── Mise à jour ───────────────────────────────────────────────────────────

@@ -169,6 +169,10 @@ model Utilisateur {
   devisTravauxDecides     DevisTravaux[]             @relation("DevisTravauxDecidePar")
   piecesTravauxAjoutees   PieceTravaux[]             @relation("PieceTravauxAjoutePar")
   preuvesPaiementAnnulees PreuvePaiementParcoursup[] @relation("PreuvePaiementAnnuleePar")
+  // Imports des exports Parcoursup (S-02)
+  importsDeposes          ImportParcoursup[]         @relation("ImportParcoursupImportePar")
+  importsValides          ImportParcoursup[]         @relation("ImportParcoursupValidePar")
+  importsAbandonnes       ImportParcoursup[]         @relation("ImportParcoursupAbandonnePar")
   // Énergie : relevés de carburant et coupures de courant (MB-02)
   relevesCarburantSaisis  ReleveCarburant[]          @relation("ReleveCarburantSaisiPar")
   relevesCarburantAnnules ReleveCarburant[]          @relation("ReleveCarburantAnnulePar")
@@ -440,6 +444,7 @@ model AnneeUniversitaire {
   lotsNotes                 LotNotes[]
   /// Paramètres de calcul des résultats de l'année, par filière (N-07).
   parametresCalculResultats ParametresCalculResultats[]
+  importsParcoursup         ImportParcoursup[]
   /// Documents officiels de l'année (S-05).
   demandesDocuments         DemandeDocument[]
   diplomes                  Diplome[]
@@ -590,6 +595,108 @@ model PreuvePaiementParcoursup {
   @@index([dossierId, saisieLe])
 }
 
+/// Import d'un fichier d'export Parcoursup (chantier S-02). Le dépôt du fichier
+/// ne fait qu'analyser les lignes ; aucun étudiant ni dossier n'est créé avant
+/// la validation par la Scolarité (REGLES_IMPLEMENTATION § 3 règle 4). Jamais
+/// supprimé : c'est le rapport de réconciliation (§ 3 règle 3).
+/// - Service propriétaire : Scolarité (seul rôle qui importe et valide).
+model ImportParcoursup {
+  id                String                 @id @default(uuid())
+  anneeId           String
+  /// Classe des lignes dont le fichier n'indique pas la classe.
+  classeParDefautId String?
+  /// Nom du fichier déposé, assaini. Le fichier lui-même n'est pas conservé :
+  /// ses lignes utiles le sont, et l'empreinte permet de le reconnaître.
+  nomFichier        String
+  sha256            String
+  statut            StatutImportParcoursup @default(A_VALIDER)
+  nombreLignes      Int
+  /// Champ de la plateforme → en-tête reconnu dans le fichier.
+  colonnesReconnues Json
+  /// En-têtes du fichier non repris : signalés, jamais importés.
+  colonnesIgnorees  String[]
+  /// Année, empreinte et classe par défaut tant que l'import est ouvert, NULL
+  /// ensuite : le même fichier n'a qu'un import ouvert, mais peut être déposé
+  /// à nouveau après la fin ou l'abandon du premier.
+  cleEnCours        String?                @unique
+  importeParId      String
+  valideParId       String?
+  valideLe          DateTime?
+  termineLe         DateTime?
+  abandonneParId    String?
+  abandonneLe       DateTime?
+  motifAbandon      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  anneeUniversitaire AnneeUniversitaire      @relation(fields: [anneeId], references: [id])
+  classeParDefaut    Classe?                 @relation(fields: [classeParDefautId], references: [id])
+  importePar         Utilisateur             @relation("ImportParcoursupImportePar", fields: [importeParId], references: [id])
+  validePar          Utilisateur?            @relation("ImportParcoursupValidePar", fields: [valideParId], references: [id])
+  abandonnePar       Utilisateur?            @relation("ImportParcoursupAbandonnePar", fields: [abandonneParId], references: [id])
+  lignes             LigneImportParcoursup[]
+
+  @@index([createdAt])
+}
+
+/// Ligne d'un import Parcoursup, avec les valeurs lues dans le fichier et son
+/// sort. Une ligne refusée se corrige à la source (fichier ou fiche étudiant),
+/// puis le fichier est déposé à nouveau : les lignes déjà importées ressortent
+/// en DOUBLON.
+model LigneImportParcoursup {
+  id            String                @id @default(uuid())
+  importId      String
+  /// Numéro de la ligne dans le fichier (l'en-tête est la première).
+  numero        Int
+  statut        StatutLigneParcoursup
+  ine           String?
+  nom           String?
+  prenom        String?
+  email         String?
+  /// AAAA-MM-JJ quand la date est lisible, sinon la valeur du fichier.
+  dateNaissance String?
+  telephone     String?
+  /// Code de classe lu dans le fichier.
+  codeClasse    String?
+  classeId      String?
+  /// Raisons d'un rejet, d'un doublon ou d'une mise à l'écart.
+  motifs        String[]
+  /// Étudiant et dossier créés ou retrouvés. Sans clé étrangère, comme
+  /// `AuditLog.entityId` : la ligne est une trace.
+  etudiantId    String?
+  dossierId     String?
+  traiteeLe     DateTime?
+
+  import ImportParcoursup @relation(fields: [importId], references: [id])
+  classe Classe?          @relation(fields: [classeId], references: [id])
+
+  @@unique([importId, numero])
+  @@index([importId, statut, numero])
+}
+
+enum StatutImportParcoursup {
+  /// Fichier analysé, rien n'est créé.
+  A_VALIDER
+  /// Validé par la Scolarité, application en cours (par lots).
+  EN_COURS
+  TERMINE
+  ABANDONNE
+}
+
+enum StatutLigneParcoursup {
+  /// Étudiant inconnu : compte, étudiant et dossier à créer.
+  A_CREER
+  /// INE et identité déjà connus : dossier de l'année à créer.
+  A_RATTACHER
+  /// L'étudiant a déjà un dossier pour l'année, ou ligne répétée.
+  DOUBLON
+  REJETEE
+  /// Écartée par la Scolarité, avec motif.
+  ECARTEE
+  IMPORTEE
+}
+
 model RegistrationHistory {
   id         String         @id @default(uuid())
   dossierId  String
@@ -649,10 +756,13 @@ model Classe {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  filiere             Filiere              @relation(fields: [filiereId], references: [id])
+  filiere             Filiere                 @relation(fields: [filiereId], references: [id])
   inscriptions        Inscription[]
   dossiersInscription DossierInscription[]
   coursScenarises     CoursClasse[]
+  /// Imports Parcoursup (S-02) : classe par défaut d'un fichier, classe d'une ligne.
+  importsParcoursup   ImportParcoursup[]
+  lignesParcoursup    LigneImportParcoursup[]
 }
 
 model Inscription {

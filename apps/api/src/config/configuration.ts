@@ -17,6 +17,7 @@ import { lireConfigConges } from '../scolarite/conges/conges.config';
 import { lireConfigAuthentificationDiplomes } from '../scolarite/authentification-diplomes/authentification-diplomes.config';
 import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
 import { lireConfigDocumentsOfficiels } from '../scolarite/documents-officiels/documents-officiels.config';
+import { lireConfigImportParcoursup } from '../scolarite/import-parcoursup/import-parcoursup.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigMessagerie } from '../messagerie/messagerie.config';
@@ -138,6 +139,9 @@ export default () => ({
   // Authentification des diplômes (chantier S-08, hypothèses) :
   // AUTHENTIFICATION_DIPLOMES_ROLES_INSTRUCTION, AUTHENTIFICATION_DIPLOMES_ROLES_LECTURE.
   authentificationDiplomes: lireConfigAuthentificationDiplomes(process.env),
+  // Import des exports Parcoursup (chantier S-02, hypothèses) : PARCOURSUP_COLONNE_*,
+  // PARCOURSUP_IMPORT_LIGNES_MAX, PARCOURSUP_IMPORT_TAILLE_MAX_KO, PARCOURSUP_IMPORT_LOT.
+  importParcoursup: lireConfigImportParcoursup(process.env),
   // Installation en section (chantier S-04, hypothèses) : INSTALLATION_ROLES_SAISIE,
   // INSTALLATION_ROLES_LECTURE, INSTALLATION_ROLES_ALERTE.
   installation: lireConfigInstallation(process.env),
