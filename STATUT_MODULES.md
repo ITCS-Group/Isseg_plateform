@@ -615,8 +615,11 @@ déposé par l'étudiant ou par la Scolarité, instruit par la Scolarité. Aucun
      distinction relevé provisoire / officiel ;
   4. des résultats identiques désignent le **même relevé** (aucun nouveau
      numéro) ; des résultats différents, après une correction N-06, donnent
-     un nouveau relevé qui indique le numéro de celui qu'il remplace ;
-     l'ancien reste vérifiable (aucune annulation automatique) ;
+     un nouveau relevé qui indique le numéro de celui qu'il remplace, et les
+     relevés antérieurs de l'étudiant pour l'année sont **révoqués** dans la
+     même transaction (B-06c, voir « Révocation ») : la vérification publique
+     ne les déclare plus valides. Un relevé révoqué n'est jamais réutilisé. À
+     confirmer avec la Scolarité ;
   5. délivrance réservée à la Scolarité (ni `ADMIN`, ni rôles de
      département) ; aucune notification à la génération ;
   6. signature numérique non traitée (socle B-06).
@@ -642,8 +645,9 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
   génération (`POST .../generation` : numéro et `DocumentGenere` B-06, statut
   inchangé) → `DELIVREE` (PDF archivé exigé ; à qui, par qui, quand).
   `REJETEE` avec motif à toute étape avant la génération ; après, le document
-  numéroté ne peut plus qu'être délivré. Verrou `version`, audit et
-  notifications dans la transaction ; l'usage déclaré n'est copié ni dans
+  numéroté ne peut plus qu'être délivré. S'il est révoqué avant sa délivrance
+  (B-06c), il n'est plus délivrable et la demande se régénère sous un nouveau
+  numéro. Verrou `version`, audit et notifications dans la transaction ; l'usage déclaré n'est copié ni dans
   l'audit ni dans les données du document.
 - **Génération** : registres `ATTESTATIONS` (modèle `ATTESTATION_V1`, les cinq
   attestations) et `CERTIFICATS_SCOLARITE` (`CERTIFICAT_SCOLARITE_V1`) ; le
@@ -687,7 +691,10 @@ Backend livré (S-05, `apps/api/src/scolarite/documents-officiels/`), aucun
   système ; montants, lieu et mode de paiement (seul le reçu est constaté) ;
   contenu exact de chaque attestation et modèles officiels (D-07) ; contrôle
   académique avant le diplôme (crédits, délibération), laissé à la Scolarité ;
-  annulation d'un document déjà numéroté ; signature numérique (l'empreinte
+  annulation par la Scolarité d'un document déjà numéroté (en attendant,
+  `ADMIN` le révoque, B-06c ; un diplôme signé puis révoqué n'est plus
+  délivrable et bloque une nouvelle élaboration pour la même année) ;
+  signature numérique (l'empreinte
   et le QR code B-06 en tiennent lieu) ; moteur de circuits C-04 non utilisé
   pour le diplôme (deux signatures fixes et sourcées, un refus de signer, PDF
   demandé à la dernière signature : un circuit à étapes surchargeables
@@ -705,9 +712,10 @@ métier consommateur : relevés de notes (N-08).
 - **Routes** : `GET/POST /registres-numerotation`, `PATCH
   /registres-numerotation/:id` (`ADMIN`) ; `GET /documents` (`ADMIN`, paginé),
   `GET /documents/:id` (demandeur, `ADMIN`, lecteurs ouverts par le module du
-  modèle), `POST /documents/:id/relancer` et `POST /documents/demonstration`
-  (`ADMIN`) ; `GET /documents/verification/:jeton` (**public**, 20 requêtes par
-  minute et par IP). Routes internes du worker : `/interne/documents/:id/
+  modèle), `POST /documents/:id/relancer`, `POST /documents/:id/revocation` et
+  `POST /documents/demonstration` (`ADMIN`) ; `GET
+  /documents/verification/:jeton` (**public**, 20 requêtes par minute et par
+  IP). Routes internes du worker : `/interne/documents/:id/
   {contenu,fichier,echec}`, protégées par `DOCUMENTS_SERVICE_SECRET` (503 sans
   lui).
 - **Format du numéro (hypothèse V1, non sourcée)** : `<préfixe>-<année>-
@@ -728,9 +736,19 @@ métier consommateur : relevés de notes (N-08).
   mises en page sont **provisoires** : aucun modèle officiel reçu (D-07),
   aucune formule réglementaire, signature ni cachet supposés.
 - **Vérification publique** : renvoie numéro, type (libellé du registre),
-  date, empreinte SHA-256 et validité (`GENERE`), jamais le contenu ni le
-  titulaire. Aucune révocation ou annulation d'un document généré n'existe
-  encore (à concevoir avec le workflow de correction formel des notes).
+  date, empreinte SHA-256, validité (`GENERE` et non révoqué) et date de
+  révocation, jamais le contenu, le titulaire ni le motif de révocation.
+- **Révocation (B-06c)** : date, auteur et motif obligatoires ensemble (CHECK
+  en base), indépendants du statut de génération. Définitive : aucune levée,
+  un nouveau document porte un nouveau numéro. Le PDF reste archivé et lisible
+  par ses lecteurs (qui voient le motif) ; l'empreinte reste publiée, pour
+  distinguer un original révoqué d'un faux. Un document révoqué ne se relance
+  plus. Déclencheurs : annulation d'un mandat (bon de liquidation, F-04),
+  nouveau relevé après correction (N-08), et `ADMIN` pour tout document
+  (hypothèse V1 : `ADMIN` seul sur la route générique, chaque module décide
+  pour les siens par `DocumentsService.revoquer`). **Pas de reprise** : les
+  bons et relevés déjà périmés avant ce chantier restent valides tant que
+  l'`ADMIN` ne les révoque pas. Aucune notification au titulaire.
 - **Lecture du PDF** : le demandeur (déposant de l'archive) et les règles par
   modèle (`DocumentsService.enregistrerRegleLecture`) ; aucun passe-droit
   `ADMIN` sur le contenu, `ADMIN` ne lit que les métadonnées.
@@ -1047,9 +1065,9 @@ mandat de paiement par l'agence comptable. Aucun écran.
   ceux de ce moment et ne changent plus. `GET /liquidations-depense/:id`
   renvoie `bon` (document, statut, fichier), `null` pour une liquidation
   antérieure ; PDF par `GET /fichiers/:id/contenu`, lisible par les rôles de
-  lecture des liquidations. **Limite** : le bon d'un mandat annulé reste
-  « valide » à la vérification publique, aucune révocation de document
-  n'existant encore (voir « Vérification publique » de B-06).
+  lecture des liquidations. L'annulation du mandat **révoque son bon** dans la
+  même transaction (B-06c) : il n'est plus valide à la vérification publique,
+  et `bon.revoqueLe` est renseigné.
 - **Hors périmètre** : numéro propre du mandat, éligibilité budgétaire (pas de référentiel budgétaire),
   lien avec le Trésor ou la banque, mode dégradé hors ligne.
 - Contraintes CHECK en base en second rideau (montant, version, motif

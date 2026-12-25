@@ -80,7 +80,7 @@ const SELECT_RESUME = {
   createdAt: true,
   etudiant: { select: SELECT_ETUDIANT },
   annee: { select: { libelle: true } },
-  document: { select: { id: true, numero: true, statut: true, fichierId: true } },
+  document: { select: { id: true, numero: true, statut: true, fichierId: true, revoqueLe: true } },
 } satisfies Prisma.DemandeDocumentSelect;
 
 const SELECT_DETAIL = {
@@ -305,6 +305,7 @@ export class DemandesDocumentsService implements OnModuleInit {
    * Le relevé est demandé à N-08 (hors de la transaction de la demande :
    * N-08 a la sienne, et un relevé de résultats identiques est réutilisé
    * sans nouveau numéro, ce qui rend la reprise sans effet de bord).
+   * Un document révoqué avant sa délivrance se régénère, avec un nouveau numéro.
    */
   async generer(
     id: string,
@@ -356,7 +357,7 @@ export class DemandesDocumentsService implements OnModuleInit {
         documentId = releveId as string;
       }
       const { count } = await tx.demandeDocument.updateMany({
-        where: { id, version: dto.version, documentId: null },
+        where: { id, version: dto.version, documentId: actuel.documentId },
         data: { documentId, genereLe: new Date(), version: { increment: 1 } },
       });
       if (count === 0) throw new ConflictException(MESSAGE_CONCURRENCE);
@@ -392,6 +393,11 @@ export class DemandesDocumentsService implements OnModuleInit {
       if (actuel.document.statut !== StatutDocumentGenere.GENERE) {
         throw new ConflictException(
           `Le PDF du document ${actuel.document.numero} n'est pas archivé (statut ${actuel.document.statut})`,
+        );
+      }
+      if (actuel.document.revoqueLe) {
+        throw new ConflictException(
+          `Le document ${actuel.document.numero} est révoqué : le générer à nouveau avant de délivrer`,
         );
       }
       const apres = StatutDemandeDocument.DELIVREE;
@@ -534,13 +540,15 @@ export class DemandesDocumentsService implements OnModuleInit {
     }
   }
 
-  /** Prête à générer : conforme (type gratuit) ou payée, sans document. */
+  /** Prête à générer : conforme (type gratuit) ou payée, sans document en vigueur. */
   private verifierPrete(
-    demande: Pick<LigneDetail, 'statut' | 'payante' | 'documentId' | 'version'>,
+    demande: Pick<LigneDetail, 'statut' | 'payante' | 'documentId' | 'document' | 'version'>,
     version: number,
   ): void {
     if (demande.version !== version) throw new ConflictException(MESSAGE_CONCURRENCE);
-    if (demande.documentId) throw new ConflictException('Le document de cette demande est déjà généré');
+    if (demande.documentId && !demande.document?.revoqueLe) {
+      throw new ConflictException('Le document de cette demande est déjà généré');
+    }
     const prete =
       demande.statut === StatutDemandeDocument.PAIEMENT_CONSTATE ||
       (demande.statut === StatutDemandeDocument.CONFORME && !demande.payante);

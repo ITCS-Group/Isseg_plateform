@@ -35,7 +35,7 @@ describe('RegistresController — RBAC', () => {
 });
 
 describe('DocumentsController — RBAC', () => {
-  it('seule la vérification est publique ; liste, démonstration et relance : ADMIN', () => {
+  it('seule la vérification est publique ; liste, démonstration, relance et révocation : ADMIN', () => {
     expect(reflector.get(ROLES_KEY, DocumentsController)).toBeUndefined();
     expect(reflector.get(IS_PUBLIC_KEY, DocumentsController)).toBeUndefined();
     const parNom = Object.fromEntries(routes(DocumentsController).map((r) => [r.nom, r]));
@@ -49,6 +49,12 @@ describe('DocumentsController — RBAC', () => {
     expect(parNom.findAll).toMatchObject({ roles: ['ADMIN'], public: undefined });
     expect(parNom.demonstration).toMatchObject({ roles: ['ADMIN'], public: undefined });
     expect(parNom.relancer).toMatchObject({ roles: ['ADMIN'], public: undefined });
+    expect(parNom.revoquer).toMatchObject({
+      methode: RequestMethod.POST,
+      chemin: ':id/revocation',
+      roles: ['ADMIN'],
+      public: undefined,
+    });
     // Lecture d'un document : authentifié, droits vérifiés par le service.
     expect(parNom.findOne).toMatchObject({ chemin: ':id', roles: undefined, public: undefined });
   });

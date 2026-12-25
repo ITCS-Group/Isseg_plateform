@@ -229,6 +229,32 @@ describe('DemandesDocumentsService (S-05)', () => {
       await expect(service().generer(ID, { version: 1 }, SCOL)).rejects.toThrow(/CERTIFICATS_SCOLARITE/);
     });
 
+    it('document révoqué avant délivrance : délivrance refusée, nouvelle génération possible', async () => {
+      const revoquee = ligne({
+        statut: 'PAIEMENT_CONSTATE',
+        documentId: 'doc-0',
+        document: {
+          id: 'doc-0',
+          numero: 'CS-1',
+          statut: StatutDocumentGenere.GENERE,
+          fichierId: 'f-1',
+          revoqueLe: new Date('2026-12-02'),
+        },
+      });
+      prisma.demandeDocument.findUnique.mockResolvedValue(revoquee);
+      tx.demandeDocument.findUnique.mockResolvedValue(revoquee);
+      await expect(service().delivrer(ID, { version: 1, remisA: 'Titulaire' }, SCOL)).rejects.toThrow(
+        /révoqué/,
+      );
+      expect(tx.demandeDocument.updateMany).not.toHaveBeenCalled();
+
+      await service().generer(ID, { version: 1 }, SCOL);
+      expect(tx.demandeDocument.updateMany.mock.calls[0][0]).toMatchObject({
+        where: { id: ID, version: 1, documentId: 'doc-0' },
+        data: { documentId: 'doc-1' },
+      });
+    });
+
     it('délivrance : PDF archivé exigé', async () => {
       const generee = (statut: StatutDocumentGenere) =>
         ligne({

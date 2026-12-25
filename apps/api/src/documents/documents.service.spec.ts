@@ -26,6 +26,8 @@ function ligneDocument(surcharge: Record<string, unknown> = {}) {
     motifEchec: null,
     demandeLe: new Date('2026-06-01T00:00:00Z'),
     genereLe: null,
+    revoqueLe: null,
+    motifRevocation: null,
     jetonVerification: JETON,
     ...surcharge,
   };
@@ -246,6 +248,7 @@ describe('DocumentsService.verifier — public', () => {
       sha256: 'f'.repeat(64),
       demandeLe: new Date('2026-06-01T00:00:00Z'),
       genereLe,
+      revoqueLe: null,
       registre: { libelle: 'Relevés de notes' },
     });
     await expect(service.verifier(JETON)).resolves.toEqual({
@@ -254,7 +257,28 @@ describe('DocumentsService.verifier — public', () => {
       date: genereLe,
       sha256: 'f'.repeat(64),
       valide: true,
+      revoqueLe: null,
     });
+  });
+
+  it('document révoqué : non valide, daté, empreinte conservée, motif ni lu ni renvoyé', async () => {
+    const { service, prisma } = construire();
+    const revoqueLe = new Date('2026-07-01T00:00:00Z');
+    prisma.documentGenere.findUnique.mockResolvedValue({
+      numero: 'RN-2026-00001',
+      statut: StatutDocumentGenere.GENERE,
+      sha256: 'f'.repeat(64),
+      demandeLe: new Date('2026-06-01T00:00:00Z'),
+      genereLe: new Date('2026-06-02T00:00:00Z'),
+      revoqueLe,
+      registre: { libelle: 'Relevés de notes' },
+    });
+    await expect(service.verifier(JETON)).resolves.toMatchObject({
+      valide: false,
+      revoqueLe,
+      sha256: 'f'.repeat(64),
+    });
+    expect(prisma.documentGenere.findUnique.mock.calls[0][0].select.motifRevocation).toBeUndefined();
   });
 
   it('document non généré : non valide', async () => {
@@ -283,7 +307,7 @@ describe('DocumentsService.relancer', () => {
     await service.relancer('doc-1', 'admin-1');
 
     expect(tx.documentGenere.updateMany).toHaveBeenCalledWith({
-      where: { id: 'doc-1', statut: StatutDocumentGenere.ECHEC },
+      where: { id: 'doc-1', statut: StatutDocumentGenere.ECHEC, revoqueLe: null },
       data: { statut: StatutDocumentGenere.DEMANDE, motifEchec: null },
     });
     expect(outbox.publier).toHaveBeenCalledWith(tx, expect.objectContaining({ aggregateId: 'doc-1' }));
@@ -301,10 +325,61 @@ describe('DocumentsService.relancer', () => {
     tx.documentGenere.findUnique.mockResolvedValueOnce({ statut: StatutDocumentGenere.GENERE });
     await expect(service.relancer('doc-1', 'a')).rejects.toBeInstanceOf(ConflictException);
 
+    tx.documentGenere.findUnique.mockResolvedValueOnce({
+      statut: StatutDocumentGenere.ECHEC,
+      revoqueLe: new Date(),
+    });
+    await expect(service.relancer('doc-1', 'a')).rejects.toThrow(/révoqué/);
+
     tx.documentGenere.findUnique.mockResolvedValueOnce({ statut: StatutDocumentGenere.ECHEC });
     tx.documentGenere.updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(service.relancer('doc-1', 'a')).rejects.toBeInstanceOf(ConflictException);
     expect(outbox.publier).not.toHaveBeenCalled();
+  });
+});
+
+describe('DocumentsService.revoquer', () => {
+  const revocation = { documentId: 'doc-1', motif: '  Établi par erreur ', acteurId: 'admin-1' };
+
+  it('date, auteur, motif et audit dans la transaction de l’appelant ; motif hors de l’audit', async () => {
+    const { service, tx, audit, prisma } = construire();
+    tx.documentGenere.findUnique.mockResolvedValue({
+      numero: 'RN-2026-00001',
+      statut: StatutDocumentGenere.GENERE,
+    });
+
+    await expect(service.revoquer(tx as unknown as Prisma.TransactionClient, revocation)).resolves.toBe(true);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.documentGenere.updateMany).toHaveBeenCalledWith({
+      where: { id: 'doc-1', revoqueLe: null },
+      data: { revoqueLe: expect.any(Date), revoqueParId: 'admin-1', motifRevocation: 'Établi par erreur' },
+    });
+    expect(audit.record).toHaveBeenCalledWith(tx, {
+      action: 'UPDATE',
+      entity: 'DocumentGenere',
+      entityId: 'doc-1',
+      actorId: 'admin-1',
+      details: { operation: 'revocation', numero: 'RN-2026-00001', statut: 'GENERE' },
+    });
+  });
+
+  it('déjà révoqué : sans effet pour un module, 409 pour ADMIN ; inconnu : 404 ; motif vide : 400', async () => {
+    const { service, tx, audit } = construire();
+    const client = tx as unknown as Prisma.TransactionClient;
+    tx.documentGenere.findUnique.mockResolvedValue({ numero: 'RN-1', statut: StatutDocumentGenere.GENERE });
+    tx.documentGenere.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.revoquer(client, revocation)).resolves.toBe(false);
+    await expect(service.revoquerParAdmin('doc-1', 'Erreur', 'admin-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    tx.documentGenere.findUnique.mockResolvedValue(null);
+    await expect(service.revoquer(client, revocation)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.revoquer(client, { ...revocation, motif: '  ' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });
 

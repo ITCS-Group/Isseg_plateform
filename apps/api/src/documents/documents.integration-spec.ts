@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { type PrismaClient, StatutDocumentGenere } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../test/prisma-test-client';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
@@ -237,6 +237,75 @@ describe('Intégration — cycle de vie d’un document (B-06a)', () => {
     expect(relance).toMatchObject({ numero, statut: 'DEMANDE', motifEchec: null });
     expect(await prisma.outboxEvent.count({ where: { aggregateId: id } })).toBe(2);
     expect(await prisma.compteurNumerotation.findFirstOrThrow()).toMatchObject({ dernier: 1 });
+  });
+
+  it('révocation simultanée : un seul effet ; non valide, archive conservée, audit sans motif', async () => {
+    const code = await registre();
+    const { id, numero, jetonVerification } = await demander(demande(code));
+    const { fichierId } = await interne.deposerFichier(id, recu(), SHA);
+
+    const issues = await Promise.allSettled([
+      documents.revoquerParAdmin(id, 'Établi par erreur', demandeurId),
+      documents.revoquerParAdmin(id, 'Établi par erreur', demandeurId),
+    ]);
+    expect(issues.map((i) => i.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(issues.find((i) => i.status === 'rejected')).toMatchObject({
+      reason: expect.any(ConflictException),
+    });
+
+    expect(await documents.verifier(jetonVerification)).toEqual({
+      numero,
+      type: expect.any(String),
+      date: expect.any(Date),
+      sha256: SHA,
+      valide: false,
+      revoqueLe: expect.any(Date),
+    });
+    await expect(documents.findOne(id, utilisateur(demandeurId))).resolves.toMatchObject({
+      statut: 'GENERE',
+      motifRevocation: 'Établi par erreur',
+    });
+    await expect(storage.trouver(fichierId!, utilisateur(demandeurId))).resolves.toBeDefined();
+    const audits = await prisma.auditLog.findMany({ where: { entity: 'DocumentGenere', entityId: id } });
+    expect(audits).toHaveLength(3);
+    expect(JSON.stringify(audits)).not.toContain('Établi par erreur');
+  });
+
+  it('révoqué avant la génération : le PDF déposé est archivé, jamais valide ; plus de relance', async () => {
+    const code = await registre();
+    const a = await demander(demande(code));
+    await documents.revoquerParAdmin(a.id, 'Demande erronée', demandeurId);
+    await expect(interne.deposerFichier(a.id, recu(), SHA)).resolves.toMatchObject({ statut: 'GENERE' });
+    await expect(documents.verifier(a.jetonVerification)).resolves.toMatchObject({ valide: false });
+
+    const b = await demander(demande(code));
+    await interne.signalerEchec(b.id, 'Modèle inconnu');
+    await documents.revoquerParAdmin(b.id, 'Demande erronée', demandeurId);
+    await expect(documents.relancer(b.id, demandeurId)).rejects.toThrow(/révoqué/);
+  });
+
+  it('transaction du module annulée : le document n’est pas révoqué', async () => {
+    const { id } = await demander(demande(await registre()));
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await documents.revoquer(tx, { documentId: id, motif: 'x', acteurId: demandeurId });
+        throw new Error('échec métier');
+      }),
+    ).rejects.toThrow('échec métier');
+    expect((await prisma.documentGenere.findUniqueOrThrow({ where: { id } })).revoqueLe).toBeNull();
+  });
+
+  it('contrainte CHECK : une révocation porte date, auteur et motif non vide', async () => {
+    const { id } = await demander(demande(await registre()));
+    const revoqueLe = new Date();
+    for (const data of [
+      { revoqueLe },
+      { motifRevocation: 'x' },
+      { revoqueLe, revoqueParId: demandeurId },
+      { revoqueLe, revoqueParId: demandeurId, motifRevocation: '  ' },
+    ]) {
+      await expect(prisma.documentGenere.update({ where: { id }, data })).rejects.toThrow();
+    }
   });
 
   it('contraintes CHECK : un document GENERE a toujours son empreinte, un ECHEC son motif', async () => {

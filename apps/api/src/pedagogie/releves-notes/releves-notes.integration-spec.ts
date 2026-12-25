@@ -341,6 +341,45 @@ describe('Intégration — relevés de notes (N-08)', () => {
     expect(rectifie.numero).toMatch(/-00002$/);
     const document = await prisma.documentGenere.findUniqueOrThrow({ where: { id: rectifie.documentId } });
     expect(document.donnees).toMatchObject({ remplace: premier.numero, cours: [{ moyenne: '16.00' }, {}] });
+    expect(document.revoqueLe).toBeNull();
+
+    // Le relevé remplacé ne fait plus foi ; l'étudiant le voit dans sa liste.
+    const remplace = await prisma.documentGenere.findUniqueOrThrow({ where: { id: premier.documentId } });
+    expect(remplace).toMatchObject({
+      revoqueLe: expect.any(Date),
+      revoqueParId: s.scolarite.id,
+      motifRevocation: `Remplacé par le relevé n° ${rectifie.numero}`,
+    });
+    await expect(documents.verifier(remplace.jetonVerification)).resolves.toMatchObject({ valide: false });
+    const { data } = await releves.mesReleves(PAGE, s.alpha.compte);
+    expect(data.map((r) => [r.numero, r.revoqueLe !== null])).toEqual([
+      [rectifie.numero, false],
+      [premier.numero, true],
+    ]);
+
+    // Retour aux résultats d'origine : jamais le relevé révoqué, un nouveau numéro.
+    await prisma.noteEtudiant.update({
+      where: { id: s.alphaC1ex.id },
+      data: { noteBrute: s.alphaC1ex.noteBrute },
+    });
+    const retabli = await demanderParScolarite(s);
+    expect(retabli).toMatchObject({ nouveau: true, remplace: rectifie.numero, revoqueLe: null });
+    expect(retabli.numero).toMatch(/-00003$/);
+    expect(await prisma.documentGenere.count({ where: { revoqueLe: null } })).toBe(1);
+  });
+
+  it('relevé révoqué par ADMIN : une nouvelle demande donne un nouveau relevé', async () => {
+    const s = await scenario();
+    const premier = await demanderParScolarite(s);
+    await documents.revoquerParAdmin(premier.documentId, 'Identité erronée', s.scolarite.id);
+
+    const second = await demanderParScolarite(s);
+    expect(second).toMatchObject({ nouveau: true, remplace: premier.numero });
+    expect(
+      await prisma.documentGenere.findUniqueOrThrow({ where: { id: premier.documentId } }),
+    ).toMatchObject({
+      motifRevocation: 'Identité erronée',
+    });
   });
 
   it('lecture : l’étudiant titulaire et la Scolarité ; pas un autre étudiant', async () => {

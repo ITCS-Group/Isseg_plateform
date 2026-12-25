@@ -71,6 +71,14 @@ export interface DocumentDemande {
   jetonVerification: string;
 }
 
+/** Révocation décidée par un module métier (dans SA transaction) ou par `ADMIN`. */
+export interface RevocationDocument {
+  documentId: string;
+  /** Lisible par les lecteurs du document, jamais par la vérification publique. */
+  motif: string;
+  acteurId: string;
+}
+
 /** Ce qu'une règle de lecture sait d'un document. */
 export interface DocumentPourLecture {
   id: string;
@@ -104,6 +112,8 @@ const DOCUMENT_SELECT = {
   motifEchec: true,
   demandeLe: true,
   genereLe: true,
+  revoqueLe: true,
+  motifRevocation: true,
 } satisfies Prisma.DocumentGenereSelect;
 
 type DocumentSelectionne = Prisma.DocumentGenereGetPayload<{ select: typeof DOCUMENT_SELECT }>;
@@ -122,6 +132,11 @@ const MESSAGE_INTROUVABLE = 'Document introuvable';
  * (échec définitif signalé par le worker, motif obligatoire). Un document en
  * échec se relance (`ECHEC` → `DEMANDE`) avec le MÊME numéro : un numéro
  * attribué n'est jamais perdu ni réattribué.
+ *
+ * Révocation (B-06c) : indépendante du statut et définitive. Un document
+ * révoqué garde son numéro et son archive, mais n'est plus valide à la
+ * vérification publique et ne se relance plus. Le module métier révoque les
+ * siens (`revoquer`) ; `ADMIN` peut révoquer tout document.
  *
  * Lecture : demandeur, `ADMIN` (administration des documents) et règles des
  * modules métier par modèle. Le PDF lui-même suit les règles du stockage :
@@ -304,7 +319,9 @@ export class DocumentsService implements OnModuleInit {
 
   /**
    * Vérification publique par le jeton imprimé (QR code) : numéro, type,
-   * date, empreinte et validité, jamais le contenu ni le titulaire. Un jeton
+   * date, empreinte, validité et date de révocation ; jamais le contenu, le
+   * titulaire ni le motif de révocation. L'empreinte reste donnée pour un
+   * document révoqué : elle distingue un original révoqué d'un faux. Un jeton
    * inconnu ou mal formé répond 404 sans détail.
    */
   async verifier(jeton: string): Promise<VerificationDocumentResponseDto> {
@@ -317,17 +334,19 @@ export class DocumentsService implements OnModuleInit {
         sha256: true,
         demandeLe: true,
         genereLe: true,
+        revoqueLe: true,
         registre: { select: { libelle: true } },
       },
     });
     if (!document) throw new NotFoundException(MESSAGE_INTROUVABLE);
-    const valide = document.statut === StatutDocumentGenere.GENERE;
+    const genere = document.statut === StatutDocumentGenere.GENERE;
     return {
       numero: document.numero,
       type: document.registre.libelle,
       date: document.genereLe ?? document.demandeLe,
-      sha256: valide ? document.sha256 : null,
-      valide,
+      sha256: genere ? document.sha256 : null,
+      valide: genere && document.revoqueLe === null,
+      revoqueLe: document.revoqueLe,
     };
   }
 
@@ -344,16 +363,19 @@ export class DocumentsService implements OnModuleInit {
       async (tx) => {
         const avant = await tx.documentGenere.findUnique({
           where: { id },
-          select: { statut: true, numero: true, motifEchec: true },
+          select: { statut: true, numero: true, motifEchec: true, revoqueLe: true },
         });
         if (!avant) throw new NotFoundException(MESSAGE_INTROUVABLE);
+        if (avant.revoqueLe) {
+          throw new ConflictException(`Le document ${avant.numero} est révoqué : il ne se relance plus`);
+        }
         if (avant.statut !== StatutDocumentGenere.ECHEC) {
           throw new ConflictException(
             `Seul un document en ECHEC peut être relancé (statut actuel : ${avant.statut})`,
           );
         }
         const { count } = await tx.documentGenere.updateMany({
-          where: { id, statut: StatutDocumentGenere.ECHEC },
+          where: { id, statut: StatutDocumentGenere.ECHEC, revoqueLe: null },
           data: { statut: StatutDocumentGenere.DEMANDE, motifEchec: null },
         });
         if (count === 0) {
@@ -380,6 +402,53 @@ export class DocumentsService implements OnModuleInit {
       { timeout: 10_000, maxWait: 5_000 },
     );
     this.logger.log(`Document ${id} relancé par ${actorId}`);
+    return this.chargerDetail(id);
+  }
+
+  // ── Révocation (B-06c) ───────────────────────────────────────────────────
+
+  /**
+   * Révoque un document dans la transaction du module métier, quel que soit
+   * son statut de génération : un PDF déposé ensuite par le worker est archivé
+   * mais n'est jamais valide. Mise à jour conditionnelle et audit `UPDATE`
+   * (sans le motif, conservé sur le document). Renvoie `false`, sans rien
+   * écrire, si le document était déjà révoqué : la première révocation fait foi.
+   */
+  async revoquer(tx: Prisma.TransactionClient, revocation: RevocationDocument): Promise<boolean> {
+    const { documentId, acteurId } = revocation;
+    const motif = revocation.motif.trim();
+    if (!motif) throw new BadRequestException('Motif de révocation vide');
+
+    const document = await tx.documentGenere.findUnique({
+      where: { id: documentId },
+      select: { numero: true, statut: true },
+    });
+    if (!document) throw new NotFoundException(MESSAGE_INTROUVABLE);
+    const { count } = await tx.documentGenere.updateMany({
+      where: { id: documentId, revoqueLe: null },
+      data: { revoqueLe: new Date(), revoqueParId: acteurId, motifRevocation: motif },
+    });
+    if (count === 0) return false;
+    await this.audit.record(tx, {
+      action: 'UPDATE',
+      entity: 'DocumentGenere',
+      entityId: documentId,
+      actorId: acteurId,
+      details: { operation: 'revocation', numero: document.numero, statut: document.statut },
+    });
+    return true;
+  }
+
+  /** Révocation par `ADMIN` ; 409 si le document est déjà révoqué. */
+  async revoquerParAdmin(id: string, motif: string, actorId: string): Promise<DocumentDetailResponseDto> {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const faite = await this.revoquer(tx, { documentId: id, motif, acteurId: actorId });
+        if (!faite) throw new ConflictException('Ce document est déjà révoqué');
+      },
+      { timeout: 10_000, maxWait: 5_000 },
+    );
+    this.logger.log(`Document ${id} révoqué par ${actorId}`);
     return this.chargerDetail(id);
   }
 

@@ -171,6 +171,8 @@ export class BonLiquidationDto {
   })
   fichierId: string | null;
   @ApiProperty({ nullable: true, type: Date }) genereLe: Date | null;
+  @ApiProperty({ nullable: true, type: Date, description: 'Bon révoqué : mandat annulé' })
+  revoqueLe: Date | null;
 }
 
 export class LiquidationDetailDto extends LiquidationResponseDto {

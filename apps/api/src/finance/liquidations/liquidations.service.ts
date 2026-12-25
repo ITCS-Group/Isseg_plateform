@@ -373,7 +373,7 @@ export class LiquidationsService implements OnModuleInit {
       this.montantLiquide(this.prisma, liquidation.engagementId),
       this.prisma.documentGenere.findFirst({
         where: { entity: ENTITE_LIQUIDATION, entityId: id, modele: MODELE_LIQUIDATION },
-        select: { id: true, statut: true, fichierId: true, genereLe: true },
+        select: { id: true, statut: true, fichierId: true, genereLe: true, revoqueLe: true },
       }),
     ]);
     const { montant: montantEngage, ...engagement } = liquidation.engagement;
@@ -435,6 +435,9 @@ export class LiquidationsService implements OnModuleInit {
           ...(t.details ?? {}),
         },
       });
+      if (t.vers === StatutMandat.ANNULE) {
+        await this.revoquerBon(tx, liquidation.id, t.motif ?? '', user);
+      }
       if (t.vers === StatutMandat.PAYE || t.vers === StatutMandat.ANNULE) {
         // La DAF (rôles de liquidation) et l'auteur de la liquidation sont informés.
         const destinataires = await this.comptesDesRoles(tx, this.config.rolesCreation);
@@ -450,6 +453,23 @@ export class LiquidationsService implements OnModuleInit {
       return tx.liquidationDepense.findUniqueOrThrow({ where: { id }, select: LIQUIDATION_SELECT });
     }, OPTIONS_TX);
     return this.versDto(apres);
+  }
+
+  /**
+   * Le bon d'un mandat annulé ne fait plus foi : révoqué dans la transaction
+   * de l'annulation. Une liquidation antérieure à F-04c n'a pas de bon.
+   */
+  private async revoquerBon(tx: Tx, liquidationId: string, motif: string, user: Appelant): Promise<void> {
+    const bon = await tx.documentGenere.findFirst({
+      where: { entity: ENTITE_LIQUIDATION, entityId: liquidationId, modele: MODELE_LIQUIDATION },
+      select: { id: true },
+    });
+    if (!bon) return;
+    await this.documents.revoquer(tx, {
+      documentId: bon.id,
+      motif: `Mandat annulé : ${motif}`,
+      acteurId: user.id,
+    });
   }
 
   /** Cumul liquidé d'un engagement : liquidations dont le mandat n'est pas annulé. */

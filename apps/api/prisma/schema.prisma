@@ -130,6 +130,7 @@ model Utilisateur {
   decisionsCircuits DecisionCircuit[] @relation("DecisionCircuitAuteur")
 
   documentsDemandes DocumentGenere[] @relation("DocumentDemandePar")
+  documentsRevoques DocumentGenere[] @relation("DocumentRevoquePar")
 
   preuvesPaiementSaisies  PreuvePaiementParcoursup[] @relation("PreuvePaiementSaisiePar")
   diffusionsEmises        Diffusion[]                @relation("DiffusionEmetteur")
@@ -2029,11 +2030,18 @@ model DocumentGenere {
   motifEchec        String?
   demandeLe         DateTime             @default(now())
   genereLe          DateTime?
+  /// Révocation (B-06c), indépendante du statut de génération et définitive :
+  /// le document reste archivé mais n'est plus valide à la vérification
+  /// publique. Date, auteur et motif ensemble (CHECK en base).
+  revoqueLe         DateTime?
+  revoqueParId      String?
+  motifRevocation   String?
   updatedAt         DateTime             @updatedAt
 
-  registre  RegistreNumerotation @relation(fields: [registreId], references: [id], onDelete: Restrict)
-  fichier   FichierStocke?       @relation(fields: [fichierId], references: [id], onDelete: Restrict)
-  demandeur Utilisateur          @relation("DocumentDemandePar", fields: [demandeurId], references: [id], onDelete: Restrict)
+  registre   RegistreNumerotation @relation(fields: [registreId], references: [id], onDelete: Restrict)
+  fichier    FichierStocke?       @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  demandeur  Utilisateur          @relation("DocumentDemandePar", fields: [demandeurId], references: [id], onDelete: Restrict)
+  revoquePar Utilisateur?         @relation("DocumentRevoquePar", fields: [revoqueParId], references: [id], onDelete: Restrict)
 
   /// Demandes de documents officiels servies par ce document (S-05).
   demandesDocuments DemandeDocument[]
