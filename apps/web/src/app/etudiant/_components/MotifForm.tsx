@@ -14,7 +14,8 @@ interface MotifFormProps {
   id: string;
   label: string;
   hint: string;
-  /** Limite de l'API pour ce motif. */
+  /** Limites de l'API pour ce motif. */
+  min?: number;
   max?: number;
   submitLabel: string;
   pending: boolean;
@@ -28,6 +29,7 @@ export function MotifForm({
   id,
   label,
   hint,
+  min = 1,
   max = MOTIF_MAX,
   submitLabel,
   pending,
@@ -39,7 +41,7 @@ export function MotifForm({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (motif.trim() && !pending) onSubmit(motif.trim());
+    if (motif.trim().length >= min && !pending) onSubmit(motif.trim());
   }
 
   return (
@@ -58,7 +60,7 @@ export function MotifForm({
       </Field>
       {error && <ErrorState message={error} />}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !motif.trim()} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || motif.trim().length < min} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>

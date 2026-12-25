@@ -37,7 +37,8 @@ export function useResource<T>(path: string, token: string | null, enabled = tru
     load();
   }, [load]);
 
-  return { data, status, error, errorStatus, reload: load };
+  // `setData` : une action renvoie la ressource à jour, inutile de la relire.
+  return { data, status, error, errorStatus, reload: load, setData };
 }
 
 /** Message d'erreur lisible pour une mutation (POST/PATCH/DELETE). */
