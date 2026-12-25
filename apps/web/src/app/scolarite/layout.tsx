@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Award, CalendarDays, ClipboardList, Flag, LayoutDashboard } from "lucide-react";
+import { Award, CalendarDays, ClipboardList, Flag, GraduationCap, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
+import { ROLES_DIPLOMES } from "./_lib/diplomes";
 import { ROLES_DEMANDES_DOCUMENTS } from "./_lib/documents";
 import { ROLES_ESPACE_SCOLARITE } from "./_lib/inscriptions";
 
@@ -20,6 +21,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: Award,
     href: "/scolarite/documents",
     roles: ROLES_DEMANDES_DOCUMENTS,
+  },
+  {
+    key: "diplomes",
+    label: "Diplômes",
+    icon: GraduationCap,
+    href: "/scolarite/diplomes",
+    roles: ROLES_DIPLOMES,
   },
   { key: "signalements", label: "Signalements", icon: Flag, href: "/scolarite/signalements" },
   { key: "conges", label: "Congés", icon: CalendarDays, href: "/scolarite/conges" },

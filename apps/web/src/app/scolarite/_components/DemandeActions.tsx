@@ -15,6 +15,7 @@ import {
 import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { etapeDemande, type EtapeDemande } from "../_lib/documents";
 import { aujourdhui } from "../_lib/inscriptions";
+import { RemiseForm } from "./RemiseForm";
 
 type Action = "conformite" | "paiement" | "generation" | "delivrance" | "rejet" | "annulation";
 
@@ -27,9 +28,8 @@ const SUCCES: Record<Action, string> = {
   annulation: "Document annulé : il n'est plus valide.",
 };
 
-/** Limites de l'API : complement et motifs, remisA, montant. */
+/** Limites de l'API : complement et motifs, montant. */
 const TEXTE_MAX = 500;
-const REMIS_A_MAX = 200;
 const MONTANT_MAX = 100_000_000;
 
 const CONSIGNES: Partial<Record<EtapeDemande, string>> = {
@@ -63,7 +63,6 @@ export function DemandeActions({ demande: d, onDone, onRefresh, refreshing }: De
   const [reference, setReference] = useState("");
   const [datePaiement, setDatePaiement] = useState("");
   const [montant, setMontant] = useState("");
-  const [remisA, setRemisA] = useState("");
   const [refus, setRefus] = useState<"rejet" | "annulation" | null>(null);
 
   // Une autre version de la demande rend caducs le refus affiché et le motif en cours.
@@ -197,30 +196,7 @@ export function DemandeActions({ demande: d, onDone, onRefresh, refreshing }: De
       )}
 
       {refus === null && etape === "REMISE" && (
-        <form onSubmit={soumettre("delivrance", { remisA: remisA.trim() })}>
-          <div className="mt-3">
-            <Field
-              label="Remis à"
-              htmlFor="remis-a"
-              hint="L'étudiant en personne, ou le nom de la personne mandatée."
-              required
-            >
-              <input
-                id="remis-a"
-                required
-                maxLength={REMIS_A_MAX}
-                autoComplete="off"
-                value={remisA}
-                onChange={(e) => setRemisA(e.target.value)}
-                disabled={submitting}
-                className={INPUT_CLASS}
-              />
-            </Field>
-          </div>
-          <button type="submit" disabled={submitting || !remisA.trim()} className={boutonEtape}>
-            {submitting ? "Enregistrement…" : "Enregistrer la remise"}
-          </button>
-        </form>
+        <RemiseForm pending={submitting} onSubmit={(remisA) => executer("delivrance", { remisA })} />
       )}
 
       {refus === null && error && (

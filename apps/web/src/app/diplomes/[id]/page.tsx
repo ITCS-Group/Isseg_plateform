@@ -5,24 +5,29 @@ import { useRouter } from "next/navigation";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
+import { ROLES_DIPLOMES } from "@/app/scolarite/_lib/diplomes";
 
-const ROLES_AVEC_ECRAN = [...ROLES_ESPACE_DIRECTION, ...ROLES_ESPACE_ETUDIANT];
+/** Espace qui suit le diplôme, selon le rôle. */
+const ESPACES = [
+  { espace: "scolarite", roles: ROLES_DIPLOMES },
+  { espace: "direction", roles: ROLES_ESPACE_DIRECTION },
+  { espace: "etudiant", roles: ROLES_ESPACE_ETUDIANT },
+];
+const ROLES_AVEC_ECRAN = ESPACES.flatMap((e) => [...e.roles]);
 
 /**
  * Adresse mise par l'API dans toutes les notifications de diplôme, quel que
- * soit le destinataire. La direction et l'étudiant sont conduits dans leur
- * espace ; le chef de département et la Scolarité n'ont pas encore d'écran.
+ * soit le destinataire. Chacun est conduit dans son espace ; le chef
+ * de département n'a pas encore d'écran.
  */
 export default function LienDiplomePage({ params }: { params: { id: string } }) {
   const { user, status, allowed } = useRoleGuard(ROLES_AVEC_ECRAN);
   const router = useRouter();
-  const direction = !!user && ROLES_ESPACE_DIRECTION.some((r) => user.roles.includes(r));
+  const espace = ESPACES.find((e) => e.roles.some((r) => user?.roles.includes(r)))?.espace;
 
   useEffect(() => {
-    if (allowed) {
-      router.replace(`/${direction ? "direction" : "etudiant"}/diplomes/${encodeURIComponent(params.id)}`);
-    }
-  }, [allowed, direction, params.id, router]);
+    if (allowed && espace) router.replace(`/${espace}/diplomes/${encodeURIComponent(params.id)}`);
+  }, [allowed, espace, params.id, router]);
 
   if (status !== "ready" || !user || allowed) {
     return (
