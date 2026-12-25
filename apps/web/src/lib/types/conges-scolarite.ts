@@ -46,3 +46,13 @@ export interface InstanceCircuit {
     createdAt: string;
   }[];
 }
+
+/** Ligne de GET /circuits/a-traiter : instruction dont l'étape en cours revient au compte. */
+export interface InstanceATraiter {
+  id: string;
+  /** Intitulé lisible : nature de la demande, nom et matricule. */
+  objet: string;
+  entityId: string;
+  echeance: string | null;
+  enRetard: boolean;
+}

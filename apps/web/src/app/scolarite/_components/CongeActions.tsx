@@ -10,8 +10,8 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { ETAPE_AVIS_SCOLARITE, MOTIF_ANNULATION_MAX } from "../_lib/conges";
-import { AvisCongeForm } from "./AvisCongeForm";
 import { CongeForm } from "./CongeForm";
+import { DecisionCircuitForm } from "./DecisionCircuitForm";
 import { ErreurAction } from "./ErreurAction";
 
 interface CongeActionsProps {
@@ -114,7 +114,16 @@ export function CongeActions({
         </div>
       )}
       {mode === null && avisAttendu && instance && (
-        <AvisCongeForm instance={instance} onDone={onAvis} onRefresh={onRefresh} refreshing={refreshing} />
+        <DecisionCircuitForm
+          instance={instance}
+          label="Avis de la Scolarité"
+          choix={["FAVORABLE", "DEFAVORABLE"]}
+          hint="lu par la direction."
+          submitLabel="Transmettre l'avis"
+          onDone={onAvis}
+          onRefresh={onRefresh}
+          refreshing={refreshing}
+        />
       )}
       {mode === null && <ErreurAction message={error} onRefresh={onRefresh} refreshing={refreshing} />}
 

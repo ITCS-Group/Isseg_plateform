@@ -1,4 +1,9 @@
-import type { CongeScolariteDetail, DecisionCircuit, StatutCongeScolarite } from "@/lib/types/conges-scolarite";
+import type {
+  CongeScolariteDetail,
+  DecisionCircuit,
+  InstanceCircuit,
+  StatutCongeScolarite,
+} from "@/lib/types/conges-scolarite";
 
 /** Rôle qui saisit les demandes, valeur par défaut de `CONGE_ROLES_SAISIE` ; `ADMIN` consulte seulement. */
 export function peutSaisirConges(roles: string[]): boolean {
@@ -8,7 +13,7 @@ export function peutSaisirConges(roles: string[]): boolean {
 /** Miroir des limites de CreerCongeDto, AnnulerCongeDto et DeciderEtapeDto (API). */
 export const JUSTIFICATION_MAX = 2000;
 export const MOTIF_ANNULATION_MAX = 500;
-export const COMMENTAIRE_AVIS_MAX = 1000;
+export const COMMENTAIRE_DECISION_MAX = 1000;
 
 const ATTENTE = "bg-status-orange/10 text-status-orange";
 const NEUTRE = "bg-status-neutral/10 text-status-neutral";
@@ -43,3 +48,31 @@ export const DECISION_LABELS: Record<DecisionCircuit, string> = {
   REFUSE: "Refusé",
   FAIT: "Fait",
 };
+
+/** Étapes d'une demande ; l'avis n'y figure que si l'instruction est lisible par le compte. */
+export function etapesConge(c: CongeScolariteDetail, instance: InstanceCircuit | null) {
+  const avis = instance?.decisions.find((d) => d.etapeCode === ETAPE_AVIS_SCOLARITE);
+  return [
+    { label: "Brouillon créé", le: c.createdAt },
+    ...(c.soumisLe ? [{ label: "Demande soumise", le: c.soumisLe }] : []),
+    ...(avis
+      ? [
+          {
+            label: `Avis de la Scolarité : ${DECISION_LABELS[avis.decision].toLowerCase()}`,
+            le: avis.createdAt,
+            detail: avis.commentaire,
+          },
+        ]
+      : []),
+    ...(c.decideLe
+      ? [
+          {
+            label: c.statut === "ACCORDE" ? "Congé accordé" : "Congé refusé",
+            le: c.decideLe,
+            detail: c.commentaireDecision,
+          },
+        ]
+      : []),
+    ...(c.annuleLe ? [{ label: "Demande annulée", le: c.annuleLe, detail: c.motifAnnulation }] : []),
+  ];
+}
