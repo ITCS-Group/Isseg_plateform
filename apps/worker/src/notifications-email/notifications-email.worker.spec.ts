@@ -25,6 +25,7 @@ jest.mock('bullmq', () => {
       .fn()
       .mockImplementation(() => ({
         close: jest.fn().mockResolvedValue(undefined),
+        on: jest.fn(),
       })),
   };
 });
@@ -50,9 +51,24 @@ function donneesValides() {
 
 function job(
   data: unknown = donneesValides(),
-  { attemptsMade = 0, attempts = MAX_TENTATIVES_EMAIL, id = EVENT_ID } = {},
+  {
+    attemptsMade = 0,
+    attempts = MAX_TENTATIVES_EMAIL,
+    id = EVENT_ID,
+    progress = 0 as unknown,
+  } = {},
 ): Job {
-  return { id, data, attemptsMade, opts: { attempts } } as unknown as Job;
+  const simule = {
+    id,
+    data,
+    attemptsMade,
+    opts: { attempts },
+    progress,
+    updateProgress: jest.fn(async (valeur: unknown) => {
+      simule.progress = valeur;
+    }),
+  };
+  return simule as unknown as Job;
 }
 
 function journalCapture() {
@@ -259,6 +275,49 @@ describe('creerProcesseurNotificationsEmail', () => {
     );
   });
 
+  it("n'envoie pas deux fois un message repris après un arrêt du worker", async () => {
+    const { envoyeur, envoyer } = envoyeurSimule();
+    const { journal, lignes } = journalCapture();
+    const processeur = creerProcesseurNotificationsEmail({ envoyeur, journal });
+    const repris = job();
+
+    await processeur(repris);
+    // Le worker s'arrête ici ; BullMQ confie le même job à un autre.
+    const resultat = await processeur(repris);
+
+    expect(envoyer).toHaveBeenCalledTimes(1);
+    expect(resultat).toEqual({ acceptes: 2, rejetes: 0 });
+    expect(lignes[1]).toContain('resultat=deja_envoye');
+    expect(JSON.stringify(repris.progress)).not.toContain('@');
+  });
+
+  it("ne pose aucune trace d'envoi quand l'envoi échoue", async () => {
+    const { envoyeur } = envoyeurSimule(async () => {
+      throw erreurSmtp({ code: 'ETIMEDOUT' });
+    });
+    const enEchec = job();
+    await expect(
+      creerProcesseurNotificationsEmail({
+        envoyeur,
+        journal: journalCapture().journal,
+      })(enEchec),
+    ).rejects.toThrow();
+    expect(enEchec.updateProgress).not.toHaveBeenCalled();
+  });
+
+  it("réussit même si la trace d'envoi ne peut pas être enregistrée", async () => {
+    const { envoyeur } = envoyeurSimule();
+    const { journal, lignes } = journalCapture();
+    const sansTrace = job();
+    (sansTrace.updateProgress as jest.Mock).mockRejectedValue(
+      new Error('Redis injoignable'),
+    );
+    await expect(
+      creerProcesseurNotificationsEmail({ envoyeur, journal })(sansTrace),
+    ).resolves.toEqual({ acceptes: 2, rejetes: 0 });
+    expect(lignes[0]).toContain('avertissement=trace_envoi_non_enregistree');
+  });
+
   it('journalise un envoi simulé (mode journal) comme tel', async () => {
     const { envoyeur } = envoyeurSimule(async () => ({
       acceptes: 2,
@@ -355,12 +414,24 @@ describe('createNotificationsEmailWorker', () => {
   it('démarre le consommateur de la file notifications-email et le ferme proprement', async () => {
     const { journal } = journalCapture();
     const consommateur = createNotificationsEmailWorker(
-      { actif: true, mode: 'journal' },
+      { actif: true, mode: 'journal', concurrence: 4, parMinute: 0 },
       journal,
     );
     expect(WorkerSimule).toHaveBeenCalledTimes(1);
+    expect(WorkerSimule.mock.calls[0][2]).toMatchObject({ concurrency: 4 });
+    expect(WorkerSimule.mock.calls[0][2]).not.toHaveProperty('limiter');
     expect(WorkerSimule.mock.calls[0][0]).toBe('notifications-email');
     await consommateur?.fermer();
     expect(consommateur?.worker.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('applique le plafond de messages par minute', () => {
+    createNotificationsEmailWorker(
+      { actif: true, mode: 'journal', concurrence: 1, parMinute: 60 },
+      journalCapture().journal,
+    );
+    expect(WorkerSimule.mock.calls[0][2]).toMatchObject({
+      limiter: { max: 60, duration: 60_000 },
+    });
   });
 });
