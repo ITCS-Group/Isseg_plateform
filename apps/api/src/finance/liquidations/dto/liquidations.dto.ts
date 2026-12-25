@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ActionMandat, StatutMandat } from '@prisma/client';
+import { ActionMandat, StatutDocumentGenere, StatutMandat } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -161,9 +161,27 @@ export class HistoriqueMandatDto {
   @ApiProperty() createdAt: Date;
 }
 
+export class BonLiquidationDto {
+  @ApiProperty({ description: 'Document (GET /documents/:id)' }) id: string;
+  @ApiProperty({ enum: StatutDocumentGenere }) statut: StatutDocumentGenere;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'PDF (GET /fichiers/:id/contenu), une fois généré',
+  })
+  fichierId: string | null;
+  @ApiProperty({ nullable: true, type: Date }) genereLe: Date | null;
+}
+
 export class LiquidationDetailDto extends LiquidationResponseDto {
   @ApiProperty({ type: SituationEngagementDto }) situation: SituationEngagementDto;
   @ApiProperty({ type: [HistoriqueMandatDto] }) historique: HistoriqueMandatDto[];
+  @ApiProperty({
+    type: BonLiquidationDto,
+    nullable: true,
+    description: 'PDF du bon ; null pour une liquidation antérieure à F-04c',
+  })
+  bon: BonLiquidationDto | null;
 }
 
 export class PaginatedLiquidationsResponseDto {

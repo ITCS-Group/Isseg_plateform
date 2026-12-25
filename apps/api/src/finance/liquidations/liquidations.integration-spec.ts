@@ -7,8 +7,10 @@ import {
 import { PrismaClient, StatutEngagement } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { AuditService } from '../../common/audit/audit.service';
+import { DocumentsService } from '../../documents/documents.service';
 import { NumerotationService } from '../../documents/numerotation.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { OutboxService } from '../../outbox/outbox.service';
 import { lireConfigLiquidations } from './liquidations.config';
 import { LiquidationsService } from './liquidations.service';
 
@@ -93,11 +95,14 @@ const tries = (...comptes: Compte[]) => comptes.map((c) => c.id).sort();
 beforeAll(() => {
   prisma = createTestPrisma();
   audit = new AuditService();
+  const numerotation = new NumerotationService();
   service = new LiquidationsService(
     prisma as never,
     audit,
-    new NumerotationService(),
+    numerotation,
     new NotificationsService(prisma as never, audit),
+    // Aucun fichier n'est lu ni déposé ici : pas de stockage.
+    new DocumentsService(prisma as never, audit, new OutboxService(), numerotation, {} as never),
     lireConfigLiquidations({}),
   );
 });
@@ -154,6 +159,36 @@ describe('LiquidationsService — liquidation et mandats (F-04)', () => {
     expect(await prisma.historiqueMandat.count({ where: { action: 'PAIEMENT' } })).toBe(1);
   });
 
+  it('PDF du bon (F-04c) : même numéro, situation figée, un événement par liquidation', async () => {
+    const s = await scenario();
+    const e = await engagement(s.daf.id);
+    const a = await service.creer({ engagementId: e.id, montant: '400000' }, s.daf);
+    const b = await service.creer({ engagementId: e.id, montant: '100000.5' }, s.daf);
+    await service.annuler(a.id, { version: 1, motif: 'Facture erronée' }, s.ac);
+
+    const documents = await prisma.documentGenere.findMany({ orderBy: { sequence: 'asc' } });
+    expect(documents.map((d) => [d.numero, d.entityId, d.modele, d.statut])).toEqual([
+      [a.numero, a.id, 'LIQUIDATION_V1', 'DEMANDE'],
+      [b.numero, b.id, 'LIQUIDATION_V1', 'DEMANDE'],
+    ]);
+    // L'annulation de la première ne réécrit pas le bon de la seconde.
+    expect(documents[1].donnees).toMatchObject({
+      engagement: { numero: e.numero, montant: '1000000.00' },
+      montant: '100000.50',
+      cumulLiquide: '500000.50',
+      resteALiquider: '499999.50',
+    });
+    // Un seul numéro consommé par liquidation.
+    expect((await prisma.compteurNumerotation.findFirstOrThrow()).dernier).toBe(2);
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'DocumentGenerationDemandee' } })).toBe(2);
+    expect((await service.detail(b.id)).bon).toEqual({
+      id: documents[1].id,
+      statut: 'DEMANDE',
+      fichierId: null,
+      genereLe: null,
+    });
+  });
+
   it('séparation des tâches : l’auteur de la liquidation ne paie pas, même agent comptable', async () => {
     const s = await scenario();
     const cumul = await compte(['DAF', 'AGENT_COMPTABLE']);
@@ -203,6 +238,7 @@ describe('LiquidationsService — liquidation et mandats (F-04)', () => {
     const echec = resultats.find((r) => r.status === 'rejected') as PromiseRejectedResult;
     expect(echec.reason).toBeInstanceOf(UnprocessableEntityException);
     expect(await prisma.liquidationDepense.count()).toBe(1);
+    expect(await prisma.documentGenere.count()).toBe(1);
   });
 
   it('engagement non pris en charge (409), inconnu (422), registre absent (409, aucun numéro)', async () => {

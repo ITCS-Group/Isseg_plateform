@@ -117,6 +117,14 @@ describe('DocumentsService.demander', () => {
     expect(JSON.stringify(audit.record.mock.calls[0][1])).not.toContain('Diallo');
   });
 
+  it('numéro déjà attribué par le module métier : repris, aucun second numéro consommé', async () => {
+    const { service, tx, numerotation } = construire();
+    const numeroAttribue = { registreId: 'reg-9', annee: 2026, sequence: 7, numero: 'LIQ-2026-00007' };
+    await service.demander(tx as unknown as Prisma.TransactionClient, { ...demande, numeroAttribue });
+    expect(numerotation.attribuer).not.toHaveBeenCalled();
+    expect(tx.documentGenere.create.mock.calls[0][0].data).toMatchObject(numeroAttribue);
+  });
+
   it('deux demandes : deux jetons différents', async () => {
     const { service, tx } = construire();
     const client = tx as unknown as Prisma.TransactionClient;
@@ -172,10 +180,13 @@ describe('DocumentsService.findOne — lecture', () => {
     const regle = jest.fn().mockResolvedValue(true);
     service.enregistrerRegleLecture('RELEVE_NOTES_V1', regle);
     await expect(service.findOne('doc-1', utilisateur('autre'))).resolves.toBeDefined();
-    expect(regle).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'autre' }),
-      { id: 'doc-1', modele: 'RELEVE_NOTES_V1', entity: null, entityId: null, demandeurId: 'demandeur-1' },
-    );
+    expect(regle).toHaveBeenCalledWith(expect.objectContaining({ id: 'autre' }), {
+      id: 'doc-1',
+      modele: 'RELEVE_NOTES_V1',
+      entity: null,
+      entityId: null,
+      demandeurId: 'demandeur-1',
+    });
   });
 
   it('une seule règle par modèle, modèle bien formé', () => {
