@@ -14,7 +14,10 @@ export type CategorieNotification =
   | "FINANCE"
   | "COURRIER"
   | "SUPPORT_IT"
-  | "SYSTEME";
+  | "SYSTEME"
+  | "ANNONCE"
+  | "TRAVAUX"
+  | "MEMOIRE";
 
 /** Libellés affichés dans le centre de notifications. */
 export const CATEGORIE_NOTIFICATION_LABELS: Record<CategorieNotification, string> = {
@@ -24,6 +27,9 @@ export const CATEGORIE_NOTIFICATION_LABELS: Record<CategorieNotification, string
   COURRIER: "Courrier",
   SUPPORT_IT: "Support IT",
   SYSTEME: "Système",
+  ANNONCE: "Annonce",
+  TRAVAUX: "Travaux",
+  MEMOIRE: "Mémoire",
 };
 
 /** `NotificationResponseDto` — notification vue par son destinataire. */

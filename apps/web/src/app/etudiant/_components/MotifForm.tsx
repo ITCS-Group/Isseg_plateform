@@ -1,0 +1,58 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
+import {
+  Field,
+  INPUT_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/app/bibliotheque/_components/ui";
+import { MOTIF_MAX } from "../_lib/notes";
+
+interface MotifFormProps {
+  id: string;
+  label: string;
+  hint: string;
+  submitLabel: string;
+  pending: boolean;
+  error: string;
+  onSubmit: (motif: string) => void;
+  onCancel: () => void;
+}
+
+/** Saisie d'un motif obligatoire : contestation de notes présentées ou réclamation. */
+export function MotifForm({ id, label, hint, submitLabel, pending, error, onSubmit, onCancel }: MotifFormProps) {
+  const [motif, setMotif] = useState("");
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (motif.trim() && !pending) onSubmit(motif.trim());
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+      <Field label={label} htmlFor={id} hint={hint} required>
+        <textarea
+          id={id}
+          required
+          rows={4}
+          maxLength={MOTIF_MAX}
+          value={motif}
+          onChange={(e) => setMotif(e.target.value)}
+          disabled={pending}
+          className={INPUT_CLASS}
+        />
+      </Field>
+      {error && <ErrorState message={error} />}
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <button type="submit" disabled={pending || !motif.trim()} className={PRIMARY_BUTTON_CLASS}>
+          {pending ? "Envoi…" : submitLabel}
+        </button>
+        <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
+          Annuler
+        </button>
+      </div>
+    </form>
+  );
+}

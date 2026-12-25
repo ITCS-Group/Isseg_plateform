@@ -10,10 +10,9 @@
  * (cf. @Roles() sur chaque controller NestJS). Ce mapping ne détermine que
  * l'expérience de redirection post-connexion, jamais une permission.
  *
- * Seules /login et /enseignant ont une page réelle à ce jour. Les autres
- * routes ci-dessous sont enregistrées pour la résolution de dashboard mais
- * n'ont volontairement aucune page derrière (pas de dashboard métier créé
- * dans ce chantier — cf. rapport de la phase RBAC/routes) : une redirection
+ * Ont une page réelle : /admin, /enseignant, /scolarite, /bibliotheque, /it
+ * et /etudiant. Les autres routes ci-dessous sont enregistrées pour la
+ * résolution de dashboard mais n'ont pas encore de page : une redirection
  * vers l'une d'elles aboutit au 404 natif de Next.js tant que la page
  * correspondante n'existe pas. C'est un comportement assumé, pas un bug —
  * ne pas masquer ces routes manquantes par un repli arbitraire vers
