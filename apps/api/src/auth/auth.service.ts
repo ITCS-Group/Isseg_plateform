@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AuditAction, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomUUID } from 'crypto';
+import { createHash, createHmac, randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma/prisma.service';
 import type { LoginDto } from './dto/login.dto';
 import type { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -17,6 +17,7 @@ import type {
   JwtPayload,
   RefreshPayload,
 } from './interfaces/auth.interfaces';
+import { REPRISE_DEFAUT_S } from './renouvellement.config';
 
 /** Type Prisma pour un utilisateur avec ses rôles et permissions imbriqués */
 type UtilisateurAvecRoles = Prisma.UtilisateurGetPayload<{
@@ -45,6 +46,19 @@ const INCLUDE_ROLES_PERMISSIONS = {
     },
   },
 } satisfies Prisma.UtilisateurInclude;
+
+type RefreshTokenStocke = Prisma.RefreshTokenGetPayload<{
+  include: { utilisateur: { include: typeof INCLUDE_ROLES_PERMISSIONS } };
+}>;
+
+/**
+ * En deçà, un jeton déjà remplacé est refusé sans révoquer la session, même si
+ * la reprise est désactivée : deux onglets peuvent le présenter en même temps.
+ */
+const REUTILISATION_TOLEREE_MS = 60_000;
+
+/** Attente d'une connexion : les sessions d'une classe expirent souvent ensemble. */
+const ATTENTE_CONNEXION_MS = 5_000;
 
 @Injectable()
 export class AuthService {
@@ -240,143 +254,156 @@ export class AuthService {
   // Rafraîchissement des tokens
   // ─────────────────────────────────────────────────────────────────────────────
 
+  /**
+   * Rotation du refresh token : chaque jeton ne sert qu'une fois.
+   *
+   * Réponse perdue (réseau instable) : le navigateur ne détient que l'ancien
+   * jeton, déjà remplacé. Présenté dans le délai de reprise, il permet de
+   * recevoir une nouvelle fois LE MÊME successeur, à condition que celui-ci
+   * n'ait été ni utilisé ni révoqué. L'ancien jeton reste révoqué : aucun jeton
+   * n'est réactivé, aucune révocation (déconnexion, compte désactivé, mot de
+   * passe changé) n'est annulée, puisqu'elle porte sur le successeur.
+   *
+   * Passé ce délai, un jeton déjà remplacé est considéré comme volé : toute la
+   * session est révoquée, successeur compris.
+   */
   async refresh(dto: RefreshTokenDto): Promise<AuthTokens> {
-    // ═════════════════════════════════════════════════════════════════════
-    // PHASE A — HORS TRANSACTION
-    // ═════════════════════════════════════════════════════════════════════
-
-    // A.1 — Vérifier la signature JWT du refresh token
+    // Signature et type vérifiés avant tout accès à la base.
     const payload = this.verifyRefreshToken(dto.refreshToken);
-
-    // A.2 — Calculer le hash SHA-256 du refresh token
     const tokenHash = this.sha256(dto.refreshToken);
 
-    // ═════════════════════════════════════════════════════════════════════
-    // PHASE B — TRANSACTION INTERACTIVE (PROTECTION RACE CONDITION)
-    // ═════════════════════════════════════════════════════════════════════
-
-    const newTokens = await this.prisma.$transaction(async (tx) => {
-      // ───────────────────────────────────────────────────────────────────
-      // B.1 — Rechercher le token dans la base de données
-      // ───────────────────────────────────────────────────────────────────
-      const storedToken = await tx.refreshToken.findUnique({
-        where: { tokenHash },
-        include: {
-          utilisateur: {
-            include: INCLUDE_ROLES_PERMISSIONS,
-          },
-        },
-      });
-
-      // ───────────────────────────────────────────────────────────────────
-      // B.2 — Validations métier de sécurité
-      // Message générique pour éviter la divulgation d'informations
-      // ───────────────────────────────────────────────────────────────────
-
-      // Validation 1 : Token inexistant en base
-      if (!storedToken) {
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
+    // Un refus ne lève pas d'exception dans la transaction : la révocation
+    // d'une session réutilisée serait annulée avec elle.
+    const tokens = await this.prisma.$transaction(async (tx) => {
+      const storedToken = await this.lireRefreshToken(tx, tokenHash);
+      if (!storedToken || storedToken.expiresAt <= new Date() || !storedToken.utilisateur.estActif) {
+        return null;
       }
-
-      // Validation 2 : Token déjà révoqué
-      if (storedToken.isRevoked) {
-        // NOTE : Possibilité future de révoquer tous les tokens de l'utilisateur
-        // en cas de détection de réutilisation d'un token révoqué (protection vol)
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
-      }
-
-      // Validation 3 : Token expiré
-      if (storedToken.expiresAt <= new Date()) {
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
-      }
-
-      // Validation 4 : Utilisateur inexistant (ne devrait jamais arriver avec CASCADE)
-      if (!storedToken.utilisateur) {
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
-      }
-
-      // Validation 5 : Compte utilisateur désactivé
-      if (!storedToken.utilisateur.estActif) {
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
-      }
-
-      // Validation 6 : Vérifier la cohérence entre le JWT et la base de données
-      // Ne pas faire confiance uniquement au contenu du JWT
+      // Ne pas faire confiance au seul contenu du JWT.
       if (payload.sub !== storedToken.utilisateurId) {
         this.logger.warn(
           `Incohérence JWT/DB : JWT sub=${payload.sub}, DB utilisateurId=${storedToken.utilisateurId}`,
         );
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
+        return null;
       }
+      if (storedToken.isRevoked) return this.traiterJetonRemplace(tx, storedToken);
 
-      // ───────────────────────────────────────────────────────────────────
-      // B.3 — OPÉRATION ATOMIQUE : UPDATE CONDITIONNEL (RACE CONDITION PROTECTION)
-      // ───────────────────────────────────────────────────────────────────
-      // Cette opération est la GARANTIE D'EXCLUSIVITÉ contre la concurrence.
-      // PostgreSQL garantit que seule UNE requête parmi N concurrentes peut
-      // réussir l'UPDATE avec la condition isRevoked=false.
-      // ───────────────────────────────────────────────────────────────────
-      const revokeResult = await tx.refreshToken.updateMany({
-        where: {
-          tokenHash,
-          isRevoked: false, // ⚠️ CONDITION CRITIQUE
-        },
-        data: {
-          isRevoked: true,
-        },
+      // GARANTIE D'EXCLUSIVITÉ : PostgreSQL n'accorde cette mise à jour
+      // conditionnelle qu'à une seule des requêtes concurrentes.
+      const remplaceLe = new Date();
+      const { count } = await tx.refreshToken.updateMany({
+        where: { tokenHash, isRevoked: false },
+        data: { isRevoked: true, remplaceLe },
       });
-
-      // ───────────────────────────────────────────────────────────────────
-      // B.4 — Vérification du count (détection race condition)
-      // ───────────────────────────────────────────────────────────────────
-      // Si count !== 1, cela signifie qu'une autre requête concurrente
-      // a déjà révoqué ce token (race condition détectée).
-      // ───────────────────────────────────────────────────────────────────
-      if (revokeResult.count !== 1) {
-        throw new UnauthorizedException('Token de rafraîchissement invalide');
+      if (count !== 1) {
+        // Remplacé ou révoqué par une requête simultanée : état relu.
+        const relu = await this.lireRefreshToken(tx, tokenHash);
+        return relu && this.traiterJetonRemplace(tx, relu);
       }
 
-      // ───────────────────────────────────────────────────────────────────
-      // B.5 — Générer les nouveaux tokens
-      // ───────────────────────────────────────────────────────────────────
-      const profile = this.buildUserProfile(storedToken.utilisateur);
-      const newTokens = await this.generateTokens(profile);
-      const newTokenHash = this.sha256(newTokens.refreshToken);
-      const newExpiresAt = new Date();
-      newExpiresAt.setDate(newExpiresAt.getDate() + 7); // 7 jours
-
-      // ───────────────────────────────────────────────────────────────────
-      // B.6 — Créer le nouveau refresh token
-      // ───────────────────────────────────────────────────────────────────
+      const refreshToken = await this.signerSuccesseur(storedToken, remplaceLe);
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7); // 7 jours
       await tx.refreshToken.create({
         data: {
-          tokenHash: newTokenHash,
+          tokenHash: this.sha256(refreshToken),
           utilisateurId: storedToken.utilisateurId,
-          expiresAt: newExpiresAt,
+          familleId: storedToken.familleId ?? storedToken.id,
+          expiresAt,
           isRevoked: false,
         },
       });
+      return this.livrerRenouvellement(tx, storedToken.utilisateur, refreshToken, false);
+    }, { maxWait: ATTENTE_CONNEXION_MS });
 
-      // ───────────────────────────────────────────────────────────────────
-      // B.7 — Audit log TOKEN_REFRESHED (dans la transaction)
-      // ───────────────────────────────────────────────────────────────────
+    // Message générique : la cause du refus n'est pas divulguée.
+    if (!tokens) throw new UnauthorizedException('Token de rafraîchissement invalide');
+    return tokens;
+  }
+
+  private lireRefreshToken(tx: Prisma.TransactionClient, tokenHash: string) {
+    return tx.refreshToken.findUnique({
+      where: { tokenHash },
+      include: { utilisateur: { include: INCLUDE_ROLES_PERMISSIONS } },
+    });
+  }
+
+  /** Jeton révoqué : reprise du successeur, refus simple, ou session volée. */
+  private async traiterJetonRemplace(
+    tx: Prisma.TransactionClient,
+    jeton: RefreshTokenStocke,
+  ): Promise<AuthTokens | null> {
+    // Révoqué sans successeur : déconnexion, compte désactivé, mot de passe changé.
+    if (!jeton.remplaceLe) return null;
+
+    const ageMs = Date.now() - jeton.remplaceLe.getTime();
+    const repriseMs = this.config.get<number>('jwt.refreshRepriseS', REPRISE_DEFAUT_S) * 1000;
+    if (ageMs <= Math.max(repriseMs, REUTILISATION_TOLEREE_MS)) {
+      if (ageMs > repriseMs || repriseMs === 0) return null;
+      const refreshToken = await this.signerSuccesseur(jeton, jeton.remplaceLe);
+      const successeur = await tx.refreshToken.findUnique({
+        where: { tokenHash: this.sha256(refreshToken) },
+        select: { isRevoked: true, expiresAt: true },
+      });
+      if (!successeur || successeur.isRevoked || successeur.expiresAt <= new Date()) return null;
+      return this.livrerRenouvellement(tx, jeton.utilisateur, refreshToken, true);
+    }
+
+    const { count } = await tx.refreshToken.updateMany({
+      where: { familleId: jeton.familleId ?? jeton.id, isRevoked: false },
+      data: { isRevoked: true },
+    });
+    if (count > 0) {
       await tx.auditLog.create({
         data: {
-          utilisateurId: storedToken.utilisateurId,
-          action: 'TOKEN_REFRESHED',
-          details: { email: storedToken.utilisateur.email },
+          utilisateurId: jeton.utilisateurId,
+          action: 'TOKEN_REVOKED',
+          details: { raison: 'Réutilisation d’un jeton déjà remplacé', tokensRevoked: count },
         },
       });
+      this.logger.warn(
+        `Réutilisation d'un refresh token : session révoquée pour l'utilisateur ${jeton.utilisateurId}`,
+      );
+    }
+    return null;
+  }
 
-      this.logger.log(`Tokens rafraîchis : ${storedToken.utilisateur.email}`);
-
-      // ───────────────────────────────────────────────────────────────────
-      // B.8 — Retourner les nouveaux tokens (COMMIT implicite après ce return)
-      // ───────────────────────────────────────────────────────────────────
-      return newTokens;
+  private async livrerRenouvellement(
+    tx: Prisma.TransactionClient,
+    utilisateur: UtilisateurAvecRoles,
+    refreshToken: string,
+    reprise: boolean,
+  ): Promise<AuthTokens> {
+    const accessToken = await this.signerAccessToken(this.buildUserProfile(utilisateur));
+    await tx.auditLog.create({
+      data: {
+        utilisateurId: utilisateur.id,
+        action: 'TOKEN_REFRESHED',
+        details: { email: utilisateur.email, ...(reprise && { reprise }) },
+      },
     });
+    this.logger.log(`Tokens rafraîchis : ${utilisateur.email}`);
+    return { accessToken, refreshToken };
+  }
 
-    return newTokens;
+  /**
+   * Successeur d'un jeton, toujours identique pour un même remplacement : il
+   * peut être livré à nouveau sans jamais être stocké en clair. Sans le secret,
+   * il ne se déduit pas de l'ancien jeton.
+   */
+  private signerSuccesseur(
+    ancien: { tokenHash: string; utilisateurId: string },
+    remplaceLe: Date,
+  ): Promise<string> {
+    const jti = createHmac('sha256', this.config.getOrThrow<string>('jwt.refreshSecret'))
+      .update(`succession:${ancien.tokenHash}`)
+      .digest('hex');
+    return this.signerRefreshToken({
+      sub: ancien.utilisateurId,
+      type: 'refresh',
+      jti,
+      iat: Math.floor(remplaceLe.getTime() / 1000),
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -473,15 +500,6 @@ export class AuthService {
   }
 
   private async generateTokens(user: AuthenticatedUser): Promise<AuthTokens> {
-    const accessPayload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      nom: user.nom,
-      prenom: user.prenom,
-      roles: user.roles,
-      permissions: user.permissions,
-    };
-
     // `jti` : identifiant unique par émission.
     //
     // Sans lui, le payload se réduit à { sub, type } et les seules parties
@@ -502,17 +520,33 @@ export class AuthService {
     };
 
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(accessPayload, {
-        secret: this.config.get<string>('jwt.secret'),
-        expiresIn: this.config.get<string>('jwt.expiresIn'),
-      }),
-      this.jwtService.signAsync(refreshPayload, {
-        secret: this.config.get<string>('jwt.refreshSecret'),
-        expiresIn: this.config.get<string>('jwt.refreshExpiresIn'),
-      }),
+      this.signerAccessToken(user),
+      this.signerRefreshToken(refreshPayload),
     ]);
 
     return { accessToken, refreshToken };
+  }
+
+  private signerAccessToken(user: AuthenticatedUser): Promise<string> {
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      nom: user.nom,
+      prenom: user.prenom,
+      roles: user.roles,
+      permissions: user.permissions,
+    };
+    return this.jwtService.signAsync(payload, {
+      secret: this.config.get<string>('jwt.secret'),
+      expiresIn: this.config.get<string>('jwt.expiresIn'),
+    });
+  }
+
+  private signerRefreshToken(payload: RefreshPayload): Promise<string> {
+    return this.jwtService.signAsync(payload, {
+      secret: this.config.get<string>('jwt.refreshSecret'),
+      expiresIn: this.config.get<string>('jwt.refreshExpiresIn'),
+    });
   }
 
   /**
@@ -536,6 +570,7 @@ export class AuthService {
       data: {
         tokenHash: hash,
         utilisateurId: userId,
+        familleId: randomUUID(),
         expiresAt,
         isRevoked: false,
       },

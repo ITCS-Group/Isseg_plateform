@@ -186,7 +186,8 @@ describe('AuthService — unicité des refresh tokens émis dans la même second
     const revoques = await prisma.refreshToken.findMany({ where: { isRevoked: true } });
     expect(revoques).toHaveLength(1);
 
-    // Et l'ancien jeton n'est plus rejouable.
+    // Et l'ancien jeton n'est plus rejouable dès que son successeur a servi.
+    await authService.refresh({ refreshToken: rafraichis.refreshToken });
     await expect(authService.refresh({ refreshToken: tokens.refreshToken })).rejects.toThrow();
   });
 
@@ -216,5 +217,111 @@ describe('AuthService — unicité des refresh tokens émis dans la même second
     await expect(authService.refresh({ refreshToken: ancienToken })).resolves.toEqual(
       expect.objectContaining({ accessToken: expect.any(String) }),
     );
+  });
+});
+
+describe('AuthService — renouvellement sur réseau instable (P1.3)', () => {
+  const ROLE = 'ETUDIANT';
+  let userId: string;
+
+  beforeEach(async () => {
+    userId = (await makeUserWithRole(ROLE)).id;
+  });
+
+  const connecter = async () =>
+    (await authService.login({ email: emailFor(ROLE), motDePasse: TEST_PASSWORD })).refreshToken;
+  const renouveler = async (refreshToken: string) => (await authService.refresh({ refreshToken })).refreshToken;
+  const refuse = (refreshToken: string) =>
+    expect(authService.refresh({ refreshToken })).rejects.toThrow('Token de rafraîchissement invalide');
+  const actifs = () => prisma.refreshToken.count({ where: { utilisateurId: userId, isRevoked: false } });
+  /** Recule la date de remplacement, comme si le temps avait passé. */
+  const vieillir = async (refreshToken: string, secondes: number) => {
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    const { remplaceLe } = await prisma.refreshToken.findUniqueOrThrow({ where: { tokenHash } });
+    await prisma.refreshToken.update({
+      where: { tokenHash },
+      data: { remplaceLe: new Date((remplaceLe as Date).getTime() - secondes * 1000) },
+    });
+  };
+
+  it('réponse perdue : le même successeur est livré à nouveau, l’ancien jeton reste révoqué', async () => {
+    const t0 = await connecter();
+    const t1 = await renouveler(t0); // réponse supposée perdue
+    // Au moins une seconde plus tard : le jeton livré ne dépend pas de l'heure.
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(await renouveler(t0)).toBe(t1);
+
+    expect(await actifs()).toBe(1);
+    const stocke = await prisma.refreshToken.findUniqueOrThrow({
+      where: { tokenHash: createHash('sha256').update(t0).digest('hex') },
+    });
+    expect(stocke.isRevoked).toBe(true);
+    const journaux = await prisma.auditLog.findMany({ where: { utilisateurId: userId, action: 'TOKEN_REFRESHED' } });
+    expect(journaux.filter((j) => (j.details as { reprise?: boolean }).reprise)).toHaveLength(1);
+    // Le successeur fonctionne normalement.
+    expect(await renouveler(t1)).not.toBe(t1);
+  });
+
+  it('huit renouvellements simultanés : un seul successeur, livré à tous', async () => {
+    const t0 = await connecter();
+    const recus = await Promise.all(Array.from({ length: 8 }, () => renouveler(t0)));
+    expect(new Set(recus).size).toBe(1);
+    expect(await actifs()).toBe(1);
+  });
+
+  it('successeur déjà utilisé : ancien jeton refusé, session conservée dans le délai', async () => {
+    const t0 = await connecter();
+    const t2 = await renouveler(await renouveler(t0));
+    await refuse(t0);
+    expect(await renouveler(t2)).toEqual(expect.any(String));
+  });
+
+  it('une déconnexion n’est jamais annulée par une reprise', async () => {
+    const t0 = await connecter();
+    const t1 = await renouveler(t0);
+    await authService.logout(userId);
+    await refuse(t0);
+    await refuse(t1);
+    expect(await actifs()).toBe(0);
+  });
+
+  it('compte désactivé : aucune reprise', async () => {
+    const t0 = await connecter();
+    await renouveler(t0);
+    await prisma.utilisateur.update({ where: { id: userId }, data: { estActif: false } });
+    await refuse(t0);
+  });
+
+  it('réutilisation après le délai : toute la session est révoquée et auditée, pas les autres', async () => {
+    const autreAppareil = await connecter();
+    const t0 = await connecter();
+    const t2 = await renouveler(await renouveler(t0));
+    await vieillir(t0, 61);
+
+    await refuse(t0);
+    await refuse(t2);
+    expect(await prisma.auditLog.count({ where: { utilisateurId: userId, action: 'TOKEN_REVOKED' } })).toBe(1);
+    expect(await renouveler(autreAppareil)).toEqual(expect.any(String));
+  });
+
+  it('session ouverte avant la migration : la réutilisation est détectée aussi', async () => {
+    const t0 = await connecter();
+    await prisma.refreshToken.updateMany({ data: { familleId: null } });
+    const t1 = await renouveler(t0);
+    await vieillir(t0, 61);
+    await refuse(t0);
+    await refuse(t1);
+  });
+
+  it('reprise désactivée : ancien jeton refusé, sans perdre la session', async () => {
+    const strict = new AuthService(
+      prisma as never,
+      jwtService,
+      new ConfigService({ jwt: { ...JWT_TEST_CONFIG.jwt, refreshRepriseS: 0 } }),
+    );
+    const t0 = await connecter();
+    const { refreshToken: t1 } = await strict.refresh({ refreshToken: t0 });
+    await expect(strict.refresh({ refreshToken: t0 })).rejects.toThrow();
+    await expect(strict.refresh({ refreshToken: t1 })).resolves.toBeDefined();
   });
 });

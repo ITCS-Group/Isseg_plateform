@@ -10,6 +10,7 @@ import { lireConfigOutbox, lireConfigRedis } from '../outbox/outbox.config';
 import { lireConfigLimitation } from '../limitation/limitation.config';
 import { lireConfigStockage } from '../storage/storage.config';
 import { lireConfigRegularite } from '../scolarite/regularity/regularite.config';
+import { lireDelaiReprise } from '../auth/renouvellement.config';
 import { lireConfigConges } from '../scolarite/conges/conges.config';
 import { lireConfigAuthentificationDiplomes } from '../scolarite/authentification-diplomes/authentification-diplomes.config';
 import { lireConfigSignalements } from '../scolarite/signalements/signalements.config';
@@ -50,6 +51,8 @@ export default () => ({
     expiresIn: process.env.JWT_EXPIRES_IN ?? '15m',
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'CHANGE_ME_REFRESH_IN_PRODUCTION',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
+    // Reprise d'un renouvellement dont la réponse s'est perdue (P1.3).
+    refreshRepriseS: lireDelaiReprise(process.env),
   },
   cookie: {
     name: process.env.COOKIE_NAME ?? 'refreshToken',

@@ -247,16 +247,23 @@ model RolePermission {
 }
 
 model RefreshToken {
-  id            String   @id @default(uuid())
-  tokenHash     String   @unique
+  id            String    @id @default(uuid())
+  tokenHash     String    @unique
   utilisateurId String
   expiresAt     DateTime
-  isRevoked     Boolean  @default(false)
-  createdAt     DateTime @default(now())
+  isRevoked     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  /// Session : commun à tous les jetons issus d'une même connexion. Nul pour les jetons antérieurs
+  /// à la colonne, dont l'`id` sert alors de famille à leurs successeurs.
+  familleId     String?
+  /// Date de remplacement par un successeur. Nul si le jeton est actif, ou révoqué sans successeur
+  /// (déconnexion, compte désactivé, mot de passe changé).
+  remplaceLe    DateTime?
 
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
 
   @@index([utilisateurId])
+  @@index([familleId])
 }
 
 model AuditLog {
