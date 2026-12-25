@@ -438,6 +438,52 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
   n'exige pas une fiche du personnel active (contrairement au chef de section) ;
   une fiche désactivée ne donne de toute façon aucun périmètre.
 
+## Points ouverts — import des exports Parcoursup (S-02)
+
+Backend livré (S-02, `apps/api/src/scolarite/import-parcoursup/`). Aucune API
+Parcoursup n'est supposée : la Scolarité dépose un fichier CSV exporté de la
+plateforme du ministère. Aucun écran frontend.
+
+- **Routes** (`SCOLARITE` en écriture, `SCOLARITE` et `ADMIN` en lecture) :
+  `POST /imports-parcoursup` (multipart : `fichier`, `anneeId`,
+  `classeParDefautId` facultatif), `GET /imports-parcoursup`, `GET
+  /imports-parcoursup/:id` (rapport de réconciliation), `GET
+  /imports-parcoursup/:id/lignes?statut=` (consultation journalisée), `POST
+  /imports-parcoursup/:id/lignes/:ligneId/ecart` (motif), `POST
+  /imports-parcoursup/:id/validation`, `POST /imports-parcoursup/:id/application`
+  (à rappeler tant que `restantes` > 0), `POST /imports-parcoursup/:id/abandon`
+  (motif).
+- **Rien n'est créé avant la validation** : le dépôt analyse chaque ligne et lui
+  donne un sort — `A_CREER`, `A_RATTACHER` (étudiant connu, dossier de l'année à
+  créer), `DOUBLON`, `REJETEE` (avec toutes les raisons). L'application crée le
+  compte inactif, l'étudiant et un dossier `BROUILLON` : pièces, reçu Parcoursup
+  et validation physique suivent le circuit ordinaire, l'import n'inscrit
+  personne et n'attribue aucun matricule.
+- **Rejouable sans doublon** : une transaction par ligne ; après une coupure, la
+  même requête reprend la suite ; un fichier déjà importé ne donne que des
+  doublons. Le rapprochement est refait au moment d'appliquer.
+- **Correspondance vérifiée, jamais déduite** : un INE connu n'est rapproché que
+  si nom, prénom et date de naissance concordent (casse et accents
+  indifférents). Une identité connue sans INE, ou sous un autre INE, est
+  rejetée : la Scolarité saisit l'INE sur la fiche (`PATCH /etudiants/:id`) puis
+  redépose le fichier. Une fiche existante n'est jamais modifiée.
+- **Hypothèses de première version (à confirmer avec la Scolarité, D-05)** :
+  1. le format officiel de l'export n'est pas connu : en-têtes reconnus
+     paramétrables (`PARCOURSUP_COLONNE_*`), CSV seulement (un classeur Excel
+     est à enregistrer en CSV), UTF-8, UTF-16 ou Windows-1252 ;
+  2. INE, nom, prénom, e-mail et date de naissance obligatoires (les quatre
+     derniers le sont déjà pour créer un étudiant) : une ligne sans e-mail est
+     rejetée, aucune adresse n'est inventée. **Si l'export ne contient pas
+     d'e-mail, la règle est à trancher** ;
+  3. dates `AAAA-MM-JJ` ou `JJ/MM/AAAA` ;
+  4. classe lue par son code (`Classe.codeClasse`) ou choisie pour tout le
+     fichier ; aucune correspondance filière Parcoursup → classe n'est supposée ;
+  5. deux homonymes nés le même jour ne passent pas par l'import : le second se
+     saisit à la main.
+- **À décider** : durée de conservation des lignes (identités) des imports
+  terminés ou abandonnés. Le fichier lui-même n'est pas conservé, seulement son
+  empreinte.
+
 ## Points ouverts — preuve de paiement Parcoursup et régularité (S-01b)
 
 Backend livré (S-01b, `apps/api/src/scolarite/preuves-paiement/` et

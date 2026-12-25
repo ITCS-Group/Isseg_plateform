@@ -18,6 +18,7 @@ import { listerAnomaliesConfigSignalements } from '../scolarite/signalements/sig
 import {
   listerAnomaliesConfigDocumentsOfficiels,
 } from '../scolarite/documents-officiels/documents-officiels.config';
+import { listerAnomaliesConfigImportParcoursup } from '../scolarite/import-parcoursup/import-parcoursup.config';
 import { listerAnomaliesConfigInstallation } from '../scolarite/installation/installation.config';
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { listerAnomaliesConfigMessagerie } from '../messagerie/messagerie.config';
@@ -157,6 +158,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigSignalements(config),
     ...listerAnomaliesConfigDocumentsOfficiels(config),
     ...listerAnomaliesConfigAuthentificationDiplomes(config),
+    ...listerAnomaliesConfigImportParcoursup(config),
     ...listerAnomaliesConfigInstallation(config),
     ...listerAnomaliesConfigDiffusions(config),
     ...listerAnomaliesConfigMessagerie(config),

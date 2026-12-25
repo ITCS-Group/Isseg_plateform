@@ -99,6 +99,10 @@ export type AuditEntity =
   | 'DocumentGenere'
   // Preuves de paiement Parcoursup des dossiers d'inscription (S-01b)
   | 'PreuvePaiementParcoursup'
+  // Imports Parcoursup (S-02) : dépôt (CREATE), validation, application, mise
+  // à l'écart et abandon (UPDATE), consultation des lignes (READ). Jamais les
+  // valeurs des lignes.
+  | 'ImportParcoursup'
   // Congés académiques (S-06)
   | 'CongeAcademique'
   // Signalements d'état civil et de bourse (S-09) : dépôt (CREATE),
