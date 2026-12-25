@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, FileText, GraduationCap, MessageSquare, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  FileText,
+  GraduationCap,
+  MessageSquare,
+  ScrollText,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
 import type { PresentationNotes } from "@/lib/types/notes-etudiant";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
@@ -31,6 +40,18 @@ const RACCOURCIS: { href: string; label: string; description: string; icon: Luci
     icon: MessageSquare,
   },
   {
+    href: "/etudiant/releves",
+    label: "Relevés de notes",
+    description: "La demande et le téléchargement de vos relevés annuels.",
+    icon: ScrollText,
+  },
+  {
+    href: "/etudiant/documents",
+    label: "Documents officiels",
+    description: "Les attestations, le certificat de scolarité et vos diplômes.",
+    icon: Award,
+  },
+  {
     href: "/bibliotheque",
     label: "Bibliothèque",
     description: "Le catalogue, les réservations, les mémoires et thèses diffusés.",
@@ -53,7 +74,7 @@ export default function EtudiantAccueilPage() {
 
   return (
     <div>
-      <PageHeader title={`Bonjour ${user?.prenom ?? ""}`.trim()} description="Vos notes et vos résultats à l'ISSEG." />
+      <PageHeader title={`Bonjour ${user?.prenom ?? ""}`.trim()} description="Vos notes, vos résultats et vos documents à l'ISSEG." />
 
       <section className="mt-6" aria-labelledby="titre-presentations">
         <h2 id="titre-presentations" className="text-base font-semibold text-navy">
@@ -93,7 +114,7 @@ export default function EtudiantAccueilPage() {
         )}
       </section>
 
-      <nav className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Accès rapides">
+      <nav className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Accès rapides">
         {RACCOURCIS.map(({ href, label, description, icon: Icon }) => (
           <Link
             key={href}
