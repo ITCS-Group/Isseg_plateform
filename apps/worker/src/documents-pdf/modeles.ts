@@ -428,10 +428,139 @@ export const MODELE_RELEVE_NOTES_V1: ModeleDocument<DonneesReleveNotes> = {
   },
 };
 
+// ── LIQUIDATION_V1 ───────────────────────────────────────────────────────────
+
+/**
+ * Données d'un bon de liquidation (chantier F-04b). CONTRAT avec l'API, qui
+ * prépare tout : montants en GNF, en texte à deux décimales (point décimal).
+ * Le modèle n'affiche que ce qu'il reçoit et ne calcule rien. Le numéro et la
+ * date imprimés sont ceux du document (en-tête commun) : l'API doit y porter
+ * le numéro de la liquidation, pas un second numéro.
+ */
+export interface DonneesLiquidation {
+  engagement: {
+    numero: string;
+    objet: string;
+    beneficiaire: string;
+    typeDepense: string | null;
+    imputationBudgetaire: string | null;
+    /** Montant engagé. */
+    montant: string;
+  };
+  /** Montant de cette liquidation. */
+  montant: string;
+  /** Cumul liquidé sur l'engagement, cette liquidation comprise. */
+  cumulLiquide: string;
+  resteALiquider: string;
+  observations: string | null;
+  etabliPar: { nom: string; prenom: string };
+}
+
+/** Montant d'une colonne `Decimal(15, 2)`, sérialisé par l'API. */
+const MONTANT = /^\d{1,13}\.\d{2}$/;
+const MONTANT_ATTENDU = 'montant à deux décimales';
+
+/** « 1500000.00 » → « 1 500 000,00 GNF » (espaces insécables). */
+export function montantGnf(montant: string): string {
+  const [entiere, decimales] = montant.split('.');
+  return `${entiere.replace(/\B(?=(\d{3})+$)/g, '\u00a0')},${decimales}\u00a0GNF`;
+}
+
+function dessinerMontant(doc: DocumentPdf, libelle: string, montant: string, x0: number, gras: boolean): void {
+  const police = gras ? 'Helvetica-Bold' : 'Helvetica';
+  const y = doc.y;
+  doc.font(police).fontSize(10).text(libelle, x0 + PADDING, y + PADDING, { width: LARGEUR_CORPS / 2 });
+  doc.text(montantGnf(montant), x0 + LARGEUR_CORPS / 2, y + PADDING, {
+    width: LARGEUR_CORPS / 2 - PADDING,
+    align: 'right',
+  });
+  const bas = doc.y + PADDING;
+  doc
+    .moveTo(x0, bas)
+    .lineTo(x0 + LARGEUR_CORPS, bas)
+    .lineWidth(0.5)
+    .strokeColor('#5F5E5A')
+    .stroke();
+  doc.x = x0;
+  doc.y = bas;
+}
+
+/** Hauteur réservée au tableau des montants, qui reste groupé sur une page. */
+const HAUTEUR_MONTANTS = 100;
+
+/**
+ * Bon de liquidation d'un engagement de dépense (F-04b). Mise en page
+ * provisoire, à remplacer par le modèle officiel de la DAF (non reçu) :
+ * aucune signature, aucun cachet, aucune mention comptable supposée.
+ */
+export const MODELE_LIQUIDATION_V1: ModeleDocument<DonneesLiquidation> = {
+  code: 'LIQUIDATION_V1',
+  intitule: 'Bon de liquidation',
+  valider(donnees) {
+    const problemes: string[] = [];
+    refuserChampsInconnus(
+      donnees,
+      ['engagement', 'montant', 'cumulLiquide', 'resteALiquider', 'observations', 'etabliPar'],
+      problemes,
+    );
+    const engagement = objet(
+      donnees,
+      'engagement',
+      ['numero', 'objet', 'beneficiaire', 'typeDepense', 'imputationBudgetaire', 'montant'],
+      problemes,
+    );
+    const etabliPar = objet(donnees, 'etabliPar', ['nom', 'prenom'], problemes);
+
+    const resultat: DonneesLiquidation = {
+      engagement: {
+        numero: texteChemin(engagement, 'engagement.', 'numero', 50, problemes),
+        objet: texteChemin(engagement, 'engagement.', 'objet', 500, problemes),
+        beneficiaire: texteChemin(engagement, 'engagement.', 'beneficiaire', 300, problemes),
+        typeDepense: texteOuNull(engagement, 'engagement.', 'typeDepense', 200, problemes),
+        imputationBudgetaire: texteOuNull(engagement, 'engagement.', 'imputationBudgetaire', 100, problemes),
+        montant: format(engagement, 'engagement.', 'montant', MONTANT, MONTANT_ATTENDU, problemes),
+      },
+      montant: format(donnees, '', 'montant', MONTANT, MONTANT_ATTENDU, problemes),
+      cumulLiquide: format(donnees, '', 'cumulLiquide', MONTANT, MONTANT_ATTENDU, problemes),
+      resteALiquider: format(donnees, '', 'resteALiquider', MONTANT, MONTANT_ATTENDU, problemes),
+      observations: texteOuNull(donnees, '', 'observations', 1000, problemes),
+      etabliPar: {
+        nom: texteChemin(etabliPar, 'etabliPar.', 'nom', 200, problemes),
+        prenom: texteChemin(etabliPar, 'etabliPar.', 'prenom', 200, problemes),
+      },
+    };
+    if (problemes.length > 0) throw new DonneesModeleInvalidesError(this.code, problemes);
+    return resultat;
+  },
+  dessiner(doc, d) {
+    const x0 = doc.page.margins.left;
+
+    dessinerChamp(doc, 'Engagement de dépense n°', d.engagement.numero, x0);
+    dessinerChamp(doc, 'Objet', d.engagement.objet, x0);
+    dessinerChamp(doc, 'Bénéficiaire', d.engagement.beneficiaire, x0);
+    if (d.engagement.typeDepense) dessinerChamp(doc, 'Type de dépense', d.engagement.typeDepense, x0);
+    if (d.engagement.imputationBudgetaire) {
+      dessinerChamp(doc, 'Imputation budgétaire', d.engagement.imputationBudgetaire, x0);
+    }
+    doc.moveDown(1);
+
+    if (doc.y + HAUTEUR_MONTANTS > doc.page.height - doc.page.margins.bottom) doc.addPage();
+    dessinerMontant(doc, 'Montant engagé', d.engagement.montant, x0, false);
+    dessinerMontant(doc, 'Montant de la présente liquidation', d.montant, x0, true);
+    dessinerMontant(doc, 'Cumul liquidé, présente liquidation comprise', d.cumulLiquide, x0, false);
+    dessinerMontant(doc, 'Reste à liquider', d.resteALiquider, x0, false);
+    doc.moveDown(1);
+
+    if (d.observations) dessinerChamp(doc, 'Observations', d.observations, x0);
+    dessinerChamp(doc, 'Établi par', `${d.etabliPar.prenom} ${d.etabliPar.nom}`, x0);
+  },
+};
+
 /** Registre des modèles connus du worker, par code versionné. */
 export const MODELES: ReadonlyMap<string, ModeleDocument<unknown>> = new Map<string, ModeleDocument<unknown>>([
   [MODELE_DEMONSTRATION_V1.code, MODELE_DEMONSTRATION_V1 as ModeleDocument<unknown>],
   [MODELE_RELEVE_NOTES_V1.code, MODELE_RELEVE_NOTES_V1 as ModeleDocument<unknown>],
+  [MODELE_LIQUIDATION_V1.code, MODELE_LIQUIDATION_V1 as ModeleDocument<unknown>],
 ]);
 
 export function trouverModele(code: string): ModeleDocument<unknown> | undefined {
