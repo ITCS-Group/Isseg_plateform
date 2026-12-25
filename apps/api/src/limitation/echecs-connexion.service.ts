@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { adresseComptee, cleCompteur } from './limitation-requetes.guard';
+import { cleCompteur } from './cle-compteur';
+import { adresseComptee } from './limitation-requetes.guard';
 import type { ConfigLimitation } from './limitation.config';
 import { STOCKAGE_COMPTEURS, type StockageCompteurs } from './limitation.stockage';
 

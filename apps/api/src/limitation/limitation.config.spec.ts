@@ -10,6 +10,13 @@ describe('Configuration de la limitation des requêtes (P0.2)', () => {
     expect(listerAnomaliesConfigLimitation({})).toEqual([]);
   });
 
+  it('appareil connu : 90 jours par défaut, 0 le désactive, valeur invalide refusée', () => {
+    expect(lireConfigLimitation({}).appareilConnuJours).toBe(90);
+    expect(lireConfigLimitation({ APPAREIL_CONNU_JOURS: '0' }).appareilConnuJours).toBe(0);
+    expect(listerAnomaliesConfigLimitation({ APPAREIL_CONNU_JOURS: '0' })).toEqual([]);
+    expect(listerAnomaliesConfigLimitation({ APPAREIL_CONNU_JOURS: '400' })).toHaveLength(1);
+  });
+
   it('compteurs partagés par défaut en production', () => {
     expect(lireConfigLimitation({ NODE_ENV: 'production' }).stockage).toBe('redis');
     expect(

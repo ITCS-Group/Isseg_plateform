@@ -55,9 +55,20 @@ const QUOTAS = {
     max: 75,
     fenetreMs: 15 * MINUTE_MS,
   },
+  /**
+   * Échecs d'un appareil connu sur un compte verrouillé, par quart d'heure :
+   * autant que ce que le verrouillage accorde à tous les autres réunis.
+   */
+  connexionEchecsAppareil: {
+    cle: 'LIMITE_CONNEXION_ECHECS_APPAREIL_PAR_QUART_HEURE',
+    max: 5,
+    fenetreMs: 15 * MINUTE_MS,
+  },
 } as const;
 
 const QUOTA_MAX = 100_000;
+const APPAREIL_CONNU_JOURS_DEFAUT = 90;
+const APPAREIL_CONNU_JOURS_MAX = 365;
 
 export type NomQuota = keyof typeof QUOTAS;
 export type StockageLimitation = 'memoire' | 'redis';
@@ -67,6 +78,8 @@ export interface ConfigLimitation {
   quotas: Record<NomQuota, Quota>;
   /** Adresses autorisées à renseigner `X-Forwarded-For`. Vide : aucune. */
   proxysDeConfiance: string[];
+  /** Durée pendant laquelle un appareil reste connu, en jours. 0 : fonction désactivée. */
+  appareilConnuJours: number;
 }
 
 /** Plages nommées comprises par Express (`trust proxy`). */
@@ -83,6 +96,10 @@ function lireQuota(valeur: string): number | null {
   if (!/^\d+$/.test(valeur)) return null;
   const nombre = Number(valeur);
   return nombre >= 1 && nombre <= QUOTA_MAX ? nombre : null;
+}
+
+function lireJours(valeur: string): number | null {
+  return /^\d+$/.test(valeur) && Number(valeur) <= APPAREIL_CONNU_JOURS_MAX ? Number(valeur) : null;
 }
 
 function lireListe(env: Record<string, unknown>, cle: string): string[] {
@@ -115,6 +132,7 @@ export function lireConfigLimitation(env: Record<string, unknown>): ConfigLimita
       ]),
     ) as Record<NomQuota, Quota>,
     proxysDeConfiance: lireListe(env, 'PROXYS_DE_CONFIANCE').filter(proxyValide),
+    appareilConnuJours: lireJours(lire(env, 'APPAREIL_CONNU_JOURS')) ?? APPAREIL_CONNU_JOURS_DEFAUT,
   };
 }
 
@@ -136,6 +154,10 @@ export function listerAnomaliesConfigLimitation(env: Record<string, unknown>): s
       'PROXYS_DE_CONFIANCE : adresses IP, plages CIDR (/8 au plus large en IPv4, /7 en IPv6) ' +
         'ou loopback, linklocal, uniquelocal attendus, séparés par des virgules',
     );
+  }
+  const jours = lire(env, 'APPAREIL_CONNU_JOURS');
+  if (jours !== '' && lireJours(jours) === null) {
+    anomalies.push(`APPAREIL_CONNU_JOURS : entier attendu entre 0 et ${APPAREIL_CONNU_JOURS_MAX}`);
   }
   return anomalies;
 }

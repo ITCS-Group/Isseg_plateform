@@ -33,7 +33,7 @@ function creer(utilisateur: unknown) {
   };
   return {
     prisma,
-    service: new AuthService(prisma as never, {} as never, {} as never),
+    service: new AuthService(prisma as never, {} as never, {} as never, { reconnaitre: () => null } as never),
   };
 }
 

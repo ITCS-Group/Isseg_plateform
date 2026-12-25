@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { appareilsDeTest } from '../../../test/appareils-de-test';
 import { AuthService } from '../../auth/auth.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
@@ -59,7 +60,7 @@ beforeAll(() => {
   const config = {
     get: (key: string) => CONFIG_JWT_TEST[key],
   } as unknown as ConfigService;
-  authService = new AuthService(prisma as never, new JwtService({}), config);
+  authService = new AuthService(prisma as never, new JwtService({}), config, appareilsDeTest(config));
 });
 
 afterAll(async () => {
