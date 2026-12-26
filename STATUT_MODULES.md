@@ -1730,9 +1730,15 @@ copie à la Bibliothèque. Aucun écran.
 ## Points ouverts — énergie (MB-02)
 
 Backend livré (MB-02, `apps/api/src/energie/`) : suivi du carburant des groupes
-électrogènes et journal des coupures de courant (entretien Groupe 6). Aucun
-écran : le service n'a ni poste ni Internet sur place, les réponses sont
-gardées légères pour une saisie depuis un téléphone.
+électrogènes et journal des coupures de courant (entretien Groupe 6). Le
+service n'a ni poste ni Internet sur place : les réponses sont gardées légères
+pour une saisie depuis un téléphone.
+
+Écrans livrés (`apps/web/src/app/energie/`) : espace `/energie` avec les groupes
+électrogènes (niveau, relevés, livraisons, bilan d'une période, mise hors
+service) et le journal des coupures. Un relevé ou une coupure n'a pas de clé
+d'unicité : après une panne réseau, l'écran demande de vérifier avant de
+recommencer.
 
 - **Routes** : `GET /groupes-electrogenes` (niveau courant et état d'alerte de
   chaque groupe ; filtres `actif`, `localId` ; paginé), `POST
