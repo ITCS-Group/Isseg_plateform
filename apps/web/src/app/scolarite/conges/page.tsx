@@ -17,6 +17,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { CongesTable } from "../_components/CongesTable";
 import { CONGE_SCOLARITE_BADGES, peutSaisirConges, STATUTS_CONGE } from "../_lib/conges";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Demandes de congé académique — GET /conges-academiques (paginé). Le
@@ -62,7 +63,7 @@ function CongesListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Étudiant" htmlFor="recherche">
               <input
@@ -83,7 +84,7 @@ function CongesListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3">
           <Field label="Statut" htmlFor="filtre-statut">
             <select

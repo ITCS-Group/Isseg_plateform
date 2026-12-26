@@ -5,6 +5,7 @@ import type { AnneeUniversitaireResponseDto, CreateAnneeUniversitaireBody } from
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { toDateInputValue } from "../_lib/referentiels";
 import { FormFooter } from "./FormFooter";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface AnneeFormProps {
   /** Année existante (modification) ; absente en création. */
@@ -44,7 +45,7 @@ export function AnneeForm({ initial, submitLabel, submitting, apiError, onSubmit
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="sr-only">Informations de l&rsquo;année universitaire</legend>
 
@@ -97,6 +98,6 @@ export function AnneeForm({ initial, submitLabel, submitting, apiError, onSubmit
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

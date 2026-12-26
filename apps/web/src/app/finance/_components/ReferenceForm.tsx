@@ -9,6 +9,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { CODE_MAX, codeDepuisLibelle, FORME_CODE } from "@/lib/codes";
 import { champsChanges, type ContenuReference } from "../_lib/types-depense";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Miroirs des limites de CreerTypeDepenseDto et CreerPieceExigeeDto (API). */
 const LIBELLE_MAX = 200;
@@ -56,7 +57,7 @@ export function ReferenceForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <Formulaire onSubmit={envoyer} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
       <Field label={piece ? "Nom de la pièce" : "Nom du type"} htmlFor={`${id}-libelle`} required>
         <input
           id={`${id}-libelle`}
@@ -139,13 +140,13 @@ export function ReferenceForm({
         </label>
       )}
       <div className="flex flex-col gap-2 sm:flex-row lg:col-span-2">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || !change} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

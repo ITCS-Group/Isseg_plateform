@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 import { deposerFichier, TYPES_FICHIER_ACCEPTES } from "@/lib/fichiers";
 import type { AuthentificationDetail } from "@/lib/types/authentifications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Scan du diplôme présenté : fichier (POST /fichiers), puis rattachement à la demande, une seule fois. */
 export function ScanForm({
@@ -50,7 +51,7 @@ export function ScanForm({
   }
 
   return (
-    <form onSubmit={joindre} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={joindre} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <Field
         label="Joindre le scan du diplôme présenté"
         htmlFor="scan"
@@ -59,6 +60,7 @@ export function ScanForm({
         <input
           id="scan"
           type="file"
+          required
           accept={TYPES_FICHIER_ACCEPTES}
           onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
           disabled={pending}
@@ -66,9 +68,9 @@ export function ScanForm({
         />
       </Field>
       {error && <ErrorState message={error} />}
-      <button type="submit" disabled={pending || !fichier} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
+      <button type="submit" disabled={pending} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
         {pending ? "Envoi…" : "Joindre"}
       </button>
-    </form>
+    </Formulaire>
   );
 }

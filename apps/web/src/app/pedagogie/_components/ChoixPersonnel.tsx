@@ -7,6 +7,7 @@ import type { Personnel } from "@/lib/types/personnel";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { EmptyState, ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
 import { Field, INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Exigence } from "@/components/formulaire/Formulaire";
 
 export type PersonneChoisie = Pick<Personnel, "id" | "nom" | "prenom">;
 
@@ -62,12 +63,15 @@ export function ChoixPersonnel({
   value,
   onChange,
   disabled,
+  required = false,
 }: {
   id: string;
   label: string;
   value: PersonneChoisie | null;
   onChange: (personne: PersonneChoisie | null) => void;
   disabled: boolean;
+  /** Le formulaire ne part pas tant que personne n'est choisi. */
+  required?: boolean;
 }) {
   const [saisie, setSaisie] = useState("");
   const [q, setQ] = useState("");
@@ -96,9 +100,10 @@ export function ChoixPersonnel({
   const chercher = () => setQ(saisie.trim());
   return (
     <div className="min-w-0">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <Exigence pour={id} manque={required} message="Cherchez la personne, puis choisissez-la dans la liste." />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <Field label={label} htmlFor={id} required>
+          <Field label={label} htmlFor={id} required={required}>
             <input
               id={id}
               type="search"
@@ -121,7 +126,7 @@ export function ChoixPersonnel({
           type="button"
           onClick={chercher}
           disabled={disabled || !saisie.trim()}
-          className={SECONDARY_BUTTON_CLASS}
+          className={`${SECONDARY_BUTTON_CLASS} sm:mt-6`}
         >
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           Chercher

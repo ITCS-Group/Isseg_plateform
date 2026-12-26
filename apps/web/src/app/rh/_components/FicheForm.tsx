@@ -8,6 +8,7 @@ import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { CompteDisponible, ContenuFiche, FichePersonnel, StatutEmploi } from "@/lib/types/personnel";
 import { STATUTS_EMPLOI } from "../_lib/personnel";
 import { ChoixDepartement } from "./ChoixDepartement";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 interface FicheFormProps {
   /** Fiche existante ; absente en création, où le compte se choisit. */
@@ -47,9 +48,10 @@ export function FicheForm({ initial, submitLabel, submitting, apiError, onSubmit
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <legend className="sr-only">Fiche du personnel</legend>
+        <Exigence pour="compte" manque={!initial && !compte} message="Choisissez le compte de la personne." />
         {!initial && (
           <div className="min-w-0 lg:col-span-2">
             <Field
@@ -144,6 +146,6 @@ export function FicheForm({ initial, submitLabel, submitting, apiError, onSubmit
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

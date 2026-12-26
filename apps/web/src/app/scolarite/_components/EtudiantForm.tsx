@@ -11,6 +11,7 @@ import {
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
 import { aujourdhui } from "../_lib/inscriptions";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Création d'un étudiant — POST /etudiants. Le matricule n'est pas saisi : il
@@ -53,7 +54,7 @@ export function EtudiantForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-4">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-4">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="mb-3 text-sm font-semibold text-navy">Nouvel étudiant</legend>
         <Field label="Nom" htmlFor="etudiant-nom" required>
@@ -84,6 +85,6 @@ export function EtudiantForm({
           {submitting ? "Création…" : "Créer l'étudiant"}
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

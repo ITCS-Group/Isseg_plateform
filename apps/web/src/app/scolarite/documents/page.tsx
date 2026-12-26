@@ -20,6 +20,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { TYPE_DOCUMENT_LABELS, TYPES_DOCUMENT } from "@/app/etudiant/_lib/documents";
 import { ETAPE_BADGES, etapeDemande, STATUT_DEMANDE_LABELS, STATUTS_DEMANDE } from "../_lib/documents";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Demandes de documents officiels — GET /demandes-documents (paginé). Le
@@ -63,7 +64,7 @@ function DemandesListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Étudiant" htmlFor="recherche">
               <input
@@ -84,7 +85,7 @@ function DemandesListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
           <Field label="Statut" htmlFor="filtre-statut">
             <select

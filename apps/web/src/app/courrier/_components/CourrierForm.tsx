@@ -12,6 +12,7 @@ import {
 import { aujourdhui } from "@/app/scolarite/_lib/inscriptions";
 import { REGISTRES } from "../_lib/courriers";
 import { ChampRubrique } from "./ChampRubrique";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Miroirs des limites de CreerCourrierDto et CorrigerCourrierDto (API). */
 const OBJET_MAX = 500;
@@ -73,7 +74,7 @@ export function CourrierForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ChampRubrique value={rubrique} onChange={setRubrique} disabled={pending} initiale={initial?.rubrique} />
         <Field label="Date portée par le document" htmlFor="date-courrier">
@@ -160,7 +161,7 @@ export function CourrierForm({
       </div>
       {error && <ErrorState message={error} />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !complet} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || inchange} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         {onCancel && (
@@ -169,6 +170,6 @@ export function CourrierForm({
           </button>
         )}
       </div>
-    </form>
+    </Formulaire>
   );
 }

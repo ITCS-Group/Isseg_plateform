@@ -6,6 +6,7 @@ import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { CoupureCourant } from "@/lib/types/energie";
 import { heureLocale, OBSERVATIONS_MAX, versIso } from "../_lib/energie";
 import { SelectGroupe } from "./SelectGroupe";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Ce que le groupe a fait pendant la coupure. */
 const SECOURS = { AUCUN: "Aucun groupe concerné", DEMARRE: "Un groupe a démarré", PANNE: "Un groupe n'a pas démarré" };
@@ -59,7 +60,7 @@ export function CoupureForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
       <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         {!enCours && (
           <Field label="Début de la coupure" htmlFor={`debut-${cle}`} required>
@@ -133,6 +134,6 @@ export function CoupureForm({
         submitLabel={enCours ? "Enregistrer le retour du courant" : "Enregistrer la coupure"}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

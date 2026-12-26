@@ -12,6 +12,7 @@ import {
   INPUT_CLASS,
   PRIMARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 type Action = "submit" | "start-processing" | "register" | "reject";
 
@@ -140,7 +141,7 @@ export function DossierActions({ dossier, manques, onChanged, onRefus }: Dossier
       )}
 
       {confirmation === "reject" && (
-        <form
+        <Formulaire
           onSubmit={(e) => {
             e.preventDefault();
             if (motif.trim()) executer("reject");
@@ -163,7 +164,7 @@ export function DossierActions({ dossier, manques, onChanged, onRefus }: Dossier
             </Field>
           </div>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <button type="submit" disabled={submitting || !motif.trim()} className={DANGER_BUTTON_CLASS}>
+            <button type="submit" disabled={submitting} className={DANGER_BUTTON_CLASS}>
               {submitting ? "Rejet…" : "Rejeter le dossier"}
             </button>
             <button
@@ -175,7 +176,7 @@ export function DossierActions({ dossier, manques, onChanged, onRefus }: Dossier
               Annuler
             </button>
           </div>
-        </form>
+        </Formulaire>
       )}
 
       {error && <ErrorState message={error} />}

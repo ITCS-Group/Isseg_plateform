@@ -12,6 +12,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { MOTIF_RESULTAT_MAX } from "../_lib/memoires";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Corps de POST /memoires/:id/resultat, sans la version. */
 export interface Resultat {
@@ -74,7 +75,7 @@ export function ResultatForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 space-y-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={envoyer} className="mt-4 space-y-4 rounded-xl border border-navy/10 bg-page p-3">
       <fieldset disabled={occupe}>
         <legend className="text-sm font-medium text-navy">Décision du jury</legend>
         <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -86,6 +87,7 @@ export function ResultatForm({
               <input
                 type="radio"
                 name="resultat"
+                required
                 value={c.valeur}
                 checked={resultat === c.valeur}
                 onChange={() => setResultat(c.valeur)}
@@ -136,13 +138,13 @@ export function ResultatForm({
       </Field>
       {error && <ErrorState message={error} />}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={occupe} className={PRIMARY_BUTTON_CLASS}>
           {envoi ? "Envoi du fichier…" : pending ? "Enregistrement…" : "Enregistrer le résultat"}
         </button>
         <button type="button" onClick={onCancel} disabled={occupe} className={SECONDARY_BUTTON_CLASS}>
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

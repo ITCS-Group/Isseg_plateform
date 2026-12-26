@@ -14,6 +14,7 @@ import {
   NOM_MAX,
   SENS_AVIS,
 } from "../_lib/publications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Le refus de l'API s'affiche sous le formulaire, dont la saisie reste en place. */
 interface EtapeFormProps {
@@ -42,7 +43,7 @@ function Cadre({
     if (!submitting) onSubmit();
   }
   return (
-    <form onSubmit={envoyer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={envoyer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
         {children}
       </fieldset>
@@ -59,7 +60,7 @@ function Cadre({
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }
 

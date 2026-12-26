@@ -16,6 +16,7 @@ import {
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
 import { LIST_PAGE_SIZE, REFERENTIELS_ROUTES, formatDateTime } from "../_lib/referentiels";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Liste des départements — GET /departements, paginé, filtre `q` (code ou nom). */
 export default function DepartementsPage() {
@@ -58,7 +59,7 @@ export default function DepartementsPage() {
         }
       />
 
-      <form
+      <Formulaire
         onSubmit={handleSubmit}
         role="search"
         className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 md:grid-cols-[1fr_auto] md:items-end"
@@ -88,7 +89,7 @@ export default function DepartementsPage() {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement des départements…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

@@ -21,6 +21,7 @@ import {
   StatusBadge,
   SuccessMessage,
 } from "../_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const TYPES = Object.keys(TYPE_ABONNE_LABELS) as TypeAbonne[];
 
@@ -105,7 +106,7 @@ export default function AbonnesPage() {
       {success && <SuccessMessage>{success}</SuccessMessage>}
 
       {formOpen && (
-        <form onSubmit={handleCreate} className="mt-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+        <Formulaire onSubmit={handleCreate} className="mt-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-base font-semibold text-navy">Inscrire un abonné</h2>
             <button
@@ -168,7 +169,7 @@ export default function AbonnesPage() {
               {submitting ? "Enregistrement…" : "Inscrire l'abonné"}
             </button>
           </div>
-        </form>
+        </Formulaire>
       )}
 
       {status === "loading" && <LoadingState label="Chargement des abonnés…" />}

@@ -8,6 +8,7 @@ import type { PieceConge } from "@/lib/types/conges-etudiant";
 import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
 import { Field, INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Ajout d'un justificatif : fichier (POST /fichiers) puis rattachement à la demande. */
 export function PieceCongeForm({ congeId, onDone }: { congeId: string; onDone: (piece: PieceConge) => void }) {
@@ -43,7 +44,7 @@ export function PieceCongeForm({ congeId, onDone }: { congeId: string; onDone: (
   }
 
   return (
-    <form onSubmit={joindre} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={joindre} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <Field
         label="Joindre un justificatif"
         htmlFor="fichier-conge"
@@ -52,6 +53,7 @@ export function PieceCongeForm({ congeId, onDone }: { congeId: string; onDone: (
         <input
           id="fichier-conge"
           type="file"
+          required
           accept={TYPES_FICHIER_ACCEPTES}
           onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
           disabled={pending}
@@ -59,9 +61,9 @@ export function PieceCongeForm({ congeId, onDone }: { congeId: string; onDone: (
         />
       </Field>
       {error && <ErrorState message={error} />}
-      <button type="submit" disabled={pending || !fichier} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
+      <button type="submit" disabled={pending} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
         {pending ? "Envoi…" : "Joindre"}
       </button>
-    </form>
+    </Formulaire>
   );
 }

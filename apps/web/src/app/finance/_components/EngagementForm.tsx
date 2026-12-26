@@ -13,6 +13,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { lireMontant, montantSaisi } from "../_lib/engagements";
 import { MontantField } from "./MontantField";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Miroirs des limites de CreerEngagementDto (API). */
 const OBJET_MAX = 500;
@@ -74,7 +75,7 @@ export function EngagementForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field label="Objet de la dépense" htmlFor="objet" required wide>
           <textarea
@@ -156,7 +157,7 @@ export function EngagementForm({
       </div>
       {error && <ErrorState message={error} />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !complet} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         {onCancel && (
@@ -165,6 +166,6 @@ export function EngagementForm({
           </button>
         )}
       </div>
-    </form>
+    </Formulaire>
   );
 }

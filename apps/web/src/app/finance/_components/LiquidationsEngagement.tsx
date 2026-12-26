@@ -25,6 +25,7 @@ import {
   TEXTE_LIQUIDATION_MAX,
 } from "../_lib/liquidations";
 import { LiquidationsListe } from "./LiquidationsListe";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Bon de liquidation, en une ou plusieurs fois — POST /liquidations-depense. */
 function LiquidationForm({
@@ -66,7 +67,7 @@ function LiquidationForm({
   }
 
   return (
-    <form onSubmit={continuer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={continuer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <fieldset disabled={relu !== null} className="min-w-0 space-y-4">
         <Field
           label="Montant à liquider (GNF)"
@@ -133,7 +134,7 @@ function LiquidationForm({
           </div>
         </>
       )}
-    </form>
+    </Formulaire>
   );
 }
 

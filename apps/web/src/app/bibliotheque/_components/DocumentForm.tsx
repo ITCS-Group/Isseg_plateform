@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types/bibliotheque";
 import { TYPE_DOCUMENT_LABELS, isUuid, splitList } from "../_lib/labels";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "./ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const TYPES = Object.keys(TYPE_DOCUMENT_LABELS) as TypeDocumentAcademique[];
 
@@ -94,7 +95,7 @@ export function DocumentForm(props: DocumentFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="sr-only">Informations du document</legend>
 
@@ -254,6 +255,6 @@ export function DocumentForm(props: DocumentFormProps) {
           {submitting ? "Enregistrement…" : submitLabel}
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

@@ -12,6 +12,7 @@ import type { Subvention } from "@/lib/types/subventions";
 import { lireMontant, montantSaisi } from "../_lib/engagements";
 import { debutTrimestre, finTrimestre, TEXTE_SUBVENTION_MAX } from "../_lib/subventions";
 import { MontantField } from "./MontantField";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface ContenuSubvention {
   montantAttendu: string;
@@ -50,7 +51,7 @@ export function SubventionForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={enregistrer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
       <fieldset disabled={pending} className="min-w-0 space-y-3">
         <MontantField id={id("attendu")} label="Montant attendu (GNF)" value={saisie} onChange={setSaisie} />
         <Field label="Attendu au plus tard le" htmlFor={id("echeance")} required hint="Passé ce jour, le trimestre est en retard.">
@@ -77,13 +78,13 @@ export function SubventionForm({
       </fieldset>
       {error && <ErrorState message={error} />}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !montant} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : "Enregistrer"}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Annuler
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

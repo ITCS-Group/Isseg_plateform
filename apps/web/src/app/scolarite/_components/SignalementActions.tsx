@@ -13,6 +13,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { COMMENTAIRE_MAX, DESTINATAIRE_MAX, MOTIF_CLOTURE_MAX } from "../_lib/signalements";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface SignalementActionsProps {
   signalement: SignalementScolariteDetail;
@@ -74,7 +75,7 @@ export function SignalementActions({ signalement: s, onDone, onRefresh, refreshi
       </p>
 
       {!cloture && s.statut === "OUVERT" && (
-        <form onSubmit={transmettre}>
+        <Formulaire onSubmit={transmettre}>
           <div className="mt-3 grid grid-cols-1 gap-4">
             <Field
               label="Transmettre à"
@@ -115,12 +116,12 @@ export function SignalementActions({ signalement: s, onDone, onRefresh, refreshi
           </div>
           <button
             type="submit"
-            disabled={submitting || (destinataireRequis && !destinataire.trim())}
+            disabled={submitting}
             className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
           >
             {submitting ? "Transmission…" : "Transmettre"}
           </button>
-        </form>
+        </Formulaire>
       )}
 
       {!cloture && (

@@ -9,6 +9,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { CO_ENCADRANT_MAX, MOTIF_MEMOIRE_MAX } from "../_lib/memoires";
 import { ChoixPersonnel, type PersonneChoisie } from "./ChoixPersonnel";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface Encadrement {
   encadrantId: string;
@@ -54,7 +55,7 @@ export function EncadrementForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 space-y-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={envoyer} className="mt-4 space-y-4 rounded-xl border border-navy/10 bg-page p-3">
       <p className="text-sm text-navy">{hint}</p>
       <ChoixPersonnel
         id="encadrant"
@@ -62,6 +63,7 @@ export function EncadrementForm({
         value={encadrant}
         onChange={setEncadrant}
         disabled={pending}
+        required
       />
       <Field
         label="Co-encadrant extérieur (facultatif)"
@@ -93,13 +95,13 @@ export function EncadrementForm({
         </Field>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || !change} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

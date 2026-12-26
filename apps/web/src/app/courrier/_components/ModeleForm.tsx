@@ -15,6 +15,7 @@ import {
   LIBELLE_MODELE_MAX,
 } from "../_lib/projets-actes";
 import { ChampRubrique } from "./ChampRubrique";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Modèle d'acte, à la création (avec son code) ou à la modification (`initial`). */
 export function ModeleForm({
@@ -52,7 +53,7 @@ export function ModeleForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 space-y-4">
+    <Formulaire onSubmit={envoyer} className="mt-4 space-y-4">
       <Field label="Nom du modèle" htmlFor="libelle-modele" required>
         <input
           id="libelle-modele"
@@ -104,13 +105,13 @@ export function ModeleForm({
         />
       </Field>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || inchange} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

@@ -14,6 +14,7 @@ import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { RetardsMarches } from "./_components/RetardsMarches";
 import { API_MARCHES, formatEcheance, labelMarche, PAGE_MARCHES, STATUTS_MARCHE } from "./_lib/marches";
 import { badgeMarche, EXERCICE_MAX, EXERCICE_MIN, gereMarches } from "./_lib/plans";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const EN_RETARD = "EN_RETARD";
 
@@ -59,7 +60,7 @@ export default function MarchesPage() {
       <RetardsMarches gere={gere} onVoir={() => filtrer(() => setVue(EN_RETARD))} />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Marché" htmlFor="recherche">
               <input
@@ -91,7 +92,7 @@ export default function MarchesPage() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 sm:max-w-xs">
           <Field label="Afficher" htmlFor="filtre-statut">
             <select

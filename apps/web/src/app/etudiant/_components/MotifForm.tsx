@@ -9,6 +9,7 @@ import {
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
 import { MOTIF_MAX } from "../_lib/notes";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface MotifFormProps {
   id: string;
@@ -48,7 +49,7 @@ export function MotifForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <Field label={label} htmlFor={id} hint={hint} required>
         <textarea
           id={id}
@@ -63,13 +64,13 @@ export function MotifForm({
       </Field>
       {error && <ErrorState message={error} />}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || motif.trim().length < min} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           {cancelLabel}
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

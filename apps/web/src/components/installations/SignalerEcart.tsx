@@ -12,6 +12,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import type { Effectifs } from "@/lib/types/installations";
 import { PRECISIONS_MAX } from "./installations";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Alerte de la Scolarité sur l'écart d'une section — POST /installations/alertes. */
 export function SignalerEcart({ section }: { section: { id: string; libelle: string } }) {
@@ -52,7 +53,7 @@ export function SignalerEcart({ section }: { section: { id: string; libelle: str
     );
   }
   return (
-    <form onSubmit={signaler} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={signaler} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
       <Field
         label="Précisions"
         htmlFor={`precisions-${section.id}`}
@@ -85,6 +86,6 @@ export function SignalerEcart({ section }: { section: { id: string; libelle: str
           Annuler
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

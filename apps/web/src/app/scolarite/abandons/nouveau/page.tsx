@@ -13,6 +13,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { PAGE_ABANDONS_SCOLARITE } from "@/components/reprises/reprises";
 import { EtudiantPicker, type EtudiantOption } from "../../_components/EtudiantPicker";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Signalement d'un abandon, confirmé car aucune route ne l'annule — POST /abandons. */
 export default function SignalerAbandonPage() {
@@ -50,7 +51,7 @@ export default function SignalerAbandonPage() {
           description="Pour un étudiant inscrit qui a quitté ses études en cours d'année."
         />
       </div>
-      <form
+      <Formulaire
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           if (etudiant && annee) setConfirme(true);
@@ -59,6 +60,7 @@ export default function SignalerAbandonPage() {
       >
         <fieldset disabled={submitting} className="grid grid-cols-1 gap-4">
           <legend className="sr-only">Abandon</legend>
+          <Exigence pour="etudiant" manque={!etudiant} message="Choisissez l'étudiant." />
           <Field label="Étudiant" htmlFor="etudiant" required>
             <EtudiantPicker
               id="etudiant"
@@ -91,13 +93,13 @@ export default function SignalerAbandonPage() {
         {!confirme && (
           <button
             type="submit"
-            disabled={!etudiant || !annee}
+            disabled={submitting}
             className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
           >
             Signaler l&apos;abandon
           </button>
         )}
-      </form>
+      </Formulaire>
       {confirme && etudiant && annee && (
         <ConfirmPanel
           id="signalement"

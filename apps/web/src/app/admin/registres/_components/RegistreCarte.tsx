@@ -14,6 +14,7 @@ import {
   StatusBadge,
 } from "@/app/bibliotheque/_components/ui";
 import { exempleNumero, LIBELLE_MAX, LIBELLE_MIN, usageRegistre } from "../_lib/registres";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Un registre : libellé et suspension, seuls réglages modifiables — PATCH /registres-numerotation/:id. */
 export function RegistreCarte({
@@ -87,7 +88,7 @@ export function RegistreCarte({
       </div>
 
       {action === "libelle" && (
-        <form onSubmit={renommer} className="mt-3">
+        <Formulaire onSubmit={renommer} className="mt-3">
           <Field label="Libellé" htmlFor={`libelle-${r.id}`} required>
             <input
               id={`libelle-${r.id}`}
@@ -114,7 +115,7 @@ export function RegistreCarte({
               Revenir
             </button>
           </div>
-        </form>
+        </Formulaire>
       )}
       {action === "suspendre" && (
         <ConfirmPanel

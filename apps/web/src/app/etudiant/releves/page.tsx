@@ -12,6 +12,7 @@ import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { AnneeInscriptionSelect } from "../_components/AnneeInscriptionSelect";
 import { ListeReleves } from "../_components/ListeReleves";
 import { useMesInscriptions } from "../_lib/documents";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 function messageDemande(r: DemandeReleve): string {
   if (!r.nouveau) return `Vos résultats n'ont pas changé : le relevé ${r.numero} reste valable.`;
@@ -63,7 +64,7 @@ export default function RelevesPage() {
         description="Un relevé est édité quand tous les résultats de l'année sont publiés et définitifs."
       />
 
-      <form
+      <Formulaire
         onSubmit={demander}
         className="mt-6 flex flex-col gap-3 rounded-2xl border border-navy/10 bg-white p-4 sm:flex-row sm:items-end"
       >
@@ -78,10 +79,10 @@ export default function RelevesPage() {
             />
           </Field>
         </div>
-        <button type="submit" disabled={pending || !anneeId} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Demande en cours…" : "Demander mon relevé"}
         </button>
-      </form>
+      </Formulaire>
       {message && <SuccessMessage>{message}</SuccessMessage>}
       {error && <ErrorState message={error} />}
 

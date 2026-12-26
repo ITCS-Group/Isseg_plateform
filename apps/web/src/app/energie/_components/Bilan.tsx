@@ -8,6 +8,7 @@ import { formatMontant } from "@/app/finance/_lib/engagements";
 import { useAuthStore } from "@/lib/auth";
 import type { BilanEnergie } from "@/lib/types/energie";
 import { API_GROUPES, debutDuJour, finDuJour, formatDuree, formatLitres, heureLocale } from "../_lib/energie";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const JOUR_MS = 86_400_000;
 const jour = (date: Date) => heureLocale(date).slice(0, 10);
@@ -36,7 +37,7 @@ export function Bilan({ groupeId }: { groupeId: string }) {
       <h2 id="titre-bilan" className="text-base font-semibold text-navy">
         Bilan
       </h2>
-      <form onSubmit={afficher} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <Formulaire onSubmit={afficher} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <Field label="Du" htmlFor="bilan-du">
             <input
@@ -66,7 +67,7 @@ export function Bilan({ groupeId }: { groupeId: string }) {
         <button type="submit" className={SECONDARY_BUTTON_CLASS}>
           Afficher
         </button>
-      </form>
+      </Formulaire>
       {status === "loading" && <LoadingState label="Calcul du bilan…" />}
       {status === "error" && <ErrorState message={error} onRetry={reload} />}
       {status === "ready" && b && (

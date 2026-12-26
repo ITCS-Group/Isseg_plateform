@@ -18,6 +18,7 @@ import {
   SECONDARY_BUTTON_CLASS,
   StatusBadge,
 } from "../_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const STATUTS = Object.keys(STATUT_OUVRAGE_LABELS) as StatutOuvrage[];
 
@@ -86,7 +87,7 @@ export default function OuvragesPage() {
         }
       />
 
-      <form
+      <Formulaire
         onSubmit={handleSubmit}
         className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 md:grid-cols-[1fr_auto_auto] md:items-end"
         role="search"
@@ -133,7 +134,7 @@ export default function OuvragesPage() {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
 
       {filters.section && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-navy/70">

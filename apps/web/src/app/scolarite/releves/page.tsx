@@ -12,6 +12,7 @@ import { Field, PRIMARY_BUTTON_CLASS, SuccessMessage } from "@/app/bibliotheque/
 import { ListeReleves } from "@/app/etudiant/_components/ListeReleves";
 import { AnneeSelect } from "../_components/AnneeSelect";
 import { EtudiantPicker, type EtudiantOption } from "../_components/EtudiantPicker";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 function messageDelivrance(r: DemandeReleve): string {
   if (!r.nouveau) return `Les résultats n'ont pas changé : le relevé ${r.numero} reste valable.`;
@@ -85,7 +86,7 @@ function RelevesEtudiant({
   return (
     <>
       {etudiant.matricule && (
-        <form onSubmit={delivrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+        <Formulaire onSubmit={delivrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <Field label="Année universitaire" htmlFor="annee">
@@ -108,7 +109,7 @@ function RelevesEtudiant({
             L&rsquo;édition attribue un numéro officiel. Des résultats inchangés gardent le relevé existant.
           </p>
           {active.status === "error" && <ErrorState message={active.error} onRetry={active.refetch} />}
-        </form>
+        </Formulaire>
       )}
       <div aria-live="polite">{message && <SuccessMessage>{message}</SuccessMessage>}</div>
       {error && <ErrorState message={error} />}

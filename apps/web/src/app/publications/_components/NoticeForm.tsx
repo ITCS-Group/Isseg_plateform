@@ -14,6 +14,7 @@ import {
   TYPE_PUBLICATION_LABELS,
   TYPES_PUBLICATION,
 } from "../_lib/publications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const lireAuteurs = (texte: string) =>
   texte
@@ -90,7 +91,7 @@ export function NoticeForm({
   });
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 max-w-3xl rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 max-w-3xl rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <Field label="Type" htmlFor="type" required wide>
           <select required {...champ("type")}>
@@ -140,6 +141,6 @@ export function NoticeForm({
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

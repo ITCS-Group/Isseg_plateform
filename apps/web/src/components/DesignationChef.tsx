@@ -9,6 +9,7 @@ import {
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
 import { ChoixPersonnel, type PersonneChoisie } from "@/app/pedagogie/_components/ChoixPersonnel";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface DesignationChefProps {
   /** Préfixe des identifiants de la page. */
@@ -99,25 +100,26 @@ export function DesignationChef({
       )}
 
       {mode === "choix" && (
-        <form onSubmit={designer} className="mt-4 rounded-xl border border-navy/10 bg-page p-4">
+        <Formulaire onSubmit={designer} className="mt-4 rounded-xl border border-navy/10 bg-page p-4">
           <ChoixPersonnel
             id={id}
             label={textes.choix}
             value={personne}
             onChange={setPersonne}
             disabled={submitting}
+            required
           />
           <p className="mt-3 text-sm text-navy/70">{textes.note}</p>
           {error && <ErrorState message={error} />}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button type="submit" disabled={!personne || submitting} className={PRIMARY_BUTTON_CLASS}>
+            <button type="submit" disabled={submitting} className={PRIMARY_BUTTON_CLASS}>
               {submitting ? "Enregistrement…" : "Désigner cette personne"}
             </button>
             <button type="button" onClick={() => ouvrir("")} disabled={submitting} className={SECONDARY_BUTTON_CLASS}>
               Annuler
             </button>
           </div>
-        </form>
+        </Formulaire>
       )}
 
       {mode === "retrait" && enPlace && (

@@ -21,6 +21,7 @@ import {
   peutEnregistrer,
   REGISTRES,
 } from "./_lib/courriers";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Registres du Secrétariat central — GET /courriers (paginé). `?registre=` ouvre l'un d'eux. */
 function RegistresListe() {
@@ -72,7 +73,7 @@ function RegistresListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Courrier" htmlFor="recherche">
               <input
@@ -93,7 +94,7 @@ function RegistresListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Registre" htmlFor="filtre-registre">
             <select

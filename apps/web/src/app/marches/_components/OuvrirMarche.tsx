@@ -13,6 +13,7 @@ import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
 import type { LignePlan, Marche } from "@/lib/types/marches";
 import { API_MARCHES, PAGE_MARCHES } from "../_lib/marches";
 import { LIBELLE_MAX } from "../_lib/plans";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Ouverture du marché d'une ligne du plan — POST /marches. L'API n'en admet qu'un en cours par ligne. */
 export function OuvrirMarche({ ligne: l, onRefresh }: { ligne: LignePlan; onRefresh: () => void }) {
@@ -43,7 +44,7 @@ export function OuvrirMarche({ ligne: l, onRefresh }: { ligne: LignePlan; onRefr
     );
   }
   return (
-    <form onSubmit={ouvrir} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={ouvrir} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
       <Field
         label="Référence officielle"
         htmlFor={`reference-${l.id}`}
@@ -82,6 +83,6 @@ export function OuvrirMarche({ ligne: l, onRefresh }: { ligne: LignePlan; onRefr
         refreshing={false}
         label="Actualiser le plan"
       />
-    </form>
+    </Formulaire>
   );
 }

@@ -12,6 +12,7 @@ import { useAuthStore } from "@/lib/auth";
 import type { Authentification } from "@/lib/types/authentifications";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { badgeAuthentification, CODES_RESULTAT, CODES_STATUT, RESULTATS, STATUTS } from "./authentifications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Demandes d'authentification — GET /authentifications-diplomes (paginé). */
 export function ListeAuthentifications({ base, instruit = false }: { base: string; instruit?: boolean }) {
@@ -48,7 +49,7 @@ export function ListeAuthentifications({ base, instruit = false }: { base: strin
         action={instruit && <LinkButton href={`${base}/nouveau`}>Nouvelle demande</LinkButton>}
       />
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Recherche" htmlFor="recherche">
               <input
@@ -69,7 +70,7 @@ export function ListeAuthentifications({ base, instruit = false }: { base: strin
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3">
           <Field label="État" htmlFor="filtre-etat">
             <select

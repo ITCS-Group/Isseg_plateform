@@ -16,6 +16,7 @@ import type { ContenuOrdreRecettes, OrdreRecettes, OrdreRecettesDetail } from "@
 import { formatMontant } from "../_lib/engagements";
 import { API_RECETTES, aSaisi, LIMITES_RECETTE, recouvreRecettes, saisitRecettes } from "../_lib/recettes";
 import { OrdreRecettesForm } from "./OrdreRecettesForm";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 type Mode = "modification" | "emission" | "recouvrement" | "annulation";
 
@@ -170,7 +171,7 @@ export function ActionsRecette({
       )}
 
       {mode === "recouvrement" && (
-        <form onSubmit={recouvrer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
+        <Formulaire onSubmit={recouvrer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
           <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
             <Field label="Date de réception des fonds" htmlFor="date-recouvrement" required>
               <input
@@ -204,7 +205,7 @@ export function ActionsRecette({
               Revenir
             </button>
           </div>
-        </form>
+        </Formulaire>
       )}
 
       {mode === "annulation" && (

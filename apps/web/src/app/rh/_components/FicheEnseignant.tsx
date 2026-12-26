@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { FormFooter } from "@/app/admin/referentiels/_components/FormFooter";
 import { DetailItem, Field, INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { ContenuEnseignant, FichePersonnel } from "@/lib/types/personnel";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface FicheEnseignantProps {
   fiche: FichePersonnel;
@@ -46,7 +47,7 @@ export function FicheEnseignant({ fiche, editing, submitting, apiError, onEdit, 
         </p>
       )}
       {editing ? (
-        <Formulaire
+        <FormulaireEnseignant
           initial={enseignant}
           submitting={submitting}
           apiError={apiError}
@@ -72,7 +73,7 @@ interface FormulaireProps {
   onCancel: () => void;
 }
 
-function Formulaire({ initial, submitting, apiError, onSubmit, onCancel }: FormulaireProps) {
+function FormulaireEnseignant({ initial, submitting, apiError, onSubmit, onCancel }: FormulaireProps) {
   const [specialite, setSpecialite] = useState(initial?.specialite ?? "");
   const [grade, setGrade] = useState(initial?.grade ?? "");
   const [validationError, setValidationError] = useState("");
@@ -88,7 +89,7 @@ function Formulaire({ initial, submitting, apiError, onSubmit, onCancel }: Formu
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4">
+    <Formulaire onSubmit={handleSubmit} className="mt-4">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <legend className="sr-only">Fiche d&apos;enseignant</legend>
         <Field label="Spécialité" htmlFor="specialite" required hint="Par exemple : Didactique des mathématiques.">
@@ -119,6 +120,6 @@ function Formulaire({ initial, submitting, apiError, onSubmit, onCancel }: Formu
         submitLabel={initial ? "Enregistrer" : "Enregistrer comme enseignant"}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

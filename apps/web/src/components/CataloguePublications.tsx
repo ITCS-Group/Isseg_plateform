@@ -11,6 +11,7 @@ import { natureDe, TYPE_PUBLICATION_LABELS, TYPES_PUBLICATION } from "@/app/publ
 import { useAuthStore } from "@/lib/auth";
 import type { NoticePublication } from "@/lib/types/publications";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Publications parues, ouvertes à tout compte — GET /publications/catalogue (paginé, notices seules). */
 export function CataloguePublications() {
@@ -35,7 +36,7 @@ export function CataloguePublications() {
         title="Publications de l'ISSEG"
         description="Ouvrages et revues parus aux Éditions universitaires, les plus récents d'abord."
       />
-      <form
+      <Formulaire
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           const titre = saisie.trim();
@@ -91,7 +92,7 @@ export function CataloguePublications() {
           <Search size={16} strokeWidth={2} aria-hidden="true" />
           Rechercher
         </button>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement du catalogue…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

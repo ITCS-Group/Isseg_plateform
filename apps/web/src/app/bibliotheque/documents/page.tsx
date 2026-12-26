@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from "../_components/FetchStates
 import { Forbidden } from "../_components/Forbidden";
 import { PaginationBar } from "../_components/PaginationBar";
 import { INPUT_CLASS, LinkButton, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, StatusBadge } from "../_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const TYPES = Object.keys(TYPE_DOCUMENT_LABELS) as TypeDocumentAcademique[];
 
@@ -85,7 +86,7 @@ export default function DocumentsPage() {
         }
       />
 
-      <form
+      <Formulaire
         onSubmit={handleSubmit}
         className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 md:grid-cols-[1fr_auto_auto] md:items-end"
         role="search"
@@ -132,7 +133,7 @@ export default function DocumentsPage() {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement des documents…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

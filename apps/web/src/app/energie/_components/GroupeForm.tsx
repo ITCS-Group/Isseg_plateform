@@ -8,6 +8,7 @@ import { montantSaisi } from "@/app/finance/_lib/engagements";
 import { LocalPicker } from "@/components/LocalPicker";
 import type { GroupeElectrogene } from "@/lib/types/energie";
 import { CODE_GROUPE_PATTERN, LIBELLE_GROUPE_MAX, lireLitres } from "../_lib/energie";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface ContenuGroupe {
   code: string;
@@ -69,7 +70,7 @@ export function GroupeForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         {!initial && (
           <Field label="Code" htmlFor="code" required hint="Ex. GE-01. Il doit être unique et ne change plus ensuite.">
@@ -139,6 +140,6 @@ export function GroupeForm({
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

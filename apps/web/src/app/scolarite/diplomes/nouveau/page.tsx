@@ -14,6 +14,7 @@ import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_co
 import { AnneeSelect } from "../../_components/AnneeSelect";
 import { EtudiantPicker, type EtudiantOption } from "../../_components/EtudiantPicker";
 import { INTITULE_MAX, MENTION_MAX } from "../../_lib/diplomes";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Élaboration d'un diplôme, dont le contenu est alors figé — POST /diplomes. */
 export default function NouveauDiplomePage() {
@@ -57,12 +58,17 @@ export default function NouveauDiplomePage() {
           description="Le chef de département est prévenu aussitôt. Le contenu ne se modifie plus ensuite."
         />
       </div>
-      <form onSubmit={elaborer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+      <Formulaire onSubmit={elaborer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
         <p className="text-sm text-navy/60">
           Vérifiez d&rsquo;abord que l&rsquo;étudiant a validé son programme : l&rsquo;application ne le contrôle pas
           ici. Son identité, sa filière et son département sont repris de son dossier.
         </p>
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Exigence
+            pour="etudiant"
+            manque={!matricule}
+            message={etudiant ? "Choisissez un étudiant qui a un matricule." : "Choisissez l'étudiant."}
+          />
           <Field label="Étudiant" htmlFor="etudiant" required wide>
             <EtudiantPicker id="etudiant" value={etudiant} onChange={setEtudiant} disabled={submitting} />
           </Field>
@@ -102,12 +108,12 @@ export default function NouveauDiplomePage() {
         {error && <ErrorState message={error} />}
         <button
           type="submit"
-          disabled={submitting || !complet}
+          disabled={submitting}
           className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
         >
           {submitting ? "Élaboration…" : "Élaborer le diplôme"}
         </button>
-      </form>
+      </Formulaire>
     </div>
   );
 }

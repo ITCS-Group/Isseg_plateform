@@ -17,6 +17,7 @@ import {
   TYPES_DOCUMENT,
   useMesInscriptions,
 } from "../../_lib/documents";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Dépôt d'une demande de document — POST /demandes-documents/mes-demandes. */
 export default function NouvelleDemandePage() {
@@ -57,7 +58,7 @@ export default function NouvelleDemandePage() {
           description="La Scolarité vérifie la demande, édite le document puis vous le remet."
         />
       </div>
-      <form onSubmit={deposer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+      <Formulaire onSubmit={deposer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field label="Document" htmlFor="type-document" required>
             <select
@@ -108,12 +109,12 @@ export default function NouvelleDemandePage() {
         {error && <ErrorState message={error} />}
         <button
           type="submit"
-          disabled={pending || !type || !anneeId}
+          disabled={pending}
           className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
         >
           {pending ? "Envoi…" : "Envoyer la demande"}
         </button>
-      </form>
+      </Formulaire>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { DepartementPicker } from "@/app/admin/referentiels/_components/Pickers"
 import { CODE_HINT, CODE_PATTERN } from "@/app/admin/referentiels/_lib/referentiels";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { CreateSectionBody, SectionAcademique } from "@/lib/types/sections";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 interface SectionFormProps {
   /** Section existante (modification) ; absente en création. */
@@ -41,9 +42,10 @@ export function SectionForm({ initial, submitLabel, submitting, apiError, onSubm
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <legend className="sr-only">Informations de la section</legend>
+        <Exigence pour="departement" manque={!departement} message="Choisissez le département de la section." />
         <Field label="Code" htmlFor="code" required hint={CODE_HINT}>
           <input
             id="code"
@@ -106,6 +108,6 @@ export function SectionForm({ initial, submitLabel, submitting, apiError, onSubm
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

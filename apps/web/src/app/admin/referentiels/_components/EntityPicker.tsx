@@ -45,7 +45,7 @@ interface EntityPickerProps<T> {
  * PICKER_PAGE_SIZE éléments — jamais de chargement de la table complète.
  * La liste n'est interrogée qu'à l'ouverture du sélecteur.
  *
- * Utilisable dans un `<form>` : tous les boutons sont `type="button"` et la
+ * Utilisable dans un `<Formulaire>` : tous les boutons sont `type="button"` et la
  * touche Entrée dans le champ de recherche ne soumet pas le formulaire parent.
  */
 export function EntityPicker<T>({

@@ -18,6 +18,7 @@ import {
   StatusBadge,
 } from "@/app/bibliotheque/_components/ui";
 import { badgeCours, ROLE_VALIDATION_COURS, STATUT_COURS_LABELS, STATUTS_COURS } from "./cours";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface ListeCoursProps {
   /** Adresse de la liste dans l'espace du lecteur. */
@@ -64,7 +65,7 @@ function Liste({ base, titre, description, aucun, creation }: ListeCoursProps) {
         }
       />
       <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 lg:grid-cols-[1fr_18rem] lg:items-end">
-        <form
+        <Formulaire
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             filtrer(() => setQ(saisie.trim()));
@@ -91,7 +92,7 @@ function Liste({ base, titre, description, aucun, creation }: ListeCoursProps) {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <Field label="Afficher" htmlFor="filtre-statut">
           <select
             id="filtre-statut"

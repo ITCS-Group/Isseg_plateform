@@ -6,6 +6,7 @@ import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { COMMENTAIRE_DECISION_MAX, DECISION_LABELS } from "../_lib/conges";
 import { ErreurAction } from "./ErreurAction";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface DecisionCircuitFormProps {
   instance: InstanceCircuit;
@@ -52,7 +53,7 @@ export function DecisionCircuitForm({
   }
 
   return (
-    <form onSubmit={decider} className="mt-3">
+    <Formulaire onSubmit={decider} className="mt-3">
       <fieldset disabled={submitting}>
         <legend className="text-sm font-medium text-navy">
           {label}
@@ -64,6 +65,7 @@ export function DecisionCircuitForm({
               <input
                 type="radio"
                 name="decision"
+                required
                 value={valeur}
                 checked={decision === valeur}
                 onChange={() => setDecision(valeur)}
@@ -92,10 +94,10 @@ export function DecisionCircuitForm({
           </Field>
         </div>
       </fieldset>
-      <button type="submit" disabled={submitting || !complet} className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}>
+      <button type="submit" disabled={submitting} className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}>
         {submitting ? "Envoi…" : submitLabel}
       </button>
       <ErreurAction message={error} onRefresh={onRefresh} refreshing={refreshing} />
-    </form>
+    </Formulaire>
   );
 }

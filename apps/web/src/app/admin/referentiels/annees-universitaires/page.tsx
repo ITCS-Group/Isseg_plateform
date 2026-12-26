@@ -17,6 +17,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { AnneeActiveBadge } from "../_components/AnneeActiveBadge";
 import { LIST_PAGE_SIZE, REFERENTIELS_ROUTES, formatDate } from "../_lib/referentiels";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 type EtatFiltre = "" | NonNullable<ListAnneeUniversitaireQuery["estActive"]>;
 
@@ -64,7 +65,7 @@ export default function AnneesUniversitairesPage() {
         }
       />
 
-      <form
+      <Formulaire
         onSubmit={handleSubmit}
         role="search"
         className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 md:grid-cols-[1fr_auto] md:items-end"
@@ -95,7 +96,7 @@ export default function AnneesUniversitairesPage() {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement des années universitaires…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

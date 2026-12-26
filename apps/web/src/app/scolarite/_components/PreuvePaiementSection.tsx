@@ -16,6 +16,7 @@ import {
   StatusBadge,
 } from "@/app/bibliotheque/_components/ui";
 import { aujourdhui } from "../_lib/inscriptions";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Miroir du `@MinLength` d'AnnulerPreuvePaiementDto. */
 const MOTIF_MIN = 10;
@@ -107,7 +108,7 @@ export function PreuvePaiementSection({
             </button>
           )}
           {peutSaisir && annulation && (
-            <form onSubmit={annuler} className="mt-3 rounded-xl border border-status-red/30 bg-status-red/5 p-3">
+            <Formulaire onSubmit={annuler} className="mt-3 rounded-xl border border-status-red/30 bg-status-red/5 p-3">
               <Field
                 label="Motif de l'annulation"
                 htmlFor="motif-annulation"
@@ -128,7 +129,7 @@ export function PreuvePaiementSection({
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <button
                   type="submit"
-                  disabled={submitting || motif.trim().length < MOTIF_MIN}
+                  disabled={submitting}
                   className={DANGER_BUTTON_CLASS}
                 >
                   {submitting ? "Annulation…" : "Annuler le reçu"}
@@ -142,7 +143,7 @@ export function PreuvePaiementSection({
                   Garder le reçu
                 </button>
               </div>
-            </form>
+            </Formulaire>
           )}
         </>
       )}
@@ -158,7 +159,7 @@ export function PreuvePaiementSection({
         <p className="mt-2 text-sm text-navy/60">Seule la Scolarité constate un reçu de paiement.</p>
       )}
       {!enVigueur && saisieOuverte && peutSaisir && (
-        <form onSubmit={constater} className="mt-3">
+        <Formulaire onSubmit={constater} className="mt-3">
           <p className="text-sm text-navy/60">
             Recopiez le reçu délivré par parcoursupguinee.org. L&rsquo;ISSEG n&rsquo;encaisse pas ces frais.
           </p>
@@ -203,7 +204,7 @@ export function PreuvePaiementSection({
           <button type="submit" disabled={submitting} className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}>
             {submitting ? "Enregistrement…" : "Constater le reçu"}
           </button>
-        </form>
+        </Formulaire>
       )}
 
       {error && <ErrorState message={error} />}

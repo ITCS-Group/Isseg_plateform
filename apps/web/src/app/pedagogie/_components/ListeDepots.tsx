@@ -13,6 +13,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { SESSION_LABELS } from "@/app/etudiant/_lib/notes";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const SESSIONS = Object.keys(SESSION_LABELS) as SessionNotes[];
 
@@ -50,7 +51,7 @@ export function ListeDepots({ base, description, vide }: { base: string; descrip
       <PageHeader title="Notes publiées" description={description} />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Cours, classe ou année" htmlFor="recherche">
               <input
@@ -71,7 +72,7 @@ export function ListeDepots({ base, description, vide }: { base: string; descrip
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 min-w-0 md:w-1/3">
           <Field label="Session" htmlFor="filtre-session">
             <select

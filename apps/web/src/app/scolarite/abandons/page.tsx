@@ -20,6 +20,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { RepriseCartes } from "@/components/reprises/ListeReprises";
 import { A_TRAITER, ABANDON_BADGES, PAGE_ABANDONS_SCOLARITE, STATUTS_ABANDON } from "@/components/reprises/reprises";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Abandons d'un statut (`""` : tous) — GET /abandons (paginé). */
 function Abandons({ statut }: { statut: StatutAbandon | "" }) {
@@ -39,7 +40,7 @@ function Abandons({ statut }: { statut: StatutAbandon | "" }) {
 
   return (
     <>
-      <form
+      <Formulaire
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           chercher(saisie.trim());
@@ -67,7 +68,7 @@ function Abandons({ statut }: { statut: StatutAbandon | "" }) {
           <Search size={16} strokeWidth={2} aria-hidden="true" />
           Rechercher
         </button>
-      </form>
+      </Formulaire>
       {status === "loading" && <LoadingState label="Chargement des abandons…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}
       {status === "ready" && !data?.length && (

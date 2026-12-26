@@ -6,6 +6,7 @@ import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { MessageResponseDto } from "@/lib/types/messagerie";
 import { API_MESSAGES, CONTENU_MAX } from "../_lib/messages";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Rédaction et envoi — POST /messages. Un message envoyé ne se modifie ni ne se retire. */
 export function MessageForm({
@@ -40,7 +41,7 @@ export function MessageForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 max-w-3xl rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={envoyer} className="mt-4 max-w-3xl rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="space-y-4">
         {children?.(submitting)}
         <Field label={label} htmlFor="contenu" hint="Un message envoyé ne se modifie plus." required>
@@ -67,6 +68,6 @@ export function MessageForm({
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

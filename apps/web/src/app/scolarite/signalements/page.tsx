@@ -27,6 +27,7 @@ import {
   TYPE_SIGNALEMENT_LABELS,
   TYPES_SIGNALEMENT,
 } from "../_lib/signalements";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Signalements d'état civil et de bourse — GET /signalements-scolarite (paginé). Le
@@ -74,7 +75,7 @@ function SignalementsListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Étudiant" htmlFor="recherche">
               <input
@@ -95,7 +96,7 @@ function SignalementsListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
           <Field label="Statut" htmlFor="filtre-statut">
             <select

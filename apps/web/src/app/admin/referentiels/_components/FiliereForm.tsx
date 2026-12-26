@@ -8,6 +8,7 @@ import { CODE_HINT, CODE_PATTERN } from "../_lib/referentiels";
 import type { PickerOption } from "./EntityPicker";
 import { FormFooter } from "./FormFooter";
 import { DepartementPicker, SectionPicker, sectionOption } from "./Pickers";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Valeurs saisies : chaîne vide / `null` = champ facultatif non renseigné. */
 export interface FiliereFormValues {
@@ -73,7 +74,7 @@ export function FiliereForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="sr-only">Informations de la filière</legend>
 
@@ -164,6 +165,6 @@ export function FiliereForm({
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

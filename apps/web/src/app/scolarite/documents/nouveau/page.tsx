@@ -15,6 +15,7 @@ import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_co
 import { MOTIF_DEMANDE_MAX, TYPE_DOCUMENT_LABELS, TYPES_DOCUMENT } from "@/app/etudiant/_lib/documents";
 import { AnneeSelect } from "../../_components/AnneeSelect";
 import { EtudiantPicker, type EtudiantOption } from "../../_components/EtudiantPicker";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Demande enregistrée au guichet pour un étudiant — POST /demandes-documents. */
 export default function NouvelleDemandeScolaritePage() {
@@ -54,8 +55,13 @@ export default function NouvelleDemandeScolaritePage() {
           description="Pour un étudiant qui se présente à la Scolarité. Il en est notifié."
         />
       </div>
-      <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+      <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Exigence
+            pour="etudiant"
+            manque={!matricule}
+            message={etudiant ? "Choisissez un étudiant qui a un matricule." : "Choisissez l'étudiant."}
+          />
           <Field label="Étudiant" htmlFor="etudiant" required wide>
             <EtudiantPicker id="etudiant" value={etudiant} onChange={setEtudiant} disabled={submitting} />
           </Field>
@@ -100,12 +106,12 @@ export default function NouvelleDemandeScolaritePage() {
         {error && <ErrorState message={error} />}
         <button
           type="submit"
-          disabled={submitting || !matricule || !type || !annee}
+          disabled={submitting}
           className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
         >
           {submitting ? "Enregistrement…" : "Enregistrer la demande"}
         </button>
-      </form>
+      </Formulaire>
     </div>
   );
 }

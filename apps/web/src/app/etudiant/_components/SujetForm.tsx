@@ -11,6 +11,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { ENCADRANT_SOUHAITE_MAX, PROBLEMATIQUE_MAX, SUJET_MAX, SUJET_MIN } from "../_lib/memoire";
 import { SujetsProches } from "./SujetsProches";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface SujetFormProps {
   initial?: { sujet: string; problematique: string | null; encadrantSouhaite: string | null };
@@ -41,7 +42,7 @@ export function SujetForm({ initial, submitLabel, pending, error, onSubmit, onCa
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4">
         <Field
           label="Sujet"
@@ -53,6 +54,7 @@ export function SujetForm({ initial, submitLabel, pending, error, onSubmit, onCa
             id="sujet-memoire"
             required
             rows={3}
+            minLength={SUJET_MIN}
             maxLength={SUJET_MAX}
             value={sujet}
             onChange={(e) => setSujet(e.target.value)}
@@ -89,7 +91,7 @@ export function SujetForm({ initial, submitLabel, pending, error, onSubmit, onCa
       </div>
       {error && <ErrorState message={error} />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !valide} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : submitLabel}
         </button>
         {onCancel && (
@@ -98,6 +100,6 @@ export function SujetForm({ initial, submitLabel, pending, error, onSubmit, onCa
           </button>
         )}
       </div>
-    </form>
+    </Formulaire>
   );
 }

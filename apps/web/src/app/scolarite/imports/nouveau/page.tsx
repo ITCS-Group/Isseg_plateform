@@ -12,6 +12,7 @@ import { useAuthStore } from "@/lib/auth";
 import type { AnneeUniversitaireResponseDto, ClasseResponseDto } from "@/lib/types/referentiels";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { deposerImport, PAGE_IMPORTS, peutImporter } from "../../_lib/imports";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Dépôt d'un export Parcoursup. Le fichier est analysé ; rien n'est encore créé. */
 export default function NouvelImportPage() {
@@ -55,7 +56,7 @@ export default function NouvelImportPage() {
       {!peutImporter(user?.roles ?? []) ? (
         <ErrorState message="Seule la Scolarité importe un fichier Parcoursup." />
       ) : (
-        <form
+        <Formulaire
           onSubmit={deposer}
           className="mt-6 max-w-3xl space-y-5 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
         >
@@ -116,10 +117,10 @@ export default function NouvelImportPage() {
             />
           </Field>
           {erreur && <ErrorState message={erreur} />}
-          <button type="submit" disabled={envoi || !fichier || !anneeId} className={PRIMARY_BUTTON_CLASS}>
+          <button type="submit" disabled={envoi} className={PRIMARY_BUTTON_CLASS}>
             {envoi ? "Contrôle du fichier…" : "Contrôler le fichier"}
           </button>
-        </form>
+        </Formulaire>
       )}
     </div>
   );

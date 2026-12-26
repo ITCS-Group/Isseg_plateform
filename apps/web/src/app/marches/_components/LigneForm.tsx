@@ -7,6 +7,7 @@ import { MontantField } from "@/app/finance/_components/MontantField";
 import { lireMontant, montantSaisi } from "@/app/finance/_lib/engagements";
 import type { ContenuLigne, LignePlan } from "@/lib/types/marches";
 import { LIBELLE_MAX, OBJET_MAX, OBSERVATIONS_MAX } from "../_lib/plans";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const DATES = [
   { champ: "dateLancementPrevue", label: "Lancement prévu" },
@@ -88,7 +89,7 @@ export function LigneForm({
   });
 
   return (
-    <form onSubmit={enregistrer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
+    <Formulaire onSubmit={enregistrer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
       <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <Field label="Objet du marché" htmlFor={`objet-${cle}`} required wide>
           <textarea required rows={2} maxLength={OBJET_MAX} {...texte("objet")} />
@@ -132,6 +133,6 @@ export function LigneForm({
         submitLabel={initial ? "Enregistrer" : "Ajouter au plan"}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

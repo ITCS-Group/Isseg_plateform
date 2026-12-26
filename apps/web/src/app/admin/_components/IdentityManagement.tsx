@@ -2,9 +2,12 @@
 
 import { Fragment, useEffect, useState, useCallback, type ReactNode } from "react";
 import { Power, KeyRound, RefreshCw, Shield, UserPlus } from "lucide-react";
+import { INPUT_CLASS, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { SynchroMoodle } from "@/components/moodle/SynchroMoodle";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
+import { NouveauCompte } from "./NouveauCompte";
+import { NouveauMotDePasse } from "./NouveauMotDePasse";
 
 interface RoleBasic {
   id: string;
@@ -62,6 +65,9 @@ interface PaginatedPermissions {
 
 /** Rôles dont le compte existe dans Moodle (ROLES_COMPTE_MOODLE de l'API). */
 const ROLES_MOODLE = ["ETUDIANT", "ENSEIGNANT"];
+
+/** Le tableau défile sur téléphone : le panneau d'une ligne reste dans la largeur visible. */
+const PANNEAU_LIGNE = "sticky left-4 w-[calc(100vw-4rem)] sm:w-full sm:max-w-md";
 
 type Tab = "utilisateurs" | "roles" | "permissions";
 
@@ -154,37 +160,10 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
   const [actionError, setActionError] = useState<Record<string, string>>({});
   const [pendingToggle, setPendingToggle] = useState<string | null>(null);
   const [expandedRow, setExpandedRow] = useState<{ userId: string; mode: "password" | "roles" | "moodle" } | null>(null);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
   const [roleActionPending, setRoleActionPending] = useState<string | null>(null);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [createForm, setCreateForm] = useState({ nom: "", prenom: "", email: "", motDePasse: "" });
-  const [createConfirmPassword, setCreateConfirmPassword] = useState("");
-  const [createError, setCreateError] = useState("");
-  const [createSubmitting, setCreateSubmitting] = useState(false);
-
-  const handleCreateUser = useCallback(async () => {
-    if (!accessToken || createForm.motDePasse !== createConfirmPassword) return;
-    setCreateSubmitting(true);
-    setCreateError("");
-    try {
-      await apiFetch("/utilisateurs", {
-        method: "POST",
-        token: accessToken,
-        body: createForm,
-      });
-      setCreateForm({ nom: "", prenom: "", email: "", motDePasse: "" });
-      setCreateConfirmPassword("");
-      setShowCreateForm(false);
-      await fetchUtilisateurs();
-    } catch (e) {
-      setCreateError(e instanceof ApiError ? e.message : "Erreur réseau");
-    } finally {
-      setCreateSubmitting(false);
-    }
-  }, [accessToken, createForm, createConfirmPassword, fetchUtilisateurs]);
+  const [message, setMessage] = useState("");
 
   const handleToggleActif = useCallback(
     async (u: UtilisateurItem) => {
@@ -205,29 +184,6 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
       }
     },
     [accessToken, fetchUtilisateurs],
-  );
-
-  const handleSubmitPassword = useCallback(
-    async (userId: string) => {
-      if (!accessToken || newPassword.length < 8 || newPassword !== confirmNewPassword) return;
-      setPasswordSubmitting(true);
-      setActionError((prev) => ({ ...prev, [userId]: "" }));
-      try {
-        await apiFetch(`/utilisateurs/${userId}/password`, {
-          method: "PATCH",
-          token: accessToken,
-          body: { nouveauMotDePasse: newPassword },
-        });
-        setNewPassword("");
-        setConfirmNewPassword("");
-        setExpandedRow(null);
-      } catch (e) {
-        setActionError((prev) => ({ ...prev, [userId]: e instanceof ApiError ? e.message : "Erreur réseau" }));
-      } finally {
-        setPasswordSubmitting(false);
-      }
-    },
-    [accessToken, newPassword, confirmNewPassword],
   );
 
   const handleToggleRole = useCallback(
@@ -302,20 +258,25 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
 
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <input
-                  type="text"
+                  type="search"
                   autoComplete="off"
+                  aria-label="Rechercher un utilisateur par son nom"
                   placeholder="Rechercher un utilisateur…"
                   value={search}
                   onChange={(e) => {
                     setPage(1);
                     setSearch(e.target.value);
                   }}
-                  className="w-full rounded border border-navy/20 px-3 py-2 text-sm sm:max-w-xs"
+                  className={`${INPUT_CLASS} !mt-0 sm:max-w-xs`}
                 />
                 <button
                   type="button"
-                  onClick={() => setShowCreateForm((v) => !v)}
-                  className="flex flex-shrink-0 items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy transition-opacity hover:opacity-90"
+                  onClick={() => {
+                    setMessage("");
+                    setShowCreateForm((v) => !v);
+                  }}
+                  aria-expanded={showCreateForm}
+                  className="flex flex-shrink-0 min-h-[2.75rem] items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy transition-opacity hover:opacity-90 sm:min-h-[2.5rem]"
                 >
                   <UserPlus size={16} strokeWidth={1.75} />
                   Créer un compte
@@ -323,76 +284,20 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
               </div>
 
               {showCreateForm && (
-                <div className="mb-4 rounded-xl bg-white p-4 shadow-sm">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <input
-                      type="text"
-                      placeholder="Prénom"
-                      value={createForm.prenom}
-                      onChange={(e) => setCreateForm((f) => ({ ...f, prenom: e.target.value }))}
-                      className="rounded border border-navy/20 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Nom"
-                      value={createForm.nom}
-                      onChange={(e) => setCreateForm((f) => ({ ...f, nom: e.target.value }))}
-                      className="rounded border border-navy/20 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="email"
-                      placeholder="Email"
-                      value={createForm.email}
-                      onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
-                      className="rounded border border-navy/20 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="password"
-                      placeholder="Mot de passe (min. 8, majuscule, minuscule, chiffre)"
-                      value={createForm.motDePasse}
-                      onChange={(e) => setCreateForm((f) => ({ ...f, motDePasse: e.target.value }))}
-                      className="rounded border border-navy/20 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="password"
-                      placeholder="Confirmer le mot de passe"
-                      value={createConfirmPassword}
-                      onChange={(e) => setCreateConfirmPassword(e.target.value)}
-                      className="rounded border border-navy/20 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  {createConfirmPassword.length > 0 && createForm.motDePasse !== createConfirmPassword && (
-                    <p className="mt-2 text-xs text-status-red">Les mots de passe ne correspondent pas.</p>
-                  )}
-                  {createError && <p className="mt-2 text-xs text-status-red">{createError}</p>}
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={handleCreateUser}
-                      disabled={
-                        createSubmitting ||
-                        !createForm.nom ||
-                        !createForm.prenom ||
-                        !createForm.email ||
-                        createForm.motDePasse.length < 8 ||
-                        createForm.motDePasse !== createConfirmPassword
-                      }
-                      className="rounded bg-gold px-3 py-2 text-xs font-semibold text-navy disabled:opacity-40"
-                    >
-                      Créer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowCreateForm(false);
-                        setCreateError("");
-                        setCreateConfirmPassword("");
-                      }}
-                      className="rounded border border-navy/20 px-3 py-2 text-xs text-navy"
-                    >
-                      Annuler
-                    </button>
-                  </div>
+                <NouveauCompte
+                  roles={roles ?? []}
+                  onDone={(nom) => {
+                    setShowCreateForm(false);
+                    setMessage(`Compte de ${nom} créé.`);
+                    void fetchUtilisateurs();
+                  }}
+                  onCancel={() => setShowCreateForm(false)}
+                />
+              )}
+
+              {message && (
+                <div className="mb-4">
+                  <SuccessMessage>{message}</SuccessMessage>
                 </div>
               )}
 
@@ -529,47 +434,16 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
                             {expandedRow?.userId === u.id && expandedRow.mode === "password" && (
                               <tr className="border-b border-navy/5 bg-page">
                                 <td colSpan={4} className="px-4 py-3">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <input
-                                      type="password"
-                                      placeholder="Nouveau mot de passe (min. 8, majuscule, minuscule, chiffre)"
-                                      value={newPassword}
-                                      onChange={(e) => setNewPassword(e.target.value)}
-                                      className="w-full max-w-sm rounded border border-navy/20 px-3 py-2 text-sm"
-                                    />
-                                    <input
-                                      type="password"
-                                      placeholder="Confirmer le mot de passe"
-                                      value={confirmNewPassword}
-                                      onChange={(e) => setConfirmNewPassword(e.target.value)}
-                                      className="w-full max-w-sm rounded border border-navy/20 px-3 py-2 text-sm"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSubmitPassword(u.id)}
-                                      disabled={
-                                        passwordSubmitting || newPassword.length < 8 || newPassword !== confirmNewPassword
-                                      }
-                                      className="rounded bg-gold px-3 py-2 text-xs font-semibold text-navy disabled:opacity-40"
-                                    >
-                                      Confirmer
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
+                                  <div className={PANNEAU_LIGNE}>
+                                    <NouveauMotDePasse
+                                      utilisateurId={u.id}
+                                      nom={`${u.prenom} ${u.nom}`}
+                                      onDone={() => {
                                         setExpandedRow(null);
-                                        setNewPassword("");
-                                        setConfirmNewPassword("");
+                                        setMessage(`Mot de passe de ${u.prenom} ${u.nom} changé.`);
                                       }}
-                                      className="rounded border border-navy/20 px-3 py-2 text-xs text-navy"
-                                    >
-                                      Annuler
-                                    </button>
-                                    {confirmNewPassword.length > 0 && newPassword !== confirmNewPassword && (
-                                      <p className="w-full text-xs text-status-red">
-                                        Les mots de passe ne correspondent pas.
-                                      </p>
-                                    )}
+                                      onCancel={() => setExpandedRow(null)}
+                                    />
                                   </div>
                                 </td>
                               </tr>
@@ -577,8 +451,7 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
                             {expandedRow?.userId === u.id && expandedRow.mode === "moodle" && (
                               <tr className="border-b border-navy/5 bg-page">
                                 <td colSpan={4} className="px-4 py-3">
-                                  {/* Le tableau défile sur téléphone : le panneau reste dans la largeur visible. */}
-                                  <div className="sticky left-4 w-[calc(100vw-4rem)] sm:w-full sm:max-w-md">
+                                  <div className={PANNEAU_LIGNE}>
                                     <SynchroMoodle
                                       type="UTILISATEUR"
                                       id={u.id}

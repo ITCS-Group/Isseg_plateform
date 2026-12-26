@@ -21,6 +21,7 @@ import type { SectionAcademique } from "@/lib/types/sections";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { gereLesSections } from "./roles";
 import { SectionBadges } from "./SectionBadges";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface Filtres {
   q: string;
@@ -73,7 +74,7 @@ export function SectionsListe({ base }: { base: string }) {
         }
       />
 
-      <form
+      <Formulaire
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           appliquer({ ...saisie, q: saisie.q.trim() });
@@ -129,7 +130,7 @@ export function SectionsListe({ base }: { base: string }) {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement des sections…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

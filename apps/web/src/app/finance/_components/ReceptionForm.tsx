@@ -14,6 +14,7 @@ import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { lireMontant } from "../_lib/engagements";
 import { REFERENCE_VERSEMENT_MAX, TEXTE_SUBVENTION_MAX } from "../_lib/subventions";
 import { MontantField } from "./MontantField";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface ContenuReception {
   dateReception: string;
@@ -65,7 +66,7 @@ export function ReceptionForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <fieldset disabled={pending} className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
         <MontantField id="montant-recu" label="Montant reçu (GNF)" value={saisie} onChange={setSaisie} />
         <Field label="Reçu le" htmlFor="date-reception" required>
@@ -129,13 +130,13 @@ export function ReceptionForm({
         </Field>
       </fieldset>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !montant} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : "Enregistrer le versement"}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Annuler
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

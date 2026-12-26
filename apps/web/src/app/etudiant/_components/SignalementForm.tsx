@@ -5,6 +5,7 @@ import type { NouveauSignalement, TypeSignalement } from "@/lib/types/signalemen
 import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { CHAMPS_ETAT_CIVIL, DESCRIPTION_MAX, VALEUR_MAX } from "../_lib/signalements";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface SignalementFormProps {
   /** Textes adressés à l'étudiant, ou à l'agent qui saisit pour lui. */
@@ -58,7 +59,7 @@ export function SignalementForm({
   }
 
   return (
-    <form onSubmit={deposer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={deposer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {children}
         <Field label={textes.type} htmlFor="type-signalement" required wide>
@@ -152,11 +153,11 @@ export function SignalementForm({
       {error && <ErrorState message={error} />}
       <button
         type="submit"
-        disabled={pending || !complet}
+        disabled={pending}
         className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
       >
         {pending ? "Envoi…" : textes.envoyer}
       </button>
-    </form>
+    </Formulaire>
   );
 }

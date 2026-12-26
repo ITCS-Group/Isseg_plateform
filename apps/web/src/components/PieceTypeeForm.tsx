@@ -7,6 +7,7 @@ import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 import { deposerFichier, TYPES_FICHIER_ACCEPTES } from "@/lib/fichiers";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Ajout d'une pièce dont on dit la nature : fichier (POST /fichiers) puis rattachement (POST `<api>/pieces`). */
 export function PieceTypeeForm({
@@ -57,12 +58,13 @@ export function PieceTypeeForm({
   }
 
   return (
-    <form onSubmit={joindre} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={joindre} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Field label={label} htmlFor="fichier-piece" hint={hint} wide={types.length === 1}>
           <input
             id="fichier-piece"
             type="file"
+            required
             accept={accept}
             onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
             disabled={pending}
@@ -88,9 +90,9 @@ export function PieceTypeeForm({
         )}
       </div>
       {error && <ErrorState message={error} />}
-      <button type="submit" disabled={pending || !fichier} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
+      <button type="submit" disabled={pending} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
         {pending ? "Envoi…" : "Joindre"}
       </button>
-    </form>
+    </Formulaire>
   );
 }

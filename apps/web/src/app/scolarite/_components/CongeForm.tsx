@@ -11,6 +11,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { libelleMotif, MOTIFS_CONGE } from "@/app/etudiant/_lib/conges";
 import { JUSTIFICATION_MAX } from "../_lib/conges";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface CongeFormProps {
   initial?: ContenuConge;
@@ -52,7 +53,7 @@ export function CongeForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {children}
         <Field label="Motif" htmlFor="motif-conge" required wide>
@@ -110,7 +111,7 @@ export function CongeForm({
       </div>
       {error && <ErrorState message={error} />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !complet} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         {onCancel && (
@@ -119,6 +120,6 @@ export function CongeForm({
           </button>
         )}
       </div>
-    </form>
+    </Formulaire>
   );
 }

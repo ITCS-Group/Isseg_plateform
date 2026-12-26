@@ -27,6 +27,7 @@ import {
   StatusBadge,
   SuccessMessage,
 } from "../../_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 function SelectButton({ selected, disabled, onClick }: { selected: boolean; disabled?: boolean; onClick: () => void }) {
   return (
@@ -161,7 +162,7 @@ export default function NouvelEmpruntPage() {
             Sélectionné : <span className="font-medium">{ouvrage.titre}</span> ({ouvrage.cote})
           </p>
         )}
-        <form onSubmit={handleSearch} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" role="search">
+        <Formulaire onSubmit={handleSearch} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" role="search">
           <div className="min-w-0 flex-1">
             <label htmlFor="recherche-ouvrage" className="text-sm font-medium text-navy">
               Titre ou auteur
@@ -178,7 +179,7 @@ export default function NouvelEmpruntPage() {
             <Search size={16} strokeWidth={2} />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
 
         {q && ouvrages.status === "loading" && <LoadingState label="Recherche en cours…" />}
         {q && ouvrages.status === "error" && <ErrorState message={ouvrages.error} onRetry={ouvrages.refetch} />}

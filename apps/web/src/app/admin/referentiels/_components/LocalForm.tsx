@@ -5,6 +5,7 @@ import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { ContenuLocal, Local, TypeLocal } from "@/lib/types/locaux";
 import { CAPACITE_MAX, CODE_LOCAL_PATTERN, TYPE_LOCAL_LABELS, TYPES_LOCAL } from "../_lib/locaux";
 import { FormFooter } from "./FormFooter";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Formulaire d'un local (création et modification), miroir de CreateLocalDto / UpdateLocalDto. */
 export function LocalForm({
@@ -49,7 +50,7 @@ export function LocalForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <Field label="Code" htmlFor="code" required hint="Ex. B1-S101. MAJUSCULES, chiffres, « - », « _ » ou « . ».">
           <input
@@ -138,6 +139,6 @@ export function LocalForm({
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }
