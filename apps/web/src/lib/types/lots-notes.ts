@@ -17,6 +17,8 @@ export type DecisionNotes = "APPROUVE" | "REJETE" | "RENVOYE";
 /** Ligne de GET /lots-notes et GET /lots-notes/a-decider. */
 export interface LotNotes {
   id: string;
+  coursClasseId: string;
+  anneeId: string;
   session: SessionNotes;
   etapeCourante: EtapeCircuitNotes;
   /** Verrou optimiste, renvoyé avec chaque décision. */

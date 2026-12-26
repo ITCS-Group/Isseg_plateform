@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ClipboardCheck, GraduationCap, LayoutDashboard } from "lucide-react";
@@ -9,7 +9,8 @@ import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
-import { PAGE_LOTS } from "./_lib/lots-notes";
+import { ROLES_ESPACE_ENSEIGNANT } from "../enseignant/_lib/saisie";
+import { PAGE_LOTS, PAGE_LOTS_ENSEIGNANT } from "./_lib/lots-notes";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
@@ -42,7 +43,16 @@ export default function PedagogieLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  if (status !== "ready" || !user) {
+  // Les notifications du circuit mènent toutes ici, y compris celles de l'enseignant.
+  const lienEnseignant =
+    !allowed && pathname.startsWith(`${PAGE_LOTS}/`) && user?.roles.some((r) => ROLES_ESPACE_ENSEIGNANT.includes(r))
+      ? pathname.replace(PAGE_LOTS, PAGE_LOTS_ENSEIGNANT)
+      : null;
+  useEffect(() => {
+    if (lienEnseignant) router.replace(lienEnseignant);
+  }, [lienEnseignant, router]);
+
+  if (status !== "ready" || !user || lienEnseignant) {
     return (
       <div className="flex min-h-screen items-center justify-center text-navy/50" role="status">
         Chargement…

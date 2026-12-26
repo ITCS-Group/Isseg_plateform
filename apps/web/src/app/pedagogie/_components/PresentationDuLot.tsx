@@ -1,21 +1,56 @@
 "use client";
 
+import { useState } from "react";
 import { useAuthStore } from "@/lib/auth";
 import type { LotNotes, ReponseEtudiant } from "@/lib/types/lots-notes";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { formatDate } from "@/app/admin/referentiels/_lib/referentiels";
+import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
 import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
-import { DetailItem } from "@/app/bibliotheque/_components/ui";
+import { DetailItem, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { MotifForm } from "@/app/etudiant/_components/MotifForm";
+
+/** Réponse écrite à une contestation — POST …/contestations/:reponseId/traitement, une seule fois. */
+function Repondre({ lotId, reponse, onDone }: { lotId: string; reponse: ReponseEtudiant; onDone: () => void }) {
+  const { submitting, error, run, reset } = useSubmit();
+  const [ouvert, setOuvert] = useState(false);
+
+  if (!ouvert) {
+    return (
+      <button type="button" onClick={() => setOuvert(true)} className={`${SECONDARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}>
+        Répondre
+      </button>
+    );
+  }
+  return (
+    <MotifForm
+      id={`reponse-${reponse.reponseId}`}
+      label="Votre réponse"
+      hint="L'étudiant la lira, et vous ne pourrez plus la changer. Si la note doit être corrigée, reprenez plutôt la saisie."
+      submitLabel="Envoyer la réponse"
+      pending={submitting}
+      error={error}
+      onSubmit={async (traitement) => {
+        const chemin = `/lots-notes/${lotId}/presentation/contestations/${reponse.reponseId}/traitement`;
+        if (await run(chemin, "POST", { traitement })) onDone();
+      }}
+      onCancel={() => {
+        reset();
+        setOuvert(false);
+      }}
+    />
+  );
+}
 
 /** Contestations et réponses de l'enseignant — GET /lots-notes/:id/presentation. */
-function Contestations({ lotId }: { lotId: string }) {
+function Contestations({ lotId, repondable }: { lotId: string; repondable: boolean }) {
   const { accessToken } = useAuthStore();
   const { data, meta, status, error, setPage, refetch } = usePaginatedFetch<ReponseEtudiant>(
     `/lots-notes/${lotId}/presentation`,
     { token: accessToken, limit: 10, params: { reponse: "CONTESTE" }, enabled: !!accessToken },
   );
-  if (status === "loading") return <LoadingState label="Chargement des contestations…" />;
+  if (!data && status === "loading") return <LoadingState label="Chargement des contestations…" />;
   if (status === "error") return <ErrorState message={error} onRetry={refetch} />;
   return (
     <>
@@ -29,8 +64,13 @@ function Contestations({ lotId }: { lotId: string }) {
             </p>
             <p className="mt-1 whitespace-pre-line break-words">{r.motif}</p>
             <p className="mt-2 whitespace-pre-line break-words text-navy/70">
-              {r.traitement ? `Réponse de l'enseignant : ${r.traitement}` : "L'enseignant n'a pas encore répondu."}
+              {r.traitement
+                ? `Réponse de l'enseignant : ${r.traitement}`
+                : repondable
+                  ? "En attente de votre réponse."
+                  : "L'enseignant n'a pas encore répondu."}
             </p>
+            {repondable && !r.traitement && <Repondre lotId={lotId} reponse={r} onDone={refetch} />}
           </li>
         ))}
       </ul>
@@ -42,7 +82,7 @@ function Contestations({ lotId }: { lotId: string }) {
 }
 
 /** Bilan de la dernière présentation des notes aux étudiants. */
-export function PresentationDuLot({ lot }: { lot: LotNotes }) {
+export function PresentationDuLot({ lot, enseignant }: { lot: LotNotes; enseignant: boolean }) {
   const p = lot.presentation;
   if (!p) return null;
   return (
@@ -65,7 +105,9 @@ export function PresentationDuLot({ lot }: { lot: LotNotes }) {
           {p.nombreSansReaction ?? p.nombreEtudiants - p.nombreValidees - p.nombreContestees}
         </DetailItem>
       </dl>
-      {p.nombreContestees > 0 && <Contestations lotId={lot.id} />}
+      {p.nombreContestees > 0 && (
+        <Contestations lotId={lot.id} repondable={enseignant && lot.etapeCourante === "PRESENTATION_ETUDIANTS"} />
+      )}
     </section>
   );
 }
