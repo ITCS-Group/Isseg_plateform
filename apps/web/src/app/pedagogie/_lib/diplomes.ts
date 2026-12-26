@@ -5,12 +5,15 @@ import {
   BADGE_NEUTRE,
   type Signataire,
 } from "@/components/diplomes/signataire";
+import { ROLES_DEPOT_DEPARTEMENT } from "./depots";
+import { ROLES_VALIDATION_NOTES } from "./lots-notes";
 
 /**
- * Validateurs du circuit des notes. Le directeur général a son propre espace et
- * vient ici pour les notes, dont l'API y adresse toutes les notifications.
+ * Validateurs du circuit des notes, et secrétariat de département pour les notes
+ * publiées. Le directeur général a son propre espace et vient ici pour les
+ * notes, dont l'API y adresse toutes les notifications.
  */
-export const ROLES_ESPACE_PEDAGOGIE = ["CHEF_SECTION", "CHEF_DEPARTEMENT", "DGA_ETUDES", "DIRECTEUR_GENERAL"];
+export const ROLES_ESPACE_PEDAGOGIE = [...ROLES_VALIDATION_NOTES, ...ROLES_DEPOT_DEPARTEMENT];
 
 /** Seul le chef de département signe : l'API refuse les diplômes aux autres rôles de l'espace, hors direction. */
 export const ROLES_SIGNATURE_DEPARTEMENT = ["CHEF_DEPARTEMENT"];

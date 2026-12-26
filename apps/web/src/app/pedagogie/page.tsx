@@ -1,11 +1,12 @@
 "use client";
 
-import { GraduationCap, Hourglass } from "lucide-react";
+import { FileCheck2, GraduationCap, Hourglass } from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/diplomes";
-import { COMPTEURS_LOTS, PAGE_LOTS } from "./_lib/lots-notes";
+import { PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
+import { COMPTEURS_LOTS, PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
 
 const DIPLOMES: Compteur[] = [
   {
@@ -22,21 +23,48 @@ const DIPLOMES: Compteur[] = [
   },
 ];
 
+const DEPOTS: Compteur[] = [
+  {
+    statut: "PUBLIE",
+    label: "Publiées",
+    icon: FileCheck2,
+    lien: "Voir les notes publiées",
+    source: { api: "/lots-notes/depots", params: {} },
+  },
+];
+
 /** Tableau de bord de l'espace Pédagogie, selon ce que le rôle peut y faire. */
 export default function PedagogieDashboardPage() {
   const { user } = useAuthStore();
-  const signe = ROLES_SIGNATURE_DEPARTEMENT.some((r) => user?.roles.includes(r));
+  const a = (admis: string[]) => admis.some((r) => user?.roles.includes(r));
+  const valide = a(ROLES_VALIDATION_NOTES);
   return (
     <div>
-      <PageHeader title="Tableau de bord" description="Ce qui attend votre décision ou votre signature." />
-      <GroupeCompteurs
-        id="titre-lots"
-        titre="Validation des notes"
-        api="/lots-notes"
-        page={PAGE_LOTS}
-        compteurs={COMPTEURS_LOTS}
+      <PageHeader
+        title="Tableau de bord"
+        description={
+          valide ? "Ce qui attend votre décision ou votre signature." : "Notes définitives de votre département."
+        }
       />
-      {signe && (
+      {valide && (
+        <GroupeCompteurs
+          id="titre-lots"
+          titre="Validation des notes"
+          api="/lots-notes"
+          page={PAGE_LOTS}
+          compteurs={COMPTEURS_LOTS}
+        />
+      )}
+      {a(ROLES_DEPOT_DEPARTEMENT) && (
+        <GroupeCompteurs
+          id="titre-depots"
+          titre="Notes de votre département"
+          api="/lots-notes/depots"
+          page={PAGE_DEPOTS_DEPARTEMENT}
+          compteurs={DEPOTS}
+        />
+      )}
+      {a(ROLES_SIGNATURE_DEPARTEMENT) && (
         <GroupeCompteurs
           id="titre-diplomes"
           titre="Diplômes de votre département"

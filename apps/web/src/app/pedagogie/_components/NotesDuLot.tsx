@@ -20,7 +20,7 @@ interface Etudiant {
   consulteLe?: string | null;
 }
 
-function ListeEtudiants({ etudiants }: { etudiants: Etudiant[] }) {
+export function ListeEtudiants({ etudiants }: { etudiants: Etudiant[] }) {
   return (
     <ul className="mt-3 divide-y divide-navy/10">
       {etudiants.map((e) => (

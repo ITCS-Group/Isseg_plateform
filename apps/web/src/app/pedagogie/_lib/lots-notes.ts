@@ -42,6 +42,9 @@ const VALIDATEURS: Partial<Record<EtapeCircuitNotes, { role: string; label: stri
   GRAND_CONSEIL: { role: "DIRECTEUR_GENERAL", label: "le directeur général" },
 };
 
+/** Rôles qui décident à une étape du circuit, hors enseignant. */
+export const ROLES_VALIDATION_NOTES = ["CHEF_SECTION", "CHEF_DEPARTEMENT", "DGA_ETUDES", "DIRECTEUR_GENERAL"];
+
 /** Rôles du circuit à qui l'API ouvre les notes avant leur publication. */
 const ROLES_LECTURE_NOTES = ["CHEF_SECTION", "CHEF_DEPARTEMENT", "DGA_ETUDES"];
 

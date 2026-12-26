@@ -24,6 +24,7 @@ export const ROLE_DASHBOARD_ROUTES: Record<string, string> = {
   DGA_ETUDES: "/pedagogie",
   CHEF_DEPARTEMENT: "/pedagogie",
   CHEF_SECTION: "/pedagogie",
+  SECRETAIRE_DEPARTEMENT: "/pedagogie",
   SCOLARITE: "/scolarite",
   BIBLIOTHECAIRE: "/bibliotheque",
   RESPONSABLE_BIBLIOTHEQUE: "/bibliotheque",
