@@ -505,6 +505,59 @@ describe('LotNotesService', () => {
     });
   });
 
+  describe('findPubliesDansPerimetre', () => {
+    const ROLES_DEPOT = ['ADMIN', 'SCOLARITE'];
+
+    beforeEach(() => {
+      prisma.lotNotes.findMany.mockResolvedValue([]);
+      prisma.lotNotes.count.mockResolvedValue(0);
+    });
+
+    it('rôle sans restriction : lots publiés seulement, derniers publiés d’abord, paginés', async () => {
+      prisma.lotNotes.count.mockResolvedValue(41);
+      const r = await service.findPubliesDansPerimetre(
+        { page: 2, limit: 20 },
+        { id: 's', roles: ['SCOLARITE'] },
+        ROLES_DEPOT,
+      );
+      expect(r.meta).toEqual({ total: 41, page: 2, limit: 20, totalPages: 3 });
+      const args = prisma.lotNotes.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({ etapeCourante: EtapeCircuitNotes.PUBLIE });
+      expect(args.orderBy).toEqual([{ publieLe: 'desc' }, { id: 'asc' }]);
+      expect([args.skip, args.take]).toEqual([20, 20]);
+    });
+
+    it('la recherche et les filtres s’ajoutent au périmètre, sans le remplacer', async () => {
+      service = new LotNotesService(
+        prisma as never,
+        audit,
+        makePerimetre({ filiereIds: ['fil-1'] }),
+        DECIDEURS_INUTILISES,
+      );
+      await service.findPubliesDansPerimetre(
+        { ...PAGE_DEFAUT, anneeId: ANNEE_ID, session: SessionNotes.NORMALE, q: 'psycho' },
+        { id: 'sd', roles: ['SECRETAIRE_DEPARTEMENT'] },
+        ROLES_DEPOT,
+      );
+      const { where } = prisma.lotNotes.findMany.mock.calls[0][0];
+      expect(where).toMatchObject({
+        etapeCourante: EtapeCircuitNotes.PUBLIE,
+        anneeId: ANNEE_ID,
+        session: SessionNotes.NORMALE,
+        coursClasse: { OR: [{ classe: { filiereId: { in: ['fil-1'] } } }] },
+      });
+      expect(where.OR).toHaveLength(3);
+      expect(prisma.lotNotes.count.mock.calls[0][0].where).toEqual(where);
+    });
+
+    it('ENSEIGNANT sans fiche Enseignant : liste vide, aucune requête sur les lots', async () => {
+      prisma.enseignant.findFirst.mockResolvedValue(null);
+      const r = await service.findPubliesDansPerimetre(PAGE_DEFAUT, TEACHER, ROLES_DEPOT);
+      expect(r.data).toEqual([]);
+      expect(prisma.lotNotes.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   // ── Lots à décider et détail sans périmètre (N-03) ─────────────────────────
   describe('findADecider', () => {
     function avecDecideurs(filtre: unknown) {

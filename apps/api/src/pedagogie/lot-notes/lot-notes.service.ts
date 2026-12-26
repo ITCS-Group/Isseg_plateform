@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, SessionNotes, StatutValidation } from '@prisma/client';
+import { EtapeCircuitNotes, Prisma, SessionNotes, StatutValidation } from '@prisma/client';
 import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { PaginationDto, PaginationMetaDto } from '../../common/dto/pagination.dto';
@@ -15,6 +15,7 @@ import { resoudrePorteeLecture } from '../portee-lecture';
 import { ETAPE_INITIALE_CIRCUIT_NOTES } from './circuit-notes';
 import { DecideursCircuitNotesService } from './decideurs-circuit-notes.service';
 import { CreateLotNotesDto } from './dto/create-lot-notes.dto';
+import type { ListDepotsQueryDto } from './dto/list-depots-query.dto';
 import { ListLotNotesQueryDto } from './dto/list-lot-notes-query.dto';
 import {
   LotNotesDetailResponseDto,
@@ -303,6 +304,43 @@ export class LotNotesService {
   }
 
   /**
+   * Lots publiés accessibles à l'appelant, les derniers publiés d'abord, pour
+   * retrouver un dépôt (N-04). Mêmes règles que `findResumeDansPerimetre` : un
+   * lot listé ici est un lot dont l'appelant peut ouvrir le dépôt.
+   */
+  async findPubliesDansPerimetre(
+    query: ListDepotsQueryDto,
+    user: Appelant,
+    rolesSansRestriction: readonly string[],
+  ): Promise<PaginatedLotNotesResponseDto> {
+    const perimetre = await this.resolvePerimetre(user, rolesSansRestriction);
+    if (perimetre.type === 'aucun') {
+      return { data: [], meta: this.buildMeta(0, query) };
+    }
+
+    const where: Prisma.LotNotesWhereInput = {
+      etapeCourante: EtapeCircuitNotes.PUBLIE,
+      anneeId: query.anneeId,
+      session: query.session,
+      ...(perimetre.type === 'restreint' ? { coursClasse: perimetre.coursClasse } : {}),
+      ...(query.q ? { OR: this.rechercheLot(query.q) } : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.lotNotes.findMany({
+        where,
+        select: LOT_NOTES_SELECT,
+        orderBy: [{ publieLe: 'desc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.lotNotes.count({ where }),
+    ]);
+
+    return { data: rows.map((row) => this.toDto(row)), meta: this.buildMeta(total, query) };
+  }
+
+  /**
    * Lots sur lesquels l'appelant peut décider maintenant (N-03) : à une étape
    * où l'un de ses rôles est habilité et couvert par ce rôle (voir
    * `DecideursCircuitNotesService.filtreADecider`). Les plus anciens d'abord.
@@ -390,6 +428,15 @@ export class LotNotesService {
         ],
       },
     };
+  }
+
+  private rechercheLot(q: string): Prisma.LotNotesWhereInput[] {
+    const contient = { contains: q, mode: 'insensitive' as const };
+    return [
+      { coursClasse: { cours: { OR: [{ codeCours: contient }, { titre: contient }] } } },
+      { coursClasse: { classe: { OR: [{ codeClasse: contient }, { libelle: contient }] } } },
+      { anneeUniversitaire: { libelle: contient } },
+    ];
   }
 
   private buildMeta(total: number, query: PaginationDto): PaginationMetaDto {

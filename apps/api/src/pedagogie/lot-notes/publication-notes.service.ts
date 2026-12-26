@@ -4,6 +4,8 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import type { PaginationDto, PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import type { ListDepotsQueryDto } from './dto/list-depots-query.dto';
+import type { PaginatedLotNotesResponseDto } from './dto/lot-notes.response.dto';
 import type {
   DepotLotNotesResponseDto,
   NotePublieeResponseDto,
@@ -81,6 +83,14 @@ export class PublicationNotesService {
     private readonly audit: AuditService,
     private readonly lots: LotNotesService,
   ) {}
+
+  /**
+   * Lots publiés dont l'appelant peut ouvrir le dépôt. Non journalisé : la liste
+   * ne contient ni note ni étudiant, comme `GET /lots-notes`.
+   */
+  depots(query: ListDepotsQueryDto, user: Appelant): Promise<PaginatedLotNotesResponseDto> {
+    return this.lots.findPubliesDansPerimetre(query, user, ROLES_DEPOT_SANS_RESTRICTION);
+  }
 
   /** Dépôt d'un lot publié : ses étudiants (paginés) et leurs notes. */
   async depot(id: string, query: PaginationDto, user: Appelant): Promise<DepotLotNotesResponseDto> {

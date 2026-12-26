@@ -28,6 +28,7 @@ import { PublicationNotesService } from './publication-notes.service';
 import { TransitionsLotNotesService } from './transitions-lot-notes.service';
 import { CreateLotNotesDto } from './dto/create-lot-notes.dto';
 import { DeciderLotNotesDto } from './dto/decider-lot-notes.dto';
+import { ListDepotsQueryDto } from './dto/list-depots-query.dto';
 import { ListLotNotesQueryDto } from './dto/list-lot-notes-query.dto';
 import {
   LotNotesDetailResponseDto,
@@ -35,6 +36,18 @@ import {
   PaginatedLotNotesResponseDto,
 } from './dto/lot-notes.response.dto';
 import { DepotLotNotesResponseDto } from './dto/publication-notes.response.dto';
+
+/** Rôles qui ouvrent un dépôt, et donc la liste des dépôts (N-04). */
+const ROLES_DEPOT = [
+  'ADMIN',
+  'DGA_ETUDES',
+  'DIRECTEUR_GENERAL',
+  'SCOLARITE',
+  'CHEF_DEPARTEMENT',
+  'SECRETAIRE_DEPARTEMENT',
+  'CHEF_SECTION',
+  'ENSEIGNANT',
+];
 
 /**
  * Lots de notes du circuit de validation : création et lecture (N-01),
@@ -126,6 +139,25 @@ export class LotNotesController {
     return this.lotNotesService.findADecider(query, user);
   }
 
+  // ── GET /api/v1/lots-notes/depots ────────────────────────────────────────
+  // Déclarée avant `:id`, comme « a-decider ».
+
+  @Get('depots')
+  @Roles(...ROLES_DEPOT)
+  @ApiOperation({
+    summary: 'Lister les lots publiés dont l’appelant peut consulter le dépôt (N-04)',
+    description:
+      'Mêmes rôles et même périmètre que `GET /lots-notes/:id/depot`. Derniers publiés d’abord. ' +
+      'Aucune note ni aucun étudiant dans la réponse.',
+  })
+  @ApiResponse({ status: 200, type: PaginatedLotNotesResponseDto })
+  depots(
+    @Query() query: ListDepotsQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedLotNotesResponseDto> {
+    return this.publication.depots(query, user);
+  }
+
   // ── GET /api/v1/lots-notes/:id ───────────────────────────────────────────
 
   @Get(':id')
@@ -147,16 +179,7 @@ export class LotNotesController {
   // ── GET /api/v1/lots-notes/:id/depot ─────────────────────────────────────
 
   @Get(':id/depot')
-  @Roles(
-    'ADMIN',
-    'DGA_ETUDES',
-    'DIRECTEUR_GENERAL',
-    'SCOLARITE',
-    'CHEF_DEPARTEMENT',
-    'SECRETAIRE_DEPARTEMENT',
-    'CHEF_SECTION',
-    'ENSEIGNANT',
-  )
+  @Roles(...ROLES_DEPOT)
   @ApiOperation({
     summary: 'Consulter le dépôt d’un lot publié : étudiants, notes et preuve de communication (N-04)',
     description:

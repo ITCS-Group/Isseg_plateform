@@ -474,6 +474,43 @@ describe('Intégration — publication des notes (N-04)', () => {
     ).toBe(2);
   });
 
+  it('liste des dépôts : lots publiés seulement, périmètre, recherche ; tout lot listé s’ouvre', async () => {
+    const s = await scenario();
+    const autre = await scenario();
+    const enCours = await scenario();
+    const scolarite = await compte(['SCOLARITE']);
+    const secretaire = await compte(['SECRETAIRE_DEPARTEMENT']);
+    await fiche(secretaire.id, s.departement.id);
+    const sansRattachement = await compte(['SECRETAIRE_DEPARTEMENT']);
+    await fiche(sansRattachement.id);
+    for (const x of [s, autre]) {
+      await transitions.decider(x.lot.id, approuver(await jusquAuGrandConseil(x)), x.dg);
+    }
+    await jusquAuGrandConseil(enCours);
+
+    const ids = async (qui: Compte, filtres = {}) =>
+      (await publication.depots({ ...PAGE, ...filtres }, qui)).data.map((l) => l.id);
+
+    // Dernier publié d'abord ; le lot au Grand Conseil n'y figure pas.
+    expect(await ids(scolarite)).toEqual([autre.lot.id, s.lot.id]);
+    expect(await ids(s.dga)).toEqual([autre.lot.id, s.lot.id]);
+    expect(await ids(secretaire)).toEqual([s.lot.id]);
+    expect(await ids(s.chefSec)).toEqual([s.lot.id]);
+    expect(await ids(s.titulaire)).toEqual([s.lot.id]);
+    expect(await ids(sansRattachement)).toEqual([]);
+
+    expect(await ids(scolarite, { anneeId: s.annee.id })).toEqual([s.lot.id]);
+    expect(await ids(scolarite, { q: s.annee.libelle.toLowerCase() })).toEqual([s.lot.id]);
+    expect(await ids(scolarite, { q: 'PSYCHO' })).toHaveLength(2);
+    expect(await ids(scolarite, { q: 'introuvable' })).toEqual([]);
+    // La recherche ne fait pas sortir du périmètre.
+    expect(await ids(secretaire, { q: autre.annee.libelle })).toEqual([]);
+
+    for (const id of await ids(secretaire)) {
+      await expect(publication.depot(id, PAGE, secretaire)).resolves.toBeDefined();
+    }
+  });
+
   it('résultats : l’étudiant voit ses notes publiées, la première lecture est datée une seule fois', async () => {
     const s = await scenario();
     const scolarite = await compte(['SCOLARITE']);

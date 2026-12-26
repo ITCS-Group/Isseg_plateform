@@ -32,7 +32,7 @@ describe('Routes /lots-notes, /resultats et /presentations-notes (N-02b, N-03, N
   let baseUrl: string;
   const lots = { findADecider: jest.fn(), findOne: jest.fn() };
   const transitions = { decider: jest.fn() };
-  const publication = { depot: jest.fn(), resultatsEtudiant: jest.fn() };
+  const publication = { depot: jest.fn(), depots: jest.fn(), resultatsEtudiant: jest.fn() };
   const presentation = {
     etat: jest.fn(),
     traiterContestation: jest.fn(),
@@ -98,6 +98,7 @@ describe('Routes /lots-notes, /resultats et /presentations-notes (N-02b, N-03, N
     lots.findADecider.mockResolvedValue({ data: [], meta: {} });
     transitions.decider.mockResolvedValue({ id: LOT_ID });
     publication.depot.mockResolvedValue({ data: [] });
+    publication.depots.mockResolvedValue({ data: [], meta: {} });
     publication.resultatsEtudiant.mockResolvedValue({ data: [] });
     presentation.etat.mockResolvedValue({ data: [] });
     presentation.traiterContestation.mockResolvedValue({ reponseId: REPONSE_ID });
@@ -166,6 +167,23 @@ describe('Routes /lots-notes, /resultats et /presentations-notes (N-02b, N-03, N
     );
     expect((await appel(`/${LOT_ID}/depot`, 'SECRETAIRE_DEPARTEMENT')).status).toBe(200);
     expect((await appel(`/${LOT_ID}/depot`, 'ETUDIANT')).status).toBe(403);
+    expect(lots.findOne).not.toHaveBeenCalled();
+  });
+
+  it('GET /depots : liste des dépôts (et non GET /:id), filtres validés, ETUDIANT refusé (N-04)', async () => {
+    const annee = '7d793037-a076-4a5b-8b5e-3f1a2c4d5e6f';
+    const res = await appel(`/depots?page=1&limit=20&anneeId=${annee}&session=NORMALE&q=%20psycho%20`, 'SCOLARITE');
+    expect(res.status).toBe(200);
+    expect(publication.depots).toHaveBeenCalledWith(
+      { page: 1, limit: 20, anneeId: annee, session: 'NORMALE', q: 'psycho' },
+      expect.objectContaining({ roles: ['SCOLARITE'] }),
+    );
+    expect((await appel('/depots', 'SECRETAIRE_DEPARTEMENT')).status).toBe(200);
+    expect((await appel('/depots', 'ETUDIANT')).status).toBe(403);
+    expect((await appel('/depots', 'BIBLIOTHECAIRE')).status).toBe(403);
+    expect((await appel('/depots?session=ETE', 'SCOLARITE')).status).toBe(400);
+    expect((await appel('/depots?etape=SECTION', 'SCOLARITE')).status).toBe(400);
+    expect((await appel('/depots?limit=500', 'SCOLARITE')).status).toBe(400);
     expect(lots.findOne).not.toHaveBeenCalled();
   });
 
