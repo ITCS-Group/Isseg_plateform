@@ -58,7 +58,7 @@ export interface MonInscription {
   filiereNom: string;
 }
 
-// Miroir de ReleveNotesResponseDto — GET /releves-notes/moi
+// Miroir de ReleveNotesResponseDto — GET /releves-notes/moi, et GET /releves-notes?etudiantId= (Scolarité)
 export interface ReleveNotes {
   documentId: string;
   numero: string;
@@ -72,7 +72,7 @@ export interface ReleveNotes {
   revoqueLe: string | null;
 }
 
-// Miroir de DemandeReleveResponseDto — POST /releves-notes/moi
+// Miroir de DemandeReleveResponseDto — POST /releves-notes/moi, et POST /releves-notes (Scolarité)
 export interface DemandeReleve extends ReleveNotes {
   /** Faux si un relevé de résultats identiques existait déjà. */
   nouveau: boolean;

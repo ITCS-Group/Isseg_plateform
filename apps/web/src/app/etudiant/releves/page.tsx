@@ -1,26 +1,17 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 import type { DemandeReleve, ReleveNotes } from "@/lib/types/documents-etudiant";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
-import { formatDateTime } from "@/app/admin/referentiels/_lib/referentiels";
-import { EmptyState, ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
+import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
-import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
-import {
-  Field,
-  PRIMARY_BUTTON_CLASS,
-  SECONDARY_BUTTON_CLASS,
-  StatusBadge,
-  SuccessMessage,
-} from "@/app/bibliotheque/_components/ui";
+import { Field, PRIMARY_BUTTON_CLASS, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { AnneeInscriptionSelect } from "../_components/AnneeInscriptionSelect";
-import { BoutonPdf } from "../_components/BoutonPdf";
-import { badgeReleve, fichierValide, useMesInscriptions } from "../_lib/documents";
+import { ListeReleves } from "../_components/ListeReleves";
+import { useMesInscriptions } from "../_lib/documents";
 
 function messageDemande(r: DemandeReleve): string {
   if (!r.nouveau) return `Vos résultats n'ont pas changé : le relevé ${r.numero} reste valable.`;
@@ -42,7 +33,6 @@ export default function RelevesPage() {
     enabled: !!accessToken,
   });
   const anneeId = choix || inscriptions.data?.[0]?.anneeId || "";
-  const { data, meta, status } = releves;
 
   async function demander(e: FormEvent) {
     e.preventDefault();
@@ -95,55 +85,15 @@ export default function RelevesPage() {
       {message && <SuccessMessage>{message}</SuccessMessage>}
       {error && <ErrorState message={error} />}
 
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-navy">Mes relevés</h2>
-        <button
-          type="button"
-          onClick={() => {
-            setMessage("");
-            releves.refetch();
-          }}
-          disabled={status === "loading"}
-          className={SECONDARY_BUTTON_CLASS}
-        >
-          <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
-          Actualiser
-        </button>
-      </div>
-      {status === "loading" && <LoadingState label="Chargement de vos relevés…" />}
-      {status === "error" && <ErrorState message={releves.error} onRetry={releves.refetch} />}
-      {status === "ready" && data?.length === 0 && <EmptyState message="Aucun relevé édité pour le moment." />}
-      {status === "ready" && data && data.length > 0 && (
-        <>
-          <ul className="mt-4 space-y-3">
-            {data.map((r) => {
-              const fichierId = fichierValide(r);
-              return (
-                <li
-                  key={r.documentId}
-                  className="flex flex-col gap-3 rounded-2xl border border-navy/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="break-words font-medium text-navy">{r.numero}</p>
-                      <StatusBadge {...badgeReleve(r)} />
-                    </div>
-                    <p className="mt-1 break-words text-sm text-navy/60">
-                      {r.anneeLibelle} · {r.classeLibelle}
-                    </p>
-                    <p className="mt-1 text-xs text-navy/60">Demandé le {formatDateTime(r.demandeLe)}</p>
-                    {r.statut === "ECHEC" && !r.revoqueLe && (
-                      <p className="mt-1 text-xs text-navy/60">Contactez la Scolarité pour relancer l&rsquo;édition.</p>
-                    )}
-                  </div>
-                  {fichierId && <BoutonPdf fichierId={fichierId} numero={r.numero} />}
-                </li>
-              );
-            })}
-          </ul>
-          {meta && <PaginationBar meta={meta} onPageChange={releves.setPage} itemLabel="relevé(s)" />}
-        </>
-      )}
+      <ListeReleves
+        titre="Mes relevés"
+        releves={releves}
+        consigneEchec="Contactez la Scolarité pour relancer l'édition."
+        onActualiser={() => {
+          setMessage("");
+          releves.refetch();
+        }}
+      />
     </div>
   );
 }
