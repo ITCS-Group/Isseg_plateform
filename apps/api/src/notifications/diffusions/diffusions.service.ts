@@ -26,8 +26,10 @@ import {
   DiffusionResponseDto,
   EmettreDiffusionDto,
   ListAccusesQueryDto,
+  ListCiblesQueryDto,
   ListDiffusionsQueryDto,
   PaginatedAccusesResponseDto,
+  PaginatedCiblesResponseDto,
   PaginatedDiffusionsResponseDto,
 } from './dto/diffusions.dto';
 
@@ -343,6 +345,67 @@ export class DiffusionsService {
     if (!autorises.includes(dto.cible)) {
       throw new ForbiddenException('Cible hors de votre périmètre (département ou section)');
     }
+  }
+
+  /**
+   * Cibles que l'utilisateur peut viser : mêmes limites que `emettre`. Les
+   * sections fermées, refusées à l'envoi, ne sont pas proposées.
+   */
+  async cibles(query: ListCiblesQueryDto, user: Appelant): Promise<PaginatedCiblesResponseDto> {
+    const { typeCible, page, limit } = query;
+    const perimetre = await this.perimetre.pour(user, this.config.rolesEmetteurs);
+    const pagination = { skip: (page - 1) * limit, take: limit };
+    const reponse = (data: PaginatedCiblesResponseDto['data'], total: number) => ({
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    });
+
+    if (typeCible === TypeCibleDiffusion.ROLE) {
+      if (perimetre !== null) return reponse([], 0);
+      const [roles, total] = await Promise.all([
+        this.prisma.role.findMany({ select: { nomRole: true }, orderBy: { nomRole: 'asc' }, ...pagination }),
+        this.prisma.role.count(),
+      ]);
+      return reponse(
+        roles.map((r) => ({ ref: r.nomRole, libelle: r.nomRole, departement: null })),
+        total,
+      );
+    }
+
+    if (typeCible === TypeCibleDiffusion.DEPARTEMENT) {
+      const where: Prisma.DepartementWhereInput = perimetre ? { id: { in: [...perimetre.departementIds] } } : {};
+      const [departements, total] = await Promise.all([
+        this.prisma.departement.findMany({
+          where,
+          select: { id: true, nom: true },
+          orderBy: [{ nom: 'asc' }, { id: 'asc' }],
+          ...pagination,
+        }),
+        this.prisma.departement.count({ where }),
+      ]);
+      return reponse(
+        departements.map((d) => ({ ref: d.id, libelle: d.nom, departement: null })),
+        total,
+      );
+    }
+
+    const where: Prisma.SectionAcademiqueWhereInput = {
+      actif: true,
+      ...(perimetre ? { id: { in: [...perimetre.sectionIds] } } : {}),
+    };
+    const [sections, total] = await Promise.all([
+      this.prisma.sectionAcademique.findMany({
+        where,
+        select: { id: true, libelle: true, departement: { select: { nom: true } } },
+        orderBy: [{ libelle: 'asc' }, { id: 'asc' }],
+        ...pagination,
+      }),
+      this.prisma.sectionAcademique.count({ where }),
+    ]);
+    return reponse(
+      sections.map((s) => ({ ref: s.id, libelle: s.libelle, departement: s.departement.nom })),
+      total,
+    );
   }
 
   /** Diffusions émises par l'utilisateur ; toutes pour ADMIN. */

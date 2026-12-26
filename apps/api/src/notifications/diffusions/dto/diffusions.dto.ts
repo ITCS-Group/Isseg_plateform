@@ -68,6 +68,24 @@ export class EmettreDiffusionDto {
 
 export class ListDiffusionsQueryDto extends PaginationDto {}
 
+export class ListCiblesQueryDto extends PaginationDto {
+  @ApiProperty({ enum: TypeCibleDiffusion })
+  @IsEnum(TypeCibleDiffusion)
+  typeCible: TypeCibleDiffusion;
+}
+
+export class CibleDiffusionDto {
+  @ApiProperty({ description: 'Valeur de `cible` à l’envoi : nom du rôle ou identifiant' }) ref: string;
+  @ApiProperty() libelle: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Département d’une section' })
+  departement: string | null;
+}
+
+export class PaginatedCiblesResponseDto {
+  @ApiProperty({ type: [CibleDiffusionDto] }) data: CibleDiffusionDto[];
+  @ApiProperty({ type: PaginationMetaDto }) meta: PaginationMetaDto;
+}
+
 export const STATUTS_ACCUSE = ['ACCUSE', 'NON_ACCUSE', 'LU', 'NON_LU'] as const;
 export type StatutAccuse = (typeof STATUTS_ACCUSE)[number];
 

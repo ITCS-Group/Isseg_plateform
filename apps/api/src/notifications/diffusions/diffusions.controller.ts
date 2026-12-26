@@ -10,8 +10,10 @@ import {
   DiffusionResponseDto,
   EmettreDiffusionDto,
   ListAccusesQueryDto,
+  ListCiblesQueryDto,
   ListDiffusionsQueryDto,
   PaginatedAccusesResponseDto,
+  PaginatedCiblesResponseDto,
   PaginatedDiffusionsResponseDto,
 } from './dto/diffusions.dto';
 
@@ -57,6 +59,19 @@ export class DiffusionsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaginatedDiffusionsResponseDto> {
     return this.diffusions.lister(query, user);
+  }
+
+  @Get('cibles')
+  @ApiOperation({
+    summary: 'Rôles, départements ou sections que je peux viser',
+    description: 'Un rôle à périmètre ne reçoit que ses départements et sections, et aucun rôle.',
+  })
+  @ApiResponse({ status: 200, type: PaginatedCiblesResponseDto })
+  cibles(
+    @Query() query: ListCiblesQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedCiblesResponseDto> {
+    return this.diffusions.cibles(query, user);
   }
 
   @Get(':id')

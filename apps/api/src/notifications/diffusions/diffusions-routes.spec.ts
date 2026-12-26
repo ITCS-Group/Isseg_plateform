@@ -34,6 +34,7 @@ describe('Routes /diffusions (B-07)', () => {
     lister: jest.fn(),
     detail: jest.fn(),
     accuses: jest.fn(),
+    cibles: jest.fn(),
   };
 
   /** Authentification simulée : rôles lus dans l'en-tête `x-roles`. */
@@ -90,7 +91,8 @@ describe('Routes /diffusions (B-07)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     diffusions.rolesEmetteurs.mockReturnValue(['ADMIN', 'SECRETARIAT_CENTRAL']);
-    for (const fn of [diffusions.emettre, diffusions.lister, diffusions.detail, diffusions.accuses]) {
+    const { emettre, lister, detail, accuses, cibles } = diffusions;
+    for (const fn of [emettre, lister, detail, accuses, cibles]) {
       fn.mockResolvedValue({ id: DIFFUSION_ID });
     }
   });
@@ -125,6 +127,7 @@ describe('Routes /diffusions (B-07)', () => {
     for (const roles of ['ENSEIGNANT', 'ETUDIANT', '']) {
       expect((await appel('', roles, { method: 'POST', body: JSON.stringify(annonce) })).status).toBe(403);
       expect((await appel('', roles)).status).toBe(403);
+      expect((await appel('/cibles?typeCible=ROLE', roles)).status).toBe(403);
       expect((await appel(`/${DIFFUSION_ID}`, roles)).status).toBe(403);
       expect((await appel(`/${DIFFUSION_ID}/accuses`, roles)).status).toBe(403);
     }
@@ -151,6 +154,17 @@ describe('Routes /diffusions (B-07)', () => {
       { page: 2, limit: 5 },
       expect.objectContaining({ roles: ['ADMIN'] }),
     );
+  });
+
+  it('GET /cibles : type obligatoire et validé, non confondu avec un identifiant', async () => {
+    expect((await appel('/cibles?typeCible=SECTION&limit=100', 'CHEF_DEPARTEMENT')).status).toBe(200);
+    expect(diffusions.cibles).toHaveBeenCalledWith(
+      expect.objectContaining({ typeCible: 'SECTION', limit: 100 }),
+      expect.objectContaining({ roles: ['CHEF_DEPARTEMENT'] }),
+    );
+    expect((await appel('/cibles', 'ADMIN')).status).toBe(400);
+    expect((await appel('/cibles?typeCible=CLASSE', 'ADMIN')).status).toBe(400);
+    expect(diffusions.detail).not.toHaveBeenCalled();
   });
 
   it('GET /:id et /:id/accuses : délégation, UUID et statut validés', async () => {

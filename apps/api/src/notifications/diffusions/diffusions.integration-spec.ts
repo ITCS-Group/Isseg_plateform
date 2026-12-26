@@ -405,6 +405,46 @@ describe('DiffusionsService — habilitations (B-07)', () => {
   });
 });
 
+describe('DiffusionsService — cibles proposées (B-07)', () => {
+  const refs = async (typeCible: TypeCibleDiffusion, user: Compte) =>
+    (await diffusions.cibles({ ...PAGE, typeCible }, user)).data.map((c) => c.ref);
+
+  it('rôle émetteur : tous les rôles et départements, sections ouvertes avec leur département', async () => {
+    const s = await scenario();
+    const secretariat = await compte(['SECRETARIAT_CENTRAL']);
+    await prisma.sectionAcademique.create({
+      data: { code: uid('S'), libelle: 'Fermée', departementId: s.departement.id, actif: false },
+    });
+    expect(await refs(TypeCibleDiffusion.ROLE, secretariat)).toEqual(
+      expect.arrayContaining(['ENSEIGNANT', 'ETUDIANT']),
+    );
+    expect(await refs(TypeCibleDiffusion.DEPARTEMENT, secretariat)).toEqual([
+      s.autreDepartement.id,
+      s.departement.id,
+    ]);
+    const sections = await diffusions.cibles(
+      { ...PAGE, typeCible: TypeCibleDiffusion.SECTION },
+      secretariat,
+    );
+    expect(sections).toEqual({
+      data: [{ ref: s.section.id, libelle: 'Psychologie', departement: 'Sciences humaines' }],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+  });
+
+  it('rôle à périmètre : ses départements et sections seulement, aucun rôle', async () => {
+    const s = await scenario();
+    await prisma.sectionAcademique.create({
+      data: { code: uid('S'), libelle: 'Autre', departementId: s.autreDepartement.id },
+    });
+    expect(await refs(TypeCibleDiffusion.ROLE, s.chefDep)).toEqual([]);
+    expect(await refs(TypeCibleDiffusion.DEPARTEMENT, s.chefDep)).toEqual([s.departement.id]);
+    expect(await refs(TypeCibleDiffusion.SECTION, s.chefDep)).toEqual([s.section.id]);
+    expect(await refs(TypeCibleDiffusion.DEPARTEMENT, s.chefSec)).toEqual([]);
+    expect(await refs(TypeCibleDiffusion.SECTION, s.chefSec)).toEqual([s.section.id]);
+  });
+});
+
 describe('DiffusionsService — suivi (B-07)', () => {
   it('compteurs et tableau des accusés : filtre, tri, pagination, consultation journalisée', async () => {
     const s = await scenario();
