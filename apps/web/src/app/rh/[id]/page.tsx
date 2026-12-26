@@ -15,7 +15,8 @@ import { ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchSt
 import { DetailItem, SECONDARY_BUTTON_CLASS, StatusBadge, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { useAuthStore } from "@/lib/auth";
-import type { ContenuFiche, FichePersonnel } from "@/lib/types/personnel";
+import type { ContenuEnseignant, ContenuFiche, FichePersonnel } from "@/lib/types/personnel";
+import { FicheEnseignant } from "../_components/FicheEnseignant";
 import { FicheForm } from "../_components/FicheForm";
 import { PAGE_PERSONNEL, STATUTS_EMPLOI } from "../_lib/personnel";
 
@@ -25,7 +26,7 @@ export default function FichePersonnelPage({ params }: { params: { id: string } 
   const chemin = `/personnels/${params.id}`;
   const { data: fiche, status, error, reload, setData } = useResource<FichePersonnel>(chemin, accessToken);
   const { submitting, error: refus, run, reset } = useSubmit();
-  const [enCours, setEnCours] = useState<"" | "modification" | "situation">("");
+  const [enCours, setEnCours] = useState<"" | "modification" | "enseignant" | "situation">("");
   const [message, setMessage] = useState("");
 
   function ouvrir(suivant: typeof enCours) {
@@ -35,11 +36,23 @@ export default function FichePersonnelPage({ params }: { params: { id: string } 
   }
 
   async function envoyer(body: Partial<ContenuFiche> | { actif: boolean }, texte: string) {
-    const maj = await run<FichePersonnel>(chemin, "PATCH", body);
+    afficher(await run<FichePersonnel>(chemin, "PATCH", body), texte);
+  }
+
+  function afficher(maj: FichePersonnel | null, texte: string) {
     if (!maj) return;
     setData(maj);
     setEnCours("");
     setMessage(texte);
+  }
+
+  async function enregistrerEnseignant(contenu: ContenuEnseignant) {
+    const actuel = fiche?.enseignant;
+    if (actuel && actuel.specialite === contenu.specialite && actuel.grade === contenu.grade) return ouvrir("");
+    afficher(
+      await run<FichePersonnel>(`${chemin}/enseignant`, "PUT", contenu),
+      actuel ? "Spécialité et grade enregistrés." : "La personne est enregistrée comme enseignant.",
+    );
   }
 
   function enregistrer(contenu: ContenuFiche) {
@@ -100,6 +113,16 @@ export default function FichePersonnelPage({ params }: { params: { id: string } 
                   <DetailItem label="Mise à jour le">{formatDateTime(fiche.updatedAt)}</DetailItem>
                 </dl>
               </section>
+
+              <FicheEnseignant
+                fiche={fiche}
+                editing={enCours === "enseignant"}
+                submitting={submitting}
+                apiError={refus}
+                onEdit={() => ouvrir("enseignant")}
+                onSubmit={(contenu) => void enregistrerEnseignant(contenu)}
+                onCancel={() => ouvrir("")}
+              />
 
               <section
                 aria-labelledby="titre-situation"

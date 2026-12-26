@@ -14,10 +14,18 @@ export type StatutEmploi = "FONCTIONNAIRE" | "CONTRACTUEL" | "VACATAIRE";
 export interface FichePersonnel extends Personnel {
   statutEmploi: StatutEmploi;
   dateEmbauche: string;
+  /** `null` : personne qui n'enseigne pas. */
+  enseignant: ({ id: string } & ContenuEnseignant) | null;
   /** `false` : personne partie ou suspendue. */
   actif: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Corps de PUT /personnels/:id/enseignant ; le grade est un texte libre. */
+export interface ContenuEnseignant {
+  specialite: string;
+  grade: string;
 }
 
 /** Miroir de CompteDisponibleDto — GET /personnels/comptes-disponibles. */

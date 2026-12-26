@@ -21,7 +21,7 @@ import { ChoixDepartement } from "./_components/ChoixDepartement";
 import { PAGE_PERSONNEL, STATUTS_EMPLOI } from "./_lib/personnel";
 
 /** Une valeur vide ne filtre pas. Par défaut, les personnes en activité. */
-const DEPART = { q: "", departementId: "", statutEmploi: "", actif: "true" };
+const DEPART = { q: "", departementId: "", statutEmploi: "", enseignant: "", actif: "true" };
 
 /** Fiches du personnel — GET /personnels. */
 export default function PersonnelPage() {
@@ -62,16 +62,18 @@ export default function PersonnelPage() {
         role="search"
         className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 lg:grid-cols-2"
       >
-        <Field label="Nom, matricule ou poste" htmlFor="q">
-          <input
-            id="q"
-            type="search"
-            maxLength={100}
-            value={saisie.q}
-            onChange={(e) => setSaisie({ ...saisie, q: e.target.value })}
-            className={INPUT_CLASS}
-          />
-        </Field>
+        <div className="min-w-0 lg:col-span-2">
+          <Field label="Nom, matricule ou poste" htmlFor="q">
+            <input
+              id="q"
+              type="search"
+              maxLength={100}
+              value={saisie.q}
+              onChange={(e) => setSaisie({ ...saisie, q: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </Field>
+        </div>
         <ChoixDepartement
           id="filtre-departement"
           value={saisie.departementId}
@@ -91,6 +93,18 @@ export default function PersonnelPage() {
                 {libelle}
               </option>
             ))}
+          </select>
+        </Field>
+        <Field label="Enseignement" htmlFor="filtre-enseignant">
+          <select
+            id="filtre-enseignant"
+            value={saisie.enseignant}
+            onChange={(e) => setSaisie({ ...saisie, enseignant: e.target.value })}
+            className={INPUT_CLASS}
+          >
+            <option value="">Tout le personnel</option>
+            <option value="true">Enseignants</option>
+            <option value="false">Autres agents</option>
           </select>
         </Field>
         <Field label="Situation" htmlFor="filtre-actif">
@@ -142,6 +156,7 @@ export default function PersonnelPage() {
                     <span className="min-w-0 break-words font-medium text-navy">
                       {p.prenom} {p.nom}
                     </span>
+                    {p.enseignant && <StatusBadge label="Enseignant" className="bg-navy/10 text-navy" />}
                     {!p.actif && (
                       <StatusBadge label="Parti ou suspendu" className="bg-status-neutral/10 text-status-neutral" />
                     )}
@@ -152,6 +167,11 @@ export default function PersonnelPage() {
                   <span className="mt-0.5 block break-words text-sm text-navy/60">
                     {p.departement?.nom ?? "Sans département"} · {p.matricule}
                   </span>
+                  {p.enseignant && (
+                    <span className="mt-0.5 block break-words text-sm text-navy/60">
+                      {p.enseignant.grade} · {p.enseignant.specialite}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
