@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/api";
 
 export type ResourceStatus = "loading" | "ready" | "error";
@@ -17,16 +17,22 @@ export function useResource<T>(path: string, token: string | null, enabled = tru
   /** Code HTTP du dernier échec ; null en cas de panne réseau. */
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
+  /** Dernier appel lancé : sur un réseau lent, une réponse plus ancienne peut arriver après la sienne. */
+  const dernierAppel = useRef(0);
+
   const load = useCallback(async () => {
     if (!token || !enabled) return;
+    const appel = ++dernierAppel.current;
     setStatus("loading");
     setError("");
     setErrorStatus(null);
     try {
       const result = await apiFetch<T>(path, { token });
+      if (appel !== dernierAppel.current) return;
       setData(result);
       setStatus("ready");
     } catch (e) {
+      if (appel !== dernierAppel.current) return;
       setError(e instanceof ApiError ? e.message : "Erreur réseau — vérifiez votre connexion.");
       setErrorStatus(e instanceof ApiError ? e.status : null);
       setStatus("error");

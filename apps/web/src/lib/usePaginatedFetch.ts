@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError } from "./api";
 import type { Paginated, PaginationMeta } from "./pagination";
 
@@ -45,9 +45,12 @@ export function usePaginatedFetch<T>(
   const [refetchIndex, setRefetchIndex] = useState(0);
 
   const paramsKey = JSON.stringify(params ?? {});
+  /** Dernier appel lancé : sur un réseau lent, une réponse plus ancienne peut arriver après la sienne. */
+  const dernierAppel = useRef(0);
 
   const fetchPage = useCallback(async () => {
     if (!enabled) return;
+    const appel = ++dernierAppel.current;
     setStatus("loading");
     try {
       const query = new URLSearchParams({
@@ -56,10 +59,12 @@ export function usePaginatedFetch<T>(
         ...JSON.parse(paramsKey),
       });
       const result = await apiFetch<Paginated<T>>(`${path}?${query.toString()}`, { token });
+      if (appel !== dernierAppel.current) return;
       setData(result.data);
       setMeta(result.meta);
       setStatus("ready");
     } catch (e) {
+      if (appel !== dernierAppel.current) return;
       setError(e instanceof ApiError ? e.message : "Erreur réseau");
       setStatus("error");
     }
