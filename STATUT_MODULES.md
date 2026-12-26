@@ -1428,7 +1428,10 @@ entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
 Backend livré (S-04, `apps/api/src/scolarite/installation/`) : fiche
 d'installation établie par le chef de section et écart d'effectifs inscrits /
 installés (entretien Groupe 3, § 4 : exemple cité de 35 absents sur environ
-650). Aucun écran.
+650). Écrans livrés pour l'année active (`/pedagogie/installations`,
+`/scolarite/installations`) : effectifs par section et par classe, liste des
+inscrits, installation et annulation par le chef de section, alerte de la
+Scolarité. Pas encore d'écran pour les observations ni les années passées.
 
 - **Routes** : `GET /installations` (inscriptions actives de l'année et leur
   installation ; filtres `anneeId`, `sectionId`, `classeId`, `statut` =

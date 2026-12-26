@@ -14,9 +14,11 @@ import {
   ListChecks,
   MessageSquareWarning,
   Network,
+  UserCheck,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
+import { PAGE_INSTALLATIONS_PEDAGOGIE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
@@ -59,6 +61,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     href: PAGE_CORRECTIONS,
     roles: ROLES_DECISION_CORRECTION,
   },
+  { key: "installations", label: "Installation en section", icon: UserCheck, href: PAGE_INSTALLATIONS_PEDAGOGIE },
   {
     key: "regles",
     label: "Règles de calcul",
