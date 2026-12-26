@@ -60,8 +60,6 @@ export default function AnnoncesLayout({ children }: { children: ReactNode }) {
         items={[{ key: "annonces", label: "Annonces envoyées", icon: Megaphone }]}
         activeKey="annonces"
         onSelect={() => router.push("/annonces")}
-        userName={userName}
-        userRole={userRole}
         onLogout={logout}
         footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}

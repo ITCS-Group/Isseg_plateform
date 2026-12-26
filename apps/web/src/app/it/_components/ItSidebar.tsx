@@ -36,14 +36,12 @@ const NAV_ITEMS: NavEntry[] = [
 ];
 
 interface ItSidebarProps {
-  userName: string;
-  userRole: string;
   /** Rôles bruts de l'utilisateur — sert uniquement à filtrer "Synthèse" (@Roles backend réel, pas une page manquante). */
   roles: string[];
   onLogout: () => void;
 }
 
-export function ItSidebar({ userName, userRole, roles, onLogout }: ItSidebarProps) {
+export function ItSidebar({ roles, onLogout }: ItSidebarProps) {
   const [open, setOpen] = useState(true);
   const pathname = usePathname();
 
@@ -53,10 +51,10 @@ export function ItSidebar({ userName, userRole, roles, onLogout }: ItSidebarProp
 
   return (
     <aside
-      className="sidebar-scroll sticky top-0 flex h-screen flex-shrink-0 self-start flex-col overflow-y-auto bg-navy text-white transition-all duration-200"
+      className="sticky top-0 flex h-screen flex-shrink-0 self-start flex-col overflow-hidden bg-navy text-white transition-all duration-200"
       style={{ width: open ? 220 : 64 }}
     >
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-5">
+      <div className="flex flex-shrink-0 items-center gap-3 border-b border-white/10 px-4 py-5">
         <div className="flex-shrink-0">
           <IssegLogo size={28} />
         </div>
@@ -71,46 +69,44 @@ export function ItSidebar({ userName, userRole, roles, onLogout }: ItSidebarProp
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href;
+      {/* Seul le menu défile : le logo et la déconnexion restent en place. */}
+      <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <nav className="flex-1 space-y-1 px-3 py-4">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const isActive = pathname === item.href;
 
-          const content = (
-            <span className="flex items-center gap-3">
-              <Icon size={18} strokeWidth={1.75} className="flex-shrink-0" />
-              {open && <span className="truncate">{item.label}</span>}
-            </span>
-          );
+            const content = (
+              <span className="flex items-center gap-3">
+                <Icon size={18} strokeWidth={1.75} className="flex-shrink-0" />
+                {open && <span className="truncate">{item.label}</span>}
+              </span>
+            );
 
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              className={`flex items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                isActive
-                  ? "bg-white/10 font-medium text-white"
-                  : "text-white/70 hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              {content}
-            </Link>
-          );
-        })}
-      </nav>
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                className={`flex items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                  isActive
+                    ? "bg-white/10 font-medium text-white"
+                    : "text-white/70 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {content}
+              </Link>
+            );
+          })}
+        </nav>
 
-      <AutresEspaces replie={!open} />
+        <AutresEspaces replie={!open} />
+      </div>
 
-      <div className="border-t border-white/10 px-4 py-4">
-        {open && (
-          <div className="mb-3 min-w-0">
-            <p className="truncate text-sm font-medium">{userName}</p>
-            <p className="truncate text-xs text-white/60">{userRole}</p>
-          </div>
-        )}
+      <div className="flex-shrink-0 border-t border-white/10 px-3 py-3">
         <button
           type="button"
           onClick={onLogout}
+          aria-label="Déconnexion"
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/5 hover:text-white"
         >
           <LogOut size={16} strokeWidth={1.75} className="flex-shrink-0" />
