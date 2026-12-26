@@ -50,7 +50,7 @@ export function etatPool(m: Metriques, reference: Releve): EtatPool {
     ([, n], k) => (vus += n - (reference.tranches[k]?.[1] ?? 0)) >= rang,
   );
   // -1 : attente au-delà de la dernière borne.
-  const borne = actuel.tranches.at(i)?.[0] ?? 0;
+  const borne = actuel.tranches[i < 0 ? actuel.tranches.length - 1 : i]?.[0] ?? 0;
   return {
     ouvertes: jauge(m, 'prisma_pool_connections_open'),
     occupees: jauge(m, 'prisma_pool_connections_busy'),
