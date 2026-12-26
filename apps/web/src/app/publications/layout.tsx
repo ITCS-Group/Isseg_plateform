@@ -2,15 +2,20 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { BookMarked } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BookMarked, Library } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_PUBLICATIONS, ROLES_ESPACE_PUBLICATIONS } from "./_lib/publications";
 
-const NAV_ENTRIES: AppSidebarItem[] = [{ key: "publications", label: "Publications", icon: BookMarked }];
+const PAGE_CATALOGUE = `${PAGE_PUBLICATIONS}/catalogue`;
+
+const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
+  { key: "publications", label: "Publications", icon: BookMarked, href: PAGE_PUBLICATIONS },
+  { key: "catalogue", label: "Catalogue", icon: Library, href: PAGE_CATALOGUE },
+];
 
 /**
  * Shell de l'espace Éditions : garde d'accès exécutée une seule fois ici, les
@@ -20,6 +25,7 @@ const NAV_ENTRIES: AppSidebarItem[] = [{ key: "publications", label: "Publicatio
 export default function PublicationsLayout({ children }: { children: ReactNode }) {
   const { user, status, allowed, logout } = useRoleGuard(ROLES_ESPACE_PUBLICATIONS);
   const router = useRouter();
+  const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   if (status !== "ready" || !user) {
@@ -64,8 +70,11 @@ export default function PublicationsLayout({ children }: { children: ReactNode }
       <AppSidebar
         banner="Éditions"
         items={NAV_ENTRIES}
-        activeKey="publications"
-        onSelect={() => router.push(PAGE_PUBLICATIONS)}
+        activeKey={pathname === PAGE_CATALOGUE ? "catalogue" : "publications"}
+        onSelect={(key) => {
+          const entry = NAV_ENTRIES.find((e) => e.key === key);
+          if (entry) router.push(entry.href);
+        }}
         userName={userName}
         userRole={userRole}
         onLogout={logout}

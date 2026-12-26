@@ -24,8 +24,8 @@ export interface NoticeSaisie {
   numeroRevue?: string;
 }
 
-/** Dates AAAA-MM-JJ, sauf `creeLe`, `saisiLe`, `ajouteeLe` et `isbnAttribueLe`. */
-export interface Publication {
+/** GET /publications/catalogue. Dates AAAA-MM-JJ, sauf `creeLe`, `saisiLe`, `ajouteeLe` et `isbnAttribueLe`. */
+export interface NoticePublication {
   id: string;
   type: TypePublication;
   titre: string;
@@ -35,6 +35,9 @@ export interface Publication {
   isbn: string | null;
   datePublication: string | null;
   codeArchive: string | null;
+}
+
+export interface Publication extends NoticePublication {
   statut: StatutPublication;
   /** Tour de lecture : une révision demandée en ouvre un nouveau. */
   tour: number;

@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
   BookCopy,
+  BookMarked,
   BookOpen,
   Bookmark,
   CheckCircle2,
@@ -92,6 +93,13 @@ export default function BibliothequeDashboardPage() {
       icon: FileText,
     });
   }
+
+  shortcuts.push({
+    href: "/bibliotheque/publications",
+    label: "Publications de l'ISSEG",
+    description: "Consulter les ouvrages et les revues parus aux Éditions universitaires.",
+    icon: BookMarked,
+  });
 
   const value = (pick: (s: BibliothequeStatsResponseDto) => number) =>
     stats.data ? pick(stats.data).toLocaleString("fr-FR") : undefined;
