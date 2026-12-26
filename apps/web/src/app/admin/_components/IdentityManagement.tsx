@@ -266,7 +266,7 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
           haut de l'écran ; seul le contenu en dessous défile. */}
       <div className="sticky top-0 z-20 bg-page">
         {header}
-        <div className="px-6 pt-6">
+        <div className="pt-6 md:px-6">
           <div className="flex gap-1 overflow-x-auto border-b border-navy/10">
             {TABS.map((t) => (
               <button
@@ -291,12 +291,12 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
         </div>
       </div>
 
-      <div className="px-6 pt-6">
+      <div className="pt-6 md:px-6">
       {tab === "utilisateurs" && (
             <section>
               <h2 className="mb-4 text-lg font-semibold text-navy">Utilisateurs</h2>
 
-              <div className="mb-4 flex items-center gap-3">
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <input
                   type="text"
                   autoComplete="off"
@@ -306,12 +306,12 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
                     setPage(1);
                     setSearch(e.target.value);
                   }}
-                  className="w-full max-w-xs rounded border border-navy/20 px-3 py-2 text-sm"
+                  className="w-full rounded border border-navy/20 px-3 py-2 text-sm sm:max-w-xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowCreateForm((v) => !v)}
-                  className="flex flex-shrink-0 items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy transition-opacity hover:opacity-90"
+                  className="flex flex-shrink-0 items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy transition-opacity hover:opacity-90"
                 >
                   <UserPlus size={16} strokeWidth={1.75} />
                   Créer un compte
@@ -403,11 +403,11 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
               {utilisateurs && utilisateurs.data.length > 0 && (
                 <>
                   <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
-                    <table className="w-full table-fixed text-left text-sm">
+                    <table className="w-full min-w-[44rem] table-fixed text-left text-sm">
                       <thead className="border-b border-navy/10 text-navy/50">
                         <tr>
-                          <th className="w-2/5 px-4 py-3 font-medium">Utilisateur</th>
-                          <th className="w-1/4 px-4 py-3 font-medium">Rôles</th>
+                          <th className="w-[30%] px-4 py-3 font-medium">Utilisateur</th>
+                          <th className="w-[35%] px-4 py-3 font-medium">Rôles</th>
                           <th className="w-[15%] px-4 py-3 font-medium">Statut</th>
                           <th className="w-1/5 px-4 py-3 text-right font-medium">Actions</th>
                         </tr>

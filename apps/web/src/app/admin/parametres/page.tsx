@@ -36,7 +36,7 @@ export default function AdminParametresPage() {
   );
 
   return (
-    <div className="px-6">
+    <div className="px-4 md:px-6">
       {/* Les onglets restent en haut de l'écran pendant que le contenu défile.
           Sur « Utilisateurs & rôles », IdentityManagement les place dans son
           propre bloc collant, avec ses sous-onglets, pour ne former qu'un bloc. */}
