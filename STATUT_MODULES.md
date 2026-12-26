@@ -20,9 +20,9 @@ attendu, pas un bug.
 | Rôle | Compte de test | Module métier associé | État du module métier |
 |---|---|---|---|
 | `SUPER_ADMIN` | `super_admin@isseg.local` | (aucun — traité comme identique à `ADMIN` pour l'instant, même absence de permission ; à différencier plus tard si un besoin métier concret apparaît) | N/A |
-| `COMPTABLE` | `comptable@isseg.local` | Finance/RH | Non implémenté (aucun code) |
+| `COMPTABLE` | `comptable@isseg.local` | (aucun — la fonction réelle est l'agence comptable, rôle `AGENT_COMPTABLE`) | N/A |
 | `DIRECTEUR_INNOVATION` | `directeur_innovation@isseg.local` | Innovation Numérique | Centre d'innovation : non implémenté (agent `agent-innovation-numerique.md` non committé, non arbitré). Lecture des publications livrée (E-01, `GET /publications`, `EDITIONS_ROLES_LECTURE`), écran `/publications` en consultation |
-| `PARENT` | `parent@isseg.local` | Portail Parent | Non implémenté |
+| `PARENT` | `parent@isseg.local` | Portail Parent | Non implémenté ; besoin cité dans aucun entretien |
 
 Mot de passe de tous les comptes ci-dessus : identique au reste des comptes de
 test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
