@@ -3,9 +3,21 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Award, CalendarDays, ClipboardList, FileCheck2, FileInput, FileText, Flag, GraduationCap, LayoutDashboard } from "lucide-react";
+import {
+  Award,
+  CalendarDays,
+  ClipboardList,
+  FileCheck2,
+  FileInput,
+  FileText,
+  Flag,
+  GraduationCap,
+  LayoutDashboard,
+  UserCheck,
+} from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
+import { PAGE_INSTALLATIONS_SCOLARITE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_DEPOTS_SCOLARITE, ROLES_DEPOT_SCOLARITE } from "@/app/pedagogie/_lib/depots";
@@ -19,6 +31,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/scolarite" },
   { key: "dossiers", label: "Inscriptions", icon: ClipboardList, href: "/scolarite/dossiers" },
   { key: "imports", label: "Imports Parcoursup", icon: FileInput, href: PAGE_IMPORTS },
+  { key: "installations", label: "Installation en section", icon: UserCheck, href: PAGE_INSTALLATIONS_SCOLARITE },
   {
     key: "documents",
     label: "Documents officiels",
