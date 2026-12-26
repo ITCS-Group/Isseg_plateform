@@ -28,6 +28,7 @@ const ROLES: Record<string, string> = {
   CHEF_SECTION: "Chefs de section",
   SECRETAIRE_DEPARTEMENT: "Secrétaires de département",
   DGA_ETUDES: "DGA Études",
+  DGA_RECHERCHE: "DGA Recherche",
   DIRECTEUR_GENERAL: "Directeur général",
   SECRETARIAT_CENTRAL: "Secrétariat central",
   DAF: "DAF",

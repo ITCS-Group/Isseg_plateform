@@ -39,6 +39,7 @@ export const ROLE_DASHBOARD_ROUTES: Record<string, string> = {
   SECRETARIAT_CENTRAL: "/courrier",
   DIRECTEUR_INNOVATION: "/innovation",
   RESPONSABLE_PUBLICATIONS: "/publications",
+  DGA_RECHERCHE: "/publications",
   RESPONSABLE_IT: "/it",
   TECHNICIEN: "/it",
   CHARGE_TRAVAUX: "/travaux",

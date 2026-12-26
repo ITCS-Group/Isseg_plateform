@@ -25,12 +25,16 @@ export const CODE_ARCHIVE_PATTERN = "[A-Za-z0-9][A-Za-z0-9 ._\\/\\-]*";
 
 // Valeurs par défaut de EDITIONS_* (apps/api/src/editions/editions.config.ts).
 const ROLES_GESTION: readonly string[] = ["RESPONSABLE_PUBLICATIONS"];
+const ROLES_DECISION: readonly string[] = ["DGA_RECHERCHE"];
 export const ROLES_ESPACE_PUBLICATIONS: readonly string[] = [
   ...ROLES_GESTION,
+  ...ROLES_DECISION,
   "DIRECTEUR_INNOVATION",
   "DIRECTEUR_GENERAL",
 ];
 export const gerePublications = (roles: readonly string[]) => ROLES_GESTION.some((r) => roles.includes(r));
+/** Enregistre la décision du comité de lecture. */
+export const decidePublications = (roles: readonly string[]) => ROLES_DECISION.some((r) => roles.includes(r));
 export const REVUES = ["Pesso", "Faisceau"];
 const TYPES_ISBN_OBLIGATOIRE: readonly TypePublication[] = ["OUVRAGE"];
 export const isbnObligatoire = (type: TypePublication) => TYPES_ISBN_OBLIGATOIRE.includes(type);

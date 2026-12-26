@@ -14,6 +14,7 @@ import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import {
   API_PUBLICATIONS,
   badgePublication,
+  decidePublications,
   gerePublications,
   natureDe,
   PAGE_PUBLICATIONS,
@@ -25,7 +26,14 @@ import {
 /** Publications suivies par le service des Éditions — GET /publications (paginé). */
 export default function PublicationsPage() {
   const { accessToken, user } = useAuthStore();
-  const [filtres, setFiltres] = useState({ statut: "", type: "", q: "" });
+  const roles = user?.roles ?? [];
+  const gere = gerePublications(roles);
+  // Qui ne fait que décider arrive sur les publications que le comité examine.
+  const [filtres, setFiltres] = useState({
+    statut: decidePublications(roles) && !gere ? "EN_LECTURE" : "",
+    type: "",
+    q: "",
+  });
   const [recherche, setRecherche] = useState("");
 
   const params: Record<string, string> = Object.fromEntries(Object.entries(filtres).filter(([, v]) => v));
@@ -53,7 +61,7 @@ export default function PublicationsPage() {
         title="Publications"
         description="Du manuscrit reçu à la copie remise à la Bibliothèque."
         action={
-          gerePublications(user?.roles ?? []) ? (
+          gere ? (
             <LinkButton href={`${PAGE_PUBLICATIONS}/nouveau`}>
               <Plus size={16} strokeWidth={2} aria-hidden="true" />
               Enregistrer un manuscrit
