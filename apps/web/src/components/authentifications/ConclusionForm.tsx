@@ -34,6 +34,10 @@ export function ConclusionForm({
   refreshing: boolean;
 }) {
   const { submitting, error, run, reset } = useSubmit();
+  // Refus que l'API formule avec ses statuts internes : la demande a déjà avancé.
+  const erreur = error.startsWith("La demande est close")
+    ? "Cette demande a été close entre-temps. Actualisez la demande pour voir sa conclusion."
+    : error;
   const [resultat, setResultat] = useState<ResultatAuthentification | "">("");
   const [origineChoisie, setOrigineChoisie] = useState<"plateforme" | "registre" | "aucune" | "">("");
   const [reference, setReference] = useState("");
@@ -187,7 +191,7 @@ export function ConclusionForm({
           >
             La conclusion est définitive : une erreur demanderait d&rsquo;enregistrer une nouvelle demande.
           </ConfirmPanel>
-          <ErreurAction message={error} onRefresh={onRefresh} refreshing={refreshing} />
+          <ErreurAction message={erreur} onRefresh={onRefresh} refreshing={refreshing} />
         </>
       )}
       {mode === "classer" && (
@@ -204,7 +208,7 @@ export function ConclusionForm({
             onSubmit={classer}
             onCancel={fermer}
           />
-          <ErreurAction message={error} onRefresh={onRefresh} refreshing={refreshing} />
+          <ErreurAction message={erreur} onRefresh={onRefresh} refreshing={refreshing} />
         </>
       )}
     </section>
