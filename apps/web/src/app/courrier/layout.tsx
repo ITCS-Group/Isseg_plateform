@@ -2,16 +2,18 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { BookOpenCheck } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BookOpenCheck, PenLine } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_COURRIER, ROLES_ESPACE_COURRIER } from "./_lib/courriers";
+import { PAGE_PROJETS } from "./_lib/projets-actes";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "registres", label: "Registres du courrier", icon: BookOpenCheck, href: PAGE_COURRIER },
+  { key: "projets", label: "Projets d'actes", icon: PenLine, href: PAGE_PROJETS },
 ];
 
 /**
@@ -21,6 +23,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
  */
 export default function CourrierLayout({ children }: { children: ReactNode }) {
   const { user, status, allowed, logout } = useRoleGuard(ROLES_ESPACE_COURRIER);
+  const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -66,7 +69,7 @@ export default function CourrierLayout({ children }: { children: ReactNode }) {
       <AppSidebar
         banner="Espace Courrier"
         items={NAV_ENTRIES}
-        activeKey="registres"
+        activeKey={pathname === PAGE_PROJETS || pathname.startsWith(`${PAGE_PROJETS}/`) ? "projets" : "registres"}
         onSelect={(key) => {
           const entry = NAV_ENTRIES.find((e) => e.key === key);
           if (entry) router.push(entry.href);
