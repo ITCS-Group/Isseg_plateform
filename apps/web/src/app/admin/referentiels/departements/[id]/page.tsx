@@ -8,6 +8,7 @@ import { ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchSt
 import { DetailItem, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { DeleteSection } from "../../_components/DeleteSection";
 import { DepartementForm } from "../../_components/DepartementForm";
+import { DirecteurDepartement } from "../../_components/DirecteurDepartement";
 import { FicheHeader } from "../../_components/FicheHeader";
 import { REFERENTIELS_ROUTES, changedFields, formatDateTime } from "../../_lib/referentiels";
 import { useEditableResource } from "../../_lib/useEditableResource";
@@ -15,7 +16,7 @@ import { useSubmit } from "../../_lib/useSubmit";
 
 /**
  * Fiche d'un département — GET /departements/:id, modification (PATCH, seuls
- * les champs changés sont envoyés) et suppression (DELETE, refusée par l'API
+ * les champs changés sont envoyés), désignation du directeur et suppression (DELETE, refusée par l'API
  * tant que des filières ou des personnels y sont rattachés).
  */
 export default function DepartementFichePage({ params }: { params: { id: string } }) {
@@ -87,9 +88,6 @@ export default function DepartementFichePage({ params }: { params: { id: string 
                   <span className="font-mono">{departement.code}</span>
                 </DetailItem>
                 <DetailItem label="Nom">{departement.nom}</DetailItem>
-                <DetailItem label="Directeur">
-                  {departement.directeurId ? "Désigné" : "Non désigné"}
-                </DetailItem>
                 <div className="min-w-0 sm:col-span-2 xl:col-span-3">
                   <DetailItem label="Description">
                     <span className="whitespace-pre-line">{departement.description}</span>
@@ -98,10 +96,17 @@ export default function DepartementFichePage({ params }: { params: { id: string 
                 <DetailItem label="Créé le">{formatDateTime(departement.createdAt)}</DetailItem>
                 <DetailItem label="Mis à jour le">{formatDateTime(departement.updatedAt)}</DetailItem>
               </dl>
-              <p className="mt-4 text-xs text-navy/50">
-                La désignation du directeur n&rsquo;est pas encore disponible depuis cet écran.
-              </p>
             </section>
+          )}
+
+          {!editing && (
+            <DirecteurDepartement
+              departement={departement}
+              onChange={(maj, message) => {
+                replace(maj);
+                setNotice(message);
+              }}
+            />
           )}
 
           <DeleteSection
