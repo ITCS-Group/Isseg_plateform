@@ -861,8 +861,13 @@ Backend livré (B-06a, `apps/api/src/documents/`) : registres de numérotation,
 documents numérotés générés en PDF par le worker, archivés par le stockage
 (B-04) et vérifiables publiquement. Générateur livré (B-06b,
 `apps/worker/src/documents-pdf/`) : consommateur de la file `documents-pdf`,
-désactivé par défaut (`DOCUMENTS_ACTIFS=false`). Aucun écran. Premier module
-métier consommateur : relevés de notes (N-08).
+désactivé par défaut (`DOCUMENTS_ACTIFS=false`). Premier module métier
+consommateur : relevés de notes (N-08). Écran des registres livré
+(`/admin/registres`, `ADMIN`) : il signale les registres que la plateforme
+attend et qui manquent, les crée, les renomme et les suspend. Un nouveau
+registre attendu par un module s'ajoute à `REGISTRES_ATTENDUS`
+(`apps/web/src/app/admin/registres/_lib/registres.ts`). Le suivi des documents
+générés (`GET /documents`) n'a pas d'écran.
 
 - **Routes** : `GET/POST /registres-numerotation`, `PATCH
   /registres-numerotation/:id` (`ADMIN`) ; `GET /documents` (`ADMIN`, paginé),

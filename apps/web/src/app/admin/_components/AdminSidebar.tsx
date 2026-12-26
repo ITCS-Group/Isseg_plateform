@@ -14,6 +14,7 @@ import {
   BarChart3,
   Settings,
   Network,
+  Hash,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -46,6 +47,7 @@ const NAV_ITEMS: NavEntry[] = [
     href: "/admin/referentiels",
     matchPrefix: true,
   },
+  { key: "registres", label: "Registres", icon: Hash, href: "/admin/registres" },
   { key: "settings", label: "Paramètres", icon: Settings, href: "/admin/parametres", matchPrefix: true },
 ];
 
