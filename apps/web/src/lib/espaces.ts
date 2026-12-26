@@ -1,6 +1,7 @@
 import {
   ClipboardList,
   GraduationCap,
+  HardHat,
   Contact,
   Fuel,
   Landmark,
@@ -27,6 +28,7 @@ import { ROLES_ESPACE_MARCHES } from "@/app/marches/_lib/plans";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
 import { ROLES_ESPACE_RH } from "@/app/rh/_lib/personnel";
 import { ROLES_ESPACE_SCOLARITE } from "@/app/scolarite/_lib/inscriptions";
+import { ROLES_ESPACE_TRAVAUX } from "@/app/travaux/_lib/travaux";
 import { ROLE_DASHBOARD_ROUTES } from "./routes";
 
 export interface Espace {
@@ -56,8 +58,9 @@ export const ESPACES: readonly Espace[] = [
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
   { href: "/energie", label: "Énergie", icon: Fuel, roles: ROLES_ESPACE_ENERGIE },
   { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
-  // En dernier : jamais la page d'arrivée d'un compte qui a un autre espace.
+  // En derniers : jamais la page d'arrivée d'un compte qui a un autre espace.
   { href: "/annonces", label: "Annonces", icon: Megaphone, roles: ROLES_ESPACE_ANNONCES },
+  { href: "/travaux", label: "Travaux", icon: HardHat, roles: ROLES_ESPACE_TRAVAUX },
 ];
 
 /** Espaces ouverts à au moins un des rôles. */
