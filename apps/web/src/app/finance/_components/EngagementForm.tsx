@@ -11,7 +11,8 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
-import { formatMontant, lireMontant, montantSaisi } from "../_lib/engagements";
+import { lireMontant, montantSaisi } from "../_lib/engagements";
+import { MontantField } from "./MontantField";
 
 /** Miroirs des limites de CreerEngagementDto (API). */
 const OBJET_MAX = 500;
@@ -99,31 +100,7 @@ export function EngagementForm({
             className={INPUT_CLASS}
           />
         </Field>
-        <Field label="Montant (GNF)" htmlFor="montant" required>
-          <input
-            id="montant"
-            required
-            inputMode="decimal"
-            autoComplete="off"
-            value={saisieMontant}
-            onChange={(e) => setSaisieMontant(e.target.value)}
-            disabled={pending}
-            aria-describedby="montant-lu"
-            aria-invalid={!!saisieMontant.trim() && !montant}
-            className={INPUT_CLASS}
-          />
-          {/* Relecture du nombre de zéros avant l'envoi. */}
-          <p
-            id="montant-lu"
-            className={`mt-1 text-xs ${saisieMontant.trim() && !montant ? "text-status-red" : "text-navy/60"}`}
-          >
-            {montant
-              ? `Soit ${formatMontant(montant)}`
-              : saisieMontant.trim()
-                ? "Montant positif attendu, avec deux décimales au plus."
-                : "Exemple : 1 500 000"}
-          </p>
-        </Field>
+        <MontantField id="montant" label="Montant (GNF)" value={saisieMontant} onChange={setSaisieMontant} disabled={pending} />
         <Field label="Type de dépense" htmlFor="type-depense" hint="Il détermine les pièces à joindre.">
           <select
             id="type-depense"

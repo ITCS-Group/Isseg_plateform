@@ -1308,7 +1308,9 @@ l'engagement, suivi et paiement du mandat, PDF du bon.
 Backend livré (F-05, `apps/api/src/finance/recettes/`) : saisie de l'ordre de
 recettes, émission numérotée avec notification des signataires, constat du
 recouvrement ; échéancier des subventions trimestrielles de l'État, réceptions
-constatées, suivi attendu / reçu / écart et retards. Aucun écran. Source :
+constatées, suivi attendu / reçu / écart et retards. Écrans livrés pour les
+ordres (`/finance/recettes`) : saisie, pièces, émission, recouvrement,
+annulation ; aucun écran pour les subventions. Source :
 entretien Finances (« ordre de recettes et suivi des subventions
 trimestrielles, dont les versements sont irréguliers ») ; le fichier de l'ordre
 de recettes de la DAF (D-08) n'est **pas encore reçu** : les champs sont

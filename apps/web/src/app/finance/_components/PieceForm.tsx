@@ -9,14 +9,18 @@ import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
 import { Field, INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 
-/** Ajout d'une pièce : fichier (POST /fichiers) puis rattachement au dossier. */
-export function PieceEngagementForm({
-  engagementId,
-  exigees,
+/** Ajout d'une pièce : fichier (POST /fichiers) puis rattachement au dossier (POST `<api>/pieces`). */
+export function PieceForm({
+  api,
+  cible,
+  exigees = [],
   onDone,
 }: {
-  engagementId: string;
-  exigees: PieceExigeeEtat[];
+  /** Adresse du dossier dans l'API. */
+  api: string;
+  /** Dossier désigné au dépôt du fichier : l'API refuse une pièce déposée pour un autre. */
+  cible: { entity: string; entityId: string };
+  exigees?: PieceExigeeEtat[];
   onDone: () => void;
 }) {
   const { accessToken } = useAuthStore();
@@ -35,11 +39,10 @@ export function PieceEngagementForm({
     try {
       let fichierId = envoye?.fichier === fichier ? envoye.id : null;
       if (!fichierId) {
-        const cible = { entity: "EngagementDepense", entityId: engagementId };
         fichierId = (await deposerFichier(fichier, cible, accessToken)).id;
         setEnvoye({ fichier, id: fichierId });
       }
-      await apiFetch(`/engagements-depense/${engagementId}/pieces`, {
+      await apiFetch(`${api}/pieces`, {
         method: "POST",
         token: accessToken,
         body: { fichierId, ...(pieceExigeeId ? { pieceExigeeId } : {}) },
@@ -56,12 +59,12 @@ export function PieceEngagementForm({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Field
           label="Joindre une pièce"
-          htmlFor="fichier-engagement"
+          htmlFor="fichier-piece"
           hint="PDF ou image. Une pièce jointe ne se retire pas."
           wide={exigees.length === 0}
         >
           <input
-            id="fichier-engagement"
+            id="fichier-piece"
             type="file"
             accept={TYPES_FICHIER_ACCEPTES}
             onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
