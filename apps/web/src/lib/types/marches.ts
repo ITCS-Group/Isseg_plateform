@@ -43,3 +43,35 @@ export interface LignePlan extends ContenuLigne {
   /** Dernier marché ouvert pour cette ligne. */
   marche: { id: string; statut: StatutMarche } | null;
 }
+
+export interface Marche {
+  id: string;
+  ligneId: string;
+  ligne: { numeroLigne: number; typeMarche: string; modePassation: string; montantEstime: string; exercice: number };
+  reference: string | null;
+  objet: string;
+  statut: StatutMarche;
+  /** Échéance interne de l'étape en cours ; nulle une fois le marché terminé. */
+  echeanceEtape: string | null;
+  enRetard: boolean;
+  joursRetard: number;
+  titulaire: string | null;
+  montantAttribue: string | null;
+  dateAttribution: string | null;
+  dateReception: string | null;
+  motifCloture: string | null;
+  version: number;
+}
+
+export interface EtapeMarche {
+  statutAvant: StatutMarche | null;
+  statutApres: StatutMarche;
+  motif: string | null;
+  details: { observations?: string } | null;
+  createdAt: string;
+}
+
+export interface MarcheDetail extends Marche {
+  historique: EtapeMarche[];
+  liquidations: { id: string; numero: string; montant: string }[];
+}
