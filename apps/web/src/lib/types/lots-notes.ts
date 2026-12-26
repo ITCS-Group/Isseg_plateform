@@ -1,3 +1,4 @@
+import type { Paginated } from "@/lib/pagination";
 import type { NoteEpreuve, ReponsePresentation, SessionNotes, TypeEpreuve } from "./notes-etudiant";
 
 // Miroirs partiels de apps/api/src/pedagogie/{lot-notes,note-etudiant}/dto. Les dates JSON arrivent en `string`.
@@ -14,7 +15,7 @@ export type EtapeCircuitNotes =
 
 export type DecisionNotes = "APPROUVE" | "REJETE" | "RENVOYE";
 
-/** Ligne de GET /lots-notes et GET /lots-notes/a-decider. */
+/** Ligne de GET /lots-notes, GET /lots-notes/a-decider et GET /lots-notes/depots. */
 export interface LotNotes {
   id: string;
   coursClasseId: string;
@@ -24,6 +25,8 @@ export interface LotNotes {
   /** Verrou optimiste, renvoyé avec chaque décision. */
   version: number;
   publieLe: string | null;
+  /** Corrections approuvées après publication ; 0 pour la version publiée. */
+  versionRectificative: number;
   updatedAt: string;
   coursCode: string;
   coursTitre: string;
@@ -74,6 +77,11 @@ export interface EtudiantDepot {
   prenom: string;
   consulteLe: string | null;
   notes: NoteEpreuve[];
+}
+
+/** GET /lots-notes/:id/depot. */
+export interface DepotLot extends Paginated<EtudiantDepot> {
+  lot: LotNotes;
 }
 
 /** Ligne de GET /lots-notes/:id/presentation. */

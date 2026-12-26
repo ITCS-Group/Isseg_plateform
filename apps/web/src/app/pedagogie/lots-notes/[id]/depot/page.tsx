@@ -1,7 +1,6 @@
-import { redirect } from "next/navigation";
-import { PAGE_LOTS } from "../../../_lib/lots-notes";
+import { LoadingState } from "@/app/bibliotheque/_components/FetchStates";
 
-/** Adresse des notifications de dépôt : la fiche d'un lot publié en montre le contenu. */
-export default function DepotLotNotesPage({ params }: { params: { id: string } }) {
-  redirect(`${PAGE_LOTS}/${encodeURIComponent(params.id)}`);
+/** Adresse des notifications de publication : le layout conduit chacun à l'écran de son rôle. */
+export default function DepotLotNotesPage() {
+  return <LoadingState label="Chargement des notes…" />;
 }

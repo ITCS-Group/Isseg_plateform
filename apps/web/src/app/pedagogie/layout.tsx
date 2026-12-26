@@ -3,19 +3,32 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardCheck, GraduationCap, LayoutDashboard } from "lucide-react";
+import { ClipboardCheck, FileCheck2, GraduationCap, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
-import { ROLES_ESPACE_ENSEIGNANT } from "../enseignant/_lib/saisie";
-import { PAGE_LOTS, PAGE_LOTS_ENSEIGNANT } from "./_lib/lots-notes";
+import { adresseDuLot, PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
+import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/pedagogie" },
-  { key: "lots", label: "Validation des notes", icon: ClipboardCheck, href: PAGE_LOTS },
+  {
+    key: "lots",
+    label: "Validation des notes",
+    icon: ClipboardCheck,
+    href: PAGE_LOTS,
+    roles: ROLES_VALIDATION_NOTES,
+  },
+  {
+    key: "depots",
+    label: "Notes publiées",
+    icon: FileCheck2,
+    href: PAGE_DEPOTS_DEPARTEMENT,
+    roles: ROLES_DEPOT_DEPARTEMENT,
+  },
   {
     key: "diplomes",
     label: "Diplômes",
@@ -43,16 +56,13 @@ export default function PedagogieLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Les notifications du circuit mènent toutes ici, y compris celles de l'enseignant.
-  const lienEnseignant =
-    !allowed && pathname.startsWith(`${PAGE_LOTS}/`) && user?.roles.some((r) => ROLES_ESPACE_ENSEIGNANT.includes(r))
-      ? pathname.replace(PAGE_LOTS, PAGE_LOTS_ENSEIGNANT)
-      : null;
+  // Les notifications des notes mènent toutes ici, y compris celles d'un autre espace.
+  const adresse = user ? adresseDuLot(pathname, user.roles) : null;
   useEffect(() => {
-    if (lienEnseignant) router.replace(lienEnseignant);
-  }, [lienEnseignant, router]);
+    if (adresse) router.replace(adresse);
+  }, [adresse, router]);
 
-  if (status !== "ready" || !user || lienEnseignant) {
+  if (status !== "ready" || !user || adresse) {
     return (
       <div className="flex min-h-screen items-center justify-center text-navy/50" role="status">
         Chargement…
