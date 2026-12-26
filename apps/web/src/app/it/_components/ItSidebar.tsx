@@ -53,7 +53,7 @@ export function ItSidebar({ userName, userRole, roles, onLogout }: ItSidebarProp
 
   return (
     <aside
-      className="sidebar-scroll flex h-screen flex-shrink-0 flex-col overflow-y-auto bg-navy text-white transition-all duration-200"
+      className="sidebar-scroll sticky top-0 flex h-screen flex-shrink-0 self-start flex-col overflow-y-auto bg-navy text-white transition-all duration-200"
       style={{ width: open ? 220 : 64 }}
     >
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-5">

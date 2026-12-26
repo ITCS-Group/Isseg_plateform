@@ -53,9 +53,13 @@ export function AppSidebar({
         />
       )}
 
+      {/* À partir de md, sticky top-0 + self-start : la barre garde la hauteur de
+          l'écran et reste visible quand la page est plus longue que lui (sinon elle
+          défilait avec la page et laissait un vide sous elle). Fermé, le tiroir est
+          `invisible` : ses boutons ne prennent pas le focus du clavier. */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-shrink-0 flex-col bg-navy text-white transition-transform duration-200 md:static md:z-auto md:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        className={`sidebar-scroll fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-shrink-0 flex-col overflow-y-auto bg-navy text-white transition-all duration-200 md:visible md:sticky md:top-0 md:z-auto md:translate-x-0 md:self-start ${
+          mobileOpen ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
         <div className="flex items-center gap-3 px-5 py-6">
@@ -80,7 +84,9 @@ export function AppSidebar({
           {banner}
         </div>
 
-        <nav className="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-3">
+        {/* Hauteur minimale : sur un écran bas, le pied (autres espaces, compte) ne
+            peut pas réduire le menu à rien ; c'est alors toute la barre qui défile. */}
+        <nav className="sidebar-scroll min-h-48 flex-1 space-y-1 overflow-y-auto px-3">
           {items.map((item) => {
             const Icon = item.icon;
             const isActive = item.key === activeKey;
