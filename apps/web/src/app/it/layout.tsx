@@ -30,6 +30,7 @@ export default function ItLayout({ children }: { children: ReactNode }) {
         <AppHeader
           userName={`${user.prenom} ${user.nom}`}
           userRole={user.roles.join(", ")}
+          onLogout={logout}
           notifications={<HeaderNotifications />}
         />
         <main className="flex-1 overflow-y-auto bg-page">{children}</main>

@@ -34,6 +34,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <AdminHeader
           userName={`${user.prenom} ${user.nom}`}
           userRole={user.roles.join(", ")}
+          onLogout={logout}
           onMenuClick={() => setMobileNavOpen(true)}
         />
         {/* Pas d'overflow sur <main> : c'est la page qui défile. Un overflow ici
