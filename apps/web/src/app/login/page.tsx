@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, Lock, AlertCircle } from "lucide-react";
 import { IssegLogo } from "@isseg/ui";
@@ -137,7 +138,10 @@ export default function LoginPage() {
         </form>
       </div>
 
-      <p className="mt-6 text-center text-xs text-white/40">© 2026 ISSEG · Conakry, République de Guinée</p>
+      <Link href="/verification" className="mt-6 text-sm text-white/80 underline hover:text-white">
+        Vérifier l&apos;authenticité d&apos;un document
+      </Link>
+      <p className="mt-4 text-center text-xs text-white/40">© 2026 ISSEG · Conakry, République de Guinée</p>
     </div>
   );
 }

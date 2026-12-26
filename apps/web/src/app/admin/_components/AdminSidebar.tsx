@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  FileText,
   LayoutDashboard,
   Settings,
   Network,
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavEntry[] = [
     matchPrefix: true,
   },
   { key: "registres", label: "Registres", icon: Hash, href: "/admin/registres" },
+  { key: "documents", label: "Documents", icon: FileText, href: "/admin/documents", matchPrefix: true },
   { key: "settings", label: "Paramètres", icon: Settings, href: "/admin/parametres", matchPrefix: true },
   { key: "supervision", label: "Supervision", icon: Activity, href: "/admin/supervision" },
 ];
