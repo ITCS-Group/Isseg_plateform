@@ -1424,7 +1424,8 @@ minimaux.
   gestionnaire ou, plus tard, par une tâche planifiée.
 - **Hypothèses V1 (configurables, à confirmer avec la DAF)** :
   `RECETTES_ROLES_SAISIE` (`DAF`), `RECETTES_ROLES_SIGNATAIRES`
-  (`DIRECTEUR_GENERAL`, `AGENT_COMPTABLE` : ordonnateur et comptable),
+  (`CONTROLEUR_FINANCIER`, `AGENT_COMPTABLE`, `DIRECTEUR_GENERAL` : les trois
+  signataires cités par la DAF, entretien Groupe 1),
   `RECETTES_ROLES_RECOUVREMENT` (`AGENT_COMPTABLE`), `RECETTES_ROLES_LECTURE`
   (`DAF`, `CONTROLEUR_FINANCIER`, `AGENT_COMPTABLE`, `DIRECTEUR_GENERAL`,
   `ADMIN`), `SUBVENTIONS_ROLES_GESTION` (`DAF`, `AGENT_COMPTABLE`),

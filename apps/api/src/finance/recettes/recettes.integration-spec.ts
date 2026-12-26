@@ -136,7 +136,7 @@ describe('OrdresRecettesService (F-05)', () => {
 
     const emis = await ordres.emettre(o.id, { version: 1 }, s.daf);
     expect(emis).toMatchObject({ numero: `OR-${ANNEE}-00001`, statut: 'EMIS', version: 2 });
-    expect(await destinataires('OrdreRecettes', o.id, 'émis')).toEqual(tries(s.ac, s.ac2, s.dg));
+    expect(await destinataires('OrdreRecettes', o.id, 'émis')).toEqual(tries(s.cf, s.ac, s.ac2, s.dg));
 
     const recouvre = await ordres.recouvrer(
       o.id,
@@ -223,7 +223,7 @@ describe('OrdresRecettesService (F-05)', () => {
       motifAnnulation: 'Saisie en double',
       numero: `OR-${ANNEE}-00001`,
     });
-    expect(await destinataires('OrdreRecettes', o.id, 'annulé')).toEqual(tries(s.ac, s.ac2, s.dg));
+    expect(await destinataires('OrdreRecettes', o.id, 'annulé')).toEqual(tries(s.cf, s.ac, s.ac2, s.dg));
     await expect(
       ordres.recouvrer(o.id, { version: 3, dateRecouvrement: `${ANNEE}-01-02` }, s.ac),
     ).rejects.toBeInstanceOf(ConflictException);

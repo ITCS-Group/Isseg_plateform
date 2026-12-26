@@ -5,7 +5,7 @@ describe('Configuration des ordres de recettes et des subventions (F-05)', () =>
   it('valeurs par défaut (hypothèses de première version)', () => {
     expect(lireConfigRecettes({})).toEqual({
       rolesSaisie: ['DAF'],
-      rolesSignataires: ['DIRECTEUR_GENERAL', 'AGENT_COMPTABLE'],
+      rolesSignataires: ['CONTROLEUR_FINANCIER', 'AGENT_COMPTABLE', 'DIRECTEUR_GENERAL'],
       rolesRecouvrement: ['AGENT_COMPTABLE'],
       rolesLecture: ['DAF', 'CONTROLEUR_FINANCIER', 'AGENT_COMPTABLE', 'DIRECTEUR_GENERAL', 'ADMIN'],
       rolesSubventions: ['DAF', 'AGENT_COMPTABLE'],

@@ -10,9 +10,10 @@
  * de rôles séparées par des virgules) :
  * - `RECETTES_ROLES_SAISIE` (défaut DAF, comme la constitution des
  *   engagements) : création, modification, pièces, émission, annulation ;
- * - `RECETTES_ROLES_SIGNATAIRES` (défaut DIRECTEUR_GENERAL, AGENT_COMPTABLE :
- *   l'ordonnateur et le comptable qui prend la recette en charge) : notifiés
- *   à l'émission et à l'annulation d'un ordre émis ;
+ * - `RECETTES_ROLES_SIGNATAIRES` (défaut CONTROLEUR_FINANCIER,
+ *   AGENT_COMPTABLE, DIRECTEUR_GENERAL : les trois signataires cités par la
+ *   DAF, entretien Groupe 1, § 3.2) : notifiés à l'émission et à l'annulation
+ *   d'un ordre émis ;
  * - `RECETTES_ROLES_RECOUVREMENT` (défaut AGENT_COMPTABLE) : constat du
  *   recouvrement ; pièces jointes (avis de crédit) ;
  * - `RECETTES_ROLES_LECTURE` (défaut DAF, CONTROLEUR_FINANCIER,
@@ -55,7 +56,7 @@ const VARIABLES: Record<ListeRoles, string> = {
 
 export const DEFAUTS_RECETTES: Readonly<Record<ListeRoles, readonly string[]>> = Object.freeze({
   rolesSaisie: ['DAF'],
-  rolesSignataires: ['DIRECTEUR_GENERAL', 'AGENT_COMPTABLE'],
+  rolesSignataires: ['CONTROLEUR_FINANCIER', 'AGENT_COMPTABLE', 'DIRECTEUR_GENERAL'],
   rolesRecouvrement: ['AGENT_COMPTABLE'],
   rolesLecture: ['DAF', 'CONTROLEUR_FINANCIER', 'AGENT_COMPTABLE', 'DIRECTEUR_GENERAL', 'ADMIN'],
   rolesSubventions: ['DAF', 'AGENT_COMPTABLE'],
