@@ -17,5 +17,7 @@ import { ResynchronisationMoodleService } from './resynchronisation-moodle.servi
   imports: [MoodleSyncModule],
   controllers: [LienMoodleController, MoodleController],
   providers: [LienMoodleService, ResynchronisationMoodleService],
+  // Liens de la liste des cours de l'étudiant (pedagogie/cours-classe).
+  exports: [LienMoodleService],
 })
 export class LmsMoodleModule {}
