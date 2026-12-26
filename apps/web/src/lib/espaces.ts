@@ -11,6 +11,7 @@ import {
   Gavel,
   Mails,
   Megaphone,
+  MessageSquare,
   Network,
   Presentation,
   ShieldCheck,
@@ -26,6 +27,7 @@ import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
 import { ROLES_ESPACE_MARCHES } from "@/app/marches/_lib/plans";
+import { ROLES_ESPACE_MESSAGES } from "@/app/messages/_lib/messages";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
 import { ROLES_ESPACE_PUBLICATIONS } from "@/app/publications/_lib/publications";
 import { ROLES_ESPACE_RH } from "@/app/rh/_lib/personnel";
@@ -64,6 +66,7 @@ export const ESPACES: readonly Espace[] = [
   // En derniers : jamais la page d'arrivée d'un compte qui a un autre espace.
   { href: "/annonces", label: "Annonces", icon: Megaphone, roles: ROLES_ESPACE_ANNONCES },
   { href: "/travaux", label: "Travaux", icon: HardHat, roles: ROLES_ESPACE_TRAVAUX },
+  { href: "/messages", label: "Messages", icon: MessageSquare, roles: ROLES_ESPACE_MESSAGES },
 ];
 
 /** Espaces ouverts à au moins un des rôles. */

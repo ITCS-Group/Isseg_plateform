@@ -1,11 +1,7 @@
-import { EmptyState } from "@/app/bibliotheque/_components/FetchStates";
-import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
+import { redirect } from "next/navigation";
+import { PAGE_MESSAGES } from "@/app/messages/_lib/messages";
 
-export default function MessagesPage() {
-  return (
-    <div>
-      <PageHeader title="Messages" />
-      <EmptyState message="La messagerie n'est pas encore disponible dans l'application." />
-    </div>
-  );
+/** Ancienne adresse : les messages ont leur espace, commun à tout le personnel. */
+export default function MessagesEnseignantPage() {
+  redirect(PAGE_MESSAGES);
 }
