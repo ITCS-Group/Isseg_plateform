@@ -232,7 +232,7 @@ export class CourrierService implements OnModuleInit {
     if (!registre?.actif) {
       throw new ConflictException(
         `Le registre de numérotation ${codeRegistre} n'existe pas ou est inactif : ` +
-          "l'administrateur doit le créer (POST /registres-numerotation) avant tout enregistrement.",
+          "l'administrateur doit le créer ou le réactiver (Administration, Registres) avant tout enregistrement.",
       );
     }
     const numero = await this.numerotation.attribuer(tx, codeRegistre, new Date());

@@ -108,7 +108,7 @@ export class EmpruntService {
     });
     if (!abonne) {
       throw new NotFoundException(
-        `Aucun profil abonné pour cet utilisateur (id: ${dto.emprunteurId}) — créez-le via POST /abonnes.`,
+        "Aucun profil abonné pour cet utilisateur : créez-le avant d'enregistrer le prêt.",
       );
     }
     if (!abonne.statutActif) {

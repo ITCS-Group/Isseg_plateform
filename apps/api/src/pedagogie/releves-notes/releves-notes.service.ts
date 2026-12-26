@@ -410,7 +410,7 @@ export class RelevesNotesService implements OnModuleInit {
     if (!registre?.actif) {
       throw new ConflictException(
         `Le registre de numérotation ${REGISTRE_RELEVE_NOTES} n'existe pas ou est inactif : ` +
-          "l'administrateur doit le créer (POST /registres-numerotation) avant toute délivrance de relevé.",
+          "l'administrateur doit le créer ou le réactiver (Administration, Registres) avant toute délivrance de relevé.",
       );
     }
   }
