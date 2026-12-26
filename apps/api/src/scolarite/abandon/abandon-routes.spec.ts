@@ -29,6 +29,7 @@ describe('Routes /abandons (S-07)', () => {
     rolesAdmisLecture: jest.fn(() => [...new Set([...ROLES_GESTION_ABANDON, ...admisDemande])]),
     findAll: jest.fn(),
     findOne: jest.fn(),
+    miens: jest.fn(),
     signaler: jest.fn(),
     demanderReprise: jest.fn(),
   };
@@ -68,7 +69,7 @@ describe('Routes /abandons (S-07)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    for (const fn of [abandons.findAll, abandons.findOne, abandons.signaler, abandons.demanderReprise]) {
+    for (const fn of [abandons.findAll, abandons.miens, abandons.findOne, abandons.signaler, abandons.demanderReprise]) {
       fn.mockResolvedValue({ id: ID });
     }
   });
@@ -107,6 +108,13 @@ describe('Routes /abandons (S-07)', () => {
     }
     expect(abandons.findOne).toHaveBeenLastCalledWith(ID, expect.objectContaining({ roles: ['ETUDIANT'] }));
     expect((await appel(`/${ID}`, 'BIBLIOTHECAIRE')).status).toBe(403);
+  });
+
+  it('miens : étudiant seulement, et jamais prise pour un identifiant', async () => {
+    expect((await appel('/miens', 'ETUDIANT')).status).toBe(200);
+    expect(abandons.miens).toHaveBeenCalledTimes(1);
+    expect(abandons.findOne).not.toHaveBeenCalled();
+    expect((await appel('/miens', 'SCOLARITE')).status).toBe(403);
   });
 
   it('liste et signalement : Scolarité et ADMIN seulement', async () => {
