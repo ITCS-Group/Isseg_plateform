@@ -1371,7 +1371,9 @@ minimaux.
 
 Backend livré (F-06, `apps/api/src/finance/marches/`) : plan de passation
 par exercice, marchés suivis de la planification à la liquidation, retards et
-alertes de dépassement. Aucun écran. Sources : plan § 6 (F-06), REGLES § 6.3,
+alertes de dépassement. Écrans livrés pour les plans (`/marches/plans`) :
+création, modification, marchés prévus ; aucun écran pour le suivi des
+marchés. Sources : plan § 6 (F-06), REGLES § 6.3,
 entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
 été reçus.
 
