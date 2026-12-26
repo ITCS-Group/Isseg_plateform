@@ -153,6 +153,13 @@ function finDeJournee(jour: Date): Date {
   return new Date(jour.getTime() + JOUR_MS);
 }
 
+/** Dernier jour utile d'une échéance, au format français : un jour saisi expire à minuit, le lendemain. */
+function dernierJour(echeance: Date | null): string {
+  if (!echeance) return 'non fixée';
+  const [annee, mois, jour] = new Date(echeance.getTime() - 1).toISOString().slice(0, 10).split('-');
+  return `${jour}/${mois}/${annee}`;
+}
+
 function aujourdhui(maintenant: Date): Date {
   return versDate(maintenant.toISOString().slice(0, 10));
 }
@@ -766,7 +773,7 @@ export class MarchesService {
             titre: `Délai dépassé — marché ${candidat.reference ?? candidat.objet}`.slice(0, 200),
             message: (
               `${candidat.objet} : étape ${candidat.statut} en retard de ${joursRetard} jour(s) ` +
-              `(échéance du ${versJour(candidat.echeanceEtape)}).`
+              `(échéance du ${dernierJour(candidat.echeanceEtape)}).`
             ).slice(0, 2000),
             lien: `/marches/${candidat.id}`,
             entity: 'Marche',
