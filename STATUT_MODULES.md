@@ -941,7 +941,9 @@ accusés de prise de connaissance. Source : entretien Groupe 5B (Secrétariat
 central), notifications « ciblées par service ou par activité » avec accusé.
 Aucun écran.
 
-- **Routes** : `POST /diffusions` (émettre), `GET /diffusions` (ses
+- **Routes** : `POST /diffusions` (émettre), `GET /diffusions/cibles?typeCible=`
+  (rôles, départements ou sections ouvertes que le compte peut viser, selon son
+  périmètre ; paginé), `GET /diffusions` (ses
   diffusions, toutes pour `ADMIN`, paginé, avec compteurs destinataires / lues
   / accusées), `GET /diffusions/:id`, `GET /diffusions/:id/accuses` (tableau
   des accusés, un destinataire par ligne, filtre `statut` = `ACCUSE`,
