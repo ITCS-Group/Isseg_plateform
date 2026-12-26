@@ -232,6 +232,8 @@ describe('MarchesService (F-06)', () => {
       destinataireIds: ['rm-2', rm.id],
       categorie: 'FINANCE',
       lien: `/marches/${ID}`,
+      // Échéance rangée au 1er février à minuit : le dernier jour utile est le 31 janvier.
+      message: expect.stringContaining('(échéance du 31/01/2027)'),
     });
     expect(audit.record).toHaveBeenCalledWith(
       tx,
