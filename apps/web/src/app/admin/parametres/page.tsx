@@ -3,14 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { IdentityManagement } from "../_components/IdentityManagement";
-import { ComingSoonState } from "../_components/ComingSoonState";
 
-type ParametresTab = "annee" | "utilisateurs" | "integrations";
+type ParametresTab = "annee" | "utilisateurs";
 
 const TABS: { key: ParametresTab; label: string }[] = [
   { key: "annee", label: "Année académique" },
   { key: "utilisateurs", label: "Utilisateurs & rôles" },
-  { key: "integrations", label: "Intégrations" },
 ];
 
 export default function AdminParametresPage() {
@@ -56,17 +54,10 @@ export default function AdminParametresPage() {
               Gérer les années universitaires
             </Link>
           </div>
-          <ComingSoonState message="Le calendrier des étapes clés de l'année (inscriptions, examens, délibérations) n'est pas encore modélisé côté backend. Nécessite un chantier dédié." />
         </div>
       )}
 
       {tab === "utilisateurs" && <IdentityManagement header={mainTabs} />}
-
-      {tab === "integrations" && (
-        <div className="p-6 pt-4">
-          <ComingSoonState message="Aucune intégration (Moodle, SMTP, SMS, stockage) n'est aujourd'hui pilotable depuis l'administration — la synchronisation Moodle existe comme service technique séparé (services/moodle-service), pas comme réglage on/off pour un admin." />
-        </div>
-      )}
     </div>
   );
 }

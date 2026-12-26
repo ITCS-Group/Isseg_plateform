@@ -7,12 +7,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   LayoutDashboard,
-  Users,
-  BookOpen,
-  CreditCard,
-  Library,
-  LifeBuoy,
-  BarChart3,
   Settings,
   Network,
   Hash,
@@ -28,20 +22,13 @@ interface NavEntry {
   key: string;
   label: string;
   icon: LucideIcon;
-  /** Absent = rubrique visuelle du Figma sans écran derrière (non navigable, cf. audit). */
-  href?: string;
+  href: string;
   /** Actif aussi sur les sous-routes (ex. /admin/parametres/utilisateurs). */
   matchPrefix?: boolean;
 }
 
 const NAV_ITEMS: NavEntry[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/admin" },
-  { key: "students", label: "Étudiants", icon: Users },
-  { key: "courses", label: "Cours & filières", icon: BookOpen },
-  { key: "payments", label: "Paiements", icon: CreditCard },
-  { key: "library", label: "Bibliothèque", icon: Library },
-  { key: "it", label: "Support IT", icon: LifeBuoy },
-  { key: "reports", label: "Rapports", icon: BarChart3 },
   {
     key: "referentiels",
     label: "Référentiels",
@@ -117,45 +104,26 @@ export function AdminSidebar({
         <nav className="flex-1 space-y-1 px-3 py-4">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = item.href
-              ? item.matchPrefix
-                ? pathname === item.href || pathname.startsWith(`${item.href}/`)
-                : pathname === item.href
-              : false;
-
-            const content = (
-              <span className="flex items-center gap-3">
-                <Icon size={18} strokeWidth={1.75} className="flex-shrink-0" />
-                {open && <span className="truncate">{item.label}</span>}
-              </span>
-            );
-
-            if (item.href) {
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  onClick={onMobileClose}
-                  className={`flex items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                    isActive
-                      ? "bg-white/10 font-medium text-white"
-                      : "text-white/70 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  {content}
-                </Link>
-              );
-            }
+            const isActive = item.matchPrefix
+              ? pathname === item.href || pathname.startsWith(`${item.href}/`)
+              : pathname === item.href;
 
             return (
-              <div
+              <Link
                 key={item.key}
-                aria-disabled="true"
-                title="Écran non disponible pour le moment"
-                className="flex cursor-not-allowed items-center rounded-lg px-3 py-2.5 text-sm text-white/30"
+                href={item.href}
+                onClick={onMobileClose}
+                className={`flex items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                  isActive
+                    ? "bg-white/10 font-medium text-white"
+                    : "text-white/70 hover:bg-white/5 hover:text-white"
+                }`}
               >
-                {content}
-              </div>
+                <span className="flex items-center gap-3">
+                  <Icon size={18} strokeWidth={1.75} className="flex-shrink-0" />
+                  {open && <span className="truncate">{item.label}</span>}
+                </span>
+              </Link>
             );
           })}
         </nav>
