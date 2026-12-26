@@ -24,6 +24,7 @@ describe('MessageService', () => {
   let service: MessageService;
   let prisma: PrismaMock;
   const audit = { record: jest.fn() };
+  const notifications = { notifier: jest.fn() };
   const limites = { destinatairesMax: 2, destinatairesParHeure: 5, contenuMax: 10 };
 
   beforeEach(() => {
@@ -38,7 +39,7 @@ describe('MessageService', () => {
         findUnique: jest.fn().mockResolvedValue(MESSAGE_ROW),
       },
     };
-    service = new MessageService(prisma as never, audit as never, limites);
+    service = new MessageService(prisma as never, audit as never, notifications as never, limites);
   });
 
   describe('create', () => {
@@ -94,6 +95,20 @@ describe('MessageService', () => {
         actorId: 'user-1',
         details: { destinataires: 1, longueur: 6 },
       });
+    });
+
+    it('notifie les destinataires sans copier le contenu, jamais l’expéditeur', async () => {
+      atteints();
+      prisma.utilisateur.count.mockResolvedValue(2);
+      await service.create({ destinataireIds: ['user-2', 'user-1'], contenu: 'Secret' }, 'user-1');
+      const [client, notification, acteur] = notifications.notifier.mock.lastCall;
+      expect([client, acteur]).toEqual([prisma, 'user-1']);
+      expect(notification).toMatchObject({
+        destinataireIds: ['user-2'],
+        message: 'Mamadou Bah vous a écrit.',
+        lien: '/messages/msg-1',
+      });
+      expect(JSON.stringify(notification)).not.toContain('Secret');
     });
 
     it('création réussie', async () => {
