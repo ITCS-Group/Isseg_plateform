@@ -1,3 +1,4 @@
+import { suivreAction } from "./actions-en-cours";
 import { API_URL, ApiError } from "./apiError";
 
 /**
@@ -108,8 +109,18 @@ function renouveler(cible: Session): Promise<string> {
  * `fetch` authentifié. Un 401 de l'API est émis avant tout traitement : la
  * requête est donc rejouée une fois, sans risque de double écriture, après
  * renouvellement du jeton. Un jeton étranger à la session part tel quel.
+ * Les écritures sont signalées à l'écran le temps de la réponse.
  */
-export async function fetchAvecSession(
+export function fetchAvecSession(
+  chemin: string,
+  init: RequestInit & { headers?: Record<string, string> },
+  jeton: string | null | undefined,
+): Promise<Response> {
+  const lecture = !init.method || init.method === "GET";
+  return lecture ? envoyerRequete(chemin, init, jeton) : suivreAction(() => envoyerRequete(chemin, init, jeton));
+}
+
+async function envoyerRequete(
   chemin: string,
   init: RequestInit & { headers?: Record<string, string> },
   jeton: string | null | undefined,

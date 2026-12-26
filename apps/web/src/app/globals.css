@@ -22,3 +22,53 @@ html {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(11, 37, 89, 0.4);
 }
+
+/* Bouton dont l'action est en cours (lib/actions-en-cours.ts) : un indicateur
+   tournant précède le texte, ou remplace l'icône. */
+[data-en-cours] {
+  cursor: progress;
+  opacity: 0.75 !important;
+}
+[data-en-cours] > svg {
+  display: none;
+}
+[data-en-cours]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.2em;
+  animation: tourner 0.8s linear infinite;
+}
+[data-en-cours="texte"]:not(.flex, .inline-flex)::before {
+  margin-right: 0.5rem;
+}
+.barre-action {
+  animation: defiler 1.2s ease-in-out infinite;
+}
+@keyframes tourner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes defiler {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-en-cours]::before {
+    animation-duration: 3s;
+  }
+  .barre-action {
+    width: 100%;
+    animation: none;
+  }
+}

@@ -169,7 +169,8 @@ export function NotificationCenter({
   const now = Date.now();
 
   return (
-    <div ref={containerRef} className="relative flex-shrink-0">
+    // Ce panneau montre déjà ses propres attentes (cf. actions-en-cours, apps/web).
+    <div ref={containerRef} data-sans-indicateur className="relative flex-shrink-0">
       <button
         ref={buttonRef}
         type="button"
