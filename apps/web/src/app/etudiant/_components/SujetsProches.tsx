@@ -14,10 +14,15 @@ interface SujetsProchesProps {
   valide: boolean;
   /** Sujet déjà enregistré par l'étudiant : écarté des résultats, il se ressemble à lui-même. */
   sujetActuel?: string;
+  /** Ce que vaut le signalement pour celui qui le lit ; par défaut, l'étudiant. */
+  note?: string;
 }
 
+const NOTE_ETUDIANT =
+  "Cela n'empêche pas votre proposition, sauf si le sujet est identique à un mémoire déjà enregistré.";
+
 /** Sujets ressemblants — GET /memoires/sujets-proches. Un signalement, jamais un refus. */
-export function SujetsProches({ sujet, valide, sujetActuel }: SujetsProchesProps) {
+export function SujetsProches({ sujet, valide, sujetActuel, note = NOTE_ETUDIANT }: SujetsProchesProps) {
   const { accessToken } = useAuthStore();
   const [resultat, setResultat] = useState<{ pour: string; sujets: SujetProche[] } | null>(null);
   const [pending, setPending] = useState(false);
@@ -65,9 +70,7 @@ export function SujetsProches({ sujet, valide, sujetActuel }: SujetsProchesProps
             <p className="text-sm font-medium text-navy">
               {sujets.length === 1 ? "Un sujet proche existe déjà" : `${sujets.length} sujets proches existent déjà`}
             </p>
-            <p className="mt-1 text-xs text-navy/60">
-              Cela n&rsquo;empêche pas votre proposition, sauf si le sujet est identique à un mémoire déjà enregistré.
-            </p>
+            <p className="mt-1 text-xs text-navy/60">{note}</p>
             <ul className="mt-3 space-y-3">
               {sujets.map((s, i) => (
                 <li key={`${s.sujet}-${i}`} className="border-l-2 border-status-orange/40 pl-3">
