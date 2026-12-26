@@ -13,6 +13,7 @@ import {
   Flag,
   GraduationCap,
   LayoutDashboard,
+  ListChecks,
   UserCheck,
   ShieldCheck,
 } from "lucide-react";
@@ -30,11 +31,13 @@ import { ROLES_DIPLOMES } from "./_lib/diplomes";
 import { ROLES_DEMANDES_DOCUMENTS, ROLES_RELEVES } from "./_lib/documents";
 import { PAGE_IMPORTS } from "./_lib/imports";
 import { ROLES_ESPACE_SCOLARITE } from "./_lib/inscriptions";
+import { PAGE_PIECES_REQUISES } from "./_lib/pieces-requises";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/scolarite" },
   { key: "dossiers", label: "Inscriptions", icon: ClipboardList, href: "/scolarite/dossiers" },
+  { key: "pieces", label: "Pièces à fournir", icon: ListChecks, href: PAGE_PIECES_REQUISES },
   { key: "imports", label: "Imports Parcoursup", icon: FileInput, href: PAGE_IMPORTS },
   { key: "installations", label: "Installation en section", icon: UserCheck, href: PAGE_INSTALLATIONS_SCOLARITE },
   {

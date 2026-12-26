@@ -102,6 +102,16 @@ export interface PieceRequise {
   nombreExemplaires: number;
 }
 
+// Miroir de PieceRequiseResponseDto : la même pièce, dans la liste tenue par la Scolarité
+export interface PieceReferentiel extends PieceRequise {
+  typeDossier: TypeDossier;
+  code: string;
+  filiereId: string | null;
+  ordre: number;
+  actif: boolean;
+  source: string | null;
+}
+
 // Miroir partiel de PieceDossierDto
 export interface PieceDossier {
   id: string;

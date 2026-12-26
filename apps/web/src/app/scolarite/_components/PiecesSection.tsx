@@ -248,6 +248,9 @@ export function PiecesSection({
                     {piece.libelle}
                     {piece.nombreExemplaires > 1 && ` (${piece.nombreExemplaires} exemplaires)`}
                   </p>
+                  {piece.description && (
+                    <p className="whitespace-pre-line break-words text-xs text-navy/70">{piece.description}</p>
+                  )}
                   <p className="text-xs text-navy/60">
                     {piece.obligatoire ? "Obligatoire" : "Facultative"}
                     {piece.fichierExige && " · scan exigé"}

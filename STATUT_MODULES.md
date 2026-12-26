@@ -1483,8 +1483,10 @@ Scolarité. Pas encore d'écran pour les observations ni les années passées.
 Backend livré (S-03, `apps/api/src/scolarite/pieces-requises/`) : liste des
 pièces paramétrable par type de dossier, constat des pièces sur le dossier et
 contrôle de complétude avant soumission. Remplace, pour le contrôle,
-`documentsFournis` (texte libre conservé, plus lu par aucune règle). Aucun
-écran.
+`documentsFournis` (texte libre conservé, plus lu par aucune règle). Écrans
+livrés : constat des pièces sur la fiche d'un dossier (`/scolarite/dossiers/:id`)
+et tenue de la liste (`/scolarite/pieces-requises` : ajout, modification, retrait
+et remise d'une pièce, par type de dossier).
 
 - **Routes** (`SCOLARITE` et `ADMIN`) :
   - référentiel : `GET /pieces-requises` (paginé, filtres `typeDossier`,
