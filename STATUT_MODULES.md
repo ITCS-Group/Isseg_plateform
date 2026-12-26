@@ -843,8 +843,10 @@ département (`/pedagogie/diplomes`). Documents produits par le socle B-06 ; rel
 ## Points ouverts — authentification des diplômes (S-08)
 
 Backend livré (S-08, `apps/api/src/scolarite/authentification-diplomes/`),
-aucun écran. À distinguer de la vérification publique par QR code (B-06), sans
-instruction.
+à distinguer de la vérification publique par QR code (B-06), sans instruction.
+Écrans livrés : enregistrement, scan, comparaison, conclusion et classement
+(`/scolarite/authentifications`, `SCOLARITE`) ; consultation
+(`/direction/authentifications`, `DIRECTEUR_GENERAL`).
 
 - **Source** : analyse des entretiens (§ 4.2) — quatre résultats :
   authentique, faux, falsifié, dénaturé. Rien d'autre n'est sourcé.

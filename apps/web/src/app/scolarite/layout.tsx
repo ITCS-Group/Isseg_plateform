@@ -14,8 +14,13 @@ import {
   GraduationCap,
   LayoutDashboard,
   UserCheck,
+  ShieldCheck,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
+import {
+  PAGE_AUTHENTIFICATIONS_SCOLARITE,
+  ROLES_AUTHENTIFICATION,
+} from "@/components/authentifications/authentifications";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_INSTALLATIONS_SCOLARITE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
@@ -52,6 +57,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: GraduationCap,
     href: "/scolarite/diplomes",
     roles: ROLES_DIPLOMES,
+  },
+  {
+    key: "authentifications",
+    label: "Authentifications",
+    icon: ShieldCheck,
+    href: PAGE_AUTHENTIFICATIONS_SCOLARITE,
+    roles: ROLES_AUTHENTIFICATION,
   },
   {
     key: "notes",

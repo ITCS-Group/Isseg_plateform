@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, GraduationCap, LayoutDashboard } from "lucide-react";
+import { CalendarDays, GraduationCap, LayoutDashboard, ShieldCheck } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
+import { PAGE_AUTHENTIFICATIONS_DIRECTION } from "@/components/authentifications/authentifications";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
@@ -13,6 +14,7 @@ import { ROLES_ESPACE_DIRECTION } from "./_lib/diplomes";
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/direction" },
   { key: "diplomes", label: "Diplômes", icon: GraduationCap, href: "/direction/diplomes" },
+  { key: "authentifications", label: "Authentifications", icon: ShieldCheck, href: PAGE_AUTHENTIFICATIONS_DIRECTION },
   { key: "conges", label: "Congés", icon: CalendarDays, href: "/direction/conges" },
 ];
 
