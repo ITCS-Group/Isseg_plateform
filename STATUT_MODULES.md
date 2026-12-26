@@ -1240,7 +1240,9 @@ champ laissent la dernière.
 
 Backend livré (F-04, `apps/api/src/finance/liquidations/`) : bon de
 liquidation établi depuis un engagement pris en charge (F-02) et suivi du
-mandat de paiement par l'agence comptable. Aucun écran.
+mandat de paiement par l'agence comptable. Écrans livrés
+(`/finance/liquidations`) : bon établi par la DAF depuis la fiche de
+l'engagement, suivi et paiement du mandat, PDF du bon.
 
 - **Routes** : `POST /liquidations-depense` (établir une liquidation, clé
   d'idempotence facultative), `GET /liquidations-depense` (filtres

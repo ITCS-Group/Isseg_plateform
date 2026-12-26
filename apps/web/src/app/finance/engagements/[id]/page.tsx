@@ -12,6 +12,7 @@ import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { Etapes } from "@/app/etudiant/_components/Etapes";
 import { ConstitutionEngagement } from "../../_components/ConstitutionEngagement";
 import { DecisionEngagement } from "../../_components/DecisionEngagement";
+import { LiquidationsEngagement } from "../../_components/LiquidationsEngagement";
 import { PieceEngagementForm } from "../../_components/PieceEngagementForm";
 import { PiecesExigees } from "../../_components/PiecesExigees";
 import { RattachementPiece } from "../../_components/RattachementPiece";
@@ -25,6 +26,7 @@ import {
   PAGE_ENGAGEMENTS,
   peutConstituer,
 } from "../../_lib/engagements";
+import { litLiquidations } from "../../_lib/liquidations";
 
 /**
  * Dossier d'engagement — GET /engagements-depense/:id : contenu, pièces,
@@ -152,6 +154,10 @@ export default function EngagementPage({ params }: { params: { id: string } }) {
           onRefresh={actualiser}
           refreshing={refreshing}
         />
+      )}
+
+      {d.statut === "PRIS_EN_CHARGE" && litLiquidations(roles) && (
+        <LiquidationsEngagement engagement={d} roles={roles} />
       )}
 
       <Etapes etapes={etapesEngagement(d.historique)} />
