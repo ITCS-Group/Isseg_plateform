@@ -29,6 +29,7 @@ import {
   STATUT_RECETTE_LABELS,
   STATUTS_RECETTE,
 } from "../_lib/recettes";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Ordres de recettes — GET /ordres-recettes (paginé). L'état initial vient de l'URL (`?statut=`). */
 function Ordres() {
@@ -72,7 +73,7 @@ function Ordres() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Ordre" htmlFor="recherche">
               <input
@@ -104,7 +105,7 @@ function Ordres() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="État" htmlFor="filtre-statut">
             <select

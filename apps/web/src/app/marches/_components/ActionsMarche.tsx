@@ -17,6 +17,7 @@ import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
 import type { Marche, MarcheDetail } from "@/lib/types/marches";
 import { API_MARCHES, ETAPE_SUIVANTE, TEXTE_ETAPE_MAX, TITULAIRE_MAX } from "../_lib/marches";
 import { LIBELLE_MAX } from "../_lib/plans";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Étape suivante d'un marché en cours, échec de la passation ou annulation. Aucun retour en arrière n'existe. */
 export function ActionsMarche({
@@ -103,7 +104,7 @@ export function ActionsMarche({
         </>
       )}
       {mode === "avancer" && (
-        <form onSubmit={avancer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
+        <Formulaire onSubmit={avancer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
           <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
             {attribution && (
               <>
@@ -162,14 +163,14 @@ export function ActionsMarche({
           </fieldset>
           <p className="mt-3 text-sm text-navy/70">Une étape franchie ne se reprend pas.</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <button type="submit" disabled={submitting || (attribution && !montant)} className={PRIMARY_BUTTON_CLASS}>
+            <button type="submit" disabled={submitting} className={PRIMARY_BUTTON_CLASS}>
               {submitting ? "Envoi…" : etape.confirmer}
             </button>
             <button type="button" onClick={() => choisir(null)} disabled={submitting} className={SECONDARY_BUTTON_CLASS}>
               Revenir
             </button>
           </div>
-        </form>
+        </Formulaire>
       )}
       {(mode === "infructueux" || mode === "annulation") && (
         <MotifForm

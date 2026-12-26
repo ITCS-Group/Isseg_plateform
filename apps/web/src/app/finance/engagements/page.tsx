@@ -18,6 +18,7 @@ import {
   STATUTS_ENGAGEMENT,
   VUE_A_TRAITER,
 } from "../_lib/engagements";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Dossiers d'engagement — GET /engagements-depense (paginé). La vue initiale
@@ -65,7 +66,7 @@ function EngagementsListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Dossier" htmlFor="recherche">
               <input
@@ -86,7 +87,7 @@ function EngagementsListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 sm:max-w-xs">
           <Field label="Afficher" htmlFor="filtre-statut">
             <select

@@ -6,6 +6,9 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { hasCapability } from "@/lib/support-it-permissions";
+import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
+import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 import type { CoursSupportITResponseDto } from "@/lib/types/support-it";
 
 /**
@@ -42,22 +45,16 @@ export default function ItCoursPage() {
   const [submitError, setSubmitError] = useState("");
 
   const dureeNombre = Number(duree);
-  const formValide =
-    titre.trim().length >= 3 &&
-    contenu.trim().length >= 10 &&
-    niveau.trim().length >= 2 &&
-    Number.isInteger(dureeNombre) &&
-    dureeNombre >= 1;
 
   async function handleCreate() {
-    if (!accessToken || !formValide) return;
+    if (!accessToken || submitStatus === "loading") return;
     setSubmitStatus("loading");
     setSubmitError("");
     try {
       await apiFetch<CoursSupportITResponseDto>("/cours-support-it", {
         method: "POST",
         token: accessToken,
-        body: { titre, contenu, niveau, duree: dureeNombre },
+        body: { titre: titre.trim(), contenu: contenu.trim(), niveau: niveau.trim(), duree: dureeNombre },
       });
       setSubmitStatus("idle");
       setTitre("");
@@ -76,65 +73,73 @@ export default function ItCoursPage() {
       <h1 className="text-xl font-semibold text-navy">Cours</h1>
 
       {hasCapability(user?.roles ?? [], "cours", "create") && (
-        <div className="mt-4 rounded-2xl border border-navy/10 bg-white p-5">
-          <p className="text-sm font-medium text-navy">Créer un cours</p>
-
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="text-sm text-navy/50">Titre</label>
+        <Formulaire
+          onSubmit={() => void handleCreate()}
+          aria-labelledby="titre-creer-cours"
+          className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
+        >
+          <h2 id="titre-creer-cours" className="text-base font-semibold text-navy">
+            Créer un cours
+          </h2>
+          <fieldset
+            disabled={submitStatus === "loading"}
+            className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2"
+          >
+            <legend className="sr-only">Cours</legend>
+            <Field label="Titre" htmlFor="cours-titre" required wide>
               <input
-                type="text"
+                id="cours-titre"
+                required
+                minLength={3}
                 value={titre}
                 onChange={(e) => setTitre(e.target.value)}
-                placeholder="Titre du cours"
-                className="mt-1 w-full rounded border border-navy/20 p-2 text-sm"
+                className={INPUT_CLASS}
               />
-            </div>
-            <div>
-              <label className="text-sm text-navy/50">Niveau</label>
+            </Field>
+            <Field label="Niveau" htmlFor="cours-niveau" hint="Ex. débutant, intermédiaire, avancé." required>
               <input
-                type="text"
+                id="cours-niveau"
+                required
+                minLength={2}
                 value={niveau}
                 onChange={(e) => setNiveau(e.target.value)}
-                placeholder="Niveau"
-                className="mt-1 w-full rounded border border-navy/20 p-2 text-sm"
+                className={INPUT_CLASS}
               />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-sm text-navy/50">Contenu</label>
-              <textarea
-                value={contenu}
-                onChange={(e) => setContenu(e.target.value)}
-                placeholder="Contenu"
-                rows={3}
-                className="mt-1 w-full rounded border border-navy/20 p-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-sm text-navy/50">Durée (minutes)</label>
+            </Field>
+            <Field label="Durée" htmlFor="cours-duree" hint="En minutes." required>
               <input
+                id="cours-duree"
                 type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                step={1}
                 value={duree}
                 onChange={(e) => setDuree(e.target.value)}
-                placeholder="Durée (minutes)"
-                className="mt-1 w-full rounded border border-navy/20 p-2 text-sm"
+                className={INPUT_CLASS}
               />
-            </div>
-          </div>
-
-          {submitStatus === "error" && (
-            <p className="mt-2 text-sm text-status-red">{submitError}</p>
-          )}
-
+            </Field>
+            <Field label="Contenu" htmlFor="cours-contenu" required wide>
+              <textarea
+                id="cours-contenu"
+                required
+                minLength={10}
+                rows={4}
+                value={contenu}
+                onChange={(e) => setContenu(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </Field>
+          </fieldset>
+          {submitStatus === "error" && <ErrorState message={submitError} />}
           <button
-            type="button"
-            onClick={handleCreate}
-            disabled={submitStatus === "loading" || !formValide}
-            className="mt-3 rounded border border-navy/20 px-3 py-1 text-sm font-medium text-navy disabled:opacity-40"
+            type="submit"
+            disabled={submitStatus === "loading"}
+            className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
           >
             {submitStatus === "loading" ? "Création…" : "Créer le cours"}
           </button>
-        </div>
+        </Formulaire>
       )}
 
       {status === "loading" && <p className="mt-4 text-sm text-navy/50">Chargement…</p>}

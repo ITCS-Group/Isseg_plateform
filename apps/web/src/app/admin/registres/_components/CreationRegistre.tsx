@@ -20,6 +20,7 @@ import {
   prefixeValide,
   type RegistreAttendu,
 } from "../_lib/registres";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Création d'un registre attendu — POST /registres-numerotation. Son code unique empêche un doublon. */
 export function CreationRegistre({
@@ -63,7 +64,7 @@ export function CreationRegistre({
   }
 
   return (
-    <form onSubmit={creer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
+    <Formulaire onSubmit={creer} className="mt-3 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
       {relecture ? (
         <p className="text-sm text-navy">
           Premier numéro : <span className="font-medium">{exempleNumero(prefixe, chiffres)}</span>, puis{" "}
@@ -136,9 +137,14 @@ export function CreationRegistre({
           </p>
         </div>
       )}
+      <Exigence
+        pour={`${id}-prefixe`}
+        manque={!!prefixe && (!valide || !!homonyme)}
+        message={homonyme ? "Choisissez un préfixe qui n'est pas déjà pris." : "Corrigez ce préfixe."}
+      />
       {error && <ErrorState message={error} />}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={submitting} className={PRIMARY_BUTTON_CLASS}>
           {submitting ? "Création…" : relecture ? "Créer le registre" : "Continuer"}
         </button>
         <button
@@ -150,6 +156,6 @@ export function CreationRegistre({
           {relecture ? "Modifier" : "Revenir"}
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

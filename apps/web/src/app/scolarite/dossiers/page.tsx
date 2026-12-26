@@ -20,6 +20,7 @@ import {
   TYPE_DOSSIER_LABELS,
   TYPES_DOSSIER,
 } from "../_lib/inscriptions";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Dossiers d'inscription — GET /dossiers-inscription (paginé). Le statut
@@ -67,7 +68,7 @@ function DossiersListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <label htmlFor="recherche" className="text-sm font-medium text-navy">
               Étudiant
@@ -89,7 +90,7 @@ function DossiersListe() {
             <Search size={16} strokeWidth={2} />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="min-w-0">
             <label htmlFor="filtre-statut" className="text-sm font-medium text-navy">

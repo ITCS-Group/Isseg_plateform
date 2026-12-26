@@ -1,5 +1,6 @@
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { formatMontant, lireMontant } from "../_lib/engagements";
+import { Exigence } from "@/components/formulaire/Formulaire";
 
 /** Montant en francs guinéens, relu avec ses séparateurs : un zéro de trop se voit avant l'envoi. */
 export function MontantField({
@@ -31,6 +32,7 @@ export function MontantField({
         aria-invalid={invalide}
         className={INPUT_CLASS}
       />
+      <Exigence pour={id} manque={invalide} message="Corrigez ce montant." />
       <p id={`${id}-lu`} className={`mt-1 text-xs ${invalide ? "text-status-red" : "text-navy/60"}`}>
         {montant
           ? `Soit ${formatMontant(montant)}`

@@ -5,6 +5,7 @@ import type { CreateDepartementBody, DepartementResponseDto } from "@/lib/types/
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { CODE_HINT, CODE_PATTERN } from "../_lib/referentiels";
 import { FormFooter } from "./FormFooter";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface DepartementFormProps {
   /** Département existant (modification) ; absent en création. */
@@ -44,7 +45,7 @@ export function DepartementForm({ initial, submitLabel, submitting, apiError, on
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="sr-only">Informations du département</legend>
 
@@ -92,6 +93,6 @@ export function DepartementForm({ initial, submitLabel, submitting, apiError, on
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

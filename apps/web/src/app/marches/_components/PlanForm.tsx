@@ -5,6 +5,7 @@ import { FormFooter } from "@/app/admin/referentiels/_components/FormFooter";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import type { PlanPassation } from "@/lib/types/marches";
 import { EXERCICE_MAX, EXERCICE_MIN, INTITULE_MAX, OBSERVATIONS_MAX } from "../_lib/plans";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface ContenuPlan {
   exercice: number;
@@ -43,7 +44,7 @@ export function PlanForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="min-w-0 space-y-4">
         {!initial && (
           <Field label="Exercice" htmlFor="exercice" required hint="Un seul plan par année de budget.">
@@ -87,6 +88,6 @@ export function PlanForm({
         submitLabel={initial ? "Enregistrer" : "Créer le plan"}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

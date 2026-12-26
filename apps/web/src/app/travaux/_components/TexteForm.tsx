@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Étape qui tient en un texte obligatoire : constat, ouvriers, rapport. */
 export function TexteForm({
@@ -35,7 +36,7 @@ export function TexteForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-3">
+    <Formulaire onSubmit={envoyer} className="mt-3">
       <Field label={label} htmlFor={id} hint={hint} required>
         <textarea
           id={id}
@@ -55,11 +56,11 @@ export function TexteForm({
       )}
       <button
         type="submit"
-        disabled={submitting || !texte.trim()}
+        disabled={submitting}
         className={`${PRIMARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}
       >
         {submitting ? "Envoi…" : submitLabel}
       </button>
-    </form>
+    </Formulaire>
   );
 }

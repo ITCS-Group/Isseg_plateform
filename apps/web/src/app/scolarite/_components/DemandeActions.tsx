@@ -16,6 +16,7 @@ import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { etapeDemande, type EtapeDemande } from "../_lib/documents";
 import { aujourdhui } from "../_lib/inscriptions";
 import { RemiseForm } from "./RemiseForm";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 type Action = "conformite" | "paiement" | "generation" | "delivrance" | "rejet" | "annulation";
 
@@ -103,7 +104,7 @@ export function DemandeActions({ demande: d, onDone, onRefresh, refreshing }: De
       {CONSIGNES[etape] && <p className="mt-1 text-sm text-navy/60">{CONSIGNES[etape]}</p>}
 
       {refus === null && etape === "EXAMEN" && (
-        <form onSubmit={soumettre("conformite", complement.trim() ? { complement: complement.trim() } : {})}>
+        <Formulaire onSubmit={soumettre("conformite", complement.trim() ? { complement: complement.trim() } : {})}>
           {!estReleve && (
             <div className="mt-3">
               <Field
@@ -126,11 +127,11 @@ export function DemandeActions({ demande: d, onDone, onRefresh, refreshing }: De
           <button type="submit" disabled={submitting} className={boutonEtape}>
             {submitting ? "Enregistrement…" : "Déclarer conforme"}
           </button>
-        </form>
+        </Formulaire>
       )}
 
       {refus === null && etape === "PAIEMENT" && (
-        <form
+        <Formulaire
           onSubmit={soumettre("paiement", {
             referenceRecu: reference,
             datePaiement,
@@ -179,7 +180,7 @@ export function DemandeActions({ demande: d, onDone, onRefresh, refreshing }: De
           <button type="submit" disabled={submitting} className={boutonEtape}>
             {submitting ? "Enregistrement…" : "Constater le paiement"}
           </button>
-        </form>
+        </Formulaire>
       )}
 
       {refus === null && (etape === "EDITION" || etape === "REEDITION") && (

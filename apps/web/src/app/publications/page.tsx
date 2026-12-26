@@ -22,6 +22,7 @@ import {
   TYPE_PUBLICATION_LABELS,
   TYPES_PUBLICATION,
 } from "./_lib/publications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Publications suivies par le service des Éditions — GET /publications (paginé). */
 export default function PublicationsPage() {
@@ -71,7 +72,7 @@ export default function PublicationsPage() {
       />
 
       <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 lg:grid-cols-2">
-        <form onSubmit={chercher} className="flex flex-col gap-2 sm:flex-row sm:items-end lg:col-span-2" role="search">
+        <Formulaire onSubmit={chercher} className="flex flex-col gap-2 sm:flex-row sm:items-end lg:col-span-2" role="search">
           <div className="min-w-0 flex-1">
             <Field label="Titre" htmlFor="recherche">
               <input
@@ -92,7 +93,7 @@ export default function PublicationsPage() {
           <button type="submit" className={SECONDARY_BUTTON_CLASS}>
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <Field label="Avancement" htmlFor="filtre-statut">
           <select
             id="filtre-statut"

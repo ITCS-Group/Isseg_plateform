@@ -26,6 +26,7 @@ import {
   STATUT_PROJET_LABELS,
   STATUTS_PROJET,
 } from "../_lib/projets-actes";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Projets d'actes, le dernier modifié d'abord — GET /projets-actes. `?statut=` présélectionne un état. */
 function ProjetsListe() {
@@ -67,7 +68,7 @@ function ProjetsListe() {
       />
 
       <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 lg:grid-cols-[minmax(0,1fr)_14rem]">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Objet" htmlFor="recherche">
               <input
@@ -87,7 +88,7 @@ function ProjetsListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <Field label="État" htmlFor="filtre-statut">
           <select
             id="filtre-statut"

@@ -13,6 +13,9 @@ import type {
   SousServiceIT,
   StatutRequete,
 } from "@/lib/types/support-it";
+import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
+import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 type FetchStatus = "loading" | "ready" | "error";
 
@@ -283,27 +286,31 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
 
           {requete.statut !== "CLOTUREE" &&
             hasCapability(user?.roles ?? [], "interventions", "create") && (
-              <div className="mt-4 rounded-2xl border border-navy/10 bg-white p-5">
-                <p className="text-sm font-medium text-navy">Ajouter une intervention</p>
-                <textarea
-                  value={compteRendu}
-                  onChange={(e) => setCompteRendu(e.target.value)}
-                  rows={3}
-                  className="mt-2 w-full rounded border border-navy/20 p-2 text-sm"
-                  placeholder="Compte-rendu (5 caractères minimum)"
-                />
-                {interventionStatus === "error" && (
-                  <p className="mt-2 text-sm text-status-red">{interventionError}</p>
-                )}
+              <Formulaire
+                onSubmit={() => void handleAddIntervention()}
+                className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
+              >
+                <Field label="Compte rendu de l'intervention" htmlFor="compte-rendu" required>
+                  <textarea
+                    id="compte-rendu"
+                    required
+                    minLength={5}
+                    rows={3}
+                    value={compteRendu}
+                    onChange={(e) => setCompteRendu(e.target.value)}
+                    disabled={interventionStatus === "loading"}
+                    className={INPUT_CLASS}
+                  />
+                </Field>
+                {interventionStatus === "error" && <ErrorState message={interventionError} />}
                 <button
-                  type="button"
-                  onClick={handleAddIntervention}
-                  disabled={interventionStatus === "loading" || compteRendu.trim().length < 5}
-                  className="mt-2 rounded border border-navy/20 px-3 py-1 text-sm font-medium text-navy disabled:opacity-40"
+                  type="submit"
+                  disabled={interventionStatus === "loading"}
+                  className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
                 >
                   {interventionStatus === "loading" ? "Envoi…" : "Ajouter une intervention"}
                 </button>
-              </div>
+              </Formulaire>
             )}
         </>
       )}

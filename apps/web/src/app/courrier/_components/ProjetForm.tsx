@@ -11,6 +11,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { CORPS_MAX, OBJET_PROJET_MAX } from "../_lib/projets-actes";
 import { ChampRubrique } from "./ChampRubrique";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Rubrique, objet et texte d'un projet d'acte, à la création ou à la modification (`initial`). */
 export function ProjetForm({
@@ -46,7 +47,7 @@ export function ProjetForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 space-y-4">
+    <Formulaire onSubmit={envoyer} className="mt-4 space-y-4">
       <ChampRubrique value={rubrique} onChange={setRubrique} disabled={pending} initiale={initial?.rubrique} />
       <Field label="Objet" htmlFor="objet-projet" required>
         <textarea
@@ -74,7 +75,7 @@ export function ProjetForm({
       </Field>
       {error && <ErrorState message={error} />}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || inchange} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         {onCancel && (
@@ -83,6 +84,6 @@ export function ProjetForm({
           </button>
         )}
       </div>
-    </form>
+    </Formulaire>
   );
 }

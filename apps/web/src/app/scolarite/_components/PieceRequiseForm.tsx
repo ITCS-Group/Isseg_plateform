@@ -19,6 +19,7 @@ import {
   SOURCE_MAX,
   type ContenuPiece,
 } from "../_lib/pieces-requises";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 function Case({
   name,
@@ -106,7 +107,7 @@ export function PieceRequiseForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <Formulaire onSubmit={envoyer} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
       <Field label="Nom de la pièce" htmlFor={`${id}-libelle`} required wide={!!initial}>
         <input
           id={`${id}-libelle`}
@@ -236,13 +237,13 @@ export function PieceRequiseForm({
         L&apos;agent joint un scan pour constater la pièce. Sinon, le scan reste facultatif.
       </Case>
       <div className="col-span-full flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending || Object.keys(envoi).length === 0} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

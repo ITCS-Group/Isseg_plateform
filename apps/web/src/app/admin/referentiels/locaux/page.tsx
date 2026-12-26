@@ -13,6 +13,7 @@ import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { LocalBadges } from "../_components/LocalBadges";
 import { API_LOCAUX, TYPE_LOCAL_LABELS, TYPES_LOCAL } from "../_lib/locaux";
 import { LIST_PAGE_SIZE, REFERENTIELS_ROUTES } from "../_lib/referentiels";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const ETATS: Record<string, { label: string; params: Record<string, string> }> = {
   actifs: { label: "En service", params: { actif: "true" } },
@@ -64,7 +65,7 @@ export default function LocauxPage() {
         }
       />
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Code, libellé ou bâtiment" htmlFor="q">
               <input
@@ -82,7 +83,7 @@ export default function LocauxPage() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Type" htmlFor="filtre-type">
             <select

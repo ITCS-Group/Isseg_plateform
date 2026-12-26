@@ -9,6 +9,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { PAGE_AUTHENTIFICATIONS_SCOLARITE } from "@/components/authentifications/authentifications";
 import type { AuthentificationDetail, CreerAuthentificationBody } from "@/lib/types/authentifications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface Champ {
   cle: keyof CreerAuthentificationBody;
@@ -87,7 +88,7 @@ export default function NouvelleAuthentificationPage() {
           description="La demande ne se modifie plus après son enregistrement."
         />
       </div>
-      <form
+      <Formulaire
         onSubmit={enregistrer}
         className="mt-6 max-w-4xl space-y-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
       >
@@ -104,7 +105,7 @@ export default function NouvelleAuthentificationPage() {
           submitLabel="Enregistrer la demande"
           onCancel={() => router.push(PAGE_AUTHENTIFICATIONS_SCOLARITE)}
         />
-      </form>
+      </Formulaire>
     </div>
   );
 }

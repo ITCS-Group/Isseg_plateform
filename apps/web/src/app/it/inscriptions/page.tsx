@@ -10,6 +10,8 @@ import type {
   InscriptionCoursSupportITResponseDto,
   StatutInscriptionCoursSupportIT,
 } from "@/lib/types/support-it";
+import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const STATUT_LABELS: Record<StatutInscriptionCoursSupportIT, string> = {
   EN_COURS: "En cours",
@@ -136,33 +138,45 @@ export default function ItInscriptionsPage() {
                       <td className="px-4 py-3">
                         {i.statut === "EN_COURS" &&
                           (evaluatingId === i.id ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                type="number"
-                                min={0}
-                                max={20}
-                                value={note}
-                                onChange={(e) => setNote(e.target.value)}
-                                placeholder="Note /20"
-                                className="w-20 rounded border border-navy/20 p-1 text-xs"
-                              />
-                              <label className="flex items-center gap-1 text-xs text-navy">
+                            <Formulaire
+                              onSubmit={() => void handleEvaluer(i.id)}
+                              className="flex min-w-[16rem] flex-wrap items-end gap-3"
+                            >
+                              <div className="w-28">
+                                <Field label="Note sur 20" htmlFor="note-evaluation" required>
+                                  <input
+                                    id="note-evaluation"
+                                    type="number"
+                                    inputMode="decimal"
+                                    required
+                                    min={0}
+                                    max={20}
+                                    step="any"
+                                    value={note}
+                                    onChange={(e) => setNote(e.target.value)}
+                                    disabled={submitStatus === "loading"}
+                                    className={INPUT_CLASS}
+                                  />
+                                </Field>
+                              </div>
+                              <label className="flex min-h-[2.5rem] items-center gap-2 text-sm text-navy">
                                 <input
                                   type="checkbox"
                                   checked={statutReussite}
                                   onChange={(e) => setStatutReussite(e.target.checked)}
+                                  disabled={submitStatus === "loading"}
+                                  className="h-4 w-4 accent-navy"
                                 />
                                 Réussite
                               </label>
                               <button
-                                type="button"
-                                onClick={() => handleEvaluer(i.id)}
+                                type="submit"
                                 disabled={submitStatus === "loading"}
-                                className="rounded border border-navy/20 px-2 py-1 text-xs font-medium text-navy disabled:opacity-40"
+                                className={PRIMARY_BUTTON_CLASS}
                               >
                                 {submitStatus === "loading" ? "Envoi…" : "Valider l'évaluation"}
                               </button>
-                            </div>
+                            </Formulaire>
                           ) : (
                             <button
                               type="button"

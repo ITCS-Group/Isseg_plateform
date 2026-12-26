@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import type { CreateOuvrageBody, OuvrageResponseDto, StatutOuvrage } from "@/lib/types/bibliotheque";
 import { STATUT_OUVRAGE_LABELS, isUuid, splitList } from "../_lib/labels";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "./ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const STATUTS = Object.keys(STATUT_OUVRAGE_LABELS) as StatutOuvrage[];
 
@@ -81,7 +82,7 @@ export function OuvrageForm({ initial, submitLabel, submitting, onSubmit }: Ouvr
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="sr-only">Informations de l&rsquo;ouvrage</legend>
 
@@ -196,6 +197,6 @@ export function OuvrageForm({ initial, submitLabel, submitting, onSubmit }: Ouvr
           {submitting ? "Enregistrement…" : submitLabel}
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

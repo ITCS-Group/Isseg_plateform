@@ -5,6 +5,9 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { hasCapability } from "@/lib/support-it-permissions";
+import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
+import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 import type { PosteResponseDto, StatutPoste } from "@/lib/types/support-it";
 
 const STATUT_LABELS: Record<StatutPoste, string> = {
@@ -91,33 +94,35 @@ export default function ItPostesPage() {
       <h1 className="text-xl font-semibold text-navy">Postes</h1>
 
       {hasCapability(user?.roles ?? [], "postes", "create") && (
-        <div className="mt-4 rounded-2xl border border-navy/10 bg-white p-5">
-          <p className="text-sm font-medium text-navy">Créer un poste</p>
-
-          <div className="mt-3">
-            <label className="text-sm text-navy/50">Salle</label>
-            <input
-              type="text"
-              value={salle}
-              onChange={(e) => setSalle(e.target.value)}
-              placeholder="Salle"
-              className="mt-1 w-full max-w-xs rounded border border-navy/20 p-2 text-sm"
-            />
+        <Formulaire
+          onSubmit={() => void handleCreate()}
+          aria-labelledby="titre-creer-poste"
+          className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
+        >
+          <h2 id="titre-creer-poste" className="text-base font-semibold text-navy">
+            Créer un poste
+          </h2>
+          <div className="mt-4 max-w-md">
+            <Field label="Salle" htmlFor="poste-salle" hint="Salle où se trouve le poste." required>
+              <input
+                id="poste-salle"
+                required
+                value={salle}
+                onChange={(e) => setSalle(e.target.value)}
+                disabled={submitStatus === "loading"}
+                className={INPUT_CLASS}
+              />
+            </Field>
           </div>
-
-          {submitStatus === "error" && (
-            <p className="mt-2 text-sm text-status-red">{submitError}</p>
-          )}
-
+          {submitStatus === "error" && <ErrorState message={submitError} />}
           <button
-            type="button"
-            onClick={handleCreate}
-            disabled={submitStatus === "loading" || salle.trim().length < 1}
-            className="mt-3 rounded border border-navy/20 px-3 py-1 text-sm font-medium text-navy disabled:opacity-40"
+            type="submit"
+            disabled={submitStatus === "loading"}
+            className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}
           >
             {submitStatus === "loading" ? "Création…" : "Créer le poste"}
           </button>
-        </div>
+        </Formulaire>
       )}
 
       {status === "loading" && <p className="mt-4 text-sm text-navy/50">Chargement…</p>}

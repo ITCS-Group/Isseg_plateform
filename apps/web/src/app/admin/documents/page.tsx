@@ -13,6 +13,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS, StatusBadge } from "@/app/bibliotheque/_components/ui";
 import { badgeDocument, nomRegistre, PAGE_DOCUMENTS, STATUTS_DOCUMENT } from "./_lib/documents";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Documents numérotés produits en PDF — GET /documents (paginé, métadonnées seulement). */
 export default function DocumentsGeneresPage() {
@@ -44,7 +45,7 @@ export default function DocumentsGeneresPage() {
         title="Documents générés"
         description="Relevés, attestations, diplômes et bons produits en PDF : suivi, relance après un échec, révocation."
       />
-      <form
+      <Formulaire
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           chercher(saisie.trim());
@@ -106,7 +107,7 @@ export default function DocumentsGeneresPage() {
           <Search size={16} strokeWidth={2} aria-hidden="true" />
           Rechercher
         </button>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement des documents…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

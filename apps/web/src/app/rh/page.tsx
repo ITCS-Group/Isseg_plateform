@@ -19,6 +19,7 @@ import type { FichePersonnel } from "@/lib/types/personnel";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { ChoixDepartement } from "./_components/ChoixDepartement";
 import { PAGE_PERSONNEL, STATUTS_EMPLOI } from "./_lib/personnel";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Une valeur vide ne filtre pas. Par défaut, les personnes en activité. */
 const DEPART = { q: "", departementId: "", statutEmploi: "", enseignant: "", actif: "true" };
@@ -54,7 +55,7 @@ export default function PersonnelPage() {
           </LinkButton>
         }
       />
-      <form
+      <Formulaire
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           appliquer({ ...saisie, q: saisie.q.trim() });
@@ -134,7 +135,7 @@ export default function PersonnelPage() {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
 
       {status === "loading" && <LoadingState label="Chargement des fiches…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}

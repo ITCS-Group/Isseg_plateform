@@ -17,6 +17,7 @@ import type {
   ResultatAuthentification,
 } from "@/lib/types/authentifications";
 import { CODES_RESULTAT, MOTIF_MAX, MOTIF_MIN, REFERENCE_ARCHIVE_MAX, RESULTATS } from "./authentifications";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Conclusion, ou classement sans suite. Les deux sont définitifs. */
 export function ConclusionForm({
@@ -91,7 +92,7 @@ export function ConclusionForm({
       </h2>
 
       {mode !== "classer" && (
-        <form onSubmit={continuer}>
+        <Formulaire onSubmit={continuer}>
           <fieldset disabled={mode === "confirmer"} className="mt-3 min-w-0 space-y-4">
             <Field label="Résultat" htmlFor="resultat" required>
               <select
@@ -174,7 +175,7 @@ export function ConclusionForm({
               </button>
             </div>
           )}
-        </form>
+        </Formulaire>
       )}
 
       {mode === "confirmer" && resultat && (

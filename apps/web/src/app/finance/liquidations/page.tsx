@@ -13,6 +13,7 @@ import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { LiquidationsListe } from "../_components/LiquidationsListe";
 import { VUE_A_TRAITER } from "../_lib/engagements";
 import { API_LIQUIDATIONS, peutLiquider, STATUT_MANDAT_LABELS, STATUTS_MANDAT, suitMandats } from "../_lib/liquidations";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Liquidations et mandats — GET /liquidations-depense (paginé). La vue initiale vient de l'URL (`?statut=`). */
 function Liquidations() {
@@ -56,7 +57,7 @@ function Liquidations() {
         }
       />
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Liquidation" htmlFor="recherche">
               <input
@@ -77,7 +78,7 @@ function Liquidations() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 sm:max-w-xs">
           <Field label="Afficher" htmlFor="filtre-statut">
             <select

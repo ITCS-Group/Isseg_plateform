@@ -19,6 +19,7 @@ import { EPREUVE_LABELS, formatNombre, SESSION_LABELS } from "@/app/etudiant/_li
 import { LIGNES_CORRECTION_MAX, lienCorrection, MOTIF_CORRECTION_MAX } from "../_lib/corrections";
 import { PAGE_LOTS, PAGE_LOTS_ENSEIGNANT } from "../_lib/lots-notes";
 import { PAGE_RECLAMATIONS } from "../_lib/reclamations";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Valeurs tapées, gardées d'une page à l'autre avec la note qu'elles visent. */
 type Saisies = Record<string, { note: NoteEtudiantLigne; valeur: string }>;
@@ -108,7 +109,7 @@ function NotesACorriger({
   );
 }
 
-function Formulaire({
+function FormulaireCorrection({
   lot,
   enseignant,
   reclamation,
@@ -160,7 +161,21 @@ function Formulaire({
   }
 
   return (
-    <form onSubmit={envoyer} noValidate aria-busy={occupe}>
+    <Formulaire onSubmit={envoyer} aria-busy={occupe}>
+      <Exigence
+        pour="notes-a-corriger"
+        manque={lignes.length === 0 || invalides.length > 0}
+        message={
+          lignes.length === 0
+            ? "Tapez au moins une nouvelle note."
+            : "Corrigez les notes signalées en rouge : un nombre de 0 à 20."
+        }
+      />
+      <Exigence
+        pour="nombre-de-notes"
+        manque={trop}
+        message={`Retirez des notes : une demande en compte ${LIGNES_CORRECTION_MAX} au plus.`}
+      />
       <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6" aria-labelledby="titre-notes">
         <h2 id="titre-notes" className="text-base font-semibold text-navy">
           Notes publiées
@@ -238,11 +253,11 @@ function Formulaire({
           </Field>
         </div>
         {error && <ErrorState message={error} />}
-        <button type="submit" disabled={!pret} className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}>
+        <button type="submit" disabled={occupe} className={`${PRIMARY_BUTTON_CLASS} mt-4 w-full sm:w-auto`}>
           {occupe ? "Envoi…" : "Envoyer la demande"}
         </button>
       </section>
-    </form>
+    </Formulaire>
   );
 }
 
@@ -323,7 +338,7 @@ export function DemandeCorrection({
               )}
             </section>
           )}
-          <Formulaire lot={l} enseignant={enseignant} reclamation={r} inscriptionId={note.data?.inscriptionId} />
+          <FormulaireCorrection lot={l} enseignant={enseignant} reclamation={r} inscriptionId={note.data?.inscriptionId} />
         </>
       )}
     </div>

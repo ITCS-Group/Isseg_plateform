@@ -9,6 +9,10 @@ import { login, useAuthStore } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { resolveDashboardRoute } from "@/lib/espaces";
 import { MESSAGE_SESSION_EXPIREE } from "@/lib/session";
+import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
+
+const ICONE_CHAMP = "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-navy/50 mt-0.5";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,15 +23,9 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit() {
+    if (loading) return;
     setError("");
-
-    if (!email || !motDePasse) {
-      setError("Veuillez remplir tous les champs.");
-      return;
-    }
-
     setLoading(true);
     try {
       const user = await login(email, motDePasse);
@@ -67,7 +65,7 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
         <h2 className="mb-1 text-xl font-semibold text-navy">Connexion</h2>
         <p className="mb-6 text-sm text-navy/60">Accédez à votre espace académique</p>
 
@@ -77,53 +75,58 @@ export default function LoginPage() {
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-navy">Adresse e-mail</label>
-            <div className="flex items-center gap-2 rounded-xl border border-navy/15 px-3 py-3 transition-all focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/30">
-              <Mail size={16} className="text-navy/40" />
+        <Formulaire onSubmit={() => void handleSubmit()} className="space-y-4">
+          <Field label="Adresse e-mail" htmlFor="email" required>
+            <div className="relative">
+              <Mail size={16} className={ICONE_CHAMP} aria-hidden="true" />
               <input
+                id="email"
                 type="email"
+                required
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="prenom.nom@isseg.gn"
-                className="w-full text-sm outline-none"
+                className={`${INPUT_CLASS} pl-10`}
               />
             </div>
-          </div>
+          </Field>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium text-navy">Mot de passe</label>
-            <div className="flex items-center gap-2 rounded-xl border border-navy/15 px-3 py-3 transition-all focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/30">
-              <Lock size={16} className="text-navy/40" />
+          <Field label="Mot de passe" htmlFor="mot-de-passe" required>
+            <div className="relative">
+              <Lock size={16} className={ICONE_CHAMP} aria-hidden="true" />
               <input
+                id="mot-de-passe"
                 type={showPassword ? "text" : "password"}
+                required
                 autoComplete="current-password"
                 value={motDePasse}
                 onChange={(e) => setMotDePasse(e.target.value)}
-                placeholder="••••••••"
-                className="w-full text-sm outline-none"
+                className={`${INPUT_CLASS} pl-10 pr-11`}
               />
-              <button type="button" onClick={() => setShowPassword((s) => !s)} className="text-navy/40 hover:text-navy">
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                className="absolute bottom-0 right-0 top-1 flex w-11 items-center justify-center text-navy/60 hover:text-navy"
+              >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-          </div>
+          </Field>
 
-          <div className="flex items-center justify-between text-sm">
-            <label className="flex items-center gap-2 text-navy/60">
-              <input type="checkbox" className="accent-gold" />
-              Se souvenir de moi
-            </label>
-            <button type="button" className="font-medium text-navy transition-colors hover:text-gold">
-              Mot de passe oublié ?
-            </button>
-          </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium text-navy hover:underline">Mot de passe oublié ?</summary>
+            <p className="mt-1 text-navy/70">
+              Adressez-vous à l&apos;administrateur de la plateforme : il vous donnera un nouveau mot de passe.
+            </p>
+          </details>
 
           {error && (
-            <p className="flex items-center gap-1.5 text-sm text-status-red">
-              <AlertCircle size={14} />
+            <p role="alert" className="flex items-start gap-1.5 text-sm text-status-red">
+              <AlertCircle size={14} className="mt-1 flex-shrink-0" aria-hidden="true" />
               {error}
             </p>
           )}
@@ -135,7 +138,7 @@ export default function LoginPage() {
           >
             {loading ? "Connexion…" : "Se connecter"}
           </button>
-        </form>
+        </Formulaire>
       </div>
 
       <Link href="/verification" className="mt-6 text-sm text-white/80 underline hover:text-white">

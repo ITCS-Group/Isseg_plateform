@@ -14,6 +14,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { ChampsCible, useChoixCible } from "@/app/courrier/_components/ChoixCible";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Miroirs d'EmettreDiffusionDto (API). */
 const TITRE_MAX = 200;
@@ -72,7 +73,7 @@ export function AnnonceForm({
   }
 
   return (
-    <form
+    <Formulaire
       onSubmit={envoyer}
       className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
       aria-labelledby="titre-nouvelle-annonce"
@@ -137,7 +138,7 @@ export function AnnonceForm({
       )}
       {error && <ErrorState message={error} />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !complet} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : relecture ? "Envoyer l'annonce" : "Continuer"}
         </button>
         <button
@@ -149,6 +150,6 @@ export function AnnonceForm({
           {relecture ? "Modifier" : "Abandonner"}
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

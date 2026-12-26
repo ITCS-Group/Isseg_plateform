@@ -19,6 +19,7 @@ import {
   STATUT_MEMOIRE_LABELS,
   STATUTS_MEMOIRE,
 } from "../_lib/memoires";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const TOUS = "TOUS";
 /** Miroir de la limite basse de ListMemoiresQueryDto (API). */
@@ -68,7 +69,7 @@ function MemoiresListe() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Sujet" htmlFor="recherche">
               <input
@@ -90,7 +91,7 @@ function MemoiresListe() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 min-w-0 md:w-1/2">
           <Field label="Afficher" htmlFor="filtre-statut">
             <select

@@ -20,6 +20,7 @@ import {
   RATTRAPAGES,
   VALEUR_MAX,
 } from "../_lib/regles-calcul";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 const POIDS = [
   ["poidsCC", "Contrôles continus"],
@@ -130,7 +131,7 @@ export function ReglesForm({
   }
 
   return (
-    <form
+    <Formulaire
       onSubmit={handleSubmit}
       className="mt-4 space-y-6 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
     >
@@ -262,6 +263,6 @@ export function ReglesForm({
       </Groupe>
 
       <FormFooter validationError={erreur} submitting={false} submitLabel="Continuer" onCancel={onCancel} />
-    </form>
+    </Formulaire>
   );
 }

@@ -17,6 +17,7 @@ import {
   StatusBadge,
 } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Constat d'une pièce : scan déposé (POST /fichiers) puis rattaché au dossier. */
 function ConstatForm({
@@ -73,7 +74,7 @@ function ConstatForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={handleSubmit} className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
       <fieldset disabled={etape !== ""} className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <legend className="sr-only">Constater : {piece.libelle}</legend>
         <Field
@@ -110,7 +111,7 @@ function ConstatForm({
           Annuler
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }
 
@@ -150,7 +151,7 @@ function RetraitForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 rounded-xl border border-status-red/30 bg-status-red/5 p-3">
+    <Formulaire onSubmit={handleSubmit} className="mt-3 rounded-xl border border-status-red/30 bg-status-red/5 p-3">
       <Field label="Motif du retrait" htmlFor={`retrait-${constat.id}`} required>
         <input
           id={`retrait-${constat.id}`}
@@ -165,14 +166,14 @@ function RetraitForm({
       </Field>
       {error && <ErrorState message={error} />}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={submitting || !motif.trim()} className={DANGER_BUTTON_CLASS}>
+        <button type="submit" disabled={submitting} className={DANGER_BUTTON_CLASS}>
           {submitting ? "Retrait…" : "Retirer la pièce"}
         </button>
         <button type="button" onClick={onCancel} disabled={submitting} className={SECONDARY_BUTTON_CLASS}>
           Annuler
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }
 

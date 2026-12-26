@@ -15,6 +15,7 @@ import {
   OBSERVATIONS_MAX,
   versIso,
 } from "../_lib/energie";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Relevé de niveau ou livraison de carburant — POST /groupes-electrogenes/:id/releves. */
 export function ReleveForm({
@@ -68,7 +69,7 @@ export function ReleveForm({
   });
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <h2 className="text-base font-semibold text-navy">Nouveau relevé</h2>
       <fieldset disabled={submitting} className="mt-3 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <Field label="Que relevez-vous ?" htmlFor="type-releve" required>
@@ -121,6 +122,6 @@ export function ReleveForm({
         submitLabel="Enregistrer le relevé"
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

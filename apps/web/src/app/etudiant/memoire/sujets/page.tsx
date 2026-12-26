@@ -14,6 +14,7 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Répertoire des sujets déjà pris, sans nom d'étudiant — GET /memoires/sujets. */
 export default function SujetsPage() {
@@ -46,7 +47,7 @@ export default function SujetsPage() {
           description="Un sujet de cette liste ne peut pas être proposé à nouveau à l'identique."
         />
       </div>
-      <form
+      <Formulaire
         onSubmit={handleSubmit}
         role="search"
         className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-navy/10 bg-white p-4 md:grid-cols-[1fr_auto] md:items-end"
@@ -84,7 +85,7 @@ export default function SujetsPage() {
             </button>
           )}
         </div>
-      </form>
+      </Formulaire>
       {status === "loading" && <LoadingState label="Chargement des sujets…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}
       {status === "ready" && data?.length === 0 && (

@@ -12,6 +12,7 @@ import type { ClasseResponseDto } from "@/lib/types/referentiels";
 import type { MaquetteCours } from "@/lib/types/regles-calcul";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { nombre, VALEUR_MAX } from "../_lib/regles-calcul";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Un cours de la classe ; il s'enregistre seul — PUT /maquettes-cours/:coursClasseId. */
 function LigneCours({ cours, onChange }: { cours: MaquetteCours; onChange: (m: MaquetteCours) => void }) {
@@ -44,7 +45,7 @@ function LigneCours({ cours, onChange }: { cours: MaquetteCours; onChange: (m: M
 
   return (
     <li className="rounded-2xl border border-navy/10 bg-white p-4">
-      <form
+      <Formulaire
         onSubmit={enregistrer}
         onChange={() => setEnregistre(false)}
         aria-label={cours.titre}
@@ -95,7 +96,7 @@ function LigneCours({ cours, onChange }: { cours: MaquetteCours; onChange: (m: M
         >
           {envoi ? "Envoi…" : enregistre ? "Enregistré" : "Enregistrer"}
         </button>
-      </form>
+      </Formulaire>
       {erreur && <ErrorState message={erreur} />}
     </li>
   );

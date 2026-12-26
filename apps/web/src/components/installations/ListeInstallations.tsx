@@ -23,6 +23,7 @@ import { useAuthStore } from "@/lib/auth";
 import type { EcartsInstallation, Installation, LigneInstallation } from "@/lib/types/installations";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { API_ECARTS, MOTIF_MAX, peutInstaller } from "./installations";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Un inscrit ; le chef de section constate son installation, ou annule une erreur de saisie. */
 function Inscrit({
@@ -177,7 +178,7 @@ function Liste({ base }: { base: string }) {
       </div>
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <form onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Étudiant" htmlFor="recherche">
               <input
@@ -198,7 +199,7 @@ function Liste({ base }: { base: string }) {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
         <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
           <Field label="Section" htmlFor="filtre-section">
             <select

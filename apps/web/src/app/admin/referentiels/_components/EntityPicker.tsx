@@ -6,6 +6,7 @@ import { useAuthStore } from "@/lib/auth";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { PICKER_PAGE_SIZE } from "../_lib/referentiels";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface PickerOption {
   id: string;
@@ -45,7 +46,7 @@ interface EntityPickerProps<T> {
  * PICKER_PAGE_SIZE éléments — jamais de chargement de la table complète.
  * La liste n'est interrogée qu'à l'ouverture du sélecteur.
  *
- * Utilisable dans un `<form>` : tous les boutons sont `type="button"` et la
+ * Utilisable dans un `<Formulaire>` : tous les boutons sont `type="button"` et la
  * touche Entrée dans le champ de recherche ne soumet pas le formulaire parent.
  */
 export function EntityPicker<T>({

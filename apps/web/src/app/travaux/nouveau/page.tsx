@@ -18,6 +18,7 @@ import {
   PAGE_TRAVAUX,
   TEXTE_TRAVAUX_MAX,
 } from "../_lib/travaux";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Signalement d'un problème dans un bâtiment — POST /demandes-travaux. Les photos s'ajoutent sur la fiche. */
 export default function SignalerTravauxPage() {
@@ -67,7 +68,7 @@ export default function SignalerTravauxPage() {
           description="Fuite, panne, dégradation : le chargé des travaux est prévenu aussitôt. Vous pourrez ajouter des photos ensuite."
         />
       </div>
-      <form onSubmit={signaler} className="mt-6 max-w-3xl rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+      <Formulaire onSubmit={signaler} className="mt-6 max-w-3xl rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
         <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <Field label="Que se passe-t-il ?" htmlFor="description" required wide>
             <textarea required rows={4} maxLength={TEXTE_TRAVAUX_MAX} {...champ("description")} />
@@ -120,7 +121,7 @@ export default function SignalerTravauxPage() {
           submitLabel="Envoyer le signalement"
           onCancel={() => router.push(PAGE_TRAVAUX)}
         />
-      </form>
+      </Formulaire>
     </div>
   );
 }

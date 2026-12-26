@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/app/bibliotheque/_compon
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS, StatusBadge } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Choix de l'année et de la classe dont on lit les résultats. L'API limite
@@ -74,7 +75,7 @@ export function ChoixClasse({ base, anneeInitiale = "" }: { base: string; anneeI
             ))}
           </select>
         </Field>
-        <form onSubmit={rechercher} role="search" className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+        <Formulaire onSubmit={rechercher} role="search" className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="Classe" htmlFor="recherche">
               <input
@@ -95,7 +96,7 @@ export function ChoixClasse({ base, anneeInitiale = "" }: { base: string; anneeI
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             Rechercher
           </button>
-        </form>
+        </Formulaire>
       </div>
 
       {echec && <ErrorState message={echec.error} onRetry={echec.refetch} />}

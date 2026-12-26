@@ -16,6 +16,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { formatTaille, peutDeposer } from "../_lib/memoire";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Dépôt du manuscrit : fichier (POST /fichiers) puis rattachement au mémoire. */
 function DepotForm({ memoire, remplace, onDone }: { memoire: MemoireDetail; remplace: boolean; onDone: () => void }) {
@@ -52,7 +53,7 @@ function DepotForm({ memoire, remplace, onDone }: { memoire: MemoireDetail; remp
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-xl border border-navy/10 bg-page p-3">
       <Field
         label={remplace ? "Nouvelle version du manuscrit" : "Manuscrit"}
         htmlFor="fichier-manuscrit"
@@ -72,12 +73,12 @@ function DepotForm({ memoire, remplace, onDone }: { memoire: MemoireDetail; remp
       {error && <ErrorState message={error} />}
       <button
         type="submit"
-        disabled={etape !== "" || !fichier}
+        disabled={etape !== ""}
         className={`${PRIMARY_BUTTON_CLASS} mt-3 w-full sm:w-auto`}
       >
         {etape === "envoi" ? "Envoi du fichier…" : etape === "depot" ? "Enregistrement…" : "Déposer le manuscrit"}
       </button>
-    </form>
+    </Formulaire>
   );
 }
 

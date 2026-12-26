@@ -14,6 +14,7 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
 import { ChampsCible, useChoixCible } from "./ChoixCible";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Miroir de DiffuserActeDto (API). */
 const MESSAGE_MAX = 2000;
@@ -72,7 +73,7 @@ export function DiffusionForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
+    <Formulaire onSubmit={envoyer} className="mt-4 rounded-xl border border-navy/10 bg-page p-3 md:p-4">
       {relecture && choix.cible ? (
         <p className="text-sm text-navy">
           L&rsquo;acte sera diffusé à : <span className="font-medium">{choix.enClair}</span>
@@ -100,7 +101,7 @@ export function DiffusionForm({
       )}
       {error && <ErrorState message={error} />}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !choix.cible} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : relecture ? "Confirmer la diffusion" : "Continuer"}
         </button>
         <button
@@ -112,6 +113,6 @@ export function DiffusionForm({
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

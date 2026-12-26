@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import type { EngagementDetail, PieceEngagement } from "@/lib/types/engagements";
 import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /**
  * Pièce exigée que fournit une pièce jointe, modifiable tant que le dossier
@@ -43,7 +44,7 @@ export function RattachementPiece({
   }
 
   return (
-    <form onSubmit={rattacher} className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center">
+    <Formulaire onSubmit={rattacher} className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center">
       <select
         value={choix}
         onChange={(e) => setChoix(e.target.value)}
@@ -68,6 +69,6 @@ export function RattachementPiece({
           {error}
         </p>
       )}
-    </form>
+    </Formulaire>
   );
 }

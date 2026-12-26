@@ -12,6 +12,7 @@ import {
 import { QUALITE_JURY_LABELS } from "@/app/etudiant/_lib/memoire";
 import { JURY_MAX, JURY_MIN, LIEU_MAX, MEMBRE_EXTERIEUR_MAX } from "../_lib/memoires";
 import { ChoixPersonnel, type PersonneChoisie } from "./ChoixPersonnel";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Corps de POST /memoires/:id/soutenance, sans la version. */
 export interface Soutenance {
@@ -107,7 +108,7 @@ export function SoutenanceForm({
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-4 space-y-4 rounded-xl border border-navy/10 bg-page p-3">
+    <Formulaire onSubmit={envoyer} className="mt-4 space-y-4 rounded-xl border border-navy/10 bg-page p-3">
       <p className="text-sm text-navy">
         {refixe
           ? "La nouvelle séance remplace la précédente. L'étudiant, l'encadrant et le nouveau jury seront prévenus."
@@ -188,6 +189,7 @@ export function SoutenanceForm({
                     value={j.personne}
                     onChange={(personne) => modifier(j.cle, { personne })}
                     disabled={pending}
+                    required
                   />
                 )}
               </div>
@@ -217,6 +219,7 @@ export function SoutenanceForm({
             </li>
           ))}
         </ul>
+        <Exigence pour="jury" manque={!unPresident} message="Le jury compte un président, et un seul." />
         {!unPresident && (
           <p role="status" className="mt-2 text-sm text-status-red">
             Désignez un président, et un seul.
@@ -236,13 +239,13 @@ export function SoutenanceForm({
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={!pret} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Envoi…" : refixe ? "Confirmer la nouvelle séance" : "Confirmer la soutenance"}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
           Revenir
         </button>
       </div>
-    </form>
+    </Formulaire>
   );
 }

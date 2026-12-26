@@ -12,6 +12,7 @@ import type { ContenuOrdreRecettes, OrigineRecette } from "@/lib/types/recettes"
 import { lireMontant, montantSaisi } from "../_lib/engagements";
 import { LIMITES_RECETTE as L, ORIGINE_LABELS, ORIGINES } from "../_lib/recettes";
 import { MontantField } from "./MontantField";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Contenu d'un ordre de recettes, à la création ou tant qu'il est en brouillon. */
 export function OrdreRecettesForm({
@@ -54,7 +55,7 @@ export function OrdreRecettesForm({
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={pending} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <Field label="Objet de la recette" htmlFor="objet" required wide>
           <textarea
@@ -140,7 +141,7 @@ export function OrdreRecettesForm({
       </fieldset>
       {error && <ErrorState message={error} />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pending || !objet.trim() || !montant} className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON_CLASS}>
           {pending ? "Enregistrement…" : submitLabel}
         </button>
         {onCancel && (
@@ -149,6 +150,6 @@ export function OrdreRecettesForm({
           </button>
         )}
       </div>
-    </form>
+    </Formulaire>
   );
 }

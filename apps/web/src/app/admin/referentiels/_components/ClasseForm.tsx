@@ -7,6 +7,7 @@ import { CODE_HINT, CODE_PATTERN, NIVEAUX_SUGGERES } from "../_lib/referentiels"
 import type { PickerOption } from "./EntityPicker";
 import { FormFooter } from "./FormFooter";
 import { FilierePicker } from "./Pickers";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 interface ClasseFormProps {
   /** Classe existante (modification) ; absente en création. */
@@ -54,9 +55,10 @@ export function ClasseForm({ initial, submitLabel, submitting, apiError, onSubmi
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <legend className="sr-only">Informations de la classe</legend>
+        <Exigence pour="filiere" manque={!filiere} message="Choisissez la filière de la classe." />
 
         <Field label="Code de la classe" htmlFor="codeClasse" required hint={`Ex. SEDU-L3-A. ${CODE_HINT}`}>
           <input
@@ -117,6 +119,6 @@ export function ClasseForm({ initial, submitLabel, submitting, apiError, onSubmi
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }

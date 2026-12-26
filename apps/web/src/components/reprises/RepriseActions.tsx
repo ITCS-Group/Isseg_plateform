@@ -15,6 +15,7 @@ import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { DecisionCircuitForm } from "@/app/scolarite/_components/DecisionCircuitForm";
 import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
 import { COMMENTAIRE_DECISION_MAX, MOTIF_ANNULATION_MAX } from "@/app/scolarite/_lib/conges";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 
 interface RepriseActionsProps {
   reprise: Reprise;
@@ -132,7 +133,7 @@ function TraitementForm({ reprise: r, onDone, onRefresh, refreshing }: ActionPro
   }
 
   return (
-    <form onSubmit={(e) => void envoyer(e)} className="mt-3">
+    <Formulaire onSubmit={(e) => void envoyer(e)} className="mt-3">
       {derniere && (
         <p className="mb-3 text-sm text-navy/70">
           {reactive
@@ -155,7 +156,7 @@ function TraitementForm({ reprise: r, onDone, onRefresh, refreshing }: ActionPro
         {submitting ? "Envoi…" : reactive ? "Réactiver l'inscription" : derniere ? "Clore la demande" : "Marquer l'étape comme faite"}
       </button>
       <ErreurAction message={error} onRefresh={onRefresh} refreshing={refreshing} />
-    </form>
+    </Formulaire>
   );
 }
 

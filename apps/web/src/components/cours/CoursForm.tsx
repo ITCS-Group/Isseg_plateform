@@ -6,6 +6,7 @@ import { EntityPicker, type PickerOption } from "@/app/admin/referentiels/_compo
 import { FormFooter } from "@/app/admin/referentiels/_components/FormFooter";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { CODE_MAX, TEXTE_MAX, TITRE_MAX } from "./cours";
+import { Exigence, Formulaire } from "@/components/formulaire/Formulaire";
 
 /** Ligne de GET /personnels?enseignant=true, réduite à ce que le choix affiche. */
 interface Titulaire {
@@ -63,9 +64,10 @@ export function CoursForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+    <Formulaire onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <fieldset disabled={submitting} className="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_1fr]">
         <legend className="sr-only">Cours</legend>
+        <Exigence pour="titulaire" manque={choixTitulaire && !titulaire} message="Choisissez l'enseignant titulaire du cours." />
         <Field label="Code" htmlFor="code" required hint="Lettres, chiffres, « - » ou « _ ». Unique.">
           <input
             id="code"
@@ -148,6 +150,6 @@ export function CoursForm({
         submitLabel={submitLabel}
         onCancel={onCancel}
       />
-    </form>
+    </Formulaire>
   );
 }
