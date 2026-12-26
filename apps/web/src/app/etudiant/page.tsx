@@ -11,9 +11,11 @@ import {
   GraduationCap,
   MessageSquare,
   PenLine,
+  RotateCcw,
   ScrollText,
   type LucideIcon,
 } from "lucide-react";
+import { PAGE_ABANDONS_ETUDIANT } from "@/components/reprises/reprises";
 import { useAuthStore } from "@/lib/auth";
 import type { PresentationNotes } from "@/lib/types/notes-etudiant";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
@@ -59,6 +61,12 @@ const RACCOURCIS: { href: string; label: string; description: string; icon: Luci
     label: "Congés académiques",
     description: "L'avancement de vos demandes de congé.",
     icon: CalendarDays,
+  },
+  {
+    href: PAGE_ABANDONS_ETUDIANT,
+    label: "Reprise de cours",
+    description: "Reprendre vos études après un abandon constaté.",
+    icon: RotateCcw,
   },
   {
     href: "/etudiant/documents",

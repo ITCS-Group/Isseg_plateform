@@ -1598,7 +1598,8 @@ Backend livré (C-04, `apps/api/src/circuits/`) : moteur générique de circuits
 nature (avis, décision ou traitement). Une instance est rattachée à un objet
 métier (`entity`, `entityId`), les décisions sont tracées étape par étape
 (`DecisionCircuit`), les étapes en retard sont relancées. Premier circuit :
-**demande de reprise de cours** (`REPRISE_COURS`). Aucun écran.
+**demande de reprise de cours** (`REPRISE_COURS`). Écrans : ceux de la reprise
+(S-07) et des congés (S-06).
 
 - **Circuit `REPRISE_COURS`** (entretien Groupe 2, Secrétariat Central,
   21/10/2026) : enregistrement (Secrétariat Central) → avis du chef de section
@@ -1873,7 +1874,15 @@ recommencer.
 
 Backend livré (S-07, `apps/api/src/scolarite/abandon/`) : la demande de
 reprise après abandon circule dans le circuit `REPRISE_COURS` (C-04) au lieu
-d'être décidée directement par la Scolarité. Pas encore d'écran.
+d'être décidée directement par la Scolarité.
+
+Écrans livrés : `/scolarite/abandons` (liste, signalement, dépôt et retrait
+d'une demande, dernière étape), `/etudiant/abandons` (son abandon, sa demande),
+`/pedagogie/reprises` (avis des chefs de section et de département, décision de
+la DGA Études) et `/courrier/reprises` (Secrétariat central : enregistrement et
+transmission). Les liens des notifications (`/abandons/:id`,
+`/circuits/instances/:id`) mènent à l'écran du rôle. À confirmer avec l'ISSEG :
+ce que l'étudiant peut lire des avis rendus sur sa demande.
 
 - **Routes** (`/api/v1/abandons`) :
   - `POST /:id/demander-reprise` : rôles de `ABANDON_REPRISE_ROLES_DEMANDE`

@@ -16,6 +16,7 @@ import {
   Send,
 } from "lucide-react";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
+import { COMPTEURS_REPRISES, PAGE_ABANDONS_SCOLARITE } from "@/components/reprises/reprises";
 import { useAuthStore } from "@/lib/auth";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { LinkButton } from "@/app/bibliotheque/_components/ui";
@@ -101,6 +102,13 @@ export default function ScolariteDashboardPage() {
         api="/conges-academiques"
         page="/scolarite/conges"
         compteurs={CONGES}
+      />
+      <GroupeCompteurs
+        id="titre-reprises"
+        titre="Abandons et reprises"
+        api="/abandons"
+        page={PAGE_ABANDONS_SCOLARITE}
+        compteurs={COMPTEURS_REPRISES}
       />
     </div>
   );

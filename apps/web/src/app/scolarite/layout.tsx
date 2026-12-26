@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   ListChecks,
   UserCheck,
+  UserMinus,
   ShieldCheck,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
@@ -26,6 +27,7 @@ import {
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_INSTALLATIONS_SCOLARITE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { PAGE_ABANDONS_SCOLARITE } from "@/components/reprises/reprises";
 import { PAGE_RESULTATS_SCOLARITE, ROLES_RESULTATS_SCOLARITE } from "@/components/resultats-annuels/resultats";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_DEPOTS_SCOLARITE, ROLES_DEPOT_SCOLARITE } from "@/app/pedagogie/_lib/depots";
@@ -86,6 +88,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   },
   { key: "signalements", label: "Signalements", icon: Flag, href: "/scolarite/signalements" },
   { key: "conges", label: "Congés", icon: CalendarDays, href: "/scolarite/conges" },
+  { key: "abandons", label: "Abandons et reprises", icon: UserMinus, href: PAGE_ABANDONS_SCOLARITE },
 ];
 
 function activeKeyFor(pathname: string): string {
