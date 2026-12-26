@@ -28,6 +28,7 @@ interface EntityPickerProps<T> {
   /** Texte affiché quand rien n'est sélectionné. */
   emptyLabel: string;
   searchLabel: string;
+  searchPlaceholder?: string;
   /** Libellé au pluriel pour le compteur, ex. "département(s)". */
   itemLabel: string;
   /** Message quand la table est vide, ex. "Aucun département enregistré.". */
@@ -56,6 +57,7 @@ export function EntityPicker<T>({
   toOption,
   emptyLabel,
   searchLabel,
+  searchPlaceholder = "Code ou nom…",
   itemLabel,
   noItemsLabel,
   allowClear = false,
@@ -153,7 +155,7 @@ export function EntityPicker<T>({
                 if (e.key === "Enter") e.preventDefault();
               }}
               aria-label={searchLabel}
-              placeholder="Code ou nom…"
+              placeholder={searchPlaceholder}
               className={`${INPUT_CLASS} mt-0 pl-9`}
               autoFocus
             />

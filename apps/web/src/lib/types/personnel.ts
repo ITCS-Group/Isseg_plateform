@@ -7,3 +7,33 @@ export interface Personnel {
   poste: string;
   departement: { id: string; nom: string } | null;
 }
+
+export type StatutEmploi = "FONCTIONNAIRE" | "CONTRACTUEL" | "VACATAIRE";
+
+/** Miroir de PersonnelResponseDto. */
+export interface FichePersonnel extends Personnel {
+  statutEmploi: StatutEmploi;
+  dateEmbauche: string;
+  /** `false` : personne partie ou suspendue. */
+  actif: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Miroir de CompteDisponibleDto — GET /personnels/comptes-disponibles. */
+export interface CompteDisponible {
+  id: string;
+  nom: string;
+  prenom: string;
+  email: string;
+}
+
+/** Champs saisis ; `departementId` à `null` : sans département. */
+export interface ContenuFiche {
+  matricule: string;
+  poste: string;
+  statutEmploi: StatutEmploi;
+  /** AAAA-MM-JJ. */
+  dateEmbauche: string;
+  departementId: string | null;
+}
