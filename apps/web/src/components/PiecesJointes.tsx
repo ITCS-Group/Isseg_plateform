@@ -20,10 +20,15 @@ export interface PieceJointe {
 /** Justificatifs d'un dossier, téléchargeables, et le formulaire d'ajout de l'espace qui le constitue (`children`). */
 export function PiecesJointes<T extends PieceJointe>({
   pieces,
+  titre = "Justificatifs",
+  aucune = "Aucun justificatif joint.",
   detail,
   children,
 }: {
   pieces: T[];
+  titre?: string;
+  /** Dit quand la liste est vide. */
+  aucune?: string;
   /** Complément propre au dossier, sous le nom de la pièce. */
   detail?: (piece: T) => ReactNode;
   children?: ReactNode;
@@ -51,9 +56,9 @@ export function PiecesJointes<T extends PieceJointe>({
       aria-labelledby="titre-pieces"
     >
       <h2 id="titre-pieces" className="text-base font-semibold text-navy">
-        Justificatifs
+        {titre}
       </h2>
-      {pieces.length === 0 && <p className="mt-1 text-sm text-navy/60">Aucun justificatif joint.</p>}
+      {pieces.length === 0 && <p className="mt-1 text-sm text-navy/60">{aucune}</p>}
       <ul className="mt-3 divide-y divide-navy/5">
         {pieces.map((p) => (
           <li
