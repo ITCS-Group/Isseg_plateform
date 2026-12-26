@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAuthStore } from "@/lib/auth";
 import type { AccuseDestinataire, StatutAccuse } from "@/lib/types/diffusions";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
@@ -10,26 +10,37 @@ import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { STATUTS_ACCUSE } from "../_lib/diffusions";
 
-function etat({ lueLe, accuseLe }: AccuseDestinataire): string {
+function etat({ lueLe, accuseLe }: AccuseDestinataire, accuseDemande: boolean): string {
   if (accuseLe) return `Accusé reçu le ${formatDateTime(accuseLe)}`;
-  return lueLe ? `Lu le ${formatDateTime(lueLe)}, accusé attendu` : "Pas encore lu";
+  if (!lueLe) return "Pas encore lu";
+  return `Lu le ${formatDateTime(lueLe)}${accuseDemande ? ", accusé attendu" : ""}`;
 }
 
+const LECTURES: StatutAccuse[] = ["NON_LU", "LU"];
+
 /** Destinataires d'une diffusion et leurs accusés ; l'API journalise chaque consultation. */
-export function AccusesDiffusion({ acteId, diffusionId }: { acteId: string; diffusionId: string }) {
+export function AccusesDiffusion({
+  chemin,
+  accuseDemande = true,
+}: {
+  /** Diffusion d'un acte (/courriers/:id/diffusions/:id) ou annonce (/diffusions/:id). */
+  chemin: string;
+  accuseDemande?: boolean;
+}) {
+  const filtreId = `accuses-${useId()}`;
   const { accessToken } = useAuthStore();
   const [statut, setStatut] = useState<StatutAccuse | "">("");
   const { data, meta, status, error, setPage, refetch } = usePaginatedFetch<AccuseDestinataire>(
-    `/courriers/${acteId}/diffusions/${diffusionId}/accuses`,
+    `${chemin}/accuses`,
     { token: accessToken, limit: 20, params: statut ? { statut } : undefined, enabled: !!accessToken },
   );
 
   return (
     <div className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
       <div className="sm:max-w-xs">
-        <Field label="Afficher" htmlFor={`accuses-${diffusionId}`}>
+        <Field label="Afficher" htmlFor={filtreId}>
           <select
-            id={`accuses-${diffusionId}`}
+            id={filtreId}
             value={statut}
             onChange={(e) => {
               setStatut(e.target.value as StatutAccuse | "");
@@ -38,7 +49,7 @@ export function AccusesDiffusion({ acteId, diffusionId }: { acteId: string; diff
             className={INPUT_CLASS}
           >
             <option value="">Tous les destinataires</option>
-            {(Object.keys(STATUTS_ACCUSE) as StatutAccuse[]).map((s) => (
+            {(accuseDemande ? (Object.keys(STATUTS_ACCUSE) as StatutAccuse[]) : LECTURES).map((s) => (
               <option key={s} value={s}>
                 {STATUTS_ACCUSE[s]}
               </option>
@@ -46,7 +57,7 @@ export function AccusesDiffusion({ acteId, diffusionId }: { acteId: string; diff
           </select>
         </Field>
       </div>
-      {status === "loading" && <LoadingState label="Chargement des accusés…" />}
+      {status === "loading" && <LoadingState label="Chargement des destinataires…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}
       {status === "ready" && data?.length === 0 && (
         <p className="mt-3 text-sm text-navy/60">Aucun destinataire dans cet état.</p>
@@ -62,7 +73,7 @@ export function AccusesDiffusion({ acteId, diffusionId }: { acteId: string; diff
                 <span className="min-w-0 break-words font-medium text-navy">
                   {a.nom} {a.prenom}
                 </span>
-                <span className={a.accuseLe ? "text-status-green" : "text-navy/60"}>{etat(a)}</span>
+                <span className={a.accuseLe ? "text-status-green" : "text-navy/60"}>{etat(a, accuseDemande)}</span>
               </li>
             ))}
           </ul>

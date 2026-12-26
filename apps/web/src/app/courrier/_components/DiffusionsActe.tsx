@@ -78,7 +78,7 @@ export function DiffusionsActe({ acte, modifiable }: { acte: CourrierDetail; mod
                     {ouverte === d.id ? "Masquer les accusés" : "Voir les accusés"}
                   </button>
                 </div>
-                {ouverte === d.id && <AccusesDiffusion acteId={acte.id} diffusionId={d.id} />}
+                {ouverte === d.id && <AccusesDiffusion chemin={`/courriers/${acte.id}/diffusions/${d.id}`} />}
               </li>
             ))}
           </ul>

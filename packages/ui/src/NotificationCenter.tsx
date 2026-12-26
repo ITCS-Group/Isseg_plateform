@@ -355,7 +355,7 @@ function NotificationRow({ item, now, onSelect, onAcknowledge, actionsDisabled }
       <span className={`mt-0.5 block break-words text-sm text-navy ${item.read ? "font-normal" : "font-semibold"}`}>
         {item.title}
       </span>
-      <span className="mt-0.5 line-clamp-3 block break-words text-sm text-navy/70">{item.message}</span>
+      <span className="mt-0.5 block whitespace-pre-line break-words text-sm text-navy/70">{item.message}</span>
       <span className="sr-only">{item.read ? "Lue." : "Non lue."}</span>
     </>
   );

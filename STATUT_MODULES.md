@@ -939,7 +939,15 @@ adressée à tout un rôle, un département ou une section, une notification par
 destinataire (mécanisme unique, REGLES § 6.5), avec suivi des lectures et des
 accusés de prise de connaissance. Source : entretien Groupe 5B (Secrétariat
 central), notifications « ciblées par service ou par activité » avec accusé.
-Aucun écran.
+
+- **Écran** (`/annonces`) : envoi d'une annonce relue avant de partir, liste des
+  envois avec compteurs, tableau des lectures et des accusés. Ouvert aux rôles
+  émetteurs par défaut et aux rôles à périmètre ; une autre valeur de
+  `DIFFUSION_ROLES_EMETTEURS` demande de mettre à jour `ROLES_ESPACE_ANNONCES`.
+  Le destinataire lit et accuse l'annonce dans le centre de notifications.
+  `POST /diffusions` n'a pas de clé d'idempotence : sans réponse du serveur,
+  l'écran demande d'actualiser la liste et signale un envoi de même titre aux
+  mêmes destinataires. Le champ `lien` n'est pas proposé.
 
 - **Routes** : `POST /diffusions` (émettre), `GET /diffusions/cibles?typeCible=`
   (rôles, départements ou sections ouvertes que le compte peut viser, selon son

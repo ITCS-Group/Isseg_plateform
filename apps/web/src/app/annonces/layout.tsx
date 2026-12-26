@@ -1,0 +1,81 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Megaphone } from "lucide-react";
+import { AppHeader, AppSidebar } from "@isseg/ui";
+import { AutresEspaces } from "@/components/AutresEspaces";
+import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { useRoleGuard } from "@/lib/useRoleGuard";
+import { ROLES_ESPACE_ANNONCES } from "./_lib/annonces";
+
+/** Shell des annonces : garde d'accès ici, l'API limite ensuite les destinataires de chacun. */
+export default function AnnoncesLayout({ children }: { children: ReactNode }) {
+  const { user, status, allowed, logout } = useRoleGuard(ROLES_ESPACE_ANNONCES);
+  const router = useRouter();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  if (status !== "ready" || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-navy/50" role="status">
+        Chargement…
+      </div>
+    );
+  }
+
+  if (!allowed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-page p-4">
+        <div className="w-full max-w-md rounded-2xl border border-navy/10 bg-white p-6 text-center">
+          <h1 className="text-lg font-semibold text-navy">Accès non autorisé</h1>
+          <p className="mt-2 text-sm text-navy/60">
+            Votre compte ne peut pas envoyer d&rsquo;annonce. Si vous pensez qu&rsquo;il s&rsquo;agit
+            d&rsquo;une erreur, contactez l&rsquo;administrateur de la plateforme.
+          </p>
+          <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
+            <Link href="/login" className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white">
+              Retour à la connexion
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg border border-navy/20 px-4 py-2 text-sm font-medium text-navy"
+            >
+              Se déconnecter
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const userName = `${user.prenom} ${user.nom}`;
+  const userRole = user.roles.join(", ");
+
+  return (
+    <div className="flex min-h-screen">
+      <AppSidebar
+        banner="Annonces"
+        items={[{ key: "annonces", label: "Annonces envoyées", icon: Megaphone }]}
+        activeKey="annonces"
+        onSelect={() => router.push("/annonces")}
+        userName={userName}
+        userRole={userRole}
+        onLogout={logout}
+        footer={<AutresEspaces />}
+        mobileOpen={mobileNavOpen}
+        onMobileClose={() => setMobileNavOpen(false)}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader
+          userName={userName}
+          userRole={userRole}
+          onMenuClick={() => setMobileNavOpen(true)}
+          notifications={<HeaderNotifications />}
+        />
+        <main className="min-w-0 flex-1 overflow-y-auto bg-page p-4 md:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
