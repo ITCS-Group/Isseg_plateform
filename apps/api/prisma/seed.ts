@@ -171,6 +171,7 @@ export const ROLES_ENTRETIENS = [
   { nomRole: 'AGENT_COMPTABLE', nom: 'Agent Comptable', prenom: 'Test' },
   { nomRole: 'RESPONSABLE_MARCHES', nom: 'Responsable Marchés', prenom: 'Test' },
   { nomRole: 'CHARGE_TRAVAUX', nom: 'Chargé Travaux', prenom: 'Test' },
+  { nomRole: 'DGA_RECHERCHE', nom: 'DGA Recherche', prenom: 'Test' },
 ];
 
 // Filières de TEST (données de test, pas le référentiel officiel) : elles

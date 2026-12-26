@@ -129,9 +129,10 @@ describe('seed.ts — rôles issus des entretiens (B-01)', () => {
     'AGENT_COMPTABLE',
     'RESPONSABLE_MARCHES',
     'CHARGE_TRAVAUX',
+    'DGA_RECHERCHE',
   ];
 
-  it('déclare exactement les 8 nouveaux rôles', () => {
+  it('déclare exactement les 9 nouveaux rôles', () => {
     expect(ROLES_ENTRETIENS.map((r) => r.nomRole)).toEqual(NOUVEAUX_ROLES);
   });
 
