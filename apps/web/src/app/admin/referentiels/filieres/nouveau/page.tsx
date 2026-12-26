@@ -19,6 +19,7 @@ export default function NouvelleFilierePage() {
     const body: CreateFiliereBody = { code: values.code, nom: values.nom };
     if (values.description) body.description = values.description;
     if (values.departementId) body.departementId = values.departementId;
+    if (values.sectionId) body.sectionId = values.sectionId;
 
     const created = await run<FiliereResponseDto>("/filieres", "POST", body);
     if (created) router.push(`${base}/${created.id}`);

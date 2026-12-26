@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarRange, GraduationCap, Layers } from "lucide-react";
+import { Building2, CalendarRange, GraduationCap, Layers, Network } from "lucide-react";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { REFERENTIELS_ROUTES } from "./_lib/referentiels";
 
@@ -21,9 +21,15 @@ const CARDS: Card[] = [
     icon: Building2,
   },
   {
+    href: REFERENTIELS_ROUTES.sections,
+    title: "Sections",
+    description: "Les sections de chaque département et leur chef, premier validateur des notes.",
+    icon: Network,
+  },
+  {
     href: REFERENTIELS_ROUTES.filieres,
     title: "Filières",
-    description: "Les parcours de formation, rattachés ou non à un département.",
+    description: "Les parcours de formation, rattachés ou non à un département et à une section.",
     icon: GraduationCap,
   },
   {
@@ -40,15 +46,15 @@ const CARDS: Card[] = [
   },
 ];
 
-/** Accueil des référentiels : accès aux quatre listes. */
+/** Accueil des référentiels : accès aux listes. */
 export default function ReferentielsPage() {
   return (
     <div>
       <PageHeader
         title="Référentiels académiques"
-        description="Départements, filières, classes et années universitaires communs à tous les services."
+        description="Départements, sections, filières, classes et années universitaires communs à tous les services."
       />
-      <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {CARDS.map((card) => {
           const Icon = card.icon;
           return (

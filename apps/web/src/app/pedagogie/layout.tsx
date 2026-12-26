@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   MessageSquareWarning,
+  Network,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
@@ -22,6 +23,7 @@ import { adresseDuLot, PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "
 import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
 import { PAGE_MEMOIRES, ROLES_LECTURE_MEMOIRES } from "./_lib/memoires";
 import { PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
+import { PAGE_SECTIONS, ROLES_SECTIONS } from "./_lib/sections";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
@@ -67,6 +69,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: GraduationCap,
     href: "/pedagogie/diplomes",
     roles: ROLES_SIGNATURE_DEPARTEMENT,
+  },
+  {
+    key: "sections",
+    label: "Sections",
+    icon: Network,
+    href: PAGE_SECTIONS,
+    roles: ROLES_SECTIONS,
   },
 ];
 

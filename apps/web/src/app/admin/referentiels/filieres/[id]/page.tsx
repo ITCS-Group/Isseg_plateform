@@ -4,9 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/auth";
 import type { FiliereResponseDto, UpdateFiliereBody } from "@/lib/types/referentiels";
+import type { SectionAcademique } from "@/lib/types/sections";
 import { BackLink } from "@/app/bibliotheque/_components/BackLink";
 import { ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
 import { DetailItem, SuccessMessage } from "@/app/bibliotheque/_components/ui";
+import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { DeleteSection } from "../../_components/DeleteSection";
 import { FicheHeader } from "../../_components/FicheHeader";
 import { FiliereForm, type FiliereFormValues } from "../../_components/FiliereForm";
@@ -17,7 +19,7 @@ import { useSubmit } from "../../_lib/useSubmit";
 /**
  * Fiche d'une filière — GET /filieres/:id, modification (PATCH, seuls les
  * champs changés sont envoyés ; `null` vide la description ou détache la
- * filière de son département) et suppression (DELETE, refusée par l'API tant
+ * filière de son département ou de sa section) et suppression (DELETE, refusée par l'API tant
  * que des classes y sont rattachées).
  */
 export default function FiliereFichePage({ params }: { params: { id: string } }) {
@@ -29,6 +31,8 @@ export default function FiliereFichePage({ params }: { params: { id: string } })
     apiPath,
     accessToken,
   );
+  const sectionId = filiere?.sectionId;
+  const section = useResource<SectionAcademique>(`/sections/${sectionId}`, accessToken, !!sectionId);
   const { submitting, error: submitError, run, reset } = useSubmit();
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -40,6 +44,7 @@ export default function FiliereFichePage({ params }: { params: { id: string } })
       nom: values.nom,
       description: values.description || null,
       departementId: values.departementId,
+      sectionId: values.sectionId,
     };
     const body = changedFields<UpdateFiliereBody>(
       {
@@ -47,6 +52,7 @@ export default function FiliereFichePage({ params }: { params: { id: string } })
         nom: filiere.nom,
         description: filiere.description || null,
         departementId: filiere.departementId,
+        sectionId: filiere.sectionId,
       },
       next,
     );
@@ -85,10 +91,18 @@ export default function FiliereFichePage({ params }: { params: { id: string } })
 
           {notice && <SuccessMessage>{notice}</SuccessMessage>}
 
-          {editing ? (
+          {editing && sectionId && section.status !== "ready" ? (
+            // Sans la section actuelle, enregistrer la détacherait.
+            section.status === "error" ? (
+              <ErrorState message={section.error} onRetry={section.reload} />
+            ) : (
+              <LoadingState label="Chargement de la section…" />
+            )
+          ) : editing ? (
             <FiliereForm
               key={filiere.updatedAt}
               initial={filiere}
+              initialSection={sectionId ? section.data : null}
               submitLabel="Enregistrer les modifications"
               submitting={submitting}
               apiError={submitError}
@@ -113,6 +127,18 @@ export default function FiliereFichePage({ params }: { params: { id: string } })
                     </Link>
                   ) : (
                     "Sans département"
+                  )}
+                </DetailItem>
+                <DetailItem label="Section">
+                  {sectionId ? (
+                    <Link
+                      href={`${REFERENTIELS_ROUTES.sections}/${sectionId}`}
+                      className="underline decoration-navy/30 hover:decoration-navy"
+                    >
+                      {section.data?.id === sectionId ? section.data.libelle : "Voir la section"}
+                    </Link>
+                  ) : (
+                    "Sans section"
                   )}
                 </DetailItem>
                 <div className="min-w-0 sm:col-span-2 xl:col-span-3">
