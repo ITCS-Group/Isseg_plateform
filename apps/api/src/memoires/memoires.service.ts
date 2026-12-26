@@ -503,7 +503,7 @@ export class MemoiresService implements OnModuleInit {
 
   async detail(id: string, user: Appelant): Promise<MemoireDetailDto> {
     const { memoire, qualites } = await this.visible(id, user);
-    return versDetail(memoire, etudiantSeul(qualites));
+    return versDetail(memoire, qualites);
   }
 
   /** Sujets déjà pris (ni refusés ni abandonnés), sans nom d'étudiant. */
@@ -825,9 +825,11 @@ function versMemoire(m: MemoireRow): MemoireDto {
   };
 }
 
-function versDetail(m: DetailRow, pourEtudiant: boolean): MemoireDetailDto {
+function versDetail(m: DetailRow, qualites: ReadonlySet<Qualite>): MemoireDetailDto {
+  const pourEtudiant = etudiantSeul(qualites);
   return {
     ...versMemoire(m),
+    estEncadrant: qualites.has('ENCADRANT'),
     problematique: m.problematique,
     encadrantSouhaite: m.encadrantSouhaite,
     coEncadrant: m.coEncadrant,

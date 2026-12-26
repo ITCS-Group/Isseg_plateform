@@ -391,6 +391,7 @@ describe('MemoiresService — droits (R-01)', () => {
     );
     await expect(memoires.detail(m.id, encadrant)).rejects.toThrow(NotFoundException);
     expect((await memoires.encadres(PAGE, encadrant)).data).toEqual([]);
+    expect((await memoires.detail(m.id, president)).estEncadrant).toBe(true);
     const avis = { version: change.version, avis: 'FAVORABLE' as const };
     expect((await memoires.donnerAvis(m.id, avis, president)).statut).toBe('AUTORISE');
   });
@@ -445,6 +446,11 @@ describe('MemoiresService — jury et pièces (R-01)', () => {
   it('jury refixé : le membre retiré perd l’accès, le nouveau l’obtient', async () => {
     const m = await programme('2999-01-01T09:00:00Z');
     expect((await memoires.encadres(PAGE, president)).data.map((x) => x.id)).toEqual([m.id]);
+    // Le détail dit à chacun s'il est l'encadrant : un membre du jury le lit sans l'être.
+    expect((await memoires.detail(m.id, encadrant)).estEncadrant).toBe(true);
+    for (const autre of [president, dga, etudiant]) {
+      expect((await memoires.detail(m.id, autre)).estEncadrant).toBe(false);
+    }
     const remplacant = await agent();
     const membres = jury();
     membres[0] = { qualite: 'PRESIDENT', personnelId: remplacant.personnelId };

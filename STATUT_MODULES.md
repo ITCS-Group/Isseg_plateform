@@ -1546,7 +1546,9 @@ Aucun écran.
   `GET /encadres`, `GET /sujets`, `GET /sujets-proches?sujet=`, `GET /:id`,
   `PUT /:id` ; actions `POST /:id/decision-sujet`, `/:id/encadrement`,
   `/:id/manuscrit`, `/:id/avis-encadrant`, `/:id/soutenance`, `/:id/resultat`,
-  `/:id/abandon`. Chaque action porte la `version` lue (409 sinon).
+  `/:id/abandon`. Chaque action porte la `version` lue (409 sinon). Le détail
+  indique au compte appelant s'il est l'encadrant (`estEncadrant`), seul à
+  pouvoir rendre l'avis.
 - **Doublons** : un sujet identique à l'accent, à la casse et à la ponctuation
   près est refusé tant que l'autre n'est ni refusé ni abandonné, même pour deux
   propositions simultanées. Les sujets ressemblants, dont les titres de la

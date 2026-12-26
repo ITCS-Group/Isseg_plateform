@@ -346,6 +346,8 @@ export class EtapeMemoireDto {
 }
 
 export class MemoireDetailDto extends MemoireDto {
+  @ApiProperty({ description: 'Vrai si le compte appelant est l’encadrant : lui seul rend l’avis' })
+  estEncadrant: boolean;
   @ApiProperty({ nullable: true, type: String }) problematique: string | null;
   @ApiProperty({ nullable: true, type: String }) encadrantSouhaite: string | null;
   @ApiProperty({ nullable: true, type: String }) coEncadrant: string | null;
