@@ -355,12 +355,18 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
 
 ## Points ouverts — résultats annuels (N-07)
 
-- **Livré le 24/12/2026 (backend seul, aucun écran)** : moyennes pondérées par
+- **Backend livré le 24/12/2026** : moyennes pondérées par
   cours et générale, mention, crédits validés par année, dettes, rattrapage,
   progression vers l'objectif de crédits du diplôme. Calcul **à la demande**
   à partir des seuls lots publiés (N-04) ; aucun résultat n'est stocké, une
   correction (N-06) ou un changement de paramètres se reflète donc
   immédiatement.
+- **Écrans de saisie livrés** (`/pedagogie`, `DGA_ETUDES` seul) : règles de
+  calcul par filière et par année (`/pedagogie/regles-calcul`), reprise de la
+  saisie la plus récente de la filière, relecture avant enregistrement ;
+  coefficient et crédits des cours d'une classe (`/pedagogie/maquettes`). Aucune
+  valeur n'est proposée d'office. Les résultats d'une classe n'ont pas encore
+  d'écran.
 - **Paramètres (D-03 : aucune valeur par défaut)**, saisis par la DGA Études
   par filière et par année universitaire (`ParametresCalculResultats`) :
   poids CC, TP et examen, nombre de décimales (0 à 3) et mode d'arrondi

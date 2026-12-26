@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpenCheck,
+  Calculator,
   ClipboardCheck,
   FileCheck2,
   FileEdit,
   GraduationCap,
   LayoutDashboard,
+  ListChecks,
   MessageSquareWarning,
   Network,
 } from "lucide-react";
@@ -24,6 +26,7 @@ import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
 import { PAGE_MEMOIRES, ROLES_LECTURE_MEMOIRES } from "./_lib/memoires";
 import { PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
 import { PAGE_SECTIONS, ROLES_SECTIONS } from "./_lib/sections";
+import { PAGE_MAQUETTES, PAGE_REGLES, ROLES_REGLES } from "./_lib/regles-calcul";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
@@ -55,6 +58,20 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: FileEdit,
     href: PAGE_CORRECTIONS,
     roles: ROLES_DECISION_CORRECTION,
+  },
+  {
+    key: "regles",
+    label: "Règles de calcul",
+    icon: Calculator,
+    href: PAGE_REGLES,
+    roles: ROLES_REGLES,
+  },
+  {
+    key: "maquettes",
+    label: "Maquettes des cours",
+    icon: ListChecks,
+    href: PAGE_MAQUETTES,
+    roles: ROLES_REGLES,
   },
   {
     key: "memoires",
