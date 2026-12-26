@@ -4,6 +4,7 @@ import {
   Landmark,
   Library,
   LifeBuoy,
+  Mails,
   Network,
   Presentation,
   ShieldCheck,
@@ -11,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
+import { ROLES_ESPACE_COURRIER } from "@/app/courrier/_lib/courriers";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
 import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
@@ -40,6 +42,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/finance", label: "Finance", icon: Wallet, roles: ROLES_ESPACE_FINANCE },
   { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: ROLES_ESPACE_ENSEIGNANT },
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
+  { href: "/courrier", label: "Courrier", icon: Mails, roles: ROLES_ESPACE_COURRIER },
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
   { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
 ];

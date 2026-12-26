@@ -36,6 +36,7 @@ export const ROLE_DASHBOARD_ROUTES: Record<string, string> = {
   CONTROLEUR_FINANCIER: "/finance",
   AGENT_COMPTABLE: "/finance",
   DIRECTEUR_GENERAL: "/direction",
+  SECRETARIAT_CENTRAL: "/courrier",
   DIRECTEUR_INNOVATION: "/innovation",
   RESPONSABLE_PUBLICATIONS: "/publications",
   RESPONSABLE_IT: "/it",
