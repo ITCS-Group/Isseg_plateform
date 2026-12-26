@@ -20,7 +20,8 @@ export function AdminHeader({ userName, userRole, onMenuClick }: AdminHeaderProp
     .toUpperCase();
 
   return (
-    <header className="flex h-16 flex-shrink-0 items-center justify-between border-b border-navy/10 bg-white px-4 md:px-6">
+    // Fixe au défilement ; z-30 : au-dessus des onglets fixes (z-20), sous le tiroir mobile (z-40).
+    <header className="sticky top-0 z-30 flex h-16 flex-shrink-0 items-center justify-between border-b border-navy/10 bg-white px-4 md:px-6">
       <button
         type="button"
         onClick={onMenuClick}
