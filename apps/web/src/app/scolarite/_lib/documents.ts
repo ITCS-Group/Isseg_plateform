@@ -13,6 +13,9 @@ const NEUTRE = "bg-status-neutral/10 text-status-neutral";
  */
 export const ROLES_DEMANDES_DOCUMENTS = ["SCOLARITE"];
 
+/** Rôle qui délivre et lit les relevés de tout étudiant, miroir de `ROLE_DELIVRANCE_RELEVES` (API). */
+export const ROLES_RELEVES = ["SCOLARITE"];
+
 /** Libellés du filtre, sur le statut enregistré. */
 export const STATUT_DEMANDE_LABELS: Record<StatutDemandeDocument, string> = {
   DEPOSEE: "À examiner",
