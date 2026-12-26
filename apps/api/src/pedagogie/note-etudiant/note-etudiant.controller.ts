@@ -68,7 +68,7 @@ export class NoteEtudiantController {
   @ApiResponse({
     status: 409,
     description:
-      'Note déjà existante pour cette épreuve/inscription, ou lot verrouillé (quitté la saisie enseignant, N-02)',
+      'Note déjà existante pour cette épreuve/inscription, étudiant d’une autre classe, ou lot verrouillé (quitté la saisie enseignant, N-02)',
   })
   @ApiResponse({ status: 403, description: 'Enseignant non titulaire du cours' })
   create(
@@ -103,7 +103,7 @@ export class NoteEtudiantController {
   @ApiResponse({ status: 200, type: NoteEtudiantResponseDto })
   @ApiResponse({ status: 404, description: 'Note introuvable' })
   @ApiResponse({ status: 403, description: 'Enseignant non titulaire du cours' })
-  @ApiResponse({ status: 409, description: 'Notes verrouillées : le lot a quitté la saisie enseignant (N-02)' })
+  @ApiResponse({ status: 409, description: 'Notes verrouillées : le lot a quitté la saisie enseignant (N-02), ou étudiant d’une autre classe' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateNoteEtudiantDto,

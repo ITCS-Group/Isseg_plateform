@@ -22,6 +22,16 @@ let prisma: PrismaClient;
  */
 let acteurId: string;
 let service: NoteEtudiantService;
+/** Classe des cours et des inscriptions du test : une note exige la même. */
+let classeId: string;
+
+async function makeClasse() {
+  const filiere = await prisma.filiere.create({ data: { code: uid('F'), nom: 'Filiere test' } });
+  const classe = await prisma.classe.create({
+    data: { codeClasse: uid('C'), libelle: 'Classe test', niveau: 'L1', filiereId: filiere.id },
+  });
+  return classe.id;
+}
 
 /** Cours + classe + affectation + épreuve, avec l'enseignant réellement titulaire. */
 async function makeScenario(statutValidation: StatutValidation = StatutValidation.APPROUVE) {
@@ -50,12 +60,8 @@ async function makeScenario(statutValidation: StatutValidation = StatutValidatio
       statutValidation,
     },
   });
-  const filiere = await prisma.filiere.create({ data: { code: uid('F'), nom: 'Filiere test' } });
-  const classe = await prisma.classe.create({
-    data: { codeClasse: uid('C'), libelle: 'Classe test', niveau: 'L1', filiereId: filiere.id },
-  });
   const coursClasse = await prisma.coursClasse.create({
-    data: { coursId: cours.id, classeId: classe.id },
+    data: { coursId: cours.id, classeId },
   });
   const epreuve = await prisma.epreuve.create({
     data: { coursClasseId: coursClasse.id, type: TypeEpreuve.CC },
@@ -63,17 +69,13 @@ async function makeScenario(statutValidation: StatutValidation = StatutValidatio
   return { teacherUserId: teacherUser.id, cours, coursClasse, epreuve };
 }
 
-/** Etudiant + Inscription indépendante, pour rattacher une NoteEtudiant. */
-async function makeInscription() {
+/** Etudiant + Inscription dans la classe du test (ou une autre), pour rattacher une NoteEtudiant. */
+async function makeInscription(classe = classeId) {
   const studentUser = await prisma.utilisateur.create({
     data: { nom: 'Etu', prenom: 'Diant', email: uid('etu') + '@t.local', motDePasseHash: 'x' },
   });
   const etudiant = await prisma.etudiant.create({
     data: { userId: studentUser.id, dateNaissance: new Date(Date.UTC(2000, 0, 1)) },
-  });
-  const filiere = await prisma.filiere.create({ data: { code: uid('FI'), nom: 'Filiere insc' } });
-  const classe = await prisma.classe.create({
-    data: { codeClasse: uid('CI'), libelle: 'Classe insc', niveau: 'L1', filiereId: filiere.id },
   });
   const annee = await prisma.anneeUniversitaire.create({
     data: {
@@ -83,7 +85,7 @@ async function makeInscription() {
     },
   });
   return prisma.inscription.create({
-    data: { etudiantId: etudiant.id, classeId: classe.id, anneeId: annee.id },
+    data: { etudiantId: etudiant.id, classeId: classe, anneeId: annee.id },
   });
 }
 
@@ -122,6 +124,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await truncateAll(prisma);
+  classeId = await makeClasse();
   ADMIN = await makeAdminUtilisateur();
 
   const acteur = await prisma.utilisateur.create({
@@ -173,6 +176,17 @@ describe('Intégration — NoteEtudiantService (isseg_test)', () => {
           { epreuveId: epreuve.id, inscriptionId: '00000000-0000-4000-8000-000000000000', noteBrute: 10 },
           ADMIN,),
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(await prisma.noteEtudiant.count()).toBe(0);
+    });
+
+    it('étudiant d’une autre classe : 409 pour tous, aucune écriture', async () => {
+      const { teacherUserId, epreuve } = await makeScenario();
+      const inscription = await makeInscription(await makeClasse());
+      const dto = { epreuveId: epreuve.id, inscriptionId: inscription.id, noteBrute: 10 };
+
+      for (const user of [ADMIN, { id: teacherUserId, roles: ['ENSEIGNANT'] }]) {
+        await expect(service.create(dto, user)).rejects.toBeInstanceOf(ConflictException);
+      }
       expect(await prisma.noteEtudiant.count()).toBe(0);
     });
 

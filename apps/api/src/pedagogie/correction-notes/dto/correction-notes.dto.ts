@@ -12,12 +12,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
+import { NOTE_MAX, NOTE_MIN } from '../../bareme';
 
 /** Longueur maximale d'un motif (demande ou refus). */
 export const MOTIF_CORRECTION_MAX = 2000;
@@ -31,10 +33,11 @@ export class LigneDemandeCorrectionDto {
   @IsUUID('4')
   noteEtudiantId: string;
 
-  @ApiProperty({ minimum: 0, description: 'Valeur rectifiée proposée', example: 13.5 })
+  @ApiProperty({ minimum: NOTE_MIN, maximum: NOTE_MAX, description: 'Valeur rectifiée proposée, sur 20', example: 13.5 })
   @Type(() => Number)
   @IsNumber({ allowNaN: false, allowInfinity: false })
-  @Min(0)
+  @Min(NOTE_MIN)
+  @Max(NOTE_MAX)
   nouvelleValeur: number;
 }
 
