@@ -145,7 +145,7 @@ describe('NoteEtudiantService — create', () => {
   describe('verrouillage (N-02)', () => {
     beforeEach(() => {
       prisma.epreuve.findUnique.mockResolvedValue(makeEpreuveWithChain());
-      prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, anneeId: 'annee-1' });
+      prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, anneeId: 'annee-1', classeId: 'classe-1' });
       prisma.noteEtudiant.findUnique.mockResolvedValue(null);
       prisma.noteEtudiant.create.mockResolvedValue(makeCreatedRow());
     });
@@ -181,7 +181,7 @@ describe('NoteEtudiantService — create', () => {
 
   it('1 — création réussie par l’enseignant propriétaire', async () => {
     prisma.epreuve.findUnique.mockResolvedValue(makeEpreuveWithChain());
-    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID });
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'classe-1' });
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
     prisma.noteEtudiant.create.mockResolvedValue(makeCreatedRow());
 
@@ -217,7 +217,7 @@ describe('NoteEtudiantService — create', () => {
 
   it('4 — note déjà existante → ConflictException', async () => {
     prisma.epreuve.findUnique.mockResolvedValue(makeEpreuveWithChain());
-    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID });
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'classe-1' });
     prisma.noteEtudiant.findUnique.mockResolvedValue(makeCreatedRow());
 
     await expect(
@@ -226,11 +226,22 @@ describe('NoteEtudiantService — create', () => {
     expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
   });
 
+  it('étudiant d’une autre classe → ConflictException, ADMIN compris, aucune écriture', async () => {
+    prisma.epreuve.findUnique.mockResolvedValue(makeEpreuveWithChain());
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'autre-classe' });
+    prisma.noteEtudiant.findUnique.mockResolvedValue(null);
+
+    for (const user of [TEACHER_USER, ADMIN_USER]) {
+      await expect(service.create(dto, user)).rejects.toThrow("n'est pas inscrit dans la classe");
+    }
+    expect(prisma.noteEtudiant.create).not.toHaveBeenCalled();
+  });
+
   it('5 — cours scénarisé non APPROUVE → ConflictException, aucune écriture', async () => {
     prisma.epreuve.findUnique.mockResolvedValue(
       makeEpreuveWithChain({ statutValidation: StatutValidation.EN_ATTENTE }),
     );
-    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID });
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'classe-1' });
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
 
     await expect(
@@ -243,7 +254,7 @@ describe('NoteEtudiantService — create', () => {
     prisma.epreuve.findUnique.mockResolvedValue(
       makeEpreuveWithChain({ enseignantUserId: 'user-other-teacher' }),
     );
-    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID });
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'classe-1' });
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
 
     await expect(
@@ -254,7 +265,7 @@ describe('NoteEtudiantService — create', () => {
 
   it('7 — la chaîne Epreuve → CoursClasse → CoursScenarise → Enseignant → Personnel est bien résolue en une requête', async () => {
     prisma.epreuve.findUnique.mockResolvedValue(makeEpreuveWithChain());
-    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID });
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'classe-1' });
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
     prisma.noteEtudiant.create.mockResolvedValue(makeCreatedRow());
 
@@ -280,7 +291,7 @@ describe('NoteEtudiantService — create', () => {
     prisma.epreuve.findUnique.mockResolvedValue(
       makeEpreuveWithChain({ enseignantUserId: 'user-other-teacher' }),
     );
-    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID });
+    prisma.inscription.findUnique.mockResolvedValue({ id: INSCRIPTION_ID, classeId: 'classe-1' });
     prisma.noteEtudiant.findUnique.mockResolvedValue(null);
     prisma.noteEtudiant.create.mockResolvedValue(makeCreatedRow());
 
@@ -825,9 +836,9 @@ interface PrismaMockTx {
 }
 
 function makeNoteWithChain(
-  overrides: { noteBrute?: number; enseignantUserId?: string; id?: string } = {},
+  overrides: { noteBrute?: number; enseignantUserId?: string; id?: string; classeId?: string } = {},
 ) {
-  const { noteBrute = 14.5, enseignantUserId = TEACHER_USER_ID, id = 'note-1' } = overrides;
+  const { noteBrute = 14.5, enseignantUserId = TEACHER_USER_ID, id = 'note-1', classeId = 'classe-1' } = overrides;
   return {
     id,
     epreuveId: EPREUVE_ID,
@@ -839,6 +850,7 @@ function makeNoteWithChain(
       type: 'CC',
       coursClasseId: 'cc-1',
       coursClasse: {
+        classeId: 'classe-1',
         cours: {
           codeCours: 'SEDU-L3-S1-101',
           titre: 'Psychologie de l’Éducation',
@@ -851,6 +863,7 @@ function makeNoteWithChain(
     },
     inscription: {
       anneeId: 'annee-1',
+      classeId,
       etudiant: {
         matriculeUnique: 'ISSEG-2024-0123',
         utilisateur: { nom: 'DIALLO', prenom: 'Mamadou' },
@@ -881,6 +894,13 @@ describe('NoteEtudiantService — update', () => {
     audit = new AuditService();
     jest.spyOn(audit, 'record');
     service = new NoteEtudiantService(prisma as never, audit, makePerimetre({}));
+  });
+
+  it('étudiant d’une autre classe → ConflictException, aucune écriture', async () => {
+    prisma.noteEtudiant.findUnique.mockResolvedValue(makeNoteWithChain({ classeId: 'autre-classe' }));
+
+    await expect(service.update('note-1', { noteBrute: 12 }, TEACHER_USER)).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('1 — modification réussie par l’enseignant propriétaire', async () => {

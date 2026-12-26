@@ -115,6 +115,7 @@ const NOTE_WITH_OWNERSHIP_SELECT = {
       coursClasseId: true,
       coursClasse: {
         select: {
+          classeId: true,
           cours: {
             select: {
               codeCours: true,
@@ -134,6 +135,7 @@ const NOTE_WITH_OWNERSHIP_SELECT = {
   inscription: {
     select: {
       anneeId: true,
+      classeId: true,
       etudiant: {
         select: {
           matriculeUnique: true,
@@ -143,6 +145,13 @@ const NOTE_WITH_OWNERSHIP_SELECT = {
     },
   },
 } satisfies Prisma.NoteEtudiantSelect;
+
+/** Une note ne concerne qu'un étudiant inscrit dans la classe du cours, quel que soit l'appelant. */
+function verifierClasse(coursClasse: { classeId: string }, inscription: { classeId: string }): void {
+  if (coursClasse.classeId !== inscription.classeId) {
+    throw new ConflictException("L'étudiant n'est pas inscrit dans la classe de ce cours.");
+  }
+}
 
 /**
  * La protection de suppression liée à NoteEtudiantHistory sera ajoutée à une
@@ -366,6 +375,7 @@ export class NoteEtudiantService {
     if (!isExempt && coursScenarise.enseignant.personnel.userId !== currentUser.id) {
       throw new ForbiddenException("Vous n'êtes pas l'enseignant titulaire de ce cours.");
     }
+    verifierClasse(epreuve.coursClasse, inscription);
 
     const created = await this.prisma.$transaction(async (tx) => {
       // N-02 : aucune note ajoutée à un lot qui a quitté la saisie enseignant.
@@ -427,6 +437,7 @@ export class NoteEtudiantService {
     if (Number(ancienneValeur) === nouvelleValeur) {
       return this.toDto(note);
     }
+    verifierClasse(note.epreuve.coursClasse, note.inscription);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       // N-02 : contrôle dans la transaction, sous verrou partagé du lot.

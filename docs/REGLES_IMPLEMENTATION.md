@@ -184,6 +184,9 @@ reste applicable.
   `DecisionLotNotes`, étapes `EtapeCircuitNotes`), création et lecture des
   lots ; transitions (N-03) et verrouillage des notes (N-02) en attente de la
   décision D-02 (étapes et rôles par étape).
+- **25/12/2026** : toute valeur de note est comprise entre 0 et 20 (saisie,
+  modification, correction après publication) et ne concerne qu'un étudiant
+  inscrit dans la classe du cours. Aucun rôle n'est dispensé.
 - **23/12/2026 (N-02)** : notes verrouillées dès que leur lot quitte
   `SAISIE_ENSEIGNANT` (création, modification et suppression refusées, `409`,
   aucun rôle dispensé) ; contrôle sous verrou partagé du lot dans la
