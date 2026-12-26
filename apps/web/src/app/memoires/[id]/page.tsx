@@ -3,24 +3,31 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useRoleGuard } from "@/lib/useRoleGuard";
+import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
-import { PAGE_MEMOIRES, ROLES_LECTURE_MEMOIRES } from "@/app/pedagogie/_lib/memoires";
+import { PAGE_MEMOIRES, PAGE_MEMOIRES_ENSEIGNANT, ROLES_LECTURE_MEMOIRES } from "@/app/pedagogie/_lib/memoires";
 
-const ROLES_AVEC_ECRAN = [...ROLES_ESPACE_ETUDIANT, ...ROLES_LECTURE_MEMOIRES];
+/** Le premier espace ouvert au compte l'emporte ; la fiche y est la même, avis de l'encadrant compris. */
+const PAGES: { page: string; roles: readonly string[] }[] = [
+  { page: PAGE_MEMOIRES, roles: ROLES_LECTURE_MEMOIRES },
+  { page: PAGE_MEMOIRES_ENSEIGNANT, roles: ROLES_ESPACE_ENSEIGNANT },
+  { page: "/etudiant/memoire", roles: ROLES_ESPACE_ETUDIANT },
+];
+const ROLES_AVEC_ECRAN = PAGES.flatMap((p) => p.roles);
 
 /**
  * Adresse mise par l'API dans toutes les notifications de mémoire, quel que
- * soit le destinataire. Chacun est conduit dans son espace ; l'encadrant et le
- * jury n'ont pas encore d'écran.
+ * soit le destinataire. Chacun est conduit dans son espace ; un membre du
+ * personnel sans rôle enseignant n'a pas encore d'écran.
  */
 export default function LienMemoirePage({ params }: { params: { id: string } }) {
   const { user, status, allowed } = useRoleGuard(ROLES_AVEC_ECRAN);
   const router = useRouter();
-  const suivi = user?.roles.some((r) => ROLES_LECTURE_MEMOIRES.includes(r));
+  const page = PAGES.find((p) => user?.roles.some((r) => p.roles.includes(r)))?.page;
 
   useEffect(() => {
-    if (allowed) router.replace(`${suivi ? PAGE_MEMOIRES : "/etudiant/memoire"}/${encodeURIComponent(params.id)}`);
-  }, [allowed, suivi, params.id, router]);
+    if (allowed && page) router.replace(`${page}/${encodeURIComponent(params.id)}`);
+  }, [allowed, page, params.id, router]);
 
   if (status !== "ready" || !user || allowed) {
     return (

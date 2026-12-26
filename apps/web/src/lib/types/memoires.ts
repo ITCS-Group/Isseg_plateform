@@ -74,7 +74,11 @@ export interface MemoireSuivi extends Memoire {
 }
 
 /** GET /memoires/:id pour ces mêmes comptes, et réponse de chaque action. */
-export type MemoireSuiviDetail = MemoireSuivi & MemoireDetail;
+export type MemoireSuiviDetail = MemoireSuivi &
+  MemoireDetail & {
+    /** Le compte est l'encadrant : lui seul rend l'avis sur le manuscrit. */
+    estEncadrant: boolean;
+  };
 
 /** Corps de POST /memoires et, avec `version`, de PUT /memoires/:id. */
 export interface SujetMemoire {
