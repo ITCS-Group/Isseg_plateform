@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpenCheck, FileText, PenLine } from "lucide-react";
+import { BookOpenCheck, FileText, PenLine, RotateCcw } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { PAGE_REPRISES_COURRIER } from "@/components/reprises/reprises";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_COURRIER, ROLES_ESPACE_COURRIER } from "./_lib/courriers";
 import { PAGE_MODELES, PAGE_PROJETS } from "./_lib/projets-actes";
@@ -15,6 +16,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "registres", label: "Registres du courrier", icon: BookOpenCheck, href: PAGE_COURRIER },
   { key: "projets", label: "Projets d'actes", icon: PenLine, href: PAGE_PROJETS },
   { key: "modeles", label: "Modèles d'actes", icon: FileText, href: PAGE_MODELES },
+  { key: "reprises", label: "Reprises de cours", icon: RotateCcw, href: PAGE_REPRISES_COURRIER },
 ];
 
 function activeKeyFor(pathname: string): string {

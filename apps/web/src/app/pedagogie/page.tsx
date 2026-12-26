@@ -4,6 +4,11 @@ import { FileCheck2, GraduationCap, Hourglass } from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { COMPTEURS_COURS, PAGE_COURS, ROLES_COURS } from "@/components/cours/cours";
+import {
+  COMPTEURS_REPRISES,
+  PAGE_REPRISES_PEDAGOGIE,
+  ROLES_REPRISES_PEDAGOGIE,
+} from "@/components/reprises/reprises";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/diplomes";
 import { COMPTEURS_CORRECTIONS, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
@@ -102,6 +107,15 @@ export default function PedagogieDashboardPage() {
           api="/memoires"
           page={PAGE_MEMOIRES}
           compteurs={COMPTEURS_MEMOIRES}
+        />
+      )}
+      {a(ROLES_REPRISES_PEDAGOGIE) && (
+        <GroupeCompteurs
+          id="titre-reprises"
+          titre="Reprises de cours après abandon"
+          api="/circuits/a-traiter"
+          page={PAGE_REPRISES_PEDAGOGIE}
+          compteurs={COMPTEURS_REPRISES}
         />
       )}
       {a(ROLES_SIGNATURE_DEPARTEMENT) && (

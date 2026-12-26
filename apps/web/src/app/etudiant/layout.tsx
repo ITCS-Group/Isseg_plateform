@@ -13,11 +13,13 @@ import {
   LayoutDashboard,
   MessageSquare,
   PenLine,
+  RotateCcw,
   ScrollText,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { PAGE_ABANDONS_ETUDIANT } from "@/components/reprises/reprises";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_ETUDIANT } from "./_lib/notes";
 
@@ -30,6 +32,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "reclamations", label: "Réclamations", icon: MessageSquare, href: "/etudiant/reclamations" },
   { key: "releves", label: "Relevés de notes", icon: ScrollText, href: "/etudiant/releves" },
   { key: "conges", label: "Congés", icon: CalendarDays, href: "/etudiant/conges" },
+  { key: "abandons", label: "Reprise de cours", icon: RotateCcw, href: PAGE_ABANDONS_ETUDIANT },
   { key: "documents", label: "Documents officiels", icon: Award, href: "/etudiant/documents" },
   { key: "signalements", label: "Signalements", icon: Flag, href: "/etudiant/signalements" },
 ];

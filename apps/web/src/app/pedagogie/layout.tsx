@@ -16,6 +16,7 @@ import {
   ListChecks,
   MessageSquareWarning,
   Network,
+  RotateCcw,
   UserCheck,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
@@ -23,6 +24,7 @@ import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_COURS, ROLES_COURS } from "@/components/cours/cours";
 import { PAGE_INSTALLATIONS_PEDAGOGIE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { PAGE_REPRISES_PEDAGOGIE, ROLES_REPRISES_PEDAGOGIE } from "@/components/reprises/reprises";
 import { PAGE_RESULTATS_PEDAGOGIE, ROLES_RESULTATS_PEDAGOGIE } from "@/components/resultats-annuels/resultats";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
@@ -94,6 +96,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: BookOpenCheck,
     href: PAGE_MEMOIRES,
     roles: ROLES_LECTURE_MEMOIRES,
+  },
+  {
+    key: "reprises",
+    label: "Reprises de cours",
+    icon: RotateCcw,
+    href: PAGE_REPRISES_PEDAGOGIE,
+    roles: ROLES_REPRISES_PEDAGOGIE,
   },
   {
     key: "diplomes",
