@@ -11,14 +11,21 @@ import {
 import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { SujetsProches } from "@/app/etudiant/_components/SujetsProches";
 import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
-import { MOTIF_MEMOIRE_MAX, peutChangerEncadrement } from "../_lib/memoires";
+import {
+  MOTIF_MEMOIRE_MAX,
+  peutChangerEncadrement,
+  peutFixerSoutenance,
+  peutSaisirResultat,
+} from "../_lib/memoires";
 import { EncadrementForm } from "./EncadrementForm";
+import { ResultatForm } from "./ResultatForm";
+import { SoutenanceForm } from "./SoutenanceForm";
 
-type Action = "valider" | "refuser" | "encadrement" | "abandon";
+type Action = "valider" | "refuser" | "encadrement" | "soutenance" | "resultat" | "abandon";
 
 /**
- * Actions de la gestion sur un mémoire en cours : décision sur le sujet, puis
- * changement d'encadrement ou constat d'abandon — POST /memoires/:id/….
+ * Actions de la gestion sur un mémoire en cours : décision sur le sujet,
+ * encadrement, soutenance, résultat, constat d'abandon — POST /memoires/:id/….
  */
 export function ActionsMemoire({
   memoire: m,
@@ -35,12 +42,15 @@ export function ActionsMemoire({
   const { submitting, error, run, reset } = useSubmit();
   const [action, setAction] = useState<Action | null>(null);
   const aDecider = m.statut === "PROPOSE";
+  const fixable = peutFixerSoutenance(m.statut);
+  const resultatOuvert = peutSaisirResultat(m);
 
-  // Une autre version rend caducs le refus affiché et l'action en cours.
+  // Une autre version rend caducs le refus affiché et l'action en cours. Le jury
+  // et le résultat déjà saisis restent, tant que le mémoire les admet encore.
   useEffect(() => {
     reset();
-    setAction(null);
-  }, [m.version, reset]);
+    setAction((a) => ((a === "soutenance" && fixable) || (a === "resultat" && resultatOuvert) ? a : null));
+  }, [m.version, fixable, resultatOuvert, reset]);
 
   function choisir(prochaine: Action | null) {
     reset();
@@ -52,7 +62,9 @@ export function ActionsMemoire({
       version: m.version,
       ...corps,
     });
-    if (suivant) onDone(message, suivant);
+    if (!suivant) return;
+    setAction(null);
+    onDone(message, suivant);
   }
 
   return (
@@ -85,6 +97,20 @@ export function ActionsMemoire({
             </>
           ) : (
             <>
+              {resultatOuvert && (
+                <button type="button" onClick={() => choisir("resultat")} className={PRIMARY_BUTTON_CLASS}>
+                  Enregistrer le résultat
+                </button>
+              )}
+              {fixable && (
+                <button
+                  type="button"
+                  onClick={() => choisir("soutenance")}
+                  className={m.statut === "AUTORISE" ? PRIMARY_BUTTON_CLASS : SECONDARY_BUTTON_CLASS}
+                >
+                  {m.statut === "AUTORISE" ? "Fixer la soutenance" : "Refixer la soutenance"}
+                </button>
+              )}
               {peutChangerEncadrement(m.statut) && (
                 <button type="button" onClick={() => choisir("encadrement")} className={SECONDARY_BUTTON_CLASS}>
                   Changer l&rsquo;encadrement
@@ -137,6 +163,22 @@ export function ActionsMemoire({
           submitLabel="Confirmer le changement"
           pending={submitting}
           onSubmit={(e) => envoyer("encadrement", e, "Encadrement modifié.")}
+          onCancel={() => choisir(null)}
+        />
+      )}
+      {action === "soutenance" && (
+        <SoutenanceForm
+          memoire={m}
+          pending={submitting}
+          onSubmit={(s) => envoyer("soutenance", s, "Soutenance fixée. Les personnes concernées sont prévenues.")}
+          onCancel={() => choisir(null)}
+        />
+      )}
+      {action === "resultat" && (
+        <ResultatForm
+          memoireId={m.id}
+          pending={submitting}
+          onSubmit={(r) => envoyer("resultat", r, "Résultat enregistré. L'étudiant et l'encadrant sont prévenus.")}
           onCancel={() => choisir(null)}
         />
       )}
