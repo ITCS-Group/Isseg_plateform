@@ -11,7 +11,6 @@ import {
   GraduationCap,
   ClipboardList,
   BarChart3,
-  MessageSquare,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -34,7 +33,6 @@ const NAV_ITEMS: NavEntry[] = [
   { key: "cours", label: "Cours", icon: GraduationCap, href: "/it/cours" },
   { key: "inscriptions", label: "Inscriptions", icon: ClipboardList, href: "/it/inscriptions" },
   { key: "synthese", label: "Synthèse mensuelle", icon: BarChart3, href: "/it/synthese" },
-  { key: "messagerie", label: "Messagerie", icon: MessageSquare, href: "/it/messagerie" },
 ];
 
 interface ItSidebarProps {

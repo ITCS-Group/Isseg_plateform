@@ -1,6 +1,6 @@
 /**
  * Types miroir des DTO backend de la messagerie interne
- * (apps/api/src/messagerie/dto/message.response.dto.ts).
+ * (apps/api/src/messagerie/dto).
  */
 
 export interface DestinataireDto {
@@ -18,4 +18,9 @@ export interface MessageResponseDto {
   contenu: string;
   date: string;
   createdAt: string;
+}
+
+/** Collègue trouvé par GET /messages/destinataires. */
+export interface DestinatairePossible extends DestinataireDto {
+  poste: string;
 }
