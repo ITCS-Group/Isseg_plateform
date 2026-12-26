@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarRange, GraduationCap, Layers, Network } from "lucide-react";
+import { Building2, CalendarRange, DoorOpen, GraduationCap, Layers, Network } from "lucide-react";
 import { REFERENTIELS_ROUTES } from "../_lib/referentiels";
 
 interface NavTab {
@@ -18,6 +18,7 @@ const TABS: NavTab[] = [
   { href: REFERENTIELS_ROUTES.filieres, label: "Filières", icon: GraduationCap },
   { href: REFERENTIELS_ROUTES.classes, label: "Classes", icon: Layers },
   { href: REFERENTIELS_ROUTES.annees, label: "Années universitaires", icon: CalendarRange },
+  { href: REFERENTIELS_ROUTES.locaux, label: "Locaux", icon: DoorOpen },
 ];
 
 /**
@@ -28,7 +29,7 @@ export function ReferentielsNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Référentiels académiques" className="-mx-1 overflow-x-auto px-1">
+    <nav aria-label="Référentiels" className="-mx-1 overflow-x-auto px-1">
       <ul className="flex w-max gap-1 rounded-xl border border-navy/10 bg-white p-1">
         {TABS.map((tab) => {
           const Icon = tab.icon;

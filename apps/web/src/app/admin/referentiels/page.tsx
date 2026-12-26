@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarRange, GraduationCap, Layers, Network } from "lucide-react";
+import { Building2, CalendarRange, DoorOpen, GraduationCap, Layers, Network } from "lucide-react";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { REFERENTIELS_ROUTES } from "./_lib/referentiels";
 
@@ -44,6 +44,12 @@ const CARDS: Card[] = [
     description: "Le calendrier des années ; une seule année est active à la fois.",
     icon: CalendarRange,
   },
+  {
+    href: REFERENTIELS_ROUTES.locaux,
+    title: "Locaux",
+    description: "Les salles et bureaux, par bâtiment, pour situer les travaux et les équipements.",
+    icon: DoorOpen,
+  },
 ];
 
 /** Accueil des référentiels : accès aux listes. */
@@ -51,8 +57,8 @@ export default function ReferentielsPage() {
   return (
     <div>
       <PageHeader
-        title="Référentiels académiques"
-        description="Départements, sections, filières, classes et années universitaires communs à tous les services."
+        title="Référentiels"
+        description="Départements, sections, filières, classes, années universitaires et locaux communs à tous les services."
       />
       <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {CARDS.map((card) => {

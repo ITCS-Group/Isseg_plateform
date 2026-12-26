@@ -11,6 +11,7 @@ export const REFERENTIELS_ROUTES = {
   filieres: `${REFERENTIELS_BASE}/filieres`,
   classes: `${REFERENTIELS_BASE}/classes`,
   annees: `${REFERENTIELS_BASE}/annees-universitaires`,
+  locaux: `${REFERENTIELS_BASE}/locaux`,
 } as const;
 
 /**

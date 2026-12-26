@@ -1727,6 +1727,14 @@ copie à la Bibliothèque. Aucun écran.
   - auteurs et lecteurs sont des noms libres, sans lien avec un compte, et ne
     sont pas notifiés. Ventes, tirages et droits d'auteur sont hors périmètre.
 
+## Points ouverts — référentiel des locaux (B-08)
+
+Backend et écrans livrés : `/admin/referentiels/locaux` (`ADMIN` seul écrit,
+tout compte connecté lit l'API). Recherche, création, modification, local en
+travaux, désactivation et réactivation ; aucune suppression, pour garder
+l'historique des interventions. À confirmer avec l'ISSEG : la liste réelle des
+bâtiments et des locaux, et qui la tient à jour. Pas d'import de fichier.
+
 ## Points ouverts — énergie (MB-02)
 
 Backend livré (MB-02, `apps/api/src/energie/`) : suivi du carburant des groupes
