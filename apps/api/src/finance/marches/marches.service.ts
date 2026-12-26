@@ -53,6 +53,17 @@ export const STATUTS_EN_COURS: readonly StatutMarche[] = [
   StatutMarche.EN_EXECUTION,
   StatutMarche.CONTROLE,
 ];
+/** Nom de chaque étape dans les messages adressés aux utilisateurs. */
+const LIBELLES_STATUT: Record<StatutMarche, string> = {
+  PLANIFIE: 'Ouvert, à lancer',
+  EN_PASSATION: 'En passation',
+  ATTRIBUE: 'Attribué',
+  EN_EXECUTION: 'En exécution',
+  CONTROLE: 'En contrôle',
+  LIQUIDE: 'Liquidé',
+  INFRUCTUEUX: 'Infructueux',
+  ANNULE: 'Annulé',
+};
 /** Fins anticipées : la ligne du plan peut recevoir un nouveau marché. */
 const FINS_ANTICIPEES: readonly StatutMarche[] = [StatutMarche.INFRUCTUEUX, StatutMarche.ANNULE];
 /** Engagements (F-02) qui ne peuvent plus porter un marché. */
@@ -772,7 +783,7 @@ export class MarchesService {
             categorie: CategorieNotification.FINANCE,
             titre: `Délai dépassé — marché ${candidat.reference ?? candidat.objet}`.slice(0, 200),
             message: (
-              `${candidat.objet} : étape ${candidat.statut} en retard de ${joursRetard} jour(s) ` +
+              `${candidat.objet} : étape « ${LIBELLES_STATUT[candidat.statut]} » en retard de ${joursRetard} jour(s) ` +
               `(échéance du ${dernierJour(candidat.echeanceEtape)}).`
             ).slice(0, 2000),
             lien: `/marches/${candidat.id}`,

@@ -373,7 +373,7 @@ export class EngagementsService implements OnModuleInit {
         if (!registre?.actif) {
           throw new ConflictException(
             `Le registre de numérotation ${REGISTRE_ENGAGEMENTS} n'existe pas ou est inactif : ` +
-              "l'administrateur doit le créer (POST /registres-numerotation) avant toute transmission.",
+              "l'administrateur doit le créer ou le réactiver (Administration, Registres) avant toute transmission.",
           );
         }
         const numero = await this.numerotation.attribuer(tx, REGISTRE_ENGAGEMENTS, new Date());
@@ -671,7 +671,7 @@ export class EngagementsService implements OnModuleInit {
   private async verifierTypeActif(tx: Tx, typeDepenseId: string): Promise<void> {
     const type = await tx.typeDepense.findUnique({ where: { id: typeDepenseId }, select: { actif: true } });
     if (!type?.actif) {
-      throw new UnprocessableEntityException('Type de dépense inconnu ou désactivé (GET /types-depense)');
+      throw new UnprocessableEntityException('Type de dépense inconnu ou désactivé');
     }
   }
 
