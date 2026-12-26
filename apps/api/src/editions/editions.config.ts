@@ -10,8 +10,8 @@ import { TypePublication } from '@prisma/client';
  *
  * HYPOTHÈSES DE PREMIÈRE VERSION, surchargeables sans modifier le code :
  * - `EDITIONS_ROLES_GESTION` : enregistre, suit et publie ;
- * - `EDITIONS_ROLES_DECISION` : enregistre la décision du comité. Le rôle de
- *   la DGA Recherche n'existe pas encore : le service saisit la décision ;
+ * - `EDITIONS_ROLES_DECISION` : enregistre la décision du comité, placé sous
+ *   l'autorité de la DGA Recherche ;
  * - `EDITIONS_ROLES_LECTURE` : consulte tout, en plus des deux précédents ;
  * - `EDITIONS_REVUES` : revues de l'établissement ;
  * - `EDITIONS_AVIS_MINIMUM` : avis exigés avant une décision (0 à 10) ;
@@ -30,7 +30,7 @@ export const CONFIG_EDITIONS = Symbol('CONFIG_EDITIONS');
 
 const ROLES = {
   rolesGestion: { variable: 'EDITIONS_ROLES_GESTION', defaut: ['RESPONSABLE_PUBLICATIONS'] },
-  rolesDecision: { variable: 'EDITIONS_ROLES_DECISION', defaut: ['RESPONSABLE_PUBLICATIONS'] },
+  rolesDecision: { variable: 'EDITIONS_ROLES_DECISION', defaut: ['DGA_RECHERCHE'] },
   rolesLecture: {
     variable: 'EDITIONS_ROLES_LECTURE',
     defaut: ['DIRECTEUR_INNOVATION', 'DIRECTEUR_GENERAL'],
