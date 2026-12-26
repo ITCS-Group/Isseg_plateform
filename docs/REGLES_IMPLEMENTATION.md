@@ -202,9 +202,10 @@ reste applicable.
   (`PUBLIE`, date de publication), preuve de communication par étudiant (date
   de mise à disposition, puis de première consultation sur `GET /resultats`),
   notification des étudiants et dépôt unique consultable par le département,
-  la Scolarité et la DGA Études (`GET /lots-notes/:id/depot`), dans la même
-  transaction ; consultations journalisées. Réclamations (N-05) et correction
-  après publication (N-06) restent à faire.
+  la Scolarité et la DGA Études (`GET /lots-notes/:id/depot`, liste :
+  `GET /lots-notes/depots`), dans la même transaction ; consultations
+  journalisées. Réclamations (N-05) et correction après publication (N-06)
+  restent à faire.
 - **23/12/2026 (N-02b)** : présentation des notes aux étudiants insérée entre
   la saisie et la section (étape `PRESENTATION_ETUDIANTS`). La soumission du
   titulaire ouvre la présentation et notifie les étudiants ; chacun consulte

@@ -72,7 +72,13 @@ describe('LotNotesController — métadonnées RBAC et routes', () => {
     ]);
   });
 
-  it('routes exposées : création, lecture, lots à décider, dépôt et décision', () => {
+  it('@Roles() de la liste des dépôts : les mêmes que ceux du dépôt', () => {
+    expect(reflector.get<string[]>(ROLES_KEY, LotNotesController.prototype.depots)).toEqual(
+      reflector.get<string[]>(ROLES_KEY, LotNotesController.prototype.depot),
+    );
+  });
+
+  it('routes exposées : création, lecture, lots à décider, dépôts et décision', () => {
     const routes = Object.getOwnPropertyNames(LotNotesController.prototype)
       .filter((nom) => nom !== 'constructor')
       .map((nom) => {
@@ -89,16 +95,18 @@ describe('LotNotesController — métadonnées RBAC et routes', () => {
         { methode: RequestMethod.GET, chemin: '/' },
         { methode: RequestMethod.GET, chemin: ':id' },
         { methode: RequestMethod.GET, chemin: 'a-decider' },
+        { methode: RequestMethod.GET, chemin: 'depots' },
         { methode: RequestMethod.GET, chemin: ':id/depot' },
         { methode: RequestMethod.POST, chemin: ':id/decisions' },
       ]),
     );
-    expect(routes).toHaveLength(6);
+    expect(routes).toHaveLength(7);
   });
 
-  it('« a-decider » est déclarée avant « :id » (sinon lue comme un identifiant)', () => {
+  it('« a-decider » et « depots » sont déclarées avant « :id » (sinon lues comme un identifiant)', () => {
     const noms = Object.getOwnPropertyNames(LotNotesController.prototype);
     expect(noms.indexOf('findADecider')).toBeLessThan(noms.indexOf('findOne'));
+    expect(noms.indexOf('depots')).toBeLessThan(noms.indexOf('findOne'));
   });
 
   it.each(['findADecider', 'decider'] as const)(

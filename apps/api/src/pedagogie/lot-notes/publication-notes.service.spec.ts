@@ -53,10 +53,23 @@ function setup() {
   const audit = new AuditService();
   jest.spyOn(audit, 'recordConsultation');
   jest.spyOn(audit, 'recordMany');
-  const lots = { findResumeDansPerimetre: jest.fn().mockResolvedValue(makeLotResume()) };
+  const lots = {
+    findResumeDansPerimetre: jest.fn().mockResolvedValue(makeLotResume()),
+    findPubliesDansPerimetre: jest.fn().mockResolvedValue({ data: [], meta: {} }),
+  };
   const service = new PublicationNotesService(prisma as never, audit, lots as unknown as LotNotesService);
   return { service, prisma, audit, lots };
 }
+
+describe('PublicationNotesService.depots (N-04)', () => {
+  it('liste avec les rôles du dépôt, sans audit (aucune note)', async () => {
+    const { service, lots, prisma } = setup();
+    const query = { ...PAGE, q: 'psycho' };
+    await service.depots(query, SCOLARITE);
+    expect(lots.findPubliesDansPerimetre).toHaveBeenCalledWith(query, SCOLARITE, ROLES_DEPOT_SANS_RESTRICTION);
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+});
 
 describe('PublicationNotesService.depot (N-04)', () => {
   const communication = (id: string, nom: string, consulteLe: Date | null = null) => ({
