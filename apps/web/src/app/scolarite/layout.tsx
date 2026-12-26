@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Award, CalendarDays, ClipboardList, FileCheck2, FileText, Flag, GraduationCap, LayoutDashboard } from "lucide-react";
+import { Award, CalendarDays, ClipboardList, FileCheck2, FileInput, FileText, Flag, GraduationCap, LayoutDashboard } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
@@ -11,12 +11,14 @@ import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_DEPOTS_SCOLARITE, ROLES_DEPOT_SCOLARITE } from "@/app/pedagogie/_lib/depots";
 import { ROLES_DIPLOMES } from "./_lib/diplomes";
 import { ROLES_DEMANDES_DOCUMENTS, ROLES_RELEVES } from "./_lib/documents";
+import { PAGE_IMPORTS } from "./_lib/imports";
 import { ROLES_ESPACE_SCOLARITE } from "./_lib/inscriptions";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/scolarite" },
   { key: "dossiers", label: "Inscriptions", icon: ClipboardList, href: "/scolarite/dossiers" },
+  { key: "imports", label: "Imports Parcoursup", icon: FileInput, href: PAGE_IMPORTS },
   {
     key: "documents",
     label: "Documents officiels",
