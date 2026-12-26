@@ -114,6 +114,7 @@ export default function EtudiantLayout({ children }: { children: ReactNode }) {
         <AppHeader
           userName={userName}
           userRole="Étudiant"
+          onLogout={logout}
           onMenuClick={() => setMobileNavOpen(true)}
           notifications={<HeaderNotifications />}
         />

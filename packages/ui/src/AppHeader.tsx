@@ -2,10 +2,13 @@
 
 import type { ReactNode } from "react";
 import { Menu, Search } from "lucide-react";
+import { ProfileMenu } from "./ProfileMenu";
 
 export interface AppHeaderProps {
   userName: string;
   userRole: string;
+  /** Action « Se déconnecter » du menu du profil. */
+  onLogout: () => void;
   /** Affiche le bouton hamburger (masqué à md+) — fournir avec AppSidebar mobileOpen/onMobileClose. */
   onMenuClick?: () => void;
   /**
@@ -16,14 +19,7 @@ export interface AppHeaderProps {
   notifications?: ReactNode;
 }
 
-export function AppHeader({ userName, userRole, onMenuClick, notifications }: AppHeaderProps) {
-  const initials = userName
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
+export function AppHeader({ userName, userRole, onLogout, onMenuClick, notifications }: AppHeaderProps) {
   return (
     // Fixe au défilement ; z-30 : au-dessus de la page, sous le tiroir mobile (z-40).
     <header className="sticky top-0 z-30 flex h-16 flex-shrink-0 items-center justify-between gap-3 border-b border-navy/10 bg-white px-4 md:px-6">
@@ -46,13 +42,7 @@ export function AppHeader({ userName, userRole, onMenuClick, notifications }: Ap
 
       <div className="flex min-w-0 items-center gap-3">
         {notifications}
-        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
-          {initials}
-        </div>
-        <div className="hidden min-w-0 text-right md:block">
-          <p className="truncate text-sm font-medium leading-tight text-navy">{userName}</p>
-          <p className="truncate text-xs leading-tight text-navy/50">{userRole}</p>
-        </div>
+        <ProfileMenu userName={userName} userRole={userRole} onLogout={onLogout} />
       </div>
     </header>
   );

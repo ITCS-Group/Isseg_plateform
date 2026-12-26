@@ -95,6 +95,7 @@ export default function CourrierLayout({ children }: { children: ReactNode }) {
         <AppHeader
           userName={userName}
           userRole={userRole}
+          onLogout={logout}
           onMenuClick={() => setMobileNavOpen(true)}
           notifications={<HeaderNotifications />}
         />
