@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarRange, DoorOpen, GraduationCap, Layers, Network } from "lucide-react";
+import { BookOpen, Building2, CalendarRange, DoorOpen, GraduationCap, Layers, Network } from "lucide-react";
+import { PAGE_COURS_ADMIN } from "@/components/cours/cours";
 import { REFERENTIELS_ROUTES } from "../_lib/referentiels";
 
 interface NavTab {
@@ -17,6 +18,7 @@ const TABS: NavTab[] = [
   { href: REFERENTIELS_ROUTES.sections, label: "Sections", icon: Network },
   { href: REFERENTIELS_ROUTES.filieres, label: "Filières", icon: GraduationCap },
   { href: REFERENTIELS_ROUTES.classes, label: "Classes", icon: Layers },
+  { href: PAGE_COURS_ADMIN, label: "Cours", icon: BookOpen },
   { href: REFERENTIELS_ROUTES.annees, label: "Années universitaires", icon: CalendarRange },
   { href: REFERENTIELS_ROUTES.locaux, label: "Locaux", icon: DoorOpen },
 ];

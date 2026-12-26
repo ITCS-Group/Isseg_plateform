@@ -3,9 +3,10 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, BookOpenCheck, Calendar, ClipboardList } from "lucide-react";
+import { BookOpen, BookOpenCheck, Calendar, ClipboardList, FileEdit } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
+import { PAGE_MES_COURS } from "@/components/cours/cours";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_LOTS_ENSEIGNANT } from "@/app/pedagogie/_lib/lots-notes";
@@ -14,6 +15,7 @@ import { ROLES_ESPACE_ENSEIGNANT } from "./_lib/saisie";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "cours", label: "Mes cours", icon: BookOpen, href: "/enseignant" },
+  { key: "fiches", label: "Fiches de cours", icon: FileEdit, href: PAGE_MES_COURS },
   { key: "lots", label: "Suivi des notes", icon: ClipboardList, href: PAGE_LOTS_ENSEIGNANT },
   { key: "memoires", label: "Mémoires", icon: BookOpenCheck, href: PAGE_MEMOIRES_ENSEIGNANT },
   { key: "emploi", label: "Emploi du temps", icon: Calendar, href: "/enseignant/emploi-du-temps" },
