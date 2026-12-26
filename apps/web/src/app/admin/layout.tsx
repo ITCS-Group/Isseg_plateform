@@ -22,8 +22,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <AdminSidebar
-        userName={`${user.prenom} ${user.nom}`}
-        userRole={user.roles.join(", ")}
         onLogout={logout}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
