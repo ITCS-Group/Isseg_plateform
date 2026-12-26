@@ -41,7 +41,7 @@ export function messageChamp(champ: Champ): string {
   if (v.customError) return champ.validationMessage;
   if (v.typeMismatch) {
     return champ.type === "email"
-      ? "Adresse e-mail incomplète. Exemple : prenom.nom@isseg.edu.gn"
+      ? "Adresse e-mail incomplète. Exemple : prenom.nom@isseg.gn"
       : "Adresse incomplète. Exemple : https://www.exemple.org";
   }
   if (v.patternMismatch) return champ.title ? `Format attendu : ${champ.title}` : "Ce format n'est pas accepté.";
