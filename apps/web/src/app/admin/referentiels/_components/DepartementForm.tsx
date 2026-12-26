@@ -19,7 +19,7 @@ interface DepartementFormProps {
 /**
  * Formulaire département (création et modification), miroir de
  * CreateDepartementDto / UpdateDepartementDto. Le directeur (`directeurId`)
- * n'est pas saisi ici : aucune route ne liste le personnel pour le choisir.
+ * se désigne sur la fiche (DirecteurDepartement).
  * Le backend reste seul juge (unicité du code).
  */
 export function DepartementForm({ initial, submitLabel, submitting, apiError, onSubmit, onCancel }: DepartementFormProps) {

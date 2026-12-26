@@ -21,8 +21,8 @@ export interface DepartementResponseDto {
   updatedAt: string;
 }
 
-// Miroir de CreateDepartementDto. `directeurId` existe côté API mais n'est pas
-// saisi dans l'interface (aucune route de liste du personnel pour le choisir).
+// Miroir de CreateDepartementDto. `directeurId` existe côté API mais se désigne
+// sur la fiche du département, après sa création.
 export interface CreateDepartementBody {
   code: string;
   nom: string;

@@ -498,7 +498,9 @@ ouvre l'espace mais l'API lui refuse ces données : un message le dit.
   et de notes, et les lots, sont restreintes à ses cours.
 - **Désignation du directeur de département** : `PATCH /departements/:id`
   n'exige pas une fiche du personnel active (contrairement au chef de section) ;
-  une fiche désactivée ne donne de toute façon aucun périmètre.
+  une fiche désactivée ne donne de toute façon aucun périmètre. Écran livré sur
+  la fiche du département (`/admin/referentiels/departements/:id`), qui ne
+  propose que des personnes en activité.
 
 ## Points ouverts — import des exports Parcoursup (S-02)
 
