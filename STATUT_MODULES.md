@@ -467,6 +467,13 @@ ouvre l'espace mais l'API lui refuse ces données : un message le dit.
   `CONTRACTUEL`, `VACATAIRE`) à confirmer avec les ressources humaines.
   Les fiches antérieures à B-02 ont reçu `FONCTIONNAIRE` par défaut lors de la
   migration : à revoir fiche par fiche.
+- **Fiche d'enseignant** : `PUT /personnels/:id/enseignant` (`ADMIN`, `RH` ;
+  spécialité et grade) crée ou remplace la fiche qui permet d'être titulaire
+  d'un cours ; `GET /personnels?enseignant=true` liste ces personnes. Pas de
+  suppression : un départ désactive la fiche du personnel. La route n'attribue
+  pas le rôle `ENSEIGNANT` au compte, nécessaire pour saisir des notes : c'est
+  l'administration qui le donne. Le grade est un texte libre, faute de liste
+  officielle. Pas encore d'écran.
 - **Périmètre** : depuis B-03, `CHEF_DEPARTEMENT` ne lit que le personnel
   rattaché au département qu'il dirige (`Personnel.departementId`) ; une fiche
   d'un autre département répond 404.

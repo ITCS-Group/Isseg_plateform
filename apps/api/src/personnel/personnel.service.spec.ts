@@ -40,6 +40,7 @@ const LIGNE = {
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   utilisateur: { nom: 'Nom', prenom: 'Prénom' },
   departement: { id: DEPARTEMENT_ID, nom: 'Département de test' },
+  enseignant: null,
   salaire: new Prisma.Decimal('1500000'),
 };
 
@@ -52,6 +53,7 @@ const REPONSE = {
   poste: 'Enseignant-chercheur',
   statutEmploi: StatutEmploi.FONCTIONNAIRE,
   departement: { id: DEPARTEMENT_ID, nom: 'Département de test' },
+  enseignant: null,
   dateEmbauche: new Date('2020-09-01T00:00:00.000Z'),
   actif: true,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -161,6 +163,7 @@ describe('PersonnelService', () => {
           'dateEmbauche',
           'departement',
           'departementId',
+          'enseignant',
           'id',
           'matricule',
           'poste',
@@ -172,6 +175,7 @@ describe('PersonnelService', () => {
       );
       expect(select.utilisateur).toEqual({ select: { nom: true, prenom: true } });
       expect(select.departement).toEqual({ select: { id: true, nom: true } });
+      expect(select.enseignant).toEqual({ select: { id: true, specialite: true, grade: true } });
     });
 
     it('le salaire n\'est jamais écrit, ni à la création ni à la modification', async () => {

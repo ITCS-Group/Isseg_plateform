@@ -12,6 +12,7 @@ import {
   PaginatedDepartementsPersonnelResponseDto,
 } from './dto/choix-personnel.dto';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
+import { FicheEnseignantDto } from './dto/fiche-enseignant.dto';
 import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
 import {
   PaginatedPersonnelResponseDto,
@@ -40,9 +41,13 @@ const PERSONNEL_SELECT = {
   updatedAt: true,
   utilisateur: { select: { nom: true, prenom: true } },
   departement: { select: { id: true, nom: true } },
+  enseignant: { select: { id: true, specialite: true, grade: true } },
 } satisfies Prisma.PersonnelSelect;
 
 type PersonnelRow = Prisma.PersonnelGetPayload<{ select: typeof PERSONNEL_SELECT }>;
+
+/** Une saisie peut attendre la fin d'une autre sur la même fiche. */
+const OPTIONS_TX = { timeout: 15_000, maxWait: 5_000 };
 
 /**
  * Construit la réponse champ par champ, sans propager la ligne Prisma : même
@@ -59,6 +64,9 @@ function versReponse(row: PersonnelRow): PersonnelResponseDto {
     poste: row.poste,
     statutEmploi: row.statutEmploi,
     departement: row.departement ? { id: row.departement.id, nom: row.departement.nom } : null,
+    enseignant: row.enseignant
+      ? { id: row.enseignant.id, specialite: row.enseignant.specialite, grade: row.enseignant.grade }
+      : null,
     dateEmbauche: row.dateEmbauche,
     actif: row.actif,
     createdAt: row.createdAt,
@@ -79,6 +87,8 @@ function versReponse(row: PersonnelRow): PersonnelResponseDto {
  *   violation concurrente (P2002) est traduite en 409 ;
  * - aucune suppression physique : un départ se traduit par `actif = false` ;
  * - le salaire n'est jamais lu, écrit, renvoyé ni journalisé par ce module ;
+ * - la fiche d'enseignant complète celle du personnel ; elle ne se supprime
+ *   pas, des cours et des notes pouvant s'y rattacher ;
  * - lecture filtrée par périmètre (B-03) : un CHEF_DEPARTEMENT ne voit que le
  *   personnel de son département ; une autre fiche répond 404 ;
  * - chaque création ou modification est journalisée dans la même transaction,
@@ -105,6 +115,9 @@ export class PersonnelService {
       departementId: query.departementId,
       statutEmploi: query.statutEmploi,
       actif: query.actif,
+      ...(query.enseignant !== undefined && {
+        enseignant: query.enseignant ? { isNot: null } : { is: null },
+      }),
       ...(query.q && {
         OR: [
           { utilisateur: { nom: { contains: query.q, mode: 'insensitive' } } },
@@ -280,6 +293,54 @@ export class PersonnelService {
     } catch (error) {
       throw this.traduireConflit(error, dto.matricule ?? avant.matricule);
     }
+  }
+
+  // ── Fiche d'enseignant ────────────────────────────────────────────────────
+
+  /**
+   * Crée ou remplace la fiche d'enseignant d'une personne, qui peut alors être
+   * titulaire de cours. Rejouer la même demande ne change rien et n'écrit rien.
+   * Le rôle `ENSEIGNANT` du compte reste attribué par l'administration.
+   */
+  async definirEnseignant(
+    id: string,
+    dto: FicheEnseignantDto,
+    actorId: string,
+  ): Promise<PersonnelResponseDto> {
+    return this.prisma.$transaction(async (tx) => {
+      // Deux saisies simultanées se suivent : l'audit garde le bon « avant ».
+      await tx.$queryRaw`SELECT "id" FROM "Personnel" WHERE "id" = ${id} FOR UPDATE`;
+      const personnel = await tx.personnel.findUnique({ where: { id }, select: PERSONNEL_SELECT });
+      if (!personnel) throw new NotFoundException(`Fiche du personnel introuvable (id: ${id})`);
+
+      const avant = personnel.enseignant;
+      if (!avant && !personnel.actif) {
+        throw new ConflictException(
+          'Cette fiche du personnel est désactivée : réactivez-la avant d’en faire un enseignant.',
+        );
+      }
+      const valeurs = { specialite: dto.specialite, grade: dto.grade };
+      if (avant && avant.specialite === valeurs.specialite && avant.grade === valeurs.grade) {
+        return versReponse(personnel);
+      }
+
+      const enseignant = await tx.enseignant.upsert({
+        where: { personnelId: id },
+        create: { personnelId: id, ...valeurs },
+        update: valeurs,
+        select: PERSONNEL_SELECT.enseignant.select,
+      });
+      await this.audit.record(tx, {
+        action: avant ? 'UPDATE' : 'CREATE',
+        entity: 'Enseignant',
+        entityId: enseignant.id,
+        actorId,
+        details: avant
+          ? { personnelId: id, ...detailsModification(avant, valeurs) }
+          : { personnelId: id, ...valeurs },
+      });
+      return versReponse({ ...personnel, enseignant });
+    }, OPTIONS_TX);
   }
 
   // ── Helpers privés ────────────────────────────────────────────────────────

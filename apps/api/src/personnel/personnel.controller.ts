@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -17,6 +17,7 @@ import {
   PaginatedDepartementsPersonnelResponseDto,
 } from './dto/choix-personnel.dto';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
+import { FicheEnseignantDto } from './dto/fiche-enseignant.dto';
 import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
 import {
   PaginatedPersonnelResponseDto,
@@ -47,7 +48,7 @@ export class PersonnelController {
     summary: 'Lister le personnel (paginé, trié par nom puis prénom)',
     description:
       `Rôles : ${ROLES_LECTURE_PERSONNEL.join(', ')}. Recherche \`q\` sur le nom, le prénom, ` +
-      'le matricule ou le poste ; filtres département, statut d\'emploi et `actif`. ' +
+      'le matricule ou le poste ; filtres département, statut d\'emploi, `actif` et `enseignant`. ' +
       'Un CHEF_DEPARTEMENT ne voit que le personnel de son département (périmètre B-03).',
   })
   @ApiResponse({ status: 200, type: PaginatedPersonnelResponseDto })
@@ -150,5 +151,29 @@ export class PersonnelController {
     @CurrentUser('id') actorId: string,
   ): Promise<PersonnelResponseDto> {
     return this.personnelService.update(id, dto, actorId);
+  }
+
+  // ── PUT /api/v1/personnels/:id/enseignant ────────────────────────────────
+
+  @Put(':id/enseignant')
+  @Roles(...ROLES_ECRITURE_PERSONNEL)
+  @ApiOperation({
+    summary: 'Créer ou remplacer la fiche d’enseignant d’une personne',
+    description:
+      'Permet de la choisir comme titulaire d’un cours. N’attribue pas le rôle `ENSEIGNANT` ' +
+      'à son compte, qui relève de l’administration. Il n’existe pas de suppression.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', description: 'UUID de la fiche du personnel' })
+  @ApiBody({ type: FicheEnseignantDto })
+  @ApiResponse({ status: 200, type: PersonnelResponseDto })
+  @ApiResponse({ status: 403, description: `Rôle requis : ${ROLES_ECRITURE_PERSONNEL.join(' ou ')}` })
+  @ApiResponse({ status: 404, description: 'Fiche du personnel introuvable' })
+  @ApiResponse({ status: 409, description: 'Fiche du personnel désactivée' })
+  definirEnseignant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: FicheEnseignantDto,
+    @CurrentUser('id') actorId: string,
+  ): Promise<PersonnelResponseDto> {
+    return this.personnelService.definirEnseignant(id, dto, actorId);
   }
 }

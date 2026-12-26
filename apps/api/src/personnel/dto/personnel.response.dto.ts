@@ -10,6 +10,17 @@ export class DepartementResumeDto {
   nom: string;
 }
 
+export class FicheEnseignantResumeDto {
+  @ApiProperty({ format: 'uuid', description: 'Identifiant de la fiche d’enseignant, titulaire des cours' })
+  id: string;
+
+  @ApiProperty({ example: 'Didactique des mathématiques' })
+  specialite: string;
+
+  @ApiProperty({ example: 'Maître-assistant' })
+  grade: string;
+}
+
 /**
  * Fiche du personnel telle que renvoyée par l'API : le strict utile à un
  * écran de liste. Le salaire n'y figure jamais (donnée réservée à la paie).
@@ -38,6 +49,13 @@ export class PersonnelResponseDto {
 
   @ApiProperty({ type: DepartementResumeDto, nullable: true })
   departement: DepartementResumeDto | null;
+
+  @ApiProperty({
+    type: FicheEnseignantResumeDto,
+    nullable: true,
+    description: 'Nul pour une personne qui n’enseigne pas',
+  })
+  enseignant: FicheEnseignantResumeDto | null;
 
   @ApiProperty()
   dateEmbauche: Date;
