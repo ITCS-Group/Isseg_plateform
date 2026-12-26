@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } 
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateMessageDto } from './dto/create-message.dto';
+import { PaginatedDestinatairesDto, RechercheDestinatairesQueryDto } from './dto/destinataires.dto';
 import { ListMessageQueryDto } from './dto/list-message-query.dto';
 import { MessageResponseDto, PaginatedMessageResponseDto } from './dto/message.response.dto';
 import { MessageService } from './message.service';
@@ -45,6 +46,17 @@ export class MessageController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaginatedMessageResponseDto> {
     return this.messageService.findEnvoyes(query, user.id);
+  }
+
+  @Get('destinataires')
+  @ApiOperation({ summary: 'Chercher un membre du personnel à qui écrire, par son nom' })
+  @ApiResponse({ status: 200, type: PaginatedDestinatairesDto })
+  @ApiResponse({ status: 403, description: 'Compte sans fiche active du personnel' })
+  chercherDestinataires(
+    @Query() query: RechercheDestinatairesQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedDestinatairesDto> {
+    return this.messageService.chercherDestinataires(query, user.id);
   }
 
   @Get(':id')

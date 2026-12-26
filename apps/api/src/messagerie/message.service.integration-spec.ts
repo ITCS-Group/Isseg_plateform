@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../test/prisma-test-client';
 import { AuditService } from '../common/audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { MessageService } from './message.service';
 
 let seq = 0;
@@ -9,12 +10,22 @@ const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
 
 let prisma: PrismaClient;
 
-const creerService = (destinatairesParHeure = 200) =>
-  new MessageService(prisma as never, new AuditService(), {
+const creerService = (destinatairesParHeure = 200) => {
+  const audit = new AuditService();
+  return new MessageService(prisma as never, audit, new NotificationsService(prisma as never, audit), {
     destinatairesMax: 50,
     destinatairesParHeure,
     contenuMax: 5_000,
   });
+};
+
+const makePersonnel = async (nom: string, prenom: string, actif = true) => {
+  const compte = await makeUtilisateur(nom, prenom);
+  await prisma.personnel.create({
+    data: { userId: compte.id, matricule: uid('P'), poste: 'Secrétaire', dateEmbauche: new Date(), actif },
+  });
+  return compte;
+};
 
 async function makeUtilisateur(nom = 'Bah', prenom = 'Mamadou') {
   return prisma.utilisateur.create({
@@ -53,6 +64,10 @@ describe('Intégration — MessageService (isseg_test)', () => {
 
     const envoyes = await service.findEnvoyes({ page: 1, limit: 20 }, expediteur.id);
     expect(envoyes.data).toHaveLength(1);
+
+    const notifications = await prisma.notification.findMany();
+    expect(notifications.map((n) => n.destinataireId).sort()).toEqual([destA.id, destB.id].sort());
+    expect(notifications[0]).toMatchObject({ lien: `/messages/${message.id}`, message: 'Mamadou Bah vous a écrit.' });
   });
 
   it('create : destinataire introuvable → NotFoundException, rien en base', async () => {
@@ -63,6 +78,23 @@ describe('Intégration — MessageService (isseg_test)', () => {
       service.create({ destinataireIds: ['00000000-0000-0000-0000-000000000000'], contenu: 'x' }, expediteur.id),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(await prisma.messageInterne.count()).toBe(0);
+  });
+
+  it('chercherDestinataires : personnel en activité seulement, mots dans n’importe quel ordre', async () => {
+    const service = creerService();
+    const moi = await makePersonnel('Bah', 'Mamadou');
+    const autre = await makePersonnel('Bah', 'Mamadou Alpha');
+    await makePersonnel('Bah', 'Mamadou Parti', false);
+    const desactive = await makePersonnel('Bah', 'Mamadou Désactivé');
+    await prisma.utilisateur.update({ where: { id: desactive.id }, data: { estActif: false } });
+    const etudiant = await makeUtilisateur('Bah', 'Mamadou Étudiant');
+    const chercher = (q: string, id: string) => service.chercherDestinataires({ q, page: 1, limit: 20 }, id);
+
+    const trouves = await chercher('mamadou BAH', moi.id);
+    expect(trouves.data).toEqual([{ id: autre.id, nom: 'Bah', prenom: 'Mamadou Alpha', poste: 'Secrétaire' }]);
+    expect(trouves.meta.total).toBe(1);
+    expect((await chercher('mamadou camara', moi.id)).data).toEqual([]);
+    await expect(chercher('bah', etudiant.id)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('findOne : un tiers ne peut pas lire un message qui ne le concerne pas', async () => {

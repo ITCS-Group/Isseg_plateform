@@ -8,11 +8,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CategorieNotification, Prisma } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import type { PaginationMetaDto } from '../common/dto/pagination.dto';
 import { PrismaService } from '../database/prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateMessageDto } from './dto/create-message.dto';
+import type { PaginatedDestinatairesDto, RechercheDestinatairesQueryDto } from './dto/destinataires.dto';
 import { ListMessageQueryDto } from './dto/list-message-query.dto';
 import { MessageResponseDto, PaginatedMessageResponseDto } from './dto/message.response.dto';
 import { CONFIG_MESSAGERIE, type ConfigMessagerie } from './messagerie.config';
@@ -38,6 +40,7 @@ export class MessageService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
     @Inject(CONFIG_MESSAGERIE) private readonly limites: ConfigMessagerie,
   ) {}
 
@@ -87,6 +90,20 @@ export class MessageService {
           actorId: expediteurId,
           details: { destinataires: destinataireIds.length, longueur: dto.contenu.length },
         });
+        // Sans le contenu : la notification n'en garde pas une copie.
+        await this.notifications.notifier(
+          tx,
+          {
+            destinataireIds: destinataireIds.filter((id) => id !== expediteurId),
+            categorie: CategorieNotification.SYSTEME,
+            titre: 'Nouveau message',
+            message: `${message.expediteur.prenom} ${message.expediteur.nom} vous a écrit.`,
+            lien: `/messages/${message.id}`,
+            entity: 'MessageInterne',
+            entityId: message.id,
+          },
+          expediteurId,
+        );
         return message;
       },
       { maxWait: 5_000 },
@@ -113,6 +130,54 @@ export class MessageService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  }
+
+  /**
+   * Personnel en activité dont le compte est actif, cherché par son nom.
+   * Réservé au personnel : la liste des agents n'est pas ouverte aux étudiants
+   * ni aux parents (hypothèse de première version).
+   */
+  async chercherDestinataires(
+    query: RechercheDestinatairesQueryDto,
+    utilisateurId: string,
+  ): Promise<PaginatedDestinatairesDto> {
+    const fiche = await this.prisma.personnel.findUnique({
+      where: { userId: utilisateurId },
+      select: { actif: true },
+    });
+    if (!fiche?.actif) {
+      throw new ForbiddenException('La recherche d’un destinataire est réservée au personnel');
+    }
+
+    const { page, limit } = query;
+    const mots = query.q.split(/\s+/).filter(Boolean);
+    const where: Prisma.PersonnelWhereInput = {
+      actif: true,
+      userId: { not: utilisateurId },
+      utilisateur: {
+        estActif: true,
+        AND: mots.map((mot) => ({
+          OR: [
+            { nom: { contains: mot, mode: 'insensitive' } },
+            { prenom: { contains: mot, mode: 'insensitive' } },
+          ],
+        })),
+      },
+    };
+    const [fiches, total] = await Promise.all([
+      this.prisma.personnel.findMany({
+        where,
+        select: { poste: true, utilisateur: { select: { id: true, nom: true, prenom: true } } },
+        orderBy: [{ utilisateur: { nom: 'asc' } }, { utilisateur: { prenom: 'asc' } }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.personnel.count({ where }),
+    ]);
+    return {
+      data: fiches.map(({ poste, utilisateur }) => ({ ...utilisateur, poste })),
+      meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
   }
 
   findRecus(query: ListMessageQueryDto, utilisateurId: string): Promise<PaginatedMessageResponseDto> {

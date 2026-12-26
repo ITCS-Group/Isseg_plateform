@@ -1905,6 +1905,24 @@ reporter la valeur dans `apps/web/src/app/courrier/_lib/projets-actes.ts`.
   génération PDF de l'acte depuis le texte (B-06), modèles à champs
   structurés autres que `{{objet}}`.
 
+## Points ouverts — messagerie interne
+
+Backend livré (`apps/api/src/messagerie/`) : `POST /messages`, `GET
+/messages/recus`, `/envoyes`, `/:id`, et `GET /messages/destinataires?q=`
+(recherche d'un collègue par son nom). Besoin exprimé par les Groupes 5a et 5B :
+remplacer WhatsApp. Chaque destinataire reçoit une notification « Nouveau
+message », sans le contenu, avec le lien `/messages/:id`.
+
+- **Hypothèses V1 à confirmer avec l'ISSEG** :
+  - seul le personnel (fiche active) cherche un destinataire, et seulement parmi
+    le personnel en activité ; la réponse donne nom, prénom et poste ;
+  - l'envoi lui-même reste ouvert à tout compte qui connaît l'identifiant du
+    destinataire, donc à une réponse d'un étudiant à un agent.
+- **Limites** : pas de pièce jointe, pas de fil de discussion, pas d'état « lu »
+  sur le message (la notification, elle, se marque lue).
+- **Emploi du temps de l'enseignant** : aucun modèle ni règle dans le dépôt ;
+  à cadrer avec l'ISSEG avant tout développement.
+
 ## Points techniques à surveiller
 
 - **`emprunt.service.integration-spec.ts` — test "quota atteint (10 emprunts en
