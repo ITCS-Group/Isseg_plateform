@@ -53,9 +53,19 @@ export interface ProjetActeDetail extends ProjetActe {
   historique: { action: ActionProjetActe; revision: number; motif: string | null; createdAt: string }[];
 }
 
-export interface ModeleActe {
-  id: string;
+/** Texte de départ d'un projet : `{{objet}}` y est remplacé par l'objet. */
+export interface ContenuModele {
   rubrique: string;
   libelle: string;
   corps: string;
+}
+
+export interface ModeleActe extends ContenuModele {
+  id: string;
+  /** Unique, choisi à la création, puis immuable. */
+  code: string;
+  /** `false` : n'est plus proposé. Un modèle ne se supprime pas. */
+  actif: boolean;
+  /** Verrou optimiste, à renvoyer avec chaque modification. */
+  version: number;
 }

@@ -1,6 +1,6 @@
 /**
- * Codes stables des référentiels (types de dépense, pièces exigées…) :
- * miroir de `FORME_CODE` côté API.
+ * Codes stables des référentiels (types de dépense, pièces exigées, modèles
+ * d'actes) : miroir de `FORME_CODE` côté API, 50 caractères y passant partout.
  */
 export const CODE_MAX = 50;
 export const FORME_CODE = "[A-Z][A-Z0-9_]*";
