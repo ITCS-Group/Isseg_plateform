@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarRange, DoorOpen, GraduationCap, Layers, Network } from "lucide-react";
+import { BookOpen, Building2, CalendarRange, DoorOpen, GraduationCap, Layers, Network } from "lucide-react";
+import { PAGE_COURS_ADMIN } from "@/components/cours/cours";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { REFERENTIELS_ROUTES } from "./_lib/referentiels";
 
@@ -37,6 +38,12 @@ const CARDS: Card[] = [
     title: "Classes",
     description: "Les classes par filière et par niveau (L1 à M2).",
     icon: Layers,
+  },
+  {
+    href: PAGE_COURS_ADMIN,
+    title: "Cours",
+    description: "Les cours approuvés et les classes auxquelles ils sont donnés.",
+    icon: BookOpen,
   },
   {
     href: REFERENTIELS_ROUTES.annees,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   BookOpenCheck,
   Calculator,
   ClipboardCheck,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
+import { PAGE_COURS, ROLES_COURS } from "@/components/cours/cours";
 import { PAGE_INSTALLATIONS_PEDAGOGIE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { PAGE_RESULTATS_PEDAGOGIE, ROLES_RESULTATS_PEDAGOGIE } from "@/components/resultats-annuels/resultats";
@@ -64,6 +66,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     roles: ROLES_DECISION_CORRECTION,
   },
   { key: "installations", label: "Installation en section", icon: UserCheck, href: PAGE_INSTALLATIONS_PEDAGOGIE },
+  { key: "cours", label: "Cours", icon: BookOpen, href: PAGE_COURS, roles: ROLES_COURS },
   {
     key: "regles",
     label: "Règles de calcul",

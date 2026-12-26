@@ -3,6 +3,7 @@
 import { FileCheck2, GraduationCap, Hourglass } from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
+import { COMPTEURS_COURS, PAGE_COURS, ROLES_COURS } from "@/components/cours/cours";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/diplomes";
 import { COMPTEURS_CORRECTIONS, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
@@ -83,6 +84,15 @@ export default function PedagogieDashboardPage() {
           api="/corrections-notes"
           page={PAGE_CORRECTIONS}
           compteurs={COMPTEURS_CORRECTIONS}
+        />
+      )}
+      {a(ROLES_COURS) && (
+        <GroupeCompteurs
+          id="titre-cours"
+          titre="Cours"
+          api="/cours-scenarises"
+          page={PAGE_COURS}
+          compteurs={COMPTEURS_COURS}
         />
       )}
       {a(ROLES_GESTION_MEMOIRES) && (

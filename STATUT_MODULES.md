@@ -357,7 +357,12 @@ ouvre l'espace mais l'API lui refuse ces données : un message le dit.
 
 - **Backend livré** (`apps/api/src/pedagogie/cours-scenarises/`). Jusque-là,
   seul le seed créait des cours : le circuit des notes ne pouvait servir
-  qu'avec les données de démonstration. Pas encore d'écran.
+  qu'avec les données de démonstration.
+- **Écrans livrés** : `/enseignant/mes-cours` (l'enseignant crée et révise ses
+  cours), `/pedagogie/cours` (chef de département et DGA Études : liste,
+  création pour un enseignant, décision, rattachement à une classe par la DGA
+  Études) et `/admin/referentiels/cours` (`ADMIN` : rattachement et retrait
+  d'une classe, possible tant qu'aucune épreuve n'y est ajoutée).
 - **Routes** (`/api/v1/cours-scenarises`) : `GET` (paginé, recherche, statut,
   titulaire), `GET /:id` (contenu, décisions, `modifiable`, `decidable`),
   `POST`, `PUT /:id`, `POST /:id/decision`. Chaque écriture sur un cours porte
