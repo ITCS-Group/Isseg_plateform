@@ -325,6 +325,13 @@ export class MembreJuryDto {
   @ApiProperty({ enum: QualiteJury }) qualite: QualiteJury;
   @ApiProperty() nom: string;
   @ApiProperty() externe: boolean;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'Fiche du personnel, null pour un membre extérieur. Absent pour l’étudiant',
+  })
+  personnelId?: string | null;
 }
 
 export class PieceMemoireDto {
