@@ -68,6 +68,14 @@ export interface MemoireDetail extends Memoire {
   historique: EtapeMemoire[];
 }
 
+/** Mémoire vu par la gestion, l'encadrant ou le jury — GET /memoires. */
+export interface MemoireSuivi extends Memoire {
+  etudiant: { id: string; nom: string; prenom: string; matricule: string | null };
+}
+
+/** GET /memoires/:id pour ces mêmes comptes, et réponse de chaque action. */
+export type MemoireSuiviDetail = MemoireSuivi & MemoireDetail;
+
 /** Corps de POST /memoires et, avec `version`, de PUT /memoires/:id. */
 export interface SujetMemoire {
   sujet: string;

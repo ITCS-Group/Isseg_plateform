@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpenCheck,
   ClipboardCheck,
   FileCheck2,
   FileEdit,
@@ -19,6 +20,7 @@ import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/dipl
 import { adresseDeLaCorrection, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
 import { adresseDuLot, PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
+import { PAGE_MEMOIRES, ROLES_LECTURE_MEMOIRES } from "./_lib/memoires";
 import { PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
@@ -51,6 +53,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: FileEdit,
     href: PAGE_CORRECTIONS,
     roles: ROLES_DECISION_CORRECTION,
+  },
+  {
+    key: "memoires",
+    label: "Mémoires",
+    icon: BookOpenCheck,
+    href: PAGE_MEMOIRES,
+    roles: ROLES_LECTURE_MEMOIRES,
   },
   {
     key: "diplomes",

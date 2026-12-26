@@ -18,6 +18,7 @@ import {
 import { mutationErrorMessage, useResource } from "@/app/bibliotheque/_lib/useResource";
 import { ManuscritSection } from "../../_components/ManuscritSection";
 import { MotifForm } from "../../_components/MotifForm";
+import { SoutenanceMemoire } from "../../_components/SoutenanceMemoire";
 import { SujetForm } from "../../_components/SujetForm";
 import {
   ACTION_MEMOIRE_LABELS,
@@ -25,7 +26,6 @@ import {
   decisionMotivee,
   MOTIF_RETRAIT_MAX,
   prochaineEtape,
-  QUALITE_JURY_LABELS,
 } from "../../_lib/memoire";
 
 /** Correction ou retrait d'une proposition, avant la validation du sujet. */
@@ -95,34 +95,6 @@ function ActionsProposition({ memoire, onDone }: { memoire: MemoireDetail; onDon
         Retirer ma proposition
       </button>
     </div>
-  );
-}
-
-function Soutenance({ memoire: m }: { memoire: MemoireDetail }) {
-  return (
-    <section
-      className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6"
-      aria-labelledby="titre-soutenance"
-    >
-      <h2 id="titre-soutenance" className="text-base font-semibold text-navy">
-        Soutenance
-      </h2>
-      <dl className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <DetailItem label="Date et heure">{formatDateTime(m.dateSoutenance)}</DetailItem>
-        <DetailItem label="Lieu">{m.lieuSoutenance ?? "—"}</DetailItem>
-        <div className="min-w-0 md:col-span-2">
-          <DetailItem label="Jury">
-            <ul className="space-y-1">
-              {m.jury.map((j, i) => (
-                <li key={`${j.nom}-${i}`}>
-                  {j.nom} <span className="text-navy/60">({QUALITE_JURY_LABELS[j.qualite]})</span>
-                </li>
-              ))}
-            </ul>
-          </DetailItem>
-        </div>
-      </dl>
-    </section>
   );
 }
 
@@ -201,7 +173,7 @@ export default function MemoirePage({ params }: { params: { id: string } }) {
             </div>
           )}
           {m.statut === "PROPOSE" && <ActionsProposition memoire={m} onDone={terminer} />}
-          {(m.statut === "PROGRAMME" || m.statut === "SOUTENU") && <Soutenance memoire={m} />}
+          {(m.statut === "PROGRAMME" || m.statut === "SOUTENU") && <SoutenanceMemoire memoire={m} />}
           <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
             <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <DetailItem label="Encadrant">

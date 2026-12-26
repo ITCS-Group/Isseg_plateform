@@ -8,6 +8,7 @@ import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/dipl
 import { COMPTEURS_CORRECTIONS, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
 import { PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { COMPTEURS_LOTS, PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
+import { COMPTEURS_MEMOIRES, PAGE_MEMOIRES, ROLES_GESTION_MEMOIRES } from "./_lib/memoires";
 import { COMPTEURS_RECLAMATIONS, PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
 
 const DIPLOMES: Compteur[] = [
@@ -82,6 +83,15 @@ export default function PedagogieDashboardPage() {
           api="/corrections-notes"
           page={PAGE_CORRECTIONS}
           compteurs={COMPTEURS_CORRECTIONS}
+        />
+      )}
+      {a(ROLES_GESTION_MEMOIRES) && (
+        <GroupeCompteurs
+          id="titre-memoires"
+          titre="Mémoires de fin d'études"
+          api="/memoires"
+          page={PAGE_MEMOIRES}
+          compteurs={COMPTEURS_MEMOIRES}
         />
       )}
       {a(ROLES_SIGNATURE_DEPARTEMENT) && (

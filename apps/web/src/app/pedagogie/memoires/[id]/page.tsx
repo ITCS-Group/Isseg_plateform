@@ -1,0 +1,108 @@
+"use client";
+
+import { useState } from "react";
+import { useAuthStore } from "@/lib/auth";
+import type { MemoireSuiviDetail } from "@/lib/types/memoires";
+import { BackLink } from "@/app/bibliotheque/_components/BackLink";
+import { ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
+import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
+import { DetailItem, StatusBadge, SuccessMessage } from "@/app/bibliotheque/_components/ui";
+import { useResource } from "@/app/bibliotheque/_lib/useResource";
+import { Etapes } from "@/app/etudiant/_components/Etapes";
+import { ManuscritSection } from "@/app/etudiant/_components/ManuscritSection";
+import { SoutenanceMemoire } from "@/app/etudiant/_components/SoutenanceMemoire";
+import { ACTION_MEMOIRE_LABELS, estEnCours } from "@/app/etudiant/_lib/memoire";
+import { ActionsMemoire } from "../../_components/ActionsMemoire";
+import { badgeSuivi, PAGE_MEMOIRES, ROLES_GESTION_MEMOIRES, SUITE_MEMOIRE } from "../../_lib/memoires";
+
+/** Mémoire d'un étudiant, son avancement et les actions de la gestion — GET /memoires/:id. */
+export default function MemoireSuiviPage({ params }: { params: { id: string } }) {
+  const { user, accessToken } = useAuthStore();
+  const {
+    data: m,
+    status,
+    error,
+    reload,
+    setData,
+  } = useResource<MemoireSuiviDetail>(`/memoires/${encodeURIComponent(params.id)}`, accessToken);
+  const [succes, setSucces] = useState("");
+  const retour = <BackLink href={PAGE_MEMOIRES} label="Retour aux mémoires" />;
+
+  if (!m || !user) {
+    return (
+      <div>
+        {retour}
+        {status === "error" ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : (
+          <LoadingState label="Chargement du mémoire…" />
+        )}
+      </div>
+    );
+  }
+
+  const gestion = ROLES_GESTION_MEMOIRES.some((r) => user.roles.includes(r));
+  const suite = SUITE_MEMOIRE[m.statut];
+
+  return (
+    <div>
+      {retour}
+      <div className="mt-3">
+        <PageHeader
+          title={m.sujet}
+          description={`${m.filiere}, ${m.annee}`}
+          action={<StatusBadge {...badgeSuivi(m.statut, gestion)} />}
+        />
+      </div>
+
+      <div aria-live="polite">{succes && <SuccessMessage>{succes}</SuccessMessage>}</div>
+      {status === "error" && <ErrorState message={error} onRetry={reload} />}
+      {suite && (
+        <p className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 text-sm text-navy/70">{suite}</p>
+      )}
+
+      <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
+        <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <DetailItem label="Étudiant">
+            {m.etudiant.prenom} {m.etudiant.nom}
+            <span className="block text-xs text-navy/60">{m.etudiant.matricule ?? "Sans matricule"}</span>
+          </DetailItem>
+          <DetailItem label="Encadrant">
+            {m.encadrant ? `${m.encadrant.prenom} ${m.encadrant.nom}` : "Pas encore désigné"}
+          </DetailItem>
+          {!m.encadrant && m.encadrantSouhaite && (
+            <DetailItem label="Encadrant souhaité">{m.encadrantSouhaite}</DetailItem>
+          )}
+          {m.coEncadrant && <DetailItem label="Co-encadrant">{m.coEncadrant}</DetailItem>}
+          <div className="min-w-0 md:col-span-2">
+            <DetailItem label="Problématique">
+              <span className="whitespace-pre-line">{m.problematique ?? "Non renseignée"}</span>
+            </DetailItem>
+          </div>
+        </dl>
+      </section>
+
+      {(m.statut === "PROGRAMME" || m.statut === "SOUTENU") && <SoutenanceMemoire memoire={m} />}
+      {m.pieces.some((p) => p.type === "MANUSCRIT") && <ManuscritSection memoire={m} />}
+
+      {gestion && estEnCours(m) && (
+        <ActionsMemoire
+          memoire={m}
+          refreshing={status === "loading"}
+          onRefresh={() => {
+            setSucces("");
+            reload();
+          }}
+          onDone={(message, suivant) => {
+            setSucces(message);
+            setData(suivant);
+          }}
+        />
+      )}
+
+      <Etapes
+        etapes={m.historique.map((e) => ({ label: ACTION_MEMOIRE_LABELS[e.action], le: e.date, detail: e.motif }))}
+      />
+    </div>
+  );
+}

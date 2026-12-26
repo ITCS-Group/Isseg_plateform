@@ -4,19 +4,23 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
+import { PAGE_MEMOIRES, ROLES_LECTURE_MEMOIRES } from "@/app/pedagogie/_lib/memoires";
+
+const ROLES_AVEC_ECRAN = [...ROLES_ESPACE_ETUDIANT, ...ROLES_LECTURE_MEMOIRES];
 
 /**
  * Adresse mise par l'API dans toutes les notifications de mémoire, quel que
- * soit le destinataire. L'étudiant est conduit dans son espace ; l'encadrant,
- * le jury et les gestionnaires n'ont pas encore d'écran.
+ * soit le destinataire. Chacun est conduit dans son espace ; l'encadrant et le
+ * jury n'ont pas encore d'écran.
  */
 export default function LienMemoirePage({ params }: { params: { id: string } }) {
-  const { user, status, allowed } = useRoleGuard(ROLES_ESPACE_ETUDIANT);
+  const { user, status, allowed } = useRoleGuard(ROLES_AVEC_ECRAN);
   const router = useRouter();
+  const suivi = user?.roles.some((r) => ROLES_LECTURE_MEMOIRES.includes(r));
 
   useEffect(() => {
-    if (allowed) router.replace(`/etudiant/memoire/${encodeURIComponent(params.id)}`);
-  }, [allowed, params.id, router]);
+    if (allowed) router.replace(`${suivi ? PAGE_MEMOIRES : "/etudiant/memoire"}/${encodeURIComponent(params.id)}`);
+  }, [allowed, suivi, params.id, router]);
 
   if (status !== "ready" || !user || allowed) {
     return (

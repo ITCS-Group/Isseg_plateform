@@ -81,8 +81,11 @@ function DepotForm({ memoire, remplace, onDone }: { memoire: MemoireDetail; remp
   );
 }
 
-/** Versions du manuscrit, la plus récente d'abord, et dépôt tant qu'il est ouvert. */
-export function ManuscritSection({ memoire, onDone }: { memoire: MemoireDetail; onDone: () => void }) {
+/**
+ * Versions du manuscrit, la plus récente d'abord. Avec `onDone`, l'étudiant en
+ * dépose une nouvelle tant que le dépôt est ouvert ; sans, lecture seule.
+ */
+export function ManuscritSection({ memoire, onDone }: { memoire: MemoireDetail; onDone?: () => void }) {
   const { accessToken } = useAuthStore();
   const [telechargement, setTelechargement] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -145,7 +148,7 @@ export function ManuscritSection({ memoire, onDone }: { memoire: MemoireDetail; 
         </ul>
       )}
       {error && <ErrorState message={error} />}
-      {peutDeposer(memoire) && (
+      {onDone && peutDeposer(memoire) && (
         // Remonté après chaque dépôt : le champ fichier repart vide.
         <DepotForm key={versions.length} memoire={memoire} remplace={versions.length > 0} onDone={onDone} />
       )}
