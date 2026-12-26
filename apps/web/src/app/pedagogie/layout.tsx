@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   BookOpenCheck,
   Calculator,
   ClipboardCheck,
@@ -20,6 +21,7 @@ import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_INSTALLATIONS_PEDAGOGIE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { PAGE_RESULTATS_PEDAGOGIE, ROLES_RESULTATS_PEDAGOGIE } from "@/components/resultats-annuels/resultats";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
 import { adresseDeLaCorrection, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
@@ -75,6 +77,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: ListChecks,
     href: PAGE_MAQUETTES,
     roles: ROLES_REGLES,
+  },
+  {
+    key: "resultats",
+    label: "Résultats annuels",
+    icon: BarChart3,
+    href: PAGE_RESULTATS_PEDAGOGIE,
+    roles: ROLES_RESULTATS_PEDAGOGIE,
   },
   {
     key: "memoires",

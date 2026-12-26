@@ -365,8 +365,16 @@ ouvre l'espace mais l'API lui refuse ces données : un message le dit.
   calcul par filière et par année (`/pedagogie/regles-calcul`), reprise de la
   saisie la plus récente de la filière, relecture avant enregistrement ;
   coefficient et crédits des cours d'une classe (`/pedagogie/maquettes`). Aucune
-  valeur n'est proposée d'office. Les résultats d'une classe n'ont pas encore
-  d'écran.
+  valeur n'est proposée d'office.
+- **Écrans de consultation livrés** : choix de l'année et de la classe,
+  résultats des étudiants par nom, puis détail cours par cours, dans
+  `/pedagogie/resultats-annuels` (`DGA_ETUDES`, `CHEF_DEPARTEMENT`) et
+  `/scolarite/resultats-annuels` (`SCOLARITE`). Un calcul impossible dit ce qui
+  manque et mène la DGA Études à la saisie. **Pas encore d'écran pour
+  `DIRECTEUR_GENERAL`, `CHEF_SECTION` et `SECRETAIRE_DEPARTEMENT`** : l'API leur
+  ouvre les résultats mais pas la liste des classes, et un lot de notes ne porte
+  pas l'identifiant de sa classe. Leur ouvrir cette liste est une décision de
+  droits à prendre.
 - **Paramètres (D-03 : aucune valeur par défaut)**, saisis par la DGA Études
   par filière et par année universitaire (`ParametresCalculResultats`) :
   poids CC, TP et examen, nombre de décimales (0 à 3) et mode d'arrondi

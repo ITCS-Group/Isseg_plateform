@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
+  BarChart3,
   CalendarDays,
   ClipboardList,
   FileCheck2,
@@ -25,6 +26,7 @@ import {
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_INSTALLATIONS_SCOLARITE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { PAGE_RESULTATS_SCOLARITE, ROLES_RESULTATS_SCOLARITE } from "@/components/resultats-annuels/resultats";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_DEPOTS_SCOLARITE, ROLES_DEPOT_SCOLARITE } from "@/app/pedagogie/_lib/depots";
 import { ROLES_DIPLOMES } from "./_lib/diplomes";
@@ -74,6 +76,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: FileCheck2,
     href: PAGE_DEPOTS_SCOLARITE,
     roles: ROLES_DEPOT_SCOLARITE,
+  },
+  {
+    key: "resultats",
+    label: "Résultats annuels",
+    icon: BarChart3,
+    href: PAGE_RESULTATS_SCOLARITE,
+    roles: ROLES_RESULTATS_SCOLARITE,
   },
   { key: "signalements", label: "Signalements", icon: Flag, href: "/scolarite/signalements" },
   { key: "conges", label: "Congés", icon: CalendarDays, href: "/scolarite/conges" },
