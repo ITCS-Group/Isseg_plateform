@@ -5,12 +5,14 @@ import {
   Library,
   LifeBuoy,
   Mails,
+  Megaphone,
   Network,
   Presentation,
   ShieldCheck,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { ROLES_ESPACE_ANNONCES } from "@/app/annonces/_lib/annonces";
 import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
 import { ROLES_ESPACE_COURRIER } from "@/app/courrier/_lib/courriers";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
@@ -45,6 +47,8 @@ export const ESPACES: readonly Espace[] = [
   { href: "/courrier", label: "Courrier", icon: Mails, roles: ROLES_ESPACE_COURRIER },
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
   { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
+  // En dernier : jamais la page d'arrivée d'un compte qui a un autre espace.
+  { href: "/annonces", label: "Annonces", icon: Megaphone, roles: ROLES_ESPACE_ANNONCES },
 ];
 
 /** Espaces ouverts à au moins un des rôles. */

@@ -27,7 +27,13 @@ export interface Diffusion {
   compteurs: { destinataires: number; lues: number; accusees: number };
 }
 
-/** GET /courriers/:id/diffusions/:diffusionId/accuses */
+/** GET /diffusions : annonces, et actes diffusés par le compte. */
+export interface Annonce extends Diffusion {
+  titre: string;
+  requiertAccuse: boolean;
+}
+
+/** GET /courriers/:id/diffusions/:diffusionId/accuses, GET /diffusions/:id/accuses */
 export interface AccuseDestinataire {
   notificationId: string;
   nom: string;
