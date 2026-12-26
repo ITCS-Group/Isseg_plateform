@@ -3,7 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardCheck, FileCheck2, GraduationCap, LayoutDashboard } from "lucide-react";
+import {
+  ClipboardCheck,
+  FileCheck2,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquareWarning,
+} from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
@@ -11,6 +17,7 @@ import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
 import { adresseDuLot, PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
+import { PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
 const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
@@ -28,6 +35,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: FileCheck2,
     href: PAGE_DEPOTS_DEPARTEMENT,
     roles: ROLES_DEPOT_DEPARTEMENT,
+  },
+  {
+    key: "reclamations",
+    label: "Réclamations",
+    icon: MessageSquareWarning,
+    href: PAGE_RECLAMATIONS,
+    roles: ROLES_RECLAMATIONS,
   },
   {
     key: "diplomes",

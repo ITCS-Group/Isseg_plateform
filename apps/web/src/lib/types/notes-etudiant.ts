@@ -81,6 +81,18 @@ export interface ReclamationNotesDetail extends ReclamationNotes {
   evenements: { statut: StatutReclamation; commentaire: string | null; createdAt: string }[];
 }
 
+/** Réclamation vue par la section et la DGA Études — GET /reclamations-notes. */
+export interface ReclamationInstruite extends ReclamationNotes {
+  matricule: string | null;
+  etudiantNom: string;
+  etudiantPrenom: string;
+  /** Verrou optimiste, renvoyé avec la décision. */
+  version: number;
+}
+
+/** GET /reclamations-notes/:id pour ces mêmes comptes, et réponse d'une décision. */
+export type ReclamationInstruiteDetail = ReclamationInstruite & ReclamationNotesDetail;
+
 // Miroir de ResultatCoursResponseDto
 export interface ResultatCoursAnnuel {
   coursClasseId: string;

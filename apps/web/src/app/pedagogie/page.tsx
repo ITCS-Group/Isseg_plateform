@@ -7,6 +7,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/diplomes";
 import { PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { COMPTEURS_LOTS, PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
+import { COMPTEURS_RECLAMATIONS, PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
 
 const DIPLOMES: Compteur[] = [
   {
@@ -62,6 +63,15 @@ export default function PedagogieDashboardPage() {
           api="/lots-notes/depots"
           page={PAGE_DEPOTS_DEPARTEMENT}
           compteurs={DEPOTS}
+        />
+      )}
+      {a(ROLES_RECLAMATIONS) && (
+        <GroupeCompteurs
+          id="titre-reclamations"
+          titre="Réclamations sur les notes publiées"
+          api="/reclamations-notes"
+          page={PAGE_RECLAMATIONS}
+          compteurs={COMPTEURS_RECLAMATIONS}
         />
       )}
       {a(ROLES_SIGNATURE_DEPARTEMENT) && (
