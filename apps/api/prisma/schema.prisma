@@ -211,6 +211,8 @@ model Utilisateur {
   subventionsCreees       SubventionTrimestrielle[]  @relation("SubventionCreePar")
   receptionsSaisies       ReceptionSubvention[]      @relation("ReceptionSubventionSaisiePar")
   receptionsAnnulees      ReceptionSubvention[]      @relation("ReceptionSubventionAnnuleePar")
+  // Validation des cours par la DGA Études
+  coursDecides            ValidationCours[]          @relation("ValidationCoursDecideur")
 
   /// Recherche partielle (recherche-etudiants.ts).
   @@index([nom(ops: raw("gin_trgm_ops")), prenom(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -886,6 +888,8 @@ model CoursScenarise {
   description           String
   objectifsPedagogiques String
   statutValidation      StatutValidation @default(EN_ATTENTE)
+  /// Verrou optimiste : une décision porte sur le contenu effectivement lu.
+  version               Int              @default(1)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -895,6 +899,8 @@ model CoursScenarise {
   evaluations Evaluation[]
   validations ValidationCours[]
   classes     CoursClasse[]
+
+  @@index([enseignantId])
 }
 
 /// Table de liaison N↔N : un cours peut être associé à plusieurs classes,
@@ -977,10 +983,15 @@ model NoteEtudiantHistory {
   @@index([modifieParId])
 }
 
+/// Décision sur un cours, jamais modifiée ensuite. Le décideur est un compte :
+/// `responsableId`, seul prévu à l'origine, suppose une fiche de responsable
+/// pédagogique qu'aucune route ne crée ; il reste pour les lignes existantes.
+/// Une contrainte CHECK exige l'un des deux.
 model ValidationCours {
   id             String           @id @default(uuid())
   coursId        String
-  responsableId  String
+  responsableId  String?
+  decideurId     String?
   dateValidation DateTime         @default(now())
   statut         StatutValidation @default(EN_ATTENTE)
   commentaire    String?
@@ -988,8 +999,11 @@ model ValidationCours {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cours       CoursScenarise         @relation(fields: [coursId], references: [id])
-  responsable ResponsablePedagogique @relation(fields: [responsableId], references: [id])
+  cours       CoursScenarise          @relation(fields: [coursId], references: [id])
+  responsable ResponsablePedagogique? @relation(fields: [responsableId], references: [id], onDelete: Restrict)
+  decideur    Utilisateur?            @relation("ValidationCoursDecideur", fields: [decideurId], references: [id], onDelete: Restrict)
+
+  @@index([coursId, dateValidation])
 }
 
 model Evaluation {
