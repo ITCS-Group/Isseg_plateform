@@ -155,6 +155,10 @@ describe('Routes /projets-actes et /modeles-actes (C-03)', () => {
     expect(projets.revision).toHaveBeenCalledWith(ID, 2);
     expect((await appel('/modeles-actes?actif=true', 'DIRECTEUR_GENERAL')).status).toBe(200);
     expect(projets.listerModeles).toHaveBeenCalledWith(expect.objectContaining({ actif: true }));
+    // « false » ne doit pas devenir vrai par la conversion implicite du ValidationPipe.
+    expect((await appel('/modeles-actes?actif=false', 'DIRECTEUR_GENERAL')).status).toBe(200);
+    expect(projets.listerModeles).toHaveBeenLastCalledWith(expect.objectContaining({ actif: false }));
+    expect((await appel('/modeles-actes?actif=non', 'DIRECTEUR_GENERAL')).status).toBe(400);
     expect((await appel('/projets-actes', 'ENSEIGNANT')).status).toBe(403);
   });
 
