@@ -20,13 +20,13 @@ interface FieldProps {
   hint?: string;
   required?: boolean;
   children: ReactNode;
-  /** Occupe toute la largeur de la grille à partir de md. */
+  /** Occupe toute la largeur de la grille, quel que soit son nombre de colonnes. */
   wide?: boolean;
 }
 
 export function Field({ label, htmlFor, hint, required, children, wide }: FieldProps) {
   return (
-    <div className={`min-w-0 ${wide ? "md:col-span-2" : ""}`}>
+    <div className={`min-w-0 ${wide ? "col-span-full" : ""}`}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-navy">
         {label}
         {required && <span className="text-status-red"> *</span>}

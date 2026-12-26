@@ -2,6 +2,7 @@ import {
   ClipboardList,
   GraduationCap,
   Contact,
+  Fuel,
   Landmark,
   Library,
   LifeBuoy,
@@ -17,6 +18,7 @@ import { ROLES_ESPACE_ANNONCES } from "@/app/annonces/_lib/annonces";
 import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
 import { ROLES_ESPACE_COURRIER } from "@/app/courrier/_lib/courriers";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
+import { ROLES_ESPACE_ENERGIE } from "@/app/energie/_lib/energie";
 import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
@@ -49,6 +51,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
   { href: "/courrier", label: "Courrier", icon: Mails, roles: ROLES_ESPACE_COURRIER },
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
+  { href: "/energie", label: "Énergie", icon: Fuel, roles: ROLES_ESPACE_ENERGIE },
   { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
   // En dernier : jamais la page d'arrivée d'un compte qui a un autre espace.
   { href: "/annonces", label: "Annonces", icon: Megaphone, roles: ROLES_ESPACE_ANNONCES },
