@@ -13,6 +13,7 @@ import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { Etapes } from "@/app/etudiant/_components/Etapes";
 import { CourrierActions } from "../_components/CourrierActions";
 import { BADGE_ANNULE } from "../_components/CourriersTable";
+import { DiffusionsActe } from "../_components/DiffusionsActe";
 import { ScanForm } from "../_components/ScanForm";
 import { etapesCourrier, libelleRubrique, PAGE_COURRIER, peutEnregistrer, REGISTRES } from "../_lib/courriers";
 
@@ -104,6 +105,8 @@ export default function CourrierPage({ params }: { params: { id: string } }) {
           />
         )}
       </PiecesJointes>
+
+      {c.registre === "ACTE" && <DiffusionsActe acte={c} modifiable={modifiable} />}
 
       {modifiable && (
         <CourrierActions
