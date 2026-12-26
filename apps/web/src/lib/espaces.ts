@@ -1,6 +1,7 @@
 import {
   ClipboardList,
   GraduationCap,
+  Contact,
   Landmark,
   Library,
   LifeBuoy,
@@ -20,6 +21,7 @@ import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
+import { ROLES_ESPACE_RH } from "@/app/rh/_lib/personnel";
 import { ROLES_ESPACE_SCOLARITE } from "@/app/scolarite/_lib/inscriptions";
 import { ROLE_DASHBOARD_ROUTES } from "./routes";
 
@@ -42,6 +44,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/pedagogie", label: "Pédagogie", icon: Network, roles: ROLES_ESPACE_PEDAGOGIE },
   { href: "/scolarite", label: "Scolarité", icon: ClipboardList, roles: ROLES_ESPACE_SCOLARITE },
   { href: "/finance", label: "Finance", icon: Wallet, roles: ROLES_ESPACE_FINANCE },
+  { href: "/rh", label: "Ressources humaines", icon: Contact, roles: ROLES_ESPACE_RH },
   { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: ROLES_ESPACE_ENSEIGNANT },
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
   { href: "/courrier", label: "Courrier", icon: Mails, roles: ROLES_ESPACE_COURRIER },
