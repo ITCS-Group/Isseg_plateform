@@ -5,6 +5,7 @@ import { useAuthStore } from "@/lib/auth";
 import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { ROLES_SIGNATURE_DEPARTEMENT, SIGNATAIRE_DEPARTEMENT } from "./_lib/diplomes";
+import { COMPTEURS_CORRECTIONS, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
 import { PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { COMPTEURS_LOTS, PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
 import { COMPTEURS_RECLAMATIONS, PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
@@ -72,6 +73,15 @@ export default function PedagogieDashboardPage() {
           api="/reclamations-notes"
           page={PAGE_RECLAMATIONS}
           compteurs={COMPTEURS_RECLAMATIONS}
+        />
+      )}
+      {a(ROLES_DECISION_CORRECTION) && (
+        <GroupeCompteurs
+          id="titre-corrections"
+          titre="Corrections de notes publiées"
+          api="/corrections-notes"
+          page={PAGE_CORRECTIONS}
+          compteurs={COMPTEURS_CORRECTIONS}
         />
       )}
       {a(ROLES_SIGNATURE_DEPARTEMENT) && (

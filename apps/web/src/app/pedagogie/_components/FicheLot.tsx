@@ -20,6 +20,7 @@ import {
   PAGE_LOTS,
   PAGE_LOTS_ENSEIGNANT,
 } from "../_lib/lots-notes";
+import { CorrectionsDuLot } from "./CorrectionsDuLot";
 import { DecisionLot } from "./DecisionLot";
 import { NotesDuLot } from "./NotesDuLot";
 import { PresentationDuLot } from "./PresentationDuLot";
@@ -88,6 +89,7 @@ export function FicheLot({ id, enseignant = false }: { id: string; enseignant?: 
       )}
 
       <NotesDuLot lot={lot} enseignant={enseignant} />
+      {etape === "PUBLIE" && <CorrectionsDuLot lotId={lot.id} enseignant={enseignant} />}
       {enseignant && etape === "SAISIE_ENSEIGNANT" && (
         <p className="mt-2 text-sm text-navy/60">
           Une note à changer ou à ajouter ?{" "}
