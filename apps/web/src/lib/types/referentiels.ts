@@ -53,6 +53,7 @@ export interface FiliereResponseDto {
   description: string | null;
   departementId: string | null;
   departement: FiliereDepartement | null;
+  sectionId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -63,14 +64,17 @@ export interface CreateFiliereBody {
   nom: string;
   description?: string;
   departementId?: string;
+  /** Du même département que la filière. */
+  sectionId?: string;
 }
 
-// Miroir de UpdateFiliereDto : `null` vide la description ou détache la filière.
+// Miroir de UpdateFiliereDto : `null` vide la description ou détache la filière du département ou de la section.
 export interface UpdateFiliereBody {
   code?: string;
   nom?: string;
   description?: string | null;
   departementId?: string | null;
+  sectionId?: string | null;
 }
 
 // Miroir de ListFiliereQueryDto

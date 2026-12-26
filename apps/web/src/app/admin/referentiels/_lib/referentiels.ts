@@ -7,6 +7,7 @@ export const REFERENTIELS_BASE = "/admin/referentiels";
 
 export const REFERENTIELS_ROUTES = {
   departements: `${REFERENTIELS_BASE}/departements`,
+  sections: `${REFERENTIELS_BASE}/sections`,
   filieres: `${REFERENTIELS_BASE}/filieres`,
   classes: `${REFERENTIELS_BASE}/classes`,
   annees: `${REFERENTIELS_BASE}/annees-universitaires`,

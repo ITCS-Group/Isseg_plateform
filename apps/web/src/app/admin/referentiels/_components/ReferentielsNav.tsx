@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarRange, GraduationCap, Layers } from "lucide-react";
+import { Building2, CalendarRange, GraduationCap, Layers, Network } from "lucide-react";
 import { REFERENTIELS_ROUTES } from "../_lib/referentiels";
 
 interface NavTab {
@@ -14,13 +14,14 @@ interface NavTab {
 
 const TABS: NavTab[] = [
   { href: REFERENTIELS_ROUTES.departements, label: "Départements", icon: Building2 },
+  { href: REFERENTIELS_ROUTES.sections, label: "Sections", icon: Network },
   { href: REFERENTIELS_ROUTES.filieres, label: "Filières", icon: GraduationCap },
   { href: REFERENTIELS_ROUTES.classes, label: "Classes", icon: Layers },
   { href: REFERENTIELS_ROUTES.annees, label: "Années universitaires", icon: CalendarRange },
 ];
 
 /**
- * Onglets des quatre référentiels. Défilement horizontal contrôlé sous `md`
+ * Onglets des référentiels. Défilement horizontal contrôlé sous `md`
  * (le conteneur dédié défile, jamais la page entière).
  */
 export function ReferentielsNav() {

@@ -20,6 +20,8 @@ interface EntityPickerProps<T> {
   id: string;
   /** Route de liste paginée de l'API, ex. `/departements`. Doit accepter `q`. */
   path: string;
+  /** Filtres fixes ajoutés à la requête, ex. `{ actif: "true" }`. */
+  filtres?: Record<string, string>;
   value: PickerOption | null;
   onChange: (value: PickerOption | null) => void;
   toOption: (item: T) => PickerOption;
@@ -48,6 +50,7 @@ interface EntityPickerProps<T> {
 export function EntityPicker<T>({
   id,
   path,
+  filtres,
   value,
   onChange,
   toOption,
@@ -64,7 +67,7 @@ export function EntityPicker<T>({
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
 
-  const params: Record<string, string> = {};
+  const params: Record<string, string> = { ...filtres };
   if (q) params.q = q;
 
   const { data, meta, status, error, page, setPage, refetch } = usePaginatedFetch<T>(path, {
