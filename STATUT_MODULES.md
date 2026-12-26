@@ -938,8 +938,18 @@ consommateur : relevés de notes (N-08). Écran des registres livré
 (`/admin/registres`, `ADMIN`) : il signale les registres que la plateforme
 attend et qui manquent, les crée, les renomme et les suspend. Un nouveau
 registre attendu par un module s'ajoute à `REGISTRES_ATTENDUS`
-(`apps/web/src/app/admin/registres/_lib/registres.ts`). Le suivi des documents
-générés (`GET /documents`) n'a pas d'écran.
+(`apps/web/src/app/admin/registres/_lib/registres.ts`).
+
+Écrans livrés : `/admin/documents` (`ADMIN` : liste filtrée, fiche, relance,
+révocation) et `/verification` (**public**, sans compte : saisie du code,
+`/verification/:jeton` pour le QR code, comparaison d'un PDF à l'empreinte
+archivée, calculée dans le navigateur sans envoi du fichier).
+`DOCUMENTS_URL_VERIFICATION` doit désigner cette page, `<portail>/verification`,
+**avant** le premier document officiel : l'adresse est imprimée à vie. Sans
+écran, volontairement : `POST /documents/demonstration`, qui consomme un numéro
+du registre choisi. La date renvoyée par la vérification est celle de la
+production du PDF, la date imprimée celle de la demande : elles peuvent
+différer, la page le dit.
 
 - **Routes** : `GET/POST /registres-numerotation`, `PATCH
   /registres-numerotation/:id` (`ADMIN`) ; `GET /documents` (`ADMIN`, paginé),
