@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  BookMarked,
   CalendarDays,
   FileText,
   Flag,
@@ -26,6 +27,12 @@ import { StatusBadge } from "@/app/bibliotheque/_components/ui";
 import { badgePresentation } from "./_lib/notes";
 
 const RACCOURCIS: { href: string; label: string; description: string; icon: LucideIcon }[] = [
+  {
+    href: "/etudiant/cours",
+    label: "Mes cours",
+    description: "Les cours de votre classe et leur accès dans Moodle.",
+    icon: BookMarked,
+  },
   {
     href: "/etudiant/resultats",
     label: "Notes publiées",

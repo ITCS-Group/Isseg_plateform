@@ -13,12 +13,13 @@ const useLienMoodle = (coursClasseId: string) => {
   return useResource<{ url: string }>(`/cours-classes/${encodeURIComponent(coursClasseId)}/lien-moodle`, accessToken);
 };
 
-function Lien({ url }: { url: string }) {
+/** `cours` : à donner dans une liste, pour distinguer les liens au lecteur d'écran. */
+export function OuvrirMoodle({ url, cours }: { url: string; cours?: string }) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className={`${SECONDARY_BUTTON_CLASS} w-full sm:w-auto`}>
       <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
       Ouvrir dans Moodle
-      <span className="sr-only">(nouvel onglet)</span>
+      <span className="sr-only">{cours && ` : ${cours}`} (nouvel onglet)</span>
     </a>
   );
 }
@@ -29,7 +30,7 @@ function Lien({ url }: { url: string }) {
  */
 export function LienMoodle({ coursClasseId }: { coursClasseId: string }) {
   const { data, status, errorStatus, reload } = useLienMoodle(coursClasseId);
-  if (data) return <Lien url={data.url} />;
+  if (data) return <OuvrirMoodle url={data.url} />;
   if (status !== "error" || errorStatus === 404) return null;
   return (
     <button type="button" onClick={() => void reload()} className={`${SECONDARY_BUTTON_CLASS} w-full sm:w-auto`}>
@@ -54,7 +55,7 @@ export function MoodleDeLaClasse({ coursClasseId }: { coursClasseId: string }) {
           Recherche du cours Moodle…
         </p>
       )}
-      {data && <Lien url={data.url} />}
+      {data && <OuvrirMoodle url={data.url} />}
       {absent && <p className="text-sm text-navy">Aucun cours Moodle n&apos;est disponible pour cette classe.</p>}
       {status === "error" && !absent && <ErrorState message={error} onRetry={() => void reload()} />}
       {relance && (data || absent || demandee) && (
