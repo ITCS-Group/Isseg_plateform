@@ -840,6 +840,8 @@ function versDetail(m: DetailRow, qualites: ReadonlySet<Qualite>): MemoireDetail
         qualite,
         nom: personnel ? `${personnel.utilisateur.prenom} ${personnel.utilisateur.nom}` : (nomExterne ?? ''),
         externe: !personnel,
+        // Pour refixer une séance sans ressaisir tout le jury.
+        ...(!pourEtudiant && { personnelId: personnel?.id ?? null }),
       })),
     pieces: m.pieces
       .filter((piece) => !pourEtudiant || piece.type !== TypePieceMemoire.PROCES_VERBAL)

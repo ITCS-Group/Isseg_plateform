@@ -201,6 +201,9 @@ describe('MemoiresService — circuit (R-01)', () => {
       ['RAPPORTEUR', true],
       ['ENCADRANT', false],
     ]);
+    // La gestion retrouve les fiches choisies ; l'étudiant n'en reçoit que les noms.
+    expect(m.jury.map((j) => j.personnelId)).toEqual([president.personnelId, null, encadrant.personnelId]);
+    for (const membre of (await memoires.detail(m.id, etudiant)).jury) expect(membre).not.toHaveProperty('personnelId');
     m = await resultat(m, 'AJOURNE', 'Méthode à revoir');
     expect(m).toMatchObject({ statut: 'VALIDE', tour: 3 });
 
