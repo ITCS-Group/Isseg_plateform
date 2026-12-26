@@ -3,18 +3,26 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpenCheck, PenLine } from "lucide-react";
+import { BookOpenCheck, FileText, PenLine } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_COURRIER, ROLES_ESPACE_COURRIER } from "./_lib/courriers";
-import { PAGE_PROJETS } from "./_lib/projets-actes";
+import { PAGE_MODELES, PAGE_PROJETS } from "./_lib/projets-actes";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "registres", label: "Registres du courrier", icon: BookOpenCheck, href: PAGE_COURRIER },
   { key: "projets", label: "Projets d'actes", icon: PenLine, href: PAGE_PROJETS },
+  { key: "modeles", label: "Modèles d'actes", icon: FileText, href: PAGE_MODELES },
 ];
+
+function activeKeyFor(pathname: string): string {
+  const match = NAV_ENTRIES.filter((e) => e.key !== "registres").find(
+    (e) => pathname === e.href || pathname.startsWith(`${e.href}/`),
+  );
+  return match?.key ?? "registres";
+}
 
 /**
  * Shell de l'espace Courrier : garde d'accès exécutée une seule fois ici, les
@@ -69,7 +77,7 @@ export default function CourrierLayout({ children }: { children: ReactNode }) {
       <AppSidebar
         banner="Espace Courrier"
         items={NAV_ENTRIES}
-        activeKey={pathname === PAGE_PROJETS || pathname.startsWith(`${PAGE_PROJETS}/`) ? "projets" : "registres"}
+        activeKey={activeKeyFor(pathname)}
         onSelect={(key) => {
           const entry = NAV_ENTRIES.find((e) => e.key === key);
           if (entry) router.push(entry.href);

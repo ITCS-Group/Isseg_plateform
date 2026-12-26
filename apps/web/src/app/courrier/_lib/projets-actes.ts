@@ -7,6 +7,7 @@ import {
 import type { ActionProjetActe, ProjetActeDetail, StatutProjetActe } from "@/lib/types/projets-actes";
 
 export const PAGE_PROJETS = "/courrier/projets";
+export const PAGE_MODELES = "/courrier/modeles";
 
 /**
  * Valeurs par défaut de `PROJETS_ACTES_ROLES_REDACTION` et
@@ -23,8 +24,11 @@ export const OBJET_PROJET_MAX = 500;
 export const CORPS_MAX = 100_000;
 export const MOTIF_PROJET_MAX = 1000;
 
+/** Miroirs des limites de CreerModeleActeDto (API). */
+export const LIBELLE_MODELE_MAX = 200;
+
 /** Champ d'un modèle que l'API remplace par l'objet du projet. */
-const CHAMP_OBJET = "{{objet}}";
+export const CHAMP_OBJET = "{{objet}}";
 
 export const texteDuModele = (corps: string, objet: string) => corps.split(CHAMP_OBJET).join(objet || "[objet]");
 
