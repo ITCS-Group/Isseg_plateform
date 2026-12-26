@@ -72,23 +72,23 @@ suppression), remplacé par `MessageInterne` — module transverse
 (`apps/api/src/messagerie/`), hors périmètre Support IT, ouvert à tout
 compte authentifié.
 
-## Backlog — endpoints manquants pour le Dashboard Admin (`/admin`)
+## Tableau de bord de l'administration (`/admin`)
 
-Identifié lors de l'audit de correspondance Figma ↔ backend du chantier
-`feat/dashboards-phase8-etape2-admin` (2026-08-21), pour ne pas refaire cette
-analyse depuis zéro au prochain chantier sur `/admin`. Le Dashboard Admin
-(StatCards + graphique + tableaux) affiche actuellement un état "Bientôt
-disponible" pour chacune des lignes ci-dessous, tant qu'aucun endpoint réel
-n'existe — voir `apps/web/src/app/admin/page.tsx`.
+Compteurs et aperçus lus sur les routes ouvertes à `ADMIN` : étudiants inscrits
+(`GET /dossiers-inscription/stats`), dossiers soumis et derniers dossiers
+(`GET /dossiers-inscription`), prêts (`GET /bibliotheque/stats/dashboard`),
+demandes de support ouvertes (`GET /requetes?statut=OUVERTE`). `SUPER_ADMIN`
+ouvre l'espace mais l'API lui refuse ces données : un message le dit.
 
-| Widget Figma | Donnée manquante | Endpoint à créer (proposition) | Remarque |
-|---|---|---|---|
-| StatCard "Effectif total" | Agrégat du nombre d'étudiants inscrits | `GET /dossiers-inscription/stats` (ou équivalent) | Aucun `GET` de listing/comptage n'existe sur `dossiers-inscription` aujourd'hui — le controller n'expose que les actions du workflow (submit/start-processing/register/reject) |
-| StatCard "Taux de paiement" | Agrégat du taux de régularité financière sur l'ensemble des étudiants | Endpoint d'agrégation à créer, ex. `GET /scolarite/stats/paiements` | La donnée métier "régularité" existe déjà **par étudiant** (`GET /etudiants/:matricule/statut-regularite`), mais aucun rollup global n'existe — ne pas confondre avec un module Finance à créer de zéro, c'est un agrégat manquant sur une donnée qui existe déjà unitairement |
-| Graphique "Inscriptions/abandons par mois" | Agrégat mensuel des inscriptions et abandons | Endpoint d'agrégat temporel à créer, ex. `GET /dossiers-inscription/stats/mensuel` | Le concept "abandon" (dropout) n'est a priori pas modélisé dans le schéma Prisma actuel — à vérifier/statuer avant de créer l'endpoint |
-| Tableau "Inscriptions récentes" | Listing des dossiers d'inscription les plus récents | `GET /dossiers-inscription` (listing paginé) | Même cause racine que l'"Effectif total" — aucun GET de listing n'existe sur ce controller |
+Éléments de la maquette retirés, faute de donnée derrière :
 
-**Déjà branché réellement** : StatCard "Prêts bibliothèque" ← `GET /bibliotheque/stats/dashboard` (`empruntsEnCours`/`empruntsEnRetard`) ; StatCard "Tickets IT ouverts" + Tableau "Tickets IT récents" ← module Support IT désormais livré (`GET /requetes?statut=OUVERTE` pour le comptage/listing, `GET /support-it/stats/synthese-mensuelle` pour la ventilation par sous-service) — aucun écran frontend ne les consomme encore.
+- **Taux de paiement** : les frais d'inscription se paient sur
+  parcoursupguinee.org et aucun taux global n'existe côté ISSEG. À rouvrir si
+  un indicateur est défini avec la Scolarité ou la DAF ;
+- **Évolution mensuelle des inscriptions et abandons** : demande une route
+  d'agrégation, à créer si la direction en confirme le besoin ;
+- **menus Étudiants, Cours, Paiements, Rapports, icône Messages et onglet
+  Intégrations** : ils n'ouvraient aucun écran.
 
 ## Points ouverts — circuit de validation des notes
 

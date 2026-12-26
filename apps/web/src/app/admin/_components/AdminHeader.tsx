@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, Search, MessageSquare } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 
 interface AdminHeaderProps {
@@ -35,21 +35,6 @@ export function AdminHeader({ userName, userRole, onMenuClick }: AdminHeaderProp
       </div>
 
       <div className="flex items-center gap-2">
-        {/*
-          Icône messages : chrome visuel du Figma conservé (icône + pastille),
-          sans compteur chiffré — non branchée sur la messagerie à ce jour.
-          Les notifications, elles, passent par le centre transverse branché
-          sur l'API (HeaderNotifications).
-        */}
-        <button
-          type="button"
-          className="relative flex h-9 w-9 items-center justify-center rounded-xl text-navy/50 transition-colors hover:bg-page"
-          aria-label="Messages"
-        >
-          <MessageSquare size={18} strokeWidth={1.75} />
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-gold" />
-        </button>
-
         <HeaderNotifications />
 
         <div className="mx-2 h-6 w-px bg-navy/10" />
