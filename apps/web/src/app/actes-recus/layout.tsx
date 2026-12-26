@@ -35,8 +35,6 @@ export default function ActesRecusLayout({ children }: { children: ReactNode }) 
         items={[{ key: "actes", label: "Actes reçus", icon: MailOpen }]}
         activeKey="actes"
         onSelect={() => router.push("/actes-recus")}
-        userName={userName}
-        userRole={userRole}
         onLogout={logout}
         footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}

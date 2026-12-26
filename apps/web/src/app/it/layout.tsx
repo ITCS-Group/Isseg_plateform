@@ -21,8 +21,6 @@ export default function ItLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <ItSidebar
-        userName={`${user.prenom} ${user.nom}`}
-        userRole={user.roles.join(", ")}
         roles={user.roles}
         onLogout={logout}
       />

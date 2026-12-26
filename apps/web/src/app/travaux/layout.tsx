@@ -86,8 +86,6 @@ export default function TravauxLayout({ children }: { children: ReactNode }) {
           const entry = menu.find((e) => e.key === key);
           if (entry) router.push(entry.href);
         }}
-        userName={userName}
-        userRole={userRole}
         onLogout={logout}
         footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}

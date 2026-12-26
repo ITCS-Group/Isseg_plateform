@@ -157,8 +157,6 @@ export default function ScolariteLayout({ children }: { children: ReactNode }) {
           const entry = NAV_ENTRIES.find((e) => e.key === key);
           if (entry) router.push(entry.href);
         }}
-        userName={userName}
-        userRole={userRole}
         onLogout={logout}
         footer={<AutresEspaces />}
         mobileOpen={mobileNavOpen}
