@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { IndicateurActions } from "@/components/IndicateurActions";
 
 // Inter (police variable, licence dans fonts/OFL.txt), servie depuis le dépôt :
 // next/font/google téléchargeait la police à chaque build, qui échouait dès que
@@ -36,7 +37,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={`${inter.variable} ${interLatinExt.variable}`}>
-      <body className="bg-page font-sans text-navy antialiased">{children}</body>
+      <body className="bg-page font-sans text-navy antialiased">
+        <IndicateurActions />
+        {children}
+      </body>
     </html>
   );
 }

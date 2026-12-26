@@ -1,3 +1,4 @@
+import { suivreAction } from "./actions-en-cours";
 import { ApiError } from "./api";
 import { fetchAvecSession } from "./session";
 
@@ -40,7 +41,11 @@ export async function deposerFichier(
  * par une redirection vers une URL signée d'un autre domaine, que le
  * navigateur refuserait avec des identifiants.
  */
-export async function telechargerFichier(id: string, nom: string, token: string): Promise<void> {
+export function telechargerFichier(id: string, nom: string, token: string): Promise<void> {
+  return suivreAction(() => enregistrerFichier(id, nom, token));
+}
+
+async function enregistrerFichier(id: string, nom: string, token: string): Promise<void> {
   const res = await fetchAvecSession(`/fichiers/${id}/contenu`, { credentials: "omit" }, token);
   if (!res.ok) throw await erreurApi(res);
   const url = URL.createObjectURL(await res.blob());
