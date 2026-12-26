@@ -353,6 +353,33 @@ ouvre l'espace mais l'API lui refuse ces données : un message le dit.
   (N-06).
 - **Hors périmètre** : le calcul des moyennes relève de N-07 et les relevés de N-08 (ci-dessous).
 
+## Points ouverts — cours et leur validation
+
+- **Backend livré** (`apps/api/src/pedagogie/cours-scenarises/`). Jusque-là,
+  seul le seed créait des cours : le circuit des notes ne pouvait servir
+  qu'avec les données de démonstration. Pas encore d'écran.
+- **Routes** (`/api/v1/cours-scenarises`) : `GET` (paginé, recherche, statut,
+  titulaire), `GET /:id` (contenu, décisions, `modifiable`, `decidable`),
+  `POST`, `PUT /:id`, `POST /:id/decision`. Chaque écriture sur un cours porte
+  la `version` lue (409 sinon).
+- **Circuit** : `EN_ATTENTE` → `APPROUVE`, `A_REVISER` (motif ; le titulaire
+  modifie, le cours repart en attente) ou `REJETE` (motif, définitif). Seul un
+  cours approuvé se rattache à une classe (`POST /cours-classes`).
+- **Droits** (CLAUDE.md, « Rôles académiques ») : saisie par `ENSEIGNANT` pour
+  lui-même, `CHEF_DEPARTEMENT` pour les enseignants de son département,
+  `DGA_ETUDES` pour tous ; décision par `DGA_ETUDES`, jamais sur un cours dont
+  elle est titulaire. `ADMIN` lit seulement.
+- **Données** : `ValidationCours` garde les décisions, dont l'auteur est
+  désormais un compte (`decideurId`).
+- **Hypothèses de première version (à confirmer avec la DGA Études)** :
+  1. une seule validation, sans avis préalable du chef de département ;
+  2. la DGA Études peut approuver un cours qu'elle a saisi pour un autre ;
+  3. le code est saisi librement, faute de règle de codification ;
+  4. un cours approuvé ne se modifie plus.
+- **Reste à faire** : changer le titulaire d'un cours approuvé (départ d'un
+  enseignant). L'effet sur les notes en cours et sur les inscriptions Moodle
+  est à décider ; en attendant, un nouveau cours se crée sous un autre code.
+
 ## Points ouverts — résultats annuels (N-07)
 
 - **Backend livré le 24/12/2026** : moyennes pondérées par

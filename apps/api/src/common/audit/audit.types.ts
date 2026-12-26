@@ -42,6 +42,7 @@ export type AuditEntity =
   | 'DocumentAcademique'
   | 'Abonne'
   // Pédagogie
+  | 'CoursScenarise'
   | 'CoursClasse'
   | 'Epreuve'
   | 'NoteEtudiant'
