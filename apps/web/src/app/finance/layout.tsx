@@ -3,16 +3,18 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Receipt } from "lucide-react";
+import { LayoutDashboard, ListChecks, Receipt } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_ENGAGEMENTS, ROLES_ESPACE_FINANCE } from "./_lib/engagements";
+import { PAGE_TYPES_DEPENSE } from "./_lib/types-depense";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, href: "/finance" },
   { key: "engagements", label: "Engagements de dépense", icon: Receipt, href: PAGE_ENGAGEMENTS },
+  { key: "types", label: "Types de dépense", icon: ListChecks, href: PAGE_TYPES_DEPENSE },
 ];
 
 function activeKeyFor(pathname: string): string {
