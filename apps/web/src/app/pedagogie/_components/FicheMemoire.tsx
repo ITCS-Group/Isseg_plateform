@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import { useAuthStore } from "@/lib/auth";
 import type { MemoireSuiviDetail } from "@/lib/types/memoires";
 import { BackLink } from "@/app/bibliotheque/_components/BackLink";
@@ -12,7 +13,7 @@ import { Etapes } from "@/app/etudiant/_components/Etapes";
 import { ManuscritSection } from "@/app/etudiant/_components/ManuscritSection";
 import { SoutenanceMemoire } from "@/app/etudiant/_components/SoutenanceMemoire";
 import { ACTION_MEMOIRE_LABELS, estEnCours } from "@/app/etudiant/_lib/memoire";
-import { badgeSuivi, ROLES_GESTION_MEMOIRES, SUITE_MEMOIRE } from "../_lib/memoires";
+import { badgeSuivi, peutSaisirResultat, ROLES_GESTION_MEMOIRES, SUITE_MEMOIRE } from "../_lib/memoires";
 import { ActionsMemoire } from "./ActionsMemoire";
 import { AvisEncadrant } from "./AvisEncadrant";
 
@@ -46,8 +47,16 @@ export function FicheMemoire({ id, page }: { id: string; page: string }) {
   }
 
   const gestion = ROLES_GESTION_MEMOIRES.some((r) => user.roles.includes(r));
+  const procesVerbaux = m.pieces
+    .filter((p) => p.type === "PROCES_VERBAL")
+    .map((p) => ({ ...p, ajouteLe: p.ajouteeLe }));
   const avisAttendu = m.estEncadrant && m.statut === "DEPOSE";
-  const suite = avisAttendu ? "Le manuscrit attend votre lecture et votre avis." : SUITE_MEMOIRE[m.statut];
+  const resultatAttendu = gestion && peutSaisirResultat(m);
+  const suite = avisAttendu
+    ? "Le manuscrit attend votre lecture et votre avis."
+    : resultatAttendu
+      ? "L'heure de la soutenance est passée : le résultat du jury reste à enregistrer."
+      : SUITE_MEMOIRE[m.statut];
   const actions = {
     memoire: m,
     refreshing: status === "loading",
@@ -69,7 +78,7 @@ export function FicheMemoire({ id, page }: { id: string; page: string }) {
         <PageHeader
           title={m.sujet}
           description={`${m.filiere}, ${m.annee}`}
-          action={<StatusBadge {...badgeSuivi(m.statut, gestion, avisAttendu)} />}
+          action={<StatusBadge {...badgeSuivi(m.statut, gestion, avisAttendu || resultatAttendu)} />}
         />
       </div>
 
@@ -102,6 +111,7 @@ export function FicheMemoire({ id, page }: { id: string; page: string }) {
 
       {(m.statut === "PROGRAMME" || m.statut === "SOUTENU") && <SoutenanceMemoire memoire={m} />}
       {m.pieces.some((p) => p.type === "MANUSCRIT") && <ManuscritSection memoire={m} />}
+      {procesVerbaux.length > 0 && <PiecesJointes titre="Procès-verbal du jury" pieces={procesVerbaux} />}
 
       {avisAttendu && <AvisEncadrant {...actions} />}
       {gestion && estEnCours(m) && <ActionsMemoire {...actions} />}

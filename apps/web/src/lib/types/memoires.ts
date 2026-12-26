@@ -58,12 +58,20 @@ export interface EtapeMemoire {
   date: string;
 }
 
+export interface MembreJury {
+  qualite: QualiteJury;
+  nom: string;
+  externe: boolean;
+  /** Fiche du personnel, `null` pour un membre extérieur ; absent pour l'étudiant. */
+  personnelId?: string | null;
+}
+
 export interface MemoireDetail extends Memoire {
   problematique: string | null;
   encadrantSouhaite: string | null;
   coEncadrant: string | null;
   lieuSoutenance: string | null;
-  jury: { qualite: QualiteJury; nom: string; externe: boolean }[];
+  jury: MembreJury[];
   pieces: PieceMemoire[];
   historique: EtapeMemoire[];
 }

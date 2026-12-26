@@ -6,7 +6,7 @@ import {
   BADGE_FAVORABLE,
   BADGE_NEUTRE,
 } from "@/components/diplomes/signataire";
-import type { StatutMemoire } from "@/lib/types/memoires";
+import type { Memoire, StatutMemoire } from "@/lib/types/memoires";
 
 /**
  * Rôle qui décide des sujets et suit les mémoires, valeur par défaut de
@@ -31,6 +31,13 @@ export const CO_ENCADRANT_MAX = 200;
 export const MOTIF_MEMOIRE_MAX = 1000;
 /** Miroir de la limite d'AvisEncadrantDto (API). */
 export const CORRECTIONS_MAX = 2000;
+/** Miroirs des limites de ProgrammerSoutenanceDto, et valeur par défaut de `MEMOIRES_JURY_MINIMUM` (API). */
+export const LIEU_MAX = 200;
+export const MEMBRE_EXTERIEUR_MAX = 200;
+export const JURY_MIN = 3;
+export const JURY_MAX = 10;
+/** Miroir de la limite de SaisirResultatDto (API). */
+export const MOTIF_RESULTAT_MAX = 2000;
 
 /** États dans l'ordre du circuit. */
 export const STATUTS_MEMOIRE: readonly StatutMemoire[] = [
@@ -58,10 +65,10 @@ export const STATUT_MEMOIRE_LABELS: Record<StatutMemoire, string> = {
 /** États qui attendent la gestion des mémoires, et non l'étudiant ou l'encadrant. */
 const ATTEND_LA_GESTION: readonly StatutMemoire[] = ["PROPOSE", "AUTORISE"];
 
-/** `avisAttendu` : le manuscrit attend l'avis de l'encadrant. */
-export function badgeSuivi(statut: StatutMemoire, gestion: boolean, avisAttendu = false) {
+/** `actionAttendue` : le compte a lui-même un avis à rendre ou un résultat à enregistrer. */
+export function badgeSuivi(statut: StatutMemoire, gestion: boolean, actionAttendue = false) {
   const className =
-    avisAttendu || (gestion && ATTEND_LA_GESTION.includes(statut))
+    actionAttendue || (gestion && ATTEND_LA_GESTION.includes(statut))
       ? BADGE_A_FAIRE
       : statut === "SOUTENU"
         ? BADGE_FAVORABLE
@@ -82,6 +89,13 @@ export const SUITE_MEMOIRE: Partial<Record<StatutMemoire, string>> = {
 
 /** Miroir de ETATS_DEPART (API). Après l'autorisation, l'encadrant qui l'a donnée reste celui du mémoire. */
 export const peutChangerEncadrement = (statut: StatutMemoire) => statut === "VALIDE" || statut === "DEPOSE";
+
+/** Miroir de ETATS_DEPART (API) : une soutenance fixée se refixe jusqu'au résultat. */
+export const peutFixerSoutenance = (statut: StatutMemoire) => statut === "AUTORISE" || statut === "PROGRAMME";
+
+/** L'API refuse un résultat avant l'heure de la soutenance. */
+export const peutSaisirResultat = (m: Pick<Memoire, "statut" | "dateSoutenance">) =>
+  m.statut === "PROGRAMME" && !!m.dateSoutenance && new Date(m.dateSoutenance) <= new Date();
 
 export const COMPTEURS_MEMOIRES: Compteur[] = [
   { statut: "PROPOSE", label: "Sujets à examiner", icon: BookOpenCheck, lien: "Voir les sujets" },
