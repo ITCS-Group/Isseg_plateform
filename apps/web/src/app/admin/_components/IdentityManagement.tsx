@@ -264,7 +264,7 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
     <div className="pb-6">
       {/* Bloc collant : onglets de la page (header) + sous-onglets restent en
           haut de l'écran ; seul le contenu en dessous défile. */}
-      <div className="sticky top-0 z-20 bg-page">
+      <div className="sticky top-16 z-20 bg-page">
         {header}
         <div className="pt-6 md:px-6">
           <div className="flex gap-1 overflow-x-auto border-b border-navy/10">

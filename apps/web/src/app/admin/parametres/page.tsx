@@ -38,7 +38,7 @@ export default function AdminParametresPage() {
       {/* Les onglets restent en haut de l'écran pendant que le contenu défile.
           Sur « Utilisateurs & rôles », IdentityManagement les place dans son
           propre bloc collant, avec ses sous-onglets, pour ne former qu'un bloc. */}
-      {tab !== "utilisateurs" && <div className="sticky top-0 z-20 bg-page">{mainTabs}</div>}
+      {tab !== "utilisateurs" && <div className="sticky top-16 z-20 bg-page">{mainTabs}</div>}
 
       {tab === "annee" && (
         <div className="space-y-4 p-6 pt-4">

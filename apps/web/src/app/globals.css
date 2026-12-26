@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* L'en-tête fixe (4rem) ne doit pas cacher le champ ou l'ancre que le navigateur
+   amène en haut de l'écran. */
+html {
+  scroll-padding-top: 5rem;
+}
+
 ::-webkit-scrollbar {
   width: 4px;
   height: 4px;

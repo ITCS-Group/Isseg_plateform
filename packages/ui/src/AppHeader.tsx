@@ -25,7 +25,8 @@ export function AppHeader({ userName, userRole, onMenuClick, notifications }: Ap
     .toUpperCase();
 
   return (
-    <header className="flex h-16 items-center justify-between gap-3 border-b border-navy/10 bg-white px-4 md:px-6">
+    // Fixe au défilement ; z-30 : au-dessus de la page, sous le tiroir mobile (z-40).
+    <header className="sticky top-0 z-30 flex h-16 flex-shrink-0 items-center justify-between gap-3 border-b border-navy/10 bg-white px-4 md:px-6">
       <div className="flex min-w-0 items-center gap-3">
         {onMenuClick && (
           <button
