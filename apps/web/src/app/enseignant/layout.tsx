@@ -3,17 +3,19 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, Calendar, ClipboardList, MessageSquare } from "lucide-react";
+import { BookOpen, BookOpenCheck, Calendar, ClipboardList, MessageSquare } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_LOTS_ENSEIGNANT } from "@/app/pedagogie/_lib/lots-notes";
+import { PAGE_MEMOIRES_ENSEIGNANT } from "@/app/pedagogie/_lib/memoires";
 import { ROLES_ESPACE_ENSEIGNANT } from "./_lib/saisie";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "cours", label: "Mes cours", icon: BookOpen, href: "/enseignant" },
   { key: "lots", label: "Suivi des notes", icon: ClipboardList, href: PAGE_LOTS_ENSEIGNANT },
+  { key: "memoires", label: "Mémoires", icon: BookOpenCheck, href: PAGE_MEMOIRES_ENSEIGNANT },
   { key: "emploi", label: "Emploi du temps", icon: Calendar, href: "/enseignant/emploi-du-temps" },
   { key: "messages", label: "Messages", icon: MessageSquare, href: "/enseignant/messages" },
 ];

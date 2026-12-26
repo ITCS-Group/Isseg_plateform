@@ -24,10 +24,13 @@ export const ROLES_LECTURE_MEMOIRES = [
 ];
 
 export const PAGE_MEMOIRES = "/pedagogie/memoires";
+export const PAGE_MEMOIRES_ENSEIGNANT = "/enseignant/memoires";
 
 /** Miroirs des limites de DeciderSujetDto et ChangerEncadrementDto (API). */
 export const CO_ENCADRANT_MAX = 200;
 export const MOTIF_MEMOIRE_MAX = 1000;
+/** Miroir de la limite d'AvisEncadrantDto (API). */
+export const CORRECTIONS_MAX = 2000;
 
 /** États dans l'ordre du circuit. */
 export const STATUTS_MEMOIRE: readonly StatutMemoire[] = [
@@ -55,9 +58,10 @@ export const STATUT_MEMOIRE_LABELS: Record<StatutMemoire, string> = {
 /** États qui attendent la gestion des mémoires, et non l'étudiant ou l'encadrant. */
 const ATTEND_LA_GESTION: readonly StatutMemoire[] = ["PROPOSE", "AUTORISE"];
 
-export function badgeSuivi(statut: StatutMemoire, gestion: boolean) {
+/** `avisAttendu` : le manuscrit attend l'avis de l'encadrant. */
+export function badgeSuivi(statut: StatutMemoire, gestion: boolean, avisAttendu = false) {
   const className =
-    gestion && ATTEND_LA_GESTION.includes(statut)
+    avisAttendu || (gestion && ATTEND_LA_GESTION.includes(statut))
       ? BADGE_A_FAIRE
       : statut === "SOUTENU"
         ? BADGE_FAVORABLE
