@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useState, useCallback, type ReactNode } from "react";
-import { Power, KeyRound, Shield, UserPlus } from "lucide-react";
+import { Power, KeyRound, RefreshCw, Shield, UserPlus } from "lucide-react";
+import { SynchroMoodle } from "@/components/moodle/SynchroMoodle";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 
@@ -58,6 +59,9 @@ interface PaginatedPermissions {
   data: PermissionItem[];
   meta: PaginationMeta;
 }
+
+/** Rôles dont le compte existe dans Moodle (ROLES_COMPTE_MOODLE de l'API). */
+const ROLES_MOODLE = ["ETUDIANT", "ENSEIGNANT"];
 
 type Tab = "utilisateurs" | "roles" | "permissions";
 
@@ -149,7 +153,7 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
 
   const [actionError, setActionError] = useState<Record<string, string>>({});
   const [pendingToggle, setPendingToggle] = useState<string | null>(null);
-  const [expandedRow, setExpandedRow] = useState<{ userId: string; mode: "password" | "roles" } | null>(null);
+  const [expandedRow, setExpandedRow] = useState<{ userId: string; mode: "password" | "roles" | "moodle" } | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
@@ -407,9 +411,9 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
                       <thead className="border-b border-navy/10 text-navy/50">
                         <tr>
                           <th className="w-[30%] px-4 py-3 font-medium">Utilisateur</th>
-                          <th className="w-[35%] px-4 py-3 font-medium">Rôles</th>
+                          <th className="w-[30%] px-4 py-3 font-medium">Rôles</th>
                           <th className="w-[15%] px-4 py-3 font-medium">Statut</th>
-                          <th className="w-1/5 px-4 py-3 text-right font-medium">Actions</th>
+                          <th className="w-1/4 px-4 py-3 text-right font-medium">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -496,6 +500,22 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
                                   >
                                     <Shield size={16} strokeWidth={1.75} />
                                   </button>
+                                  {u.roles.some((r) => ROLES_MOODLE.includes(r.nomRole)) && (
+                                    <button
+                                      type="button"
+                                      title="Synchroniser avec Moodle"
+                                      onClick={() =>
+                                        setExpandedRow(
+                                          expandedRow?.userId === u.id && expandedRow.mode === "moodle"
+                                            ? null
+                                            : { userId: u.id, mode: "moodle" },
+                                        )
+                                      }
+                                      className="rounded p-1.5 text-navy/50 hover:bg-navy/5 hover:text-navy"
+                                    >
+                                      <RefreshCw size={16} strokeWidth={1.75} />
+                                    </button>
+                                  )}
                                 </div>
                               </td>
                             </tr>
@@ -550,6 +570,20 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
                                         Les mots de passe ne correspondent pas.
                                       </p>
                                     )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                            {expandedRow?.userId === u.id && expandedRow.mode === "moodle" && (
+                              <tr className="border-b border-navy/5 bg-page">
+                                <td colSpan={4} className="px-4 py-3">
+                                  {/* Le tableau défile sur téléphone : le panneau reste dans la largeur visible. */}
+                                  <div className="sticky left-4 w-[calc(100vw-4rem)] sm:w-full sm:max-w-md">
+                                    <SynchroMoodle
+                                      type="UTILISATEUR"
+                                      id={u.id}
+                                      explication="Renvoie à Moodle ce compte et ses inscriptions aux cours, sans créer de doublon."
+                                    />
                                   </div>
                                 </td>
                               </tr>

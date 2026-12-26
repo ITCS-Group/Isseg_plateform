@@ -7,6 +7,7 @@ import type { AnneeCoursClasse, CoursClasse, Epreuve } from "@/lib/types/feuille
 import type { LotNotes } from "@/lib/types/lots-notes";
 import type { SessionNotes } from "@/lib/types/notes-etudiant";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
+import { LienMoodle } from "@/components/moodle/LienMoodle";
 import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { BackLink } from "@/app/bibliotheque/_components/BackLink";
 import { EmptyState, ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
@@ -224,6 +225,7 @@ function CoursPage({ id }: { id: string }) {
             <PageHeader
               title={cours.data.coursTitre}
               description={`${cours.data.coursCode}, ${cours.data.classeLibelle}`}
+              action={<LienMoodle coursClasseId={cours.data.id} />}
             />
           </div>
           {annees.data.length > 0 ? (

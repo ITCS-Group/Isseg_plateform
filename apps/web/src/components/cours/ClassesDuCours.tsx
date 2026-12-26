@@ -16,6 +16,7 @@ import {
   SECONDARY_BUTTON_CLASS,
   SuccessMessage,
 } from "@/app/bibliotheque/_components/ui";
+import { MoodleDeLaClasse } from "@/components/moodle/LienMoodle";
 import { ROLES_RATTACHEMENT } from "./cours";
 
 /**
@@ -34,6 +35,7 @@ export function ClassesDuCours({ cours }: { cours: DetailCours }) {
   const { submitting, error: refus, run, reset } = useSubmit();
   const [classe, setClasse] = useState<PickerOption | null>(null);
   const [aRetirer, setARetirer] = useState<ClasseDuCours | null>(null);
+  const [moodle, setMoodle] = useState("");
   const [message, setMessage] = useState("");
 
   function terminer(texte: string) {
@@ -76,28 +78,44 @@ export function ClassesDuCours({ cours }: { cours: DetailCours }) {
         <>
           <ul className="mt-3 divide-y divide-navy/10">
             {data.map((c) => (
-              <li key={c.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <span className="min-w-0">
-                  <span className="block break-words text-sm font-medium text-navy">{c.classeLibelle}</span>
-                  <span className="block break-words text-xs text-navy/60">
-                    {c.classeNiveau} · {c.classeCode}
+              <li key={c.id} className="py-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="min-w-0">
+                    <span className="block break-words text-sm font-medium text-navy">{c.classeLibelle}</span>
+                    <span className="block break-words text-xs text-navy/60">
+                      {c.classeNiveau} · {c.classeCode}
+                    </span>
                   </span>
-                </span>
-                {retire && aRetirer?.id !== c.id && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      reset();
-                      setMessage("");
-                      setARetirer(c);
-                    }}
-                    disabled={submitting}
-                    aria-label={`Retirer le cours à la classe ${c.classeLibelle}`}
-                    className={SECONDARY_BUTTON_CLASS}
-                  >
-                    Retirer
-                  </button>
-                )}
+                  <span className="flex flex-shrink-0 flex-col gap-2 sm:flex-row">
+                    {cours.statutValidation === "APPROUVE" && (
+                      <button
+                        type="button"
+                        onClick={() => setMoodle(moodle === c.id ? "" : c.id)}
+                        aria-expanded={moodle === c.id}
+                        aria-label={`Moodle, classe ${c.classeLibelle}`}
+                        className={SECONDARY_BUTTON_CLASS}
+                      >
+                        Moodle
+                      </button>
+                    )}
+                    {retire && aRetirer?.id !== c.id && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reset();
+                          setMessage("");
+                          setARetirer(c);
+                        }}
+                        disabled={submitting}
+                        aria-label={`Retirer le cours à la classe ${c.classeLibelle}`}
+                        className={SECONDARY_BUTTON_CLASS}
+                      >
+                        Retirer
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {moodle === c.id && <MoodleDeLaClasse coursClasseId={c.id} />}
               </li>
             ))}
           </ul>
