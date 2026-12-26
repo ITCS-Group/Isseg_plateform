@@ -109,14 +109,23 @@ export interface ResultatCoursAnnuel {
   raison: string | null;
 }
 
-// Miroir partiel de ResultatAnnuelResponseDto — GET /resultats-annuels/moi
-export interface ResultatAnnuel {
+/** Miroir de ResultatAnnuelResumeDto — ligne de GET /resultats-annuels/classes/:classeId */
+export interface ResultatAnnuelResume {
+  etudiantId: string;
+  matricule: string | null;
+  ine: string | null;
+  nom: string;
+  prenom: string;
   complet: boolean;
   moyenneGenerale: number | null;
   mention: string | null;
   creditsValides: number;
   creditsInscrits: number;
   nombreDettes: number;
+}
+
+// Miroir partiel de ResultatAnnuelResponseDto — GET /resultats-annuels/moi et /etudiants/:etudiantId
+export interface ResultatAnnuel extends ResultatAnnuelResume {
   anneeLibelle: string;
   classeLibelle: string;
   filiereCode: string;
