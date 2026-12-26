@@ -386,6 +386,20 @@ ouvre l'espace mais l'API lui refuse ces données : un message le dit.
   enseignant). L'effet sur les notes en cours et sur les inscriptions Moodle
   est à décider ; en attendant, un nouveau cours se crée sous un autre code.
 
+## Points ouverts — écrans Moodle (B-10)
+
+Écrans livrés : bouton « Ouvrir dans Moodle » sur la page de saisie de
+l'enseignant ; bouton « Moodle » par classe sur la fiche d'un cours approuvé
+(lien, et relance de la synchronisation pour `ADMIN`) ; relance pour un compte
+`ETUDIANT` ou `ENSEIGNANT` dans les paramètres de l'administration. Les envois en
+échec se suivent dans `/admin/supervision`.
+
+- **L'étudiant n'a pas encore d'accès à l'écran** : l'API lui ouvre
+  `GET /cours-classes/:id/lien-moodle`, mais aucune route ne lui donne la liste
+  de ses cours de l'année.
+- Le lien apparaît dès que la création du cours est demandée : le cours peut
+  n'être disponible dans Moodle qu'un moment après.
+
 ## Points ouverts — résultats annuels (N-07)
 
 - **Backend livré le 24/12/2026** : moyennes pondérées par
