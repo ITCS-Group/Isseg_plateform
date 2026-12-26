@@ -2,15 +2,17 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CalendarRange } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { CalendarRange, Gavel } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
+import { PAGE_MARCHES } from "./_lib/marches";
 import { PAGE_PLANS, ROLES_ESPACE_MARCHES } from "./_lib/plans";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
+  { key: "marches", label: "Marchés", icon: Gavel, href: PAGE_MARCHES },
   { key: "plans", label: "Plans de passation", icon: CalendarRange, href: PAGE_PLANS },
 ];
 
@@ -21,6 +23,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
  */
 export default function MarchesLayout({ children }: { children: ReactNode }) {
   const { user, status, allowed, logout } = useRoleGuard(ROLES_ESPACE_MARCHES);
+  const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -66,7 +69,7 @@ export default function MarchesLayout({ children }: { children: ReactNode }) {
       <AppSidebar
         banner="Marchés publics"
         items={NAV_ENTRIES}
-        activeKey="plans"
+        activeKey={pathname.startsWith(PAGE_PLANS) ? "plans" : "marches"}
         onSelect={(key) => {
           const entry = NAV_ENTRIES.find((e) => e.key === key);
           if (entry) router.push(entry.href);

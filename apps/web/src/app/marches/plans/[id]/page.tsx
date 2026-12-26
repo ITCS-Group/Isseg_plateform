@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { changedFields, formatDate } from "@/app/admin/referentiels/_lib/referentiels";
 import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { BackLink } from "@/app/bibliotheque/_components/BackLink";
@@ -19,8 +20,10 @@ import { formatMontant } from "@/app/finance/_lib/engagements";
 import { useAuthStore } from "@/lib/auth";
 import type { ContenuLigne, LignePlan, PlanPassation, PlanPassationDetail } from "@/lib/types/marches";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
+import { OuvrirMarche } from "../../_components/OuvrirMarche";
 import { LigneForm } from "../../_components/LigneForm";
 import { PlanForm, type ContenuPlan } from "../../_components/PlanForm";
+import { PAGE_MARCHES, permetNouveauMarche } from "../../_lib/marches";
 import { API_PLANS, badgeMarche, gereMarches, PAGE_PLANS } from "../../_lib/plans";
 
 const uniques = (valeurs: string[]) => valeurs.filter((v, i) => valeurs.indexOf(v) === i);
@@ -221,6 +224,14 @@ export default function PlanPage({ params }: { params: { id: string } }) {
                           .filter(Boolean)
                           .join(" · ") || "Aucune date prévue"}
                       </p>
+                      {l.marche && (
+                        <Link
+                          href={`${PAGE_MARCHES}/${l.marche.id}`}
+                          className="mt-1 inline-block text-sm text-navy underline underline-offset-2"
+                        >
+                          Voir le marché
+                        </Link>
+                      )}
                       {l.observations && (
                         <p className="mt-1 whitespace-pre-line break-words text-sm text-navy/70">{l.observations}</p>
                       )}
@@ -237,6 +248,9 @@ export default function PlanPage({ params }: { params: { id: string } }) {
                       </button>
                     )}
                   </div>
+                  {gere && mode !== l.id && permetNouveauMarche(l.marche?.statut) && (
+                    <OuvrirMarche ligne={l} onRefresh={lignes.refetch} />
+                  )}
                   {mode === l.id && (
                     <LigneForm
                       key={l.version}
