@@ -5,6 +5,12 @@ import { PerimetreService } from '../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { AuditService } from '../common/audit/audit.service';
 import { PrismaService } from '../database/prisma/prisma.service';
+import type { PaginationDto } from '../common/dto/pagination.dto';
+import {
+  ListComptesDisponiblesQueryDto,
+  PaginatedComptesDisponiblesResponseDto,
+  PaginatedDepartementsPersonnelResponseDto,
+} from './dto/choix-personnel.dto';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
 import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
 import {
@@ -133,6 +139,51 @@ export class PersonnelService {
     user: Pick<AuthenticatedUser, 'id' | 'roles'>,
   ): Promise<PersonnelResponseDto> {
     return versReponse(await this.findRowOrThrow(id, await this.restriction(user)));
+  }
+
+  /** Comptes actifs sans fiche ; les étudiants sont écartés, la liste sert aux ressources humaines. */
+  async comptesDisponibles(
+    query: ListComptesDisponiblesQueryDto,
+  ): Promise<PaginatedComptesDisponiblesResponseDto> {
+    const { page, limit } = query;
+    const q = query.q?.trim();
+    const where: Prisma.UtilisateurWhereInput = {
+      estActif: true,
+      personnel: null,
+      etudiant: null,
+      ...(q && {
+        OR: [
+          { nom: { contains: q, mode: 'insensitive' } },
+          { prenom: { contains: q, mode: 'insensitive' } },
+          { email: { contains: q, mode: 'insensitive' } },
+        ],
+      }),
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.utilisateur.findMany({
+        where,
+        select: { id: true, nom: true, prenom: true, email: true },
+        orderBy: [{ nom: 'asc' }, { prenom: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.utilisateur.count({ where }),
+    ]);
+    return { data, meta: metaPagination(total, page, limit) };
+  }
+
+  async departements(query: PaginationDto): Promise<PaginatedDepartementsPersonnelResponseDto> {
+    const { page, limit } = query;
+    const [data, total] = await Promise.all([
+      this.prisma.departement.findMany({
+        select: { id: true, nom: true },
+        orderBy: [{ nom: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.departement.count(),
+    ]);
+    return { data, meta: metaPagination(total, page, limit) };
   }
 
   // ── Création ──────────────────────────────────────────────────────────────

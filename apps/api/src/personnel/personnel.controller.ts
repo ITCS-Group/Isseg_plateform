@@ -10,6 +10,12 @@ import {
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import {
+  ListComptesDisponiblesQueryDto,
+  PaginatedComptesDisponiblesResponseDto,
+  PaginatedDepartementsPersonnelResponseDto,
+} from './dto/choix-personnel.dto';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
 import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
 import {
@@ -51,6 +57,34 @@ export class PersonnelController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaginatedPersonnelResponseDto> {
     return this.personnelService.findAll(query, user);
+  }
+
+  // ── GET /api/v1/personnels/comptes-disponibles, /departements ────────────
+  // Déclarées avant `:id`, qui les intercepterait.
+
+  @Get('comptes-disponibles')
+  @Roles(...ROLES_ECRITURE_PERSONNEL)
+  @ApiOperation({
+    summary: 'Comptes qui peuvent recevoir une fiche du personnel (paginé)',
+    description:
+      'Comptes actifs sans fiche du personnel, hors comptes d’étudiants. `RH` n’a pas accès ' +
+      'à `GET /utilisateurs` : seuls le nom, le prénom et l’adresse e-mail sont renvoyés.',
+  })
+  @ApiResponse({ status: 200, type: PaginatedComptesDisponiblesResponseDto })
+  @ApiResponse({ status: 403, description: `Rôle requis : ${ROLES_ECRITURE_PERSONNEL.join(' ou ')}` })
+  comptesDisponibles(
+    @Query() query: ListComptesDisponiblesQueryDto,
+  ): Promise<PaginatedComptesDisponiblesResponseDto> {
+    return this.personnelService.comptesDisponibles(query);
+  }
+
+  @Get('departements')
+  @Roles(...ROLES_ECRITURE_PERSONNEL)
+  @ApiOperation({ summary: 'Départements de rattachement possibles : identifiant et nom (paginé)' })
+  @ApiResponse({ status: 200, type: PaginatedDepartementsPersonnelResponseDto })
+  @ApiResponse({ status: 403, description: `Rôle requis : ${ROLES_ECRITURE_PERSONNEL.join(' ou ')}` })
+  departements(@Query() query: PaginationDto): Promise<PaginatedDepartementsPersonnelResponseDto> {
+    return this.personnelService.departements(query);
   }
 
   // ── GET /api/v1/personnels/:id ───────────────────────────────────────────

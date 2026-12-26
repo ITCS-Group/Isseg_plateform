@@ -441,6 +441,11 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
 
 ## Points ouverts — référentiel du personnel (B-02)
 
+- **Listes de choix** (`ADMIN`, `RH`) : `GET /personnels/comptes-disponibles`
+  (comptes actifs sans fiche, étudiants écartés ; nom, prénom, e-mail) et
+  `GET /personnels/departements` (identifiant et nom). `RH` ne lit ni
+  `/utilisateurs` ni `/departements` : ces deux routes ne lui donnent que ce
+  qu'il faut pour créer une fiche.
 - **Salaire isolé** : `Personnel.salaire` est devenu facultatif et n'est ni
   lu, ni écrit, ni renvoyé, ni journalisé par `/personnels`. Il relèvera du
   futur module de paie, avec ses propres droits.
