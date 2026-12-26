@@ -93,4 +93,20 @@ export interface TypeDepense {
   id: string;
   code: string;
   libelle: string;
+  description: string | null;
+  ordre: number;
+  actif: boolean;
+  /** Désactivées comprises. */
+  piecesExigees: PieceExigee[];
+}
+
+export interface PieceExigee {
+  id: string;
+  typeDepenseId: string;
+  code: string;
+  libelle: string;
+  description: string | null;
+  obligatoire: boolean;
+  ordre: number;
+  actif: boolean;
 }
