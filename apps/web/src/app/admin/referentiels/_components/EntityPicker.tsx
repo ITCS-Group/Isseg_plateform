@@ -6,7 +6,6 @@ import { useAuthStore } from "@/lib/auth";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { INPUT_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { PICKER_PAGE_SIZE } from "../_lib/referentiels";
-import { Formulaire } from "@/components/formulaire/Formulaire";
 
 export interface PickerOption {
   id: string;
