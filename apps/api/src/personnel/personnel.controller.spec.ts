@@ -43,11 +43,11 @@ describe('PersonnelController — métadonnées RBAC et routes', () => {
     expect(rolesEffectifs(methode)).toEqual([...ROLES_LECTURE_PERSONNEL]);
   });
 
-  it.each(['create', 'update', 'comptesDisponibles', 'departements'] as const)('%s : ADMIN et RH uniquement', (methode) => {
+  it.each(['create', 'update', 'definirEnseignant', 'comptesDisponibles', 'departements'] as const)('%s : ADMIN et RH uniquement', (methode) => {
     expect(rolesEffectifs(methode)).toEqual(['ADMIN', 'RH']);
   });
 
-  it.each(['create', 'update'] as const)(
+  it.each(['create', 'update', 'definirEnseignant'] as const)(
     '%s : interdit aux rôles en lecture seule (DGA_ETUDES, DIRECTEUR_GENERAL, CHEF_DEPARTEMENT)',
     (methode) => {
       const roles = rolesEffectifs(methode) ?? [];
@@ -65,6 +65,7 @@ describe('PersonnelController — métadonnées RBAC et routes', () => {
       'findOne',
       'create',
       'update',
+      'definirEnseignant',
       'comptesDisponibles',
       'departements',
     ] as const) {
@@ -93,7 +94,7 @@ describe('PersonnelController — métadonnées RBAC et routes', () => {
         { methode: RequestMethod.GET, chemin: 'departements' },
       ]),
     );
-    expect(routes).toHaveLength(6);
+    expect(routes).toHaveLength(7);
     // Nest retient la première route qui correspond, dans l'ordre de déclaration.
     const lectures = routes.filter((r) => r.methode === RequestMethod.GET).map((r) => r.chemin);
     expect(lectures.at(-1)).toBe(':id');

@@ -44,4 +44,13 @@ export class ListPersonnelQueryDto extends PaginationDto {
   @Transform(booleenDeRequete)
   @IsBoolean()
   actif?: boolean;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Filtrer sur les personnes avec ou sans fiche d’enseignant (toutes si absent)',
+  })
+  @IsOptional()
+  @Transform(booleenDeRequete)
+  @IsBoolean()
+  enseignant?: boolean;
 }

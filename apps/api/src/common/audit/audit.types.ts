@@ -79,6 +79,7 @@ export type AuditEntity =
   | 'Local'
   // Référentiel du personnel (jamais de salaire dans les détails)
   | 'Personnel'
+  | 'Enseignant'
   // Support informatique
   | 'Requete'
   | 'Poste'
