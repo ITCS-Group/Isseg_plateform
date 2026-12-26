@@ -1654,9 +1654,15 @@ pour un étudiant, et l'encadrant ou membre du jury qui n'a aucun rôle ouvrant
 
 Backend livré (MB-01, `apps/api/src/travaux/`) : circuit de maintenance des
 bâtiments décrit par le diagnostic (§ 4.7.2) — signalement → constat → devis →
-validation DAF → exécution → rapport → clôture. Aucun écran : le service n'a ni
-poste ni accès Internet sur place, la saisie se fera depuis un mobile ou par un
-service relais (écran à concevoir dans un chantier frontend distinct).
+validation DAF → exécution → rapport → clôture. Le service n'a ni poste ni accès
+Internet sur place : la saisie se fait depuis un mobile ou par un service relais.
+
+Écrans livrés (`apps/web/src/app/travaux/`) : espace `/travaux` ouvert à tout le
+personnel, avec signalement, suivi, constat, devis en lignes, décision de la
+DAF (`/travaux/devis`), lancement, rapport, pièces, clôture et annulation. Un
+compte sans fiche du personnel active y entre, mais l'API refuse son
+signalement. L'API ne donne que l'identifiant de la personne qui a signalé, de
+l'auteur du devis et du décideur : leurs noms ne s'affichent pas.
 
 - **Routes** (préfixe `/demandes-travaux`) : `POST /` (signaler), `GET /`
   (filtres `statut`, `localId`, `corpsMetier`, `urgent`, paginé), `GET /:id`,
