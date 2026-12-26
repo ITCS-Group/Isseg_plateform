@@ -43,7 +43,7 @@ describe('PersonnelController — métadonnées RBAC et routes', () => {
     expect(rolesEffectifs(methode)).toEqual([...ROLES_LECTURE_PERSONNEL]);
   });
 
-  it.each(['create', 'update'] as const)('%s : ADMIN et RH uniquement', (methode) => {
+  it.each(['create', 'update', 'comptesDisponibles', 'departements'] as const)('%s : ADMIN et RH uniquement', (methode) => {
     expect(rolesEffectifs(methode)).toEqual(['ADMIN', 'RH']);
   });
 
@@ -60,12 +60,19 @@ describe('PersonnelController — métadonnées RBAC et routes', () => {
   it('aucune route @Public', () => {
     const reflector = new Reflector();
     expect(reflector.get<boolean>(IS_PUBLIC_KEY, PersonnelController)).toBeUndefined();
-    for (const methode of ['findAll', 'findOne', 'create', 'update'] as const) {
+    for (const methode of [
+      'findAll',
+      'findOne',
+      'create',
+      'update',
+      'comptesDisponibles',
+      'departements',
+    ] as const) {
       expect(reflector.get<boolean>(IS_PUBLIC_KEY, prototype[methode])).toBeUndefined();
     }
   });
 
-  it('aucune route de suppression : seules GET /, GET /:id, POST / et PATCH /:id sont exposées', () => {
+  it('aucune route de suppression, et les listes de choix passent avant GET /:id', () => {
     const routes = Object.getOwnPropertyNames(prototype)
       .filter((nom) => nom !== 'constructor')
       .map((nom) => {
@@ -82,9 +89,14 @@ describe('PersonnelController — métadonnées RBAC et routes', () => {
         { methode: RequestMethod.GET, chemin: ':id' },
         { methode: RequestMethod.POST, chemin: '/' },
         { methode: RequestMethod.PATCH, chemin: ':id' },
+        { methode: RequestMethod.GET, chemin: 'comptes-disponibles' },
+        { methode: RequestMethod.GET, chemin: 'departements' },
       ]),
     );
-    expect(routes).toHaveLength(4);
+    expect(routes).toHaveLength(6);
+    // Nest retient la première route qui correspond, dans l'ordre de déclaration.
+    const lectures = routes.filter((r) => r.methode === RequestMethod.GET).map((r) => r.chemin);
+    expect(lectures.at(-1)).toBe(':id');
     expect(routes.some((r) => r.methode === RequestMethod.DELETE)).toBe(false);
   });
 });
