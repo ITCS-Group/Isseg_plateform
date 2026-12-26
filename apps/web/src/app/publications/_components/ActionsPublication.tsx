@@ -35,16 +35,18 @@ function messageRefus(error: string): string {
 
 type Mode = "transmettre" | "avis" | "decision" | "isbn" | "parution" | "depot" | "retirer";
 
-/** Étape attendue d'une publication, pour le service des Éditions. */
+/** Étape attendue : le service des Éditions suit le dossier, la DGA Recherche décide pour le comité. */
 export function ActionsPublication({
   publication: p,
   gere,
+  decide,
   onDone,
   onRefresh,
   refreshing,
 }: {
   publication: PublicationDetail;
   gere: boolean;
+  decide: boolean;
   onDone: (message: string, resultat: PublicationDetail) => void;
   onRefresh: () => void;
   refreshing: boolean;
@@ -151,14 +153,21 @@ export function ActionsPublication({
       consigne = pret ? `Le ${revise} est joint : il peut partir au comité de lecture.` : `Joignez le ${revise} plus bas.`;
       boutons = pret && bouton("transmettre", "Transmettre au comité");
     } else if (p.statut === "EN_LECTURE") {
-      consigne =
-        nbAvis === 0
-          ? "Enregistrez les avis des membres du comité, puis sa décision."
-          : `${nbAvis} avis enregistré${nbAvis > 1 ? "s" : ""} pour cette lecture.`;
+      const recus = `${nbAvis} avis enregistré${nbAvis > 1 ? "s" : ""} pour cette lecture.`;
+      if (!gere) {
+        consigne =
+          nbAvis === 0
+            ? "Le service des Éditions doit d'abord enregistrer les avis du comité."
+            : `${recus} À lire plus bas avant de décider.`;
+      } else if (nbAvis === 0) {
+        consigne = "Enregistrez les avis des membres du comité.";
+      } else {
+        consigne = decide ? recus : `${recus} La décision revient à la DGA Recherche.`;
+      }
       boutons = (
         <>
-          {bouton("avis", "Enregistrer un avis", nbAvis === 0)}
-          {bouton("decision", "Enregistrer la décision", nbAvis > 0)}
+          {gere && bouton("avis", "Enregistrer un avis", nbAvis === 0)}
+          {decide && nbAvis > 0 && bouton("decision", "Enregistrer la décision")}
         </>
       );
     } else if (p.statut === "ACCEPTEE") {
@@ -186,7 +195,7 @@ export function ActionsPublication({
       <h2 id="titre-actions" className="text-base font-semibold text-navy">
         Prochaine étape
       </h2>
-      {gere ? etape() : <p className="mt-1 text-sm text-navy/70">{attente}</p>}
+      {gere || (decide && p.statut === "EN_LECTURE") ? etape() : <p className="mt-1 text-sm text-navy/70">{attente}</p>}
       <ErreurAction
         message={messageRefus(error)}
         onRefresh={onRefresh}

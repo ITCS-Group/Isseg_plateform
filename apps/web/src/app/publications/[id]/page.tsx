@@ -18,6 +18,7 @@ import { NoticeForm } from "../_components/NoticeForm";
 import {
   API_PUBLICATIONS,
   badgePublication,
+  decidePublications,
   estModifiable,
   gerePublications,
   natureDe,
@@ -159,6 +160,7 @@ export default function PublicationPage({ params }: { params: { id: string } }) 
       <ActionsPublication
         publication={p}
         gere={gere}
+        decide={decidePublications(user?.roles ?? [])}
         refreshing={status === "loading"}
         onRefresh={actualiser}
         onDone={terminer}
