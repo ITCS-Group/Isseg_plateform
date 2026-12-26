@@ -7,12 +7,14 @@ import {
   Network,
   Presentation,
   ShieldCheck,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
 import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
+import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
 import { ROLES_ESPACE_SCOLARITE } from "@/app/scolarite/_lib/inscriptions";
 import { ROLE_DASHBOARD_ROUTES } from "./routes";
@@ -35,6 +37,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/direction", label: "Direction", icon: Landmark, roles: ROLES_ESPACE_DIRECTION },
   { href: "/pedagogie", label: "Pédagogie", icon: Network, roles: ROLES_ESPACE_PEDAGOGIE },
   { href: "/scolarite", label: "Scolarité", icon: ClipboardList, roles: ROLES_ESPACE_SCOLARITE },
+  { href: "/finance", label: "Finance", icon: Wallet, roles: ROLES_ESPACE_FINANCE },
   { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: ROLES_ESPACE_ENSEIGNANT },
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },

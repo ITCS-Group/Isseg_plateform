@@ -9,7 +9,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { StatusBadge, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { Etapes } from "@/app/etudiant/_components/Etapes";
-import { PiecesConge } from "@/app/etudiant/_components/PiecesConge";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import { libelleMotif } from "@/app/etudiant/_lib/conges";
 import { CongeActions } from "../../_components/CongeActions";
 import { DemandeConge } from "../../_components/DemandeConge";
@@ -72,7 +72,7 @@ export default function CongeScolaritePage({ params }: { params: { id: string } 
 
       <DemandeConge conge={c} />
 
-      <PiecesConge pieces={c.pieces}>
+      <PiecesJointes pieces={c.pieces}>
         {saisie && enCours && (
           // Remonté après chaque ajout : le champ fichier repart vide.
           <PieceCongeForm
@@ -84,7 +84,7 @@ export default function CongeScolaritePage({ params }: { params: { id: string } 
             }}
           />
         )}
-      </PiecesConge>
+      </PiecesJointes>
 
       {saisie && user && (
         <CongeActions
