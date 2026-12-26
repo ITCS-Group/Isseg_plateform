@@ -10,6 +10,7 @@ import {
   litLiquidations,
   PAGE_LIQUIDATIONS,
 } from "./_lib/liquidations";
+import { API_RECETTES, COMPTEURS_RECETTES, PAGE_RECETTES } from "./_lib/recettes";
 
 /** Tableau de bord de la chaîne de dépense, commun à ses acteurs. */
 export default function FinanceDashboardPage() {
@@ -34,6 +35,13 @@ export default function FinanceDashboardPage() {
           compteurs={compteursLiquidations(roles)}
         />
       )}
+      <GroupeCompteurs
+        id="titre-recettes"
+        titre="Ordres de recettes"
+        api={API_RECETTES}
+        page={PAGE_RECETTES}
+        compteurs={COMPTEURS_RECETTES}
+      />
     </div>
   );
 }

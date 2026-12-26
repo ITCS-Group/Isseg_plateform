@@ -13,7 +13,7 @@ import { Etapes } from "@/app/etudiant/_components/Etapes";
 import { ConstitutionEngagement } from "../../_components/ConstitutionEngagement";
 import { DecisionEngagement } from "../../_components/DecisionEngagement";
 import { LiquidationsEngagement } from "../../_components/LiquidationsEngagement";
-import { PieceEngagementForm } from "../../_components/PieceEngagementForm";
+import { PieceForm } from "../../_components/PieceForm";
 import { PiecesExigees } from "../../_components/PiecesExigees";
 import { RattachementPiece } from "../../_components/RattachementPiece";
 import {
@@ -126,9 +126,10 @@ export default function EngagementPage({ params }: { params: { id: string } }) {
       >
         {modifiable && (
           // Remonté après chaque ajout : le champ fichier repart vide.
-          <PieceEngagementForm
+          <PieceForm
             key={d.pieces.length}
-            engagementId={d.id}
+            api={`/engagements-depense/${d.id}`}
+            cible={{ entity: "EngagementDepense", entityId: d.id }}
             exigees={d.completude.piecesExigees}
             onDone={() => {
               setSucces("Pièce jointe.");
