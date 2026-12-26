@@ -9,7 +9,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { StatusBadge, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { Etapes } from "@/app/etudiant/_components/Etapes";
-import { PiecesConge } from "@/app/etudiant/_components/PiecesConge";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import { libelleMotif } from "@/app/etudiant/_lib/conges";
 import { DecisionCircuitForm } from "@/app/scolarite/_components/DecisionCircuitForm";
 import { DemandeConge } from "@/app/scolarite/_components/DemandeConge";
@@ -73,7 +73,7 @@ export default function CongeDirectionPage({ params }: { params: { id: string } 
       )}
 
       <DemandeConge conge={c} />
-      <PiecesConge pieces={c.pieces} />
+      <PiecesJointes pieces={c.pieces} />
 
       {aDecider && instance && (
         <section

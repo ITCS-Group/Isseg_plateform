@@ -4,20 +4,35 @@ import { useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
 import { telechargerFichier } from "@/lib/fichiers";
-import type { PieceConge } from "@/lib/types/conges-etudiant";
 import { formatDateTime } from "@/app/admin/referentiels/_lib/referentiels";
 import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
 import { SECONDARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { mutationErrorMessage } from "@/app/bibliotheque/_lib/useResource";
-import { formatTaille } from "../_lib/memoire";
+import { formatTaille } from "@/app/etudiant/_lib/memoire";
 
-/** Justificatifs d'une demande de congé, et le formulaire d'ajout de l'espace Scolarité (`children`). */
-export function PiecesConge({ pieces, children }: { pieces: PieceConge[]; children?: ReactNode }) {
+export interface PieceJointe {
+  fichierId: string;
+  nomOriginal: string;
+  taille: number;
+  ajouteLe: string;
+}
+
+/** Justificatifs d'un dossier, téléchargeables, et le formulaire d'ajout de l'espace qui le constitue (`children`). */
+export function PiecesJointes<T extends PieceJointe>({
+  pieces,
+  detail,
+  children,
+}: {
+  pieces: T[];
+  /** Complément propre au dossier, sous le nom de la pièce. */
+  detail?: (piece: T) => ReactNode;
+  children?: ReactNode;
+}) {
   const { accessToken } = useAuthStore();
   const [enCours, setEnCours] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  async function telecharger(piece: PieceConge) {
+  async function telecharger(piece: T) {
     if (!accessToken) return;
     setEnCours(piece.fichierId);
     setError("");
@@ -50,6 +65,7 @@ export function PiecesConge({ pieces, children }: { pieces: PieceConge[]; childr
               <p className="text-xs text-navy/60">
                 Ajouté le {formatDateTime(p.ajouteLe)} · {formatTaille(p.taille)}
               </p>
+              {detail?.(p)}
             </div>
             <button
               type="button"

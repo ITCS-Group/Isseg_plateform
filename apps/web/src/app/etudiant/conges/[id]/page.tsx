@@ -8,7 +8,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { DetailItem, StatusBadge } from "@/app/bibliotheque/_components/ui";
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { Etapes } from "../../_components/Etapes";
-import { PiecesConge } from "../../_components/PiecesConge";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import { CONGE_BADGES, libelleMotif, periodeConge } from "../../_lib/conges";
 
 /** Étapes du circuit CONGE_ACADEMIQUE (apps/api/src/circuits/circuits.definitions.ts). */
@@ -67,7 +67,7 @@ export default function CongePage({ params }: { params: { id: string } }) {
               </DetailItem>
             </dl>
           </section>
-          {c.pieces.length > 0 && <PiecesConge pieces={c.pieces} />}
+          {c.pieces.length > 0 && <PiecesJointes pieces={c.pieces} />}
           <Etapes etapes={etapes(c)} />
         </div>
       )}
