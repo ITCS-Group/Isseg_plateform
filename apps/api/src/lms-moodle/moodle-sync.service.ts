@@ -50,6 +50,32 @@ export function filtreEtudiantsActifsDeClasse(classeId: string): Prisma.Etudiant
 }
 
 /**
+ * Classes où un compte étudiant est « actif » pour l'année universitaire
+ * active : même définition que `filtreEtudiantsActifsDeClasse`, lue depuis la
+ * classe. Les deux filtres doivent évoluer ensemble.
+ */
+export function filtreClassesActivesDeLEtudiant(userId: string): Prisma.ClasseWhereInput {
+  const anneeActive = { estActive: true };
+  return {
+    OR: [
+      { inscriptions: { some: { etudiant: { userId }, estActive: true, anneeUniversitaire: anneeActive } } },
+      {
+        dossiersInscription: {
+          some: {
+            statutDossier: StatutDossier.INSCRIT,
+            anneeUniversitaire: anneeActive,
+            etudiant: {
+              userId,
+              inscriptions: { none: { estActive: false, anneeUniversitaire: anneeActive } },
+            },
+          },
+        },
+      },
+    ],
+  };
+}
+
+/**
  * Écrit les événements de synchronisation Moodle dans l'outbox, dans la
  * transaction de l'appelant et dans l'ordre fourni.
  *

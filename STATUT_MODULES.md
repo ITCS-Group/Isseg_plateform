@@ -394,9 +394,13 @@ l'enseignant ; bouton « Moodle » par classe sur la fiche d'un cours approuvé
 `ETUDIANT` ou `ENSEIGNANT` dans les paramètres de l'administration. Les envois en
 échec se suivent dans `/admin/supervision`.
 
-- **L'étudiant n'a pas encore d'accès à l'écran** : l'API lui ouvre
-  `GET /cours-classes/:id/lien-moodle`, mais aucune route ne lui donne la liste
-  de ses cours de l'année.
+- **Écran de l'étudiant à livrer** : `GET /cours-classes/mes-cours` lui donne
+  ses cours approuvés de l'année active, avec leur adresse Moodle quand elle est
+  disponible.
+- **Régularité et cours en ligne, à confirmer** : la régularité est une condition
+  d'accès aux cours en ligne, mais ni le lien Moodle ni l'inscription dans Moodle
+  ne la vérifient aujourd'hui. À décider avec l'ISSEG : faut-il masquer le lien,
+  ou suspendre l'accès dans Moodle ?
 - Le lien apparaît dès que la création du cours est demandée : le cours peut
   n'être disponible dans Moodle qu'un moment après.
 

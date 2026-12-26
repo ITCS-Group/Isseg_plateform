@@ -23,6 +23,15 @@ export const ROLES_LIEN_MOODLE = [...ROLES_LECTURE_PEDAGOGIQUE, 'ENSEIGNANT', 'E
 const MESSAGE_INDISPONIBLE = 'Lien Moodle indisponible pour ce cours-classe.';
 
 /**
+ * Lien par `idnumber` (= UUID du cours-classe, transmis à Moodle à la création
+ * du cours) et non par nom abrégé : le code d'une classe est modifiable et le
+ * microservice ne renomme pas un cours existant, alors que l'identifiant ne
+ * change jamais.
+ */
+const adresseCours = (urlPublique: string, coursClasseId: string) =>
+  `${urlPublique}/course/view.php?idnumber=${encodeURIComponent(coursClasseId)}`;
+
+/**
  * Lien vers le cours Moodle d'un cours-classe.
  *
  * Accès : rôles pédagogiques de lecture ; enseignant du cours ; étudiant
@@ -87,11 +96,28 @@ export class LienMoodleService {
       throw new NotFoundException(MESSAGE_INDISPONIBLE);
     }
 
-    // Lien par `idnumber` (= UUID du cours-classe, transmis à Moodle à la
-    // création du cours) et non par nom abrégé : le code d'une classe est
-    // modifiable et le microservice ne renomme pas un cours existant, alors
-    // que l'identifiant ne change jamais.
-    return { url: `${urlPublique}/course/view.php?idnumber=${encodeURIComponent(coursClasse.id)}` };
+    return { url: adresseCours(urlPublique, coursClasse.id) };
+  }
+
+  /**
+   * Adresses disponibles parmi plusieurs cours-classes, par identifiant, en une
+   * seule requête. L'appelant a déjà vérifié l'accès et l'approbation des cours ;
+   * la disponibilité suit la même règle que `lien`.
+   */
+  async liensDisponibles(coursClasseIds: string[]): Promise<Map<string, string>> {
+    const urlPublique = this.config.urlPublique;
+    if (!this.config.actif || !urlPublique || coursClasseIds.length === 0) return new Map();
+
+    const demandes = await this.prisma.outboxEvent.findMany({
+      where: {
+        aggregateId: { in: coursClasseIds },
+        eventType: MOODLE_COURS_SYNC,
+        status: { not: OutboxEventStatus.FAILED },
+      },
+      select: { aggregateId: true },
+      distinct: ['aggregateId'],
+    });
+    return new Map(demandes.map(({ aggregateId }) => [aggregateId, adresseCours(urlPublique, aggregateId)]));
   }
 
   private async verifierAcces(
