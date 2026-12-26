@@ -10,14 +10,21 @@ import {
 } from "@/app/bibliotheque/_components/ui";
 import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
-import { ETAPE_NOTES_LABELS, etapeVoisine } from "../_lib/lots-notes";
+import { textesDecision } from "../_lib/lots-notes";
 
 /** Miroir de MOTIF_DECISION_MAX (API). */
 const MOTIF_DECISION_MAX = 2000;
 
+const CLASSES_BOUTON: Record<DecisionNotes, string> = {
+  APPROUVE: PRIMARY_BUTTON_CLASS,
+  RENVOYE: SECONDARY_BUTTON_CLASS,
+  REJETE: DANGER_BUTTON_CLASS,
+};
+
 /**
- * Décision d'un validateur à l'étape en cours — POST /lots-notes/:id/decisions.
- * Un renvoi ou un rejet est toujours motivé ; une approbation se confirme.
+ * Décision à l'étape en cours, par l'enseignant ou un validateur —
+ * POST /lots-notes/:id/decisions. Un renvoi ou un rejet est toujours motivé ;
+ * une approbation se confirme.
  */
 export function DecisionLot({
   lot,
@@ -40,25 +47,16 @@ export function DecisionLot({
     setChoix(null);
   }, [lot.version, reset]);
 
-  const suivante = etapeVoisine(lot.etapeCourante, 1);
-  const precedente = ETAPE_NOTES_LABELS[etapeVoisine(lot.etapeCourante, -1)];
-  const publication = suivante === "PUBLIE";
+  const { titre, intro, actions } = textesDecision(lot.etapeCourante);
+  const action = actions.find((a) => a.decision === choix);
 
-  async function decider(decision: DecisionNotes, motif?: string) {
+  async function decider(decision: DecisionNotes, succes: string, motif?: string) {
     const resultat = await run<LotNotesDetail>(`/lots-notes/${lot.id}/decisions`, "POST", {
       decision,
       version: lot.version,
       ...(motif ? { motif } : {}),
     });
-    if (!resultat) return;
-    const messages: Record<DecisionNotes, string> = {
-      APPROUVE: publication
-        ? "Notes publiées. Les étudiants sont prévenus."
-        : `Notes approuvées. Étape suivante : ${ETAPE_NOTES_LABELS[suivante]}.`,
-      RENVOYE: `Notes renvoyées. Étape en cours : ${precedente}.`,
-      REJETE: "Notes rejetées. L'enseignant est prévenu et peut les corriger.",
-    };
-    onDone(messages[decision], resultat);
+    if (resultat) onDone(succes, resultat);
   }
 
   function choisir(prochain: DecisionNotes | null) {
@@ -69,43 +67,38 @@ export function DecisionLot({
   return (
     <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6" aria-labelledby="titre-decision">
       <h2 id="titre-decision" className="text-base font-semibold text-navy">
-        Votre décision
+        {titre}
       </h2>
 
-      {choix === null && (
+      {!action && (
         <>
-          <p className="mt-1 text-sm text-navy/60">
-            Étape : {ETAPE_NOTES_LABELS[lot.etapeCourante]}. Vous validez toutes les notes du cours ensemble.
-          </p>
+          <p className="mt-1 text-sm text-navy/60">{intro}</p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <button type="button" onClick={() => choisir("APPROUVE")} className={PRIMARY_BUTTON_CLASS}>
-              {publication ? "Approuver et publier" : "Approuver"}
-            </button>
-            <button type="button" onClick={() => choisir("RENVOYE")} className={SECONDARY_BUTTON_CLASS}>
-              Renvoyer à l&rsquo;étape précédente
-            </button>
-            <button type="button" onClick={() => choisir("REJETE")} className={DANGER_BUTTON_CLASS}>
-              Rejeter
-            </button>
+            {actions.map((a) => (
+              <button
+                key={a.decision}
+                type="button"
+                onClick={() => choisir(a.decision)}
+                className={CLASSES_BOUTON[a.decision]}
+              >
+                {a.bouton}
+              </button>
+            ))}
           </div>
         </>
       )}
 
-      {choix === "APPROUVE" && (
+      {action?.decision === "APPROUVE" && (
         <div className="mt-3 rounded-xl border border-navy/10 bg-page p-3">
-          <p className="text-sm text-navy">
-            {publication
-              ? "Les notes seront publiées et chaque étudiant sera prévenu. Elles ne changeront plus que par une correction formelle."
-              : `Les notes passeront à l'étape suivante : ${ETAPE_NOTES_LABELS[suivante]}.`}
-          </p>
+          <p className="text-sm text-navy">{action.explication}</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
-              onClick={() => decider("APPROUVE")}
+              onClick={() => decider(action.decision, action.succes)}
               disabled={submitting}
               className={PRIMARY_BUTTON_CLASS}
             >
-              {submitting ? "Envoi…" : publication ? "Confirmer la publication" : "Confirmer l'approbation"}
+              {submitting ? "Envoi…" : action.confirmer}
             </button>
             <button
               type="button"
@@ -120,22 +113,18 @@ export function DecisionLot({
       )}
 
       {/* `key` : passer du renvoi au rejet repart d'un motif vide. */}
-      {(choix === "RENVOYE" || choix === "REJETE") && (
+      {action && action.decision !== "APPROUVE" && (
         <MotifForm
-          key={choix}
+          key={action.decision}
           id="motif-decision"
-          label={choix === "RENVOYE" ? "Motif du renvoi" : "Motif du rejet"}
-          hint={
-            choix === "RENVOYE"
-              ? `Les notes reviendront à l'étape précédente : ${precedente}.`
-              : "Les notes reviendront à l'enseignant, qui pourra les modifier. Tout le circuit recommencera, présentation aux étudiants comprise."
-          }
+          label={action.motif}
+          hint={action.explication}
           max={MOTIF_DECISION_MAX}
-          submitLabel={choix === "RENVOYE" ? "Confirmer le renvoi" : "Confirmer le rejet"}
+          submitLabel={action.confirmer}
           cancelLabel="Revenir"
           pending={submitting}
           error=""
-          onSubmit={(motif) => decider(choix, motif)}
+          onSubmit={(motif) => decider(action.decision, action.succes, motif)}
           onCancel={() => choisir(null)}
         />
       )}

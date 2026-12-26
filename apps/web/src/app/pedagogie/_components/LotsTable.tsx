@@ -6,11 +6,17 @@ import type { LotNotes } from "@/lib/types/lots-notes";
 import { formatDate } from "@/app/admin/referentiels/_lib/referentiels";
 import { StatusBadge } from "@/app/bibliotheque/_components/ui";
 import { SESSION_LABELS } from "@/app/etudiant/_lib/notes";
-import { badgeLot, PAGE_LOTS } from "../_lib/lots-notes";
+import { aFaire, badgeLot, etapeDuTitulaire, PAGE_LOTS, PAGE_LOTS_ENSEIGNANT } from "../_lib/lots-notes";
 
-/** Lots de notes d'une page de liste. */
-export function LotsTable({ lots }: { lots: LotNotes[] }) {
+/**
+ * Lots de notes d'une page de liste. Dans l'espace enseignant, une étape que le
+ * compte valide par un autre rôle s'ouvre quand même dans l'espace Pédagogie.
+ */
+export function LotsTable({ lots, enseignant = false }: { lots: LotNotes[]; enseignant?: boolean }) {
   const roles = useAuthStore((s) => s.user?.roles ?? []);
+  const attendu = (l: LotNotes) => aFaire(l.etapeCourante, roles, enseignant);
+  const lien = (l: LotNotes) =>
+    `${enseignant && (etapeDuTitulaire(l.etapeCourante) || !attendu(l)) ? PAGE_LOTS_ENSEIGNANT : PAGE_LOTS}/${l.id}`;
   return (
     <>
       {/* Mobile : cartes empilées */}
@@ -18,7 +24,7 @@ export function LotsTable({ lots }: { lots: LotNotes[] }) {
         {lots.map((l) => (
           <li key={l.id}>
             <Link
-              href={`${PAGE_LOTS}/${l.id}`}
+              href={lien(l)}
               className="block rounded-2xl border border-navy/10 bg-white p-4 hover:border-navy/30"
             >
               <p className="break-words font-medium text-navy">{l.coursTitre}</p>
@@ -29,7 +35,7 @@ export function LotsTable({ lots }: { lots: LotNotes[] }) {
                 {l.anneeLibelle}, {SESSION_LABELS[l.session].toLowerCase()}
               </p>
               <div className="mt-2">
-                <StatusBadge {...badgeLot(l, roles)} />
+                <StatusBadge {...badgeLot(l.etapeCourante, attendu(l))} />
               </div>
             </Link>
           </li>
@@ -52,7 +58,7 @@ export function LotsTable({ lots }: { lots: LotNotes[] }) {
               <tr key={l.id} className="border-b border-navy/5 last:border-0">
                 <td className="break-words px-4 py-3">
                   <Link
-                    href={`${PAGE_LOTS}/${l.id}`}
+                    href={lien(l)}
                     className="font-medium text-navy underline-offset-2 hover:underline"
                   >
                     {l.coursTitre}
@@ -69,7 +75,7 @@ export function LotsTable({ lots }: { lots: LotNotes[] }) {
                   {formatDate(l.updatedAt)}
                 </td>
                 <td className="px-4 py-3">
-                  <StatusBadge {...badgeLot(l, roles)} />
+                  <StatusBadge {...badgeLot(l.etapeCourante, attendu(l))} />
                 </td>
               </tr>
             ))}

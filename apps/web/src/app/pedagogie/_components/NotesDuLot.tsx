@@ -113,7 +113,7 @@ function NotesPubliees({ lotId }: { lotId: string }) {
  * Notes du lot. L'API ne les ouvre à la direction générale qu'une fois
  * publiées : elle en est prévenue plutôt que d'essuyer un refus.
  */
-export function NotesDuLot({ lot }: { lot: LotNotes }) {
+export function NotesDuLot({ lot, enseignant }: { lot: LotNotes; enseignant: boolean }) {
   const roles = useAuthStore((s) => s.user?.roles ?? []);
   const publie = lot.etapeCourante === "PUBLIE";
 
@@ -124,7 +124,7 @@ export function NotesDuLot({ lot }: { lot: LotNotes }) {
       </h2>
       {publie ? (
         <NotesPubliees lotId={lot.id} />
-      ) : litNotesAvantPublication(roles) ? (
+      ) : enseignant || litNotesAvantPublication(roles) ? (
         <NotesEnCours lotId={lot.id} />
       ) : (
         <p className="mt-1 text-sm text-navy/60">

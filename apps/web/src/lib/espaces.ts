@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
+import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
 import { ROLES_ESPACE_SCOLARITE } from "@/app/scolarite/_lib/inscriptions";
@@ -34,7 +35,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/direction", label: "Direction", icon: Landmark, roles: ROLES_ESPACE_DIRECTION },
   { href: "/pedagogie", label: "Pédagogie", icon: Network, roles: ROLES_ESPACE_PEDAGOGIE },
   { href: "/scolarite", label: "Scolarité", icon: ClipboardList, roles: ROLES_ESPACE_SCOLARITE },
-  { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: rolesDeLaRoute("/enseignant") },
+  { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: ROLES_ESPACE_ENSEIGNANT },
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
   { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
