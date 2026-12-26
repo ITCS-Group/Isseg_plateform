@@ -386,12 +386,67 @@ describe('Intégration — abandon et reprise (isseg_test)', () => {
     const bAbandon = await signaler(b);
     await service.demanderReprise(bAbandon.id, b.sc);
 
-    const constates = await service.findAll({ page: 1, limit: 20, statut: StatutAbandon.CONSTATE });
+    const constates = await service.findAll({ page: 1, limit: 20, statut: StatutAbandon.CONSTATE }, a.scol);
     expect(constates.data).toHaveLength(1);
     expect(constates.meta.total).toBe(1);
 
-    const all = await service.findAll({ page: 1, limit: 20 });
+    const all = await service.findAll({ page: 1, limit: 20 }, a.scol);
     expect(all.meta.total).toBe(2);
+  });
+
+  it('la liste nomme l’étudiant et l’année, se cherche par nom, et dit qui peut demander la reprise', async () => {
+    const f = await makeFixtures();
+    const abandon = await signaler(f);
+
+    const { data } = await service.findAll({ page: 1, limit: 20, q: 'camar' }, f.scol);
+    expect(data).toHaveLength(1);
+    expect(data[0]).toMatchObject({
+      id: abandon.id,
+      etudiant: { id: f.etudiant.id, matricule: null, nom: 'Camara', prenom: 'P' },
+      annee: { id: f.annee.id, libelle: f.annee.libelle },
+      repriseDemandable: true,
+    });
+    expect(data[0].etudiant).not.toHaveProperty('userId');
+    expect((await service.findAll({ page: 1, limit: 20, q: 'inconnu' }, f.scol)).data).toEqual([]);
+    // ADMIN consulte sans déposer de demande.
+    const admin = await compte(['ADMIN'], 'Admin');
+    expect((await service.findAll({ page: 1, limit: 20 }, admin)).data[0].repriseDemandable).toBe(false);
+  });
+
+  it('miens : l’étudiant ne lit que les siens, même en citant un autre étudiant', async () => {
+    const a = await makeFixtures();
+    const b = await makeFixtures();
+    const deA = await signaler(a);
+    await signaler(b);
+
+    const { data, meta } = await service.miens({ page: 1, limit: 20, etudiantId: b.etudiant.id }, a.studentUser);
+    expect(meta.total).toBe(1);
+    expect(data[0]).toMatchObject({ id: deA.id, repriseDemandable: true });
+    await expect(service.miens({ page: 1, limit: 20 }, a.scol)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('la fiche donne la classe et l’étape en cours, puis plus d’étape une fois la reprise accordée', async () => {
+    const f = await makeFixtures();
+    const abandon = await signaler(f);
+    expect(await service.findOne(abandon.id, f.scol)).toMatchObject({
+      classe: { libelle: 'Classe test', niveau: 'L1' },
+      circuit: null,
+      instanceCircuitId: null,
+      repriseDemandable: true,
+    });
+
+    const { instanceCircuitId } = await service.demanderReprise(abandon.id, f.scol);
+    const enCours = await service.findOne(abandon.id, f.studentUser);
+    expect(enCours.repriseDemandable).toBe(false);
+    expect(enCours.circuit).toMatchObject({ instanceId: instanceCircuitId });
+    expect(enCours.circuit?.etapeEnCours).toEqual(expect.any(String));
+    expect(enCours.circuit?.echeance).toBeInstanceOf(Date);
+
+    await parcourir(f, instanceCircuitId!, 'ACCORDE');
+    expect((await service.findOne(abandon.id, f.studentUser)).circuit).toMatchObject({
+      etapeEnCours: null,
+      echeance: null,
+    });
   });
 
   // ── Audit métier (BACK-01, lot 5) — vérifié en base ───────────────────────

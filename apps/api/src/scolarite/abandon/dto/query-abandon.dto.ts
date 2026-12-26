@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { StatutAbandon } from '@prisma/client';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 
 export class QueryAbandonDto extends PaginationDto {
@@ -18,4 +19,12 @@ export class QueryAbandonDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   anneeId?: string;
+
+  @ApiPropertyOptional({ description: 'Recherche dans le matricule, le nom et le prénom' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  q?: string;
 }

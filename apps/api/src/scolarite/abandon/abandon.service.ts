@@ -7,7 +7,7 @@ import {
   OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DecisionEtapeCircuit, IssueCircuit, Prisma, StatutAbandon } from '@prisma/client';
+import { DecisionEtapeCircuit, IssueCircuit, Prisma, StatutAbandon, StatutInstanceCircuit } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CircuitsService, type IssueInstanceCircuit } from '../../circuits/circuits.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -17,7 +17,7 @@ import { MoodleSyncService } from '../../lms-moodle/moodle-sync.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { CONFIG_ABANDON, type ConfigAbandon } from './abandon.config';
 import { AbandonListResponseDto } from './dto/abandon-list.response.dto';
-import { AbandonResponseDto } from './dto/abandon.response.dto';
+import { AbandonDetailDto, AbandonLigneDto, AbandonResponseDto } from './dto/abandon.response.dto';
 import { QueryAbandonDto } from './dto/query-abandon.dto';
 import { SignalerAbandonDto } from './dto/signaler-abandon.dto';
 import { isTransitionAllowed } from './state-machine';
@@ -45,6 +45,21 @@ const ABANDON_SELECT = {
   updatedAt: true,
 } satisfies Prisma.AbandonSelect;
 
+/** Ligne lisible ; `userId` sert aux droits et n'est jamais renvoyé. */
+const LIGNE_SELECT = {
+  ...ABANDON_SELECT,
+  etudiant: {
+    select: {
+      id: true,
+      matriculeUnique: true,
+      userId: true,
+      utilisateur: { select: { nom: true, prenom: true } },
+    },
+  },
+  anneeUniversitaire: { select: { id: true, libelle: true } },
+} satisfies Prisma.AbandonSelect;
+
+type LigneRow = Prisma.AbandonGetPayload<{ select: typeof LIGNE_SELECT }>;
 type AbandonRow = Prisma.AbandonGetPayload<{ select: typeof ABANDON_SELECT }>;
 
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
@@ -114,18 +129,42 @@ export class AbandonService implements OnModuleInit {
 
   // ── Lecture ───────────────────────────────────────────────────────────────
 
-  async findAll(query: QueryAbandonDto): Promise<AbandonListResponseDto> {
-    const where: Prisma.AbandonWhereInput = {
-      ...(query.statut ? { statut: query.statut } : {}),
-      ...(query.etudiantId ? { etudiantId: query.etudiantId } : {}),
-      ...(query.anneeId ? { anneeId: query.anneeId } : {}),
-    };
+  async findAll(query: QueryAbandonDto, user: Appelant): Promise<AbandonListResponseDto> {
+    return this.page({ etudiantId: query.etudiantId }, query, user);
+  }
+
+  /** Abandons de l'étudiant connecté ; un `etudiantId` demandé est ignoré. */
+  async miens(query: QueryAbandonDto, user: Appelant): Promise<AbandonListResponseDto> {
+    const etudiant = await this.prisma.etudiant.findUnique({
+      where: { userId: user.id },
+      select: { id: true },
+    });
+    if (!etudiant) throw new NotFoundException('Aucune fiche étudiant pour ce compte');
+    return this.page({ etudiantId: etudiant.id }, query, user);
+  }
+
+  private async page(
+    portee: Prisma.AbandonWhereInput,
+    query: QueryAbandonDto,
+    user: Appelant,
+  ): Promise<AbandonListResponseDto> {
+    const where: Prisma.AbandonWhereInput = { ...portee, statut: query.statut, anneeId: query.anneeId };
+    if (query.q) {
+      const contient = { contains: query.q, mode: 'insensitive' as const };
+      where.etudiant = {
+        OR: [
+          { matriculeUnique: contient },
+          { utilisateur: { nom: contient } },
+          { utilisateur: { prenom: contient } },
+        ],
+      };
+    }
 
     const [rows, total] = await Promise.all([
       this.prisma.abandon.findMany({
         where,
-        select: ABANDON_SELECT,
-        orderBy: { dateConstat: 'desc' },
+        select: LIGNE_SELECT,
+        orderBy: [{ dateConstat: 'desc' }, { id: 'asc' }],
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),
@@ -138,7 +177,7 @@ export class AbandonService implements OnModuleInit {
       limit: query.limit,
       totalPages: Math.max(1, Math.ceil(total / query.limit)),
     };
-    return { data: rows.map((r) => this.toDto(r)), meta };
+    return { data: rows.map((r) => this.versLigne(r, user)), meta };
   }
 
   /**
@@ -146,16 +185,24 @@ export class AbandonService implements OnModuleInit {
    * gestion ou de demande : tout abandon. Pour un étudiant : le sien
    * seulement, 404 sinon (l'existence d'un autre abandon n'est pas révélée).
    */
-  async findOne(id: string, user?: Appelant): Promise<AbandonResponseDto> {
-    const row = await this.prisma.abandon.findUnique({
-      where: { id },
-      select: { ...ABANDON_SELECT, etudiant: { select: { userId: true } } },
-    });
+  async findOne(id: string, user?: Appelant): Promise<AbandonDetailDto> {
+    const row = await this.prisma.abandon.findUnique({ where: { id }, select: LIGNE_SELECT });
     if (!row || (user && !this.peutAgirSur(user, row.etudiant.userId, this.rolesAdmisLecture()))) {
       throw new NotFoundException(`Abandon introuvable (id: ${id})`);
     }
-    const { etudiant: _etudiant, ...abandon } = row;
-    return this.toDto(abandon, await this.derniereInstance(this.prisma, id));
+    const [inscription, circuit] = await Promise.all([
+      this.prisma.inscription.findUnique({
+        where: { etudiantId_anneeId: { etudiantId: row.etudiantId, anneeId: row.anneeId } },
+        select: { classe: { select: { id: true, libelle: true, niveau: true } } },
+      }),
+      this.dernierCircuit(id),
+    ]);
+    return {
+      ...this.versLigne(row, user),
+      instanceCircuitId: circuit?.instanceId ?? null,
+      classe: inscription?.classe ?? null,
+      circuit,
+    };
   }
 
   // ── Signalement (création) ──────────────────────────────────────────────────
@@ -444,16 +491,34 @@ export class AbandonService implements OnModuleInit {
     return filiere.departementId ? { departementId: filiere.departementId } : {};
   }
 
-  private async derniereInstance(
-    client: Prisma.TransactionClient | PrismaService,
-    abandonId: string,
-  ): Promise<string | null> {
-    const instance = await client.instanceCircuit.findFirst({
+  /** Dernière demande de reprise, avec l'étape en cours tant que le circuit n'est pas clos. */
+  private async dernierCircuit(abandonId: string): Promise<AbandonDetailDto['circuit']> {
+    const instance = await this.prisma.instanceCircuit.findFirst({
       where: { circuit: CIRCUIT_REPRISE, entity: 'Abandon', entityId: abandonId },
       orderBy: { createdAt: 'desc' },
-      select: { id: true },
+      select: { id: true, statut: true, etapeIndex: true, etapes: true, echeance: true },
     });
-    return instance?.id ?? null;
+    if (!instance) return null;
+    const etapes = instance.etapes as unknown as { libelle: string }[];
+    return {
+      instanceId: instance.id,
+      etapeEnCours:
+        instance.statut === StatutInstanceCircuit.EN_COURS ? (etapes[instance.etapeIndex]?.libelle ?? null) : null,
+      echeance: instance.echeance,
+    };
+  }
+
+  private versLigne(row: LigneRow, user?: Appelant): AbandonLigneDto {
+    const { etudiant, anneeUniversitaire, ...abandon } = row;
+    return {
+      ...abandon,
+      etudiant: { id: etudiant.id, matricule: etudiant.matriculeUnique, ...etudiant.utilisateur },
+      annee: anneeUniversitaire,
+      repriseDemandable:
+        !!user &&
+        isTransitionAllowed(row.statut, StatutAbandon.REPRISE_DEMANDEE) &&
+        this.peutAgirSur(user, etudiant.userId, this.rolesAdmisDemande()),
+    };
   }
 
   private toDto(row: AbandonRow, instanceCircuitId?: string | null): AbandonResponseDto {

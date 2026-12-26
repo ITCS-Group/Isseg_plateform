@@ -1867,7 +1867,7 @@ recommencer.
 
 Backend livré (S-07, `apps/api/src/scolarite/abandon/`) : la demande de
 reprise après abandon circule dans le circuit `REPRISE_COURS` (C-04) au lieu
-d'être décidée directement par la Scolarité. Aucun écran.
+d'être décidée directement par la Scolarité. Pas encore d'écran.
 
 - **Routes** (`/api/v1/abandons`) :
   - `POST /:id/demander-reprise` : rôles de `ABANDON_REPRISE_ROLES_DEMANDE`
@@ -1878,8 +1878,11 @@ d'être décidée directement par la Scolarité. Aucun écran.
     de l'année si elle est ouverte, sinon département de la filière) ;
   - `GET /:id` : Scolarité, ADMIN, rôles de demande, et l'étudiant pour le
     sien ; renvoie `instanceCircuitId`, la dernière instance du circuit ;
-  - `GET /` et `POST /` (liste et signalement) : inchangés, `SCOLARITE` et
-    `ADMIN` ;
+  - `GET /` (statut, année, recherche `q` sur le nom ou le matricule) et
+    `POST /` (signalement) : `SCOLARITE` et `ADMIN` ;
+  - `GET /miens` : abandons de l'étudiant connecté ;
+  - listes et fiche donnent l'étudiant, l'année et `repriseDemandable` ; la
+    fiche ajoute la classe et l'étape en cours de la demande (`circuit`) ;
   - **`POST /:id/decider-reprise` est supprimée** (rupture d'API) : on
     décide par `POST /circuits/instances/:id/decisions` à l'étape de décision
     (DGA Études par défaut, `CIRCUIT_REPRISE_COURS_ROLES_DECISION`).

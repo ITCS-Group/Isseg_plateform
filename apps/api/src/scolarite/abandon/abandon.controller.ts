@@ -17,7 +17,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { DemandeRepriseGuard, LectureAbandonGuard } from './abandon.guards';
 import { AbandonService } from './abandon.service';
 import { AbandonListResponseDto } from './dto/abandon-list.response.dto';
-import { AbandonResponseDto } from './dto/abandon.response.dto';
+import { AbandonDetailDto, AbandonResponseDto } from './dto/abandon.response.dto';
 import { QueryAbandonDto } from './dto/query-abandon.dto';
 import { SignalerAbandonDto } from './dto/signaler-abandon.dto';
 
@@ -45,10 +45,25 @@ export class AbandonController {
 
   @Get()
   @Roles('SCOLARITE', 'ADMIN')
-  @ApiOperation({ summary: 'Lister les abandons (paginé, filtrable par statut/étudiant/année)' })
+  @ApiOperation({ summary: 'Lister les abandons (paginé ; filtres statut, étudiant, année et recherche)' })
   @ApiResponse({ status: 200, type: AbandonListResponseDto })
-  findAll(@Query() query: QueryAbandonDto): Promise<AbandonListResponseDto> {
-    return this.abandonService.findAll(query);
+  findAll(
+    @Query() query: QueryAbandonDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<AbandonListResponseDto> {
+    return this.abandonService.findAll(query, user);
+  }
+
+  @Get('miens')
+  @Roles('ETUDIANT')
+  @ApiOperation({ summary: 'Abandons constatés pour l’étudiant connecté (paginé)' })
+  @ApiResponse({ status: 200, type: AbandonListResponseDto })
+  @ApiResponse({ status: 404, description: 'Aucune fiche étudiant pour ce compte' })
+  miens(
+    @Query() query: QueryAbandonDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<AbandonListResponseDto> {
+    return this.abandonService.miens(query, user);
   }
 
   // ── POST /api/v1/abandons ───────────────────────────────────────────────
@@ -72,12 +87,12 @@ export class AbandonController {
       'Récupérer un abandon par UUID (l’étudiant ne voit que le sien), avec sa dernière instance de circuit',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiResponse({ status: 200, type: AbandonResponseDto })
+  @ApiResponse({ status: 200, type: AbandonDetailDto })
   @ApiResponse({ status: 404, description: 'Abandon introuvable' })
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<AbandonResponseDto> {
+  ): Promise<AbandonDetailDto> {
     return this.abandonService.findOne(id, user);
   }
 
