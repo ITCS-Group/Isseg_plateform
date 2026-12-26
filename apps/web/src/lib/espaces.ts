@@ -6,6 +6,7 @@ import {
   Landmark,
   Library,
   LifeBuoy,
+  Gavel,
   Mails,
   Megaphone,
   Network,
@@ -22,6 +23,7 @@ import { ROLES_ESPACE_ENERGIE } from "@/app/energie/_lib/energie";
 import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
+import { ROLES_ESPACE_MARCHES } from "@/app/marches/_lib/plans";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
 import { ROLES_ESPACE_RH } from "@/app/rh/_lib/personnel";
 import { ROLES_ESPACE_SCOLARITE } from "@/app/scolarite/_lib/inscriptions";
@@ -46,6 +48,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/pedagogie", label: "Pédagogie", icon: Network, roles: ROLES_ESPACE_PEDAGOGIE },
   { href: "/scolarite", label: "Scolarité", icon: ClipboardList, roles: ROLES_ESPACE_SCOLARITE },
   { href: "/finance", label: "Finance", icon: Wallet, roles: ROLES_ESPACE_FINANCE },
+  { href: "/marches", label: "Marchés publics", icon: Gavel, roles: ROLES_ESPACE_MARCHES },
   { href: "/rh", label: "Ressources humaines", icon: Contact, roles: ROLES_ESPACE_RH },
   { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: ROLES_ESPACE_ENSEIGNANT },
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
