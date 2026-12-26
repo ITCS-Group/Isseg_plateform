@@ -1781,9 +1781,11 @@ copie à la Bibliothèque.
 la liste filtrée, l'enregistrement et la modification de la notice, les
 fichiers, la transmission au comité, les avis, la décision, l'ISBN, la parution,
 la remise à la Bibliothèque et le retrait. `DIRECTEUR_INNOVATION` et
-`DIRECTEUR_GENERAL` y consultent les dossiers. Le catalogue des publications
-parues (`GET /publications/catalogue`), ouvert à tout compte, n'a pas encore
-d'écran.
+`DIRECTEUR_GENERAL` y consultent les dossiers. Catalogue des publications parues
+(`GET /publications/catalogue`) : `/publications/catalogue` pour cet espace et
+`/bibliotheque/publications` pour les rôles de la Bibliothèque, dont `ETUDIANT`
+et `ENSEIGNANT`. L'API l'ouvre à tout compte ; les autres rôles n'ont pas encore
+d'accès à l'écran.
 
 - **Routes** (préfixe `/publications`) : `GET /catalogue` (publications parues,
   notice seule, tout compte connecté) ; `POST /`, `GET /` (filtres `statut`,

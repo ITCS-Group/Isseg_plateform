@@ -1,6 +1,6 @@
 import type {
   PublicationDetail,
-  Publication,
+  NoticePublication,
   SensAvis,
   StatutPublication,
   TypePiecePublication,
@@ -82,7 +82,7 @@ export const PIECE_DE_L_ETAPE: Partial<Record<StatutPublication, TypePiecePublic
 };
 
 /** Type et, pour une revue, son nom et son numéro. */
-export const natureDe = (p: Publication) =>
+export const natureDe = (p: NoticePublication) =>
   p.type === "NUMERO_REVUE" && p.revue ? [p.revue, p.numeroRevue].filter(Boolean).join(", ") : TYPE_PUBLICATION_LABELS[p.type];
 
 // ── Suivi ──────────────────────────────────────────────────────────────────

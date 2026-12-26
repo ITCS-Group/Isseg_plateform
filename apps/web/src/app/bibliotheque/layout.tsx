@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, FileText, LayoutDashboard, Repeat, Users } from "lucide-react";
+import { BookMarked, BookOpen, FileText, LayoutDashboard, Repeat, Users } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
@@ -44,6 +44,14 @@ const NAV_ENTRIES: NavEntry[] = [
     icon: FileText,
     href: "/bibliotheque/documents",
     visible: (roles) => hasBibliothequeCapability(roles, "documents", "view"),
+  },
+  // Catalogue ouvert par l'API à tout compte connecté.
+  {
+    key: "publications",
+    label: "Publications de l'ISSEG",
+    icon: BookMarked,
+    href: "/bibliotheque/publications",
+    visible: () => true,
   },
 ];
 
