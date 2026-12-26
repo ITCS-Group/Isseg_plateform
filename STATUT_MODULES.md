@@ -1887,7 +1887,8 @@ reporter la valeur dans `apps/web/src/app/courrier/_lib/projets-actes.ts`.
 - **Observabilité** (`apps/api/src/observabilite/`) : `GET /api/v1/health`
   (public, `503` seulement si PostgreSQL est indisponible), `/health/live`,
   `GET /api/v1/supervision` (`ADMIN` : latence et erreurs HTTP, pool PostgreSQL,
-  Redis, files, outbox). Chaque réponse porte `X-Request-Id`, repris dans les
+  Redis, files, outbox), lu sur l'écran `/admin/supervision`, qui relance aussi
+  les envois en échec (`POST /outbox/:id/relancer`). Chaque réponse porte `X-Request-Id`, repris dans les
   journaux. Mesures en mémoire, propres à chaque instance et perdues au
   redémarrage. L'état du pool vient de `previewFeatures = ["metrics"]`, une
   fonction expérimentale de Prisma : à revérifier à chaque montée de version.

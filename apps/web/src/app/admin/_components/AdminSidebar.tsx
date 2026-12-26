@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   LayoutDashboard,
   Users,
   BookOpen,
@@ -47,6 +48,7 @@ const NAV_ITEMS: NavEntry[] = [
     matchPrefix: true,
   },
   { key: "settings", label: "Paramètres", icon: Settings, href: "/admin/parametres", matchPrefix: true },
+  { key: "supervision", label: "Supervision", icon: Activity, href: "/admin/supervision" },
 ];
 
 interface AdminSidebarProps {
