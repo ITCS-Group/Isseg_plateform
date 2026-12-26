@@ -12,6 +12,7 @@ import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { Etapes } from "@/app/etudiant/_components/Etapes";
 import { EPREUVE_LABELS, formatNote, SESSION_LABELS } from "@/app/etudiant/_lib/notes";
 import { DecisionReclamation } from "../../_components/DecisionReclamation";
+import { SuiteReclamation } from "../../_components/SuiteReclamation";
 import { PAGE_LOTS } from "../../_lib/lots-notes";
 import {
   badgeReclamation,
@@ -107,11 +108,7 @@ export default function ReclamationNotesPage({ params }: { params: { id: string 
             Cette réclamation attend la décision du chef de section.
           </p>
         ))}
-      {r.statut === "FONDEE" && (
-        <p className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 text-sm text-navy/70">
-          Les notes n&rsquo;ont pas encore changé : elles attendent une correction, demandée puis approuvée.
-        </p>
-      )}
+      {r.statut === "FONDEE" && <SuiteReclamation reclamation={r} />}
 
       <Etapes
         etapes={r.evenements.map((e) => ({

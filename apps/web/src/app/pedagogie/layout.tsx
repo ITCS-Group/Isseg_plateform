@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ClipboardCheck,
   FileCheck2,
+  FileEdit,
   GraduationCap,
   LayoutDashboard,
   MessageSquareWarning,
@@ -15,6 +16,7 @@ import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
+import { adresseDeLaCorrection, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
 import { adresseDuLot, PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
 import { PAGE_RECLAMATIONS, ROLES_RECLAMATIONS } from "./_lib/reclamations";
@@ -44,6 +46,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     roles: ROLES_RECLAMATIONS,
   },
   {
+    key: "corrections",
+    label: "Corrections",
+    icon: FileEdit,
+    href: PAGE_CORRECTIONS,
+    roles: ROLES_DECISION_CORRECTION,
+  },
+  {
     key: "diplomes",
     label: "Diplômes",
     icon: GraduationCap,
@@ -71,7 +80,9 @@ export default function PedagogieLayout({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Les notifications des notes mènent toutes ici, y compris celles d'un autre espace.
-  const adresse = user ? adresseDuLot(pathname, user.roles) : null;
+  const adresse = user
+    ? (adresseDuLot(pathname, user.roles) ?? adresseDeLaCorrection(pathname, user.roles))
+    : null;
   useEffect(() => {
     if (adresse) router.replace(adresse);
   }, [adresse, router]);
