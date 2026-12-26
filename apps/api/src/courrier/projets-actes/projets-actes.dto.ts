@@ -15,6 +15,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { booleenDeRequete } from '../../common/dto/booleen-de-requete';
 import { PaginationDto, PaginationMetaDto } from '../../common/dto/pagination.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -22,9 +23,6 @@ const FORME_CODE = /^[A-Z][A-Z0-9_]*$/;
 const MESSAGE_CODE = 'doit être un code (majuscules, chiffres et « _ »)';
 /** Champ facultatif qui ne s'efface pas : `null` est refusé. */
 const siFourni = ValidateIf((_objet: object, valeur: unknown) => valeur !== undefined);
-/** Booléen de requête : « true » / « false ». */
-const versBooleen = ({ value }: { value: unknown }) =>
-  value === 'true' ? true : value === 'false' ? false : value;
 
 /** Longueur maximale du texte d'un acte (environ 30 pages). */
 export const CORPS_MAX = 100_000;
@@ -112,7 +110,7 @@ export class ListModelesActesQueryDto extends PaginationDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @Transform(versBooleen)
+  @Transform(booleenDeRequete)
   @IsBoolean()
   actif?: boolean;
 }
