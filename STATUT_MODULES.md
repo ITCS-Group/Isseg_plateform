@@ -486,7 +486,9 @@ n'existe — voir `apps/web/src/app/admin/page.tsx`.
 
 Backend livré (S-02, `apps/api/src/scolarite/import-parcoursup/`). Aucune API
 Parcoursup n'est supposée : la Scolarité dépose un fichier CSV exporté de la
-plateforme du ministère. Aucun écran frontend.
+plateforme du ministère. Écrans livrés (`/scolarite/imports`, `SCOLARITE` ;
+`ADMIN` en lecture) : dépôt, contrôle ligne par ligne, écart motivé, abandon,
+validation puis création des dossiers par lots, avec reprise après une coupure.
 
 - **Routes** (`SCOLARITE` en écriture, `SCOLARITE` et `ADMIN` en lecture) :
   `POST /imports-parcoursup` (multipart : `fichier`, `anneeId`,
