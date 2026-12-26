@@ -165,9 +165,9 @@ reste applicable.
   section ne modifie aucune note avant cette présentation. La commission
   pédagogique est présidée par la DGA Études et réunit les chefs de
   département.
-- **Rôles manquants** : chef de section et secrétaire de département,
-  nécessaires au circuit selon le même entretien, n'existent pas dans le RBAC.
-  Leur création relève de la décision D-02 (`STATUT_MODULES.md`).
+- **Rôles du circuit** : `CHEF_SECTION` et `SECRETAIRE_DEPARTEMENT`, nécessaires
+  selon le même entretien, existent (B-01). Les rôles de chaque étape restent à
+  confirmer (décision D-02, `STATUT_MODULES.md`).
 - Chaque passage d'étape est une approbation explicite, avec horodatage et
   identité de l'approbateur, et une entrée dans le journal d'audit.
 - Après publication, une **période de réclamation bornée** (durée

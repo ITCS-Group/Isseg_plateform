@@ -34,7 +34,7 @@ Plateforme intégrée de gestion et d'administration pour l'**Institut Supérieu
   (`apps/api/prisma/seed.ts`) en reprennent les noms : ce sont des données de
   test, pas le référentiel réel.
 - **Innovation Numérique** : Publications universitaires (ISBN attribué par le service des Éditions universitaires), centre d'innovation pédagogique, support informatique
-- **Finance/RH** : Frais de scolarité, paiements en ligne, gestion du personnel (hors frais d'inscription et de réinscription, payés exclusivement sur parcoursupguinee.org — voir « Intégration Parcoursup »)
+- **Finance/RH** : Engagements de dépense, liquidations et mandats, ordres de recettes et subventions, marchés publics, gestion du personnel (hors frais d'inscription et de réinscription, payés exclusivement sur parcoursupguinee.org — voir « Intégration Parcoursup »)
 
 ## Architecture monorepo (pnpm + Turborepo)
 
@@ -127,13 +127,14 @@ DATABASE_URL="postgresql://abdoul:azerty@localhost:5432/isseg?schema=public" ADM
 - rôles avec permissions minimales (`TEST_ROLES`) : `SCOLARITE`, `ENSEIGNANT`,
   `CHEF_DEPARTEMENT`, `DGA_ETUDES`, `BIBLIOTHECAIRE`, `RESPONSABLE_NUMERISATION`,
   `RESPONSABLE_BIBLIOTHEQUE`, `ETUDIANT`, `RESPONSABLE_IT`, `TECHNICIEN` ;
-- rôles sans permission (`AUTH_ONLY_ROLES`, aucun module derrière) : `SUPER_ADMIN`,
-  `COMPTABLE`, `RH`, `DIRECTEUR_GENERAL`, `DIRECTEUR_INNOVATION`,
-  `RESPONSABLE_PUBLICATIONS`, `PARENT` ;
-- rôles issus des entretiens, sans permission jusqu'à leurs modules
-  (`ROLES_ENTRETIENS`, chantier B-01) : `CHEF_SECTION`, `SECRETAIRE_DEPARTEMENT`,
-  `SECRETARIAT_CENTRAL`, `DAF`, `CONTROLEUR_FINANCIER`, `AGENT_COMPTABLE`,
-  `RESPONSABLE_MARCHES`, `CHARGE_TRAVAUX`.
+- rôles sans permission en base (`AUTH_ONLY_ROLES`) : `RH`, `DIRECTEUR_GENERAL`,
+  `DIRECTEUR_INNOVATION` et `RESPONSABLE_PUBLICATIONS`, dont les routes sont
+  protégées par rôle ; `SUPER_ADMIN`, `COMPTABLE` et `PARENT`, qu'aucune route
+  n'autorise ;
+- rôles issus des entretiens (`ROLES_ENTRETIENS`, chantier B-01), sans permission
+  en base, dont les routes sont protégées par rôle : `CHEF_SECTION`,
+  `SECRETAIRE_DEPARTEMENT`, `SECRETARIAT_CENTRAL`, `DAF`, `CONTROLEUR_FINANCIER`,
+  `AGENT_COMPTABLE`, `RESPONSABLE_MARCHES`, `CHARGE_TRAVAUX`, `DGA_RECHERCHE`.
 
 Un compte de test par rôle (hors `ADMIN`) : `{role}@{SEED_TEST_EMAIL_DOMAIN}` (défaut
 `isseg.local`, ex. `scolarite@isseg.local`), plus des données de démonstration pédagogie :
@@ -291,31 +292,63 @@ dégradées ou instables, réalité courante en Guinée. Ces règles s'appliquen
 
 ## RBAC (contrôle d'accès basé sur les rôles)
 
-La plateforme implémente un RBAC fin avec les rôles principaux suivants :
+La plateforme implémente un RBAC fin avec les rôles principaux suivants. Ils ont
+été comparés aux comptes rendus d'entretiens le 26/12/2026 ; les écarts restants
+sont dans « Rôles et entretiens », plus bas. Beaucoup de listes de rôles se
+règlent par une variable `*_ROLES_*` (`.env.example`).
 
 ### Rôles administratifs
-- **ADMIN / SUPER_ADMIN** : Accès système complet, gestion des utilisateurs/rôles/permissions, maintenance système
+- **ADMIN** : Gestion des utilisateurs/rôles/permissions, référentiels, maintenance système. Aucun passe-droit implicite : il n'accède qu'aux routes qui le citent
 - **SCOLARITE** : Inscription des étudiants (intégration Parcoursup, gestion INE/matricule), validation documentaire, emplois du temps, délivrance des diplômes, traitement des congés académiques
-- **COMPTABLE / RH** : Gestion financière, paiements en ligne, gestion du personnel
+- **RH** : Référentiel du personnel
+- **SECRETARIAT_CENTRAL** : Registres du courrier et des actes, projets d'actes, enregistrement des demandes de reprise de cours
+
+### Rôles financiers et techniques
+- **DAF** : Constitution des engagements, liquidations, ordres de recettes, validation des devis de travaux
+- **CONTROLEUR_FINANCIER** : Visa ou rejet motivé des engagements
+- **AGENT_COMPTABLE** : Prise en charge, mandats, constat des recettes
+- **RESPONSABLE_MARCHES** : Plans de passation et marchés publics
+- **CHARGE_TRAVAUX** : Constat, devis, exécution et rapport des travaux, énergie
 
 ### Rôles académiques
 - **ENSEIGNANT** : Conception de cours, saisie des notes pour les cours assignés, synchronisation LMS
-- **CHEF_DEPARTEMENT** : Validation des notes (première étape), gestion des sections, supervision du programme pour son département
+- **CHEF_SECTION** : Validation des notes (étapes Section et Comité de programme), fiche d'installation, limité à ses sections
+- **SECRETAIRE_DEPARTEMENT** : Consultation des notes, des résultats et des dépôts de notes publiées de son département
+- **CHEF_DEPARTEMENT** : Validation des notes (étape Conseil de département), première signature des diplômes, supervision de son département
 - **DGA_ETUDES** : Validation et publication des cours, validation des notes (étape Commission Pédagogique)
-- **DIRECTEUR_GENERAL** : Validation finale des notes (étape Grand Conseil)
+- **DGA_RECHERCHE** : Décision du comité de lecture des publications
+- **DIRECTEUR_GENERAL** : Validation finale des notes (étape Grand Conseil), signature des engagements et des diplômes, décision des congés académiques
 
 ### Rôles Innovation & Support
 - **DIRECTEUR_INNOVATION** : Gestion du centre d'innovation pédagogique, supervision des programmes de certification
-- **RESPONSABLE_PUBLICATIONS** : Publications universitaires, attribution ISBN, comité de validation
+- **RESPONSABLE_PUBLICATIONS** : Publications universitaires, transmission au comité de lecture et saisie des avis, attribution ISBN
 - **RESPONSABLE_IT** : Gestion des requêtes de support informatique, suivi du matériel
+- **TECHNICIEN** : Traitement des requêtes de son sous-service (centre informatique, cyber, maintenance)
 
-### Rôles Étudiant & Parent
+### Rôle Étudiant
 - **ETUDIANT** : Accès au profil, cours en ligne, remise de devoirs, consultation des notes, demandes de documents
-- **PARENT** : Consultation de l'assiduité/des résultats de l'étudiant, contact avec l'administration
 
 ### Rôles Bibliothèque
 - **BIBLIOTHECAIRE** : Gestion du catalogue, traitement des emprunts, gestion des abonnements
+- **RESPONSABLE_BIBLIOTHEQUE** : Supervision de la Bibliothèque
 - **RESPONSABLE_NUMERISATION** : Numérisation des thèses et mémoires, gestion des métadonnées
+
+### Rôles et entretiens
+- **Sans source ni route** : `COMPTABLE` (la fonction réelle est l'agence
+  comptable, `AGENT_COMPTABLE`), `PARENT` et `SUPER_ADMIN` (ouvre `/admin`, mais
+  l'API lui refuse tout). Ne pas les attribuer à une personne réelle.
+- **À confirmer** : `RH` (service cité, pas encore entendu) ;
+  `RESPONSABLE_NUMERISATION` (la section de la Bibliothèque qui en serait chargée
+  n'est pas pourvue) ; `DIRECTEUR_INNOVATION` (dirige le Centre d'innovation
+  pédagogique, dont le module n'existe pas ; il ne fait que lire les publications).
+- **Décideur de la reprise de cours** : DGA Études selon le Secrétariat central,
+  demande adressée au directeur général selon la Scolarité. À trancher par
+  l'ISSEG ; se règle par `CIRCUIT_REPRISE_COURS_ROLES_DECISION`.
+- **Authentification des diplômes** : relève du responsable de la Scolarité ;
+  tout compte `SCOLARITE` peut aujourd'hui la faire.
+- **Fonctions sans rôle** : suppléant de la DAF pour les devis de travaux ;
+  assurance qualité (SIAC), masters, laboratoires, poste médical, sécurité et
+  accueil, dont les modules n'existent pas.
 
 ## Architecture d'authentification
 
@@ -355,9 +388,8 @@ Toutes les notes soumises par les enseignants doivent passer par cette chaîne d
 **Précisions de l'entretien Groupe 3 (chefs de département, 05/08/2026)** : avant
 la section, l'enseignant saisit les notes puis les **présente aux étudiants**
 (validation ou absence de réaction dans un délai, à tracer) ; le chef de section
-ne modifie aucune note avant cette présentation. Les rôles chef de section et secrétaire de département
-n'existent pas encore dans le RBAC. Détail dans `docs/REGLES_IMPLEMENTATION.md`
-§ 6.1.
+ne modifie aucune note avant cette présentation. Détail dans
+`docs/REGLES_IMPLEMENTATION.md` § 6.1.
 
 ### Intégration Parcoursup (Inscription)
 

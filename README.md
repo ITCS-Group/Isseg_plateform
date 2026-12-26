@@ -31,10 +31,10 @@ Cette solution monorepo moderne intègre :
 - **Gestion académique** : Inscriptions, scolarité, notes, diplômes
 - **E-Learning** : Intégration Moodle LMS, cours en ligne, évaluations
 - **Administration** : RBAC, gestion des utilisateurs, audit
-- **Finance** : Frais de scolarité, paiements en ligne, transactions
+- **Finance** : Engagements de dépense, liquidations, recettes, marchés publics
 - **Bibliothèque** : Catalogage, prêts, numérisation des mémoires
 - **RH** : Gestion du personnel enseignant et administratif
-- **Portail Parents** : Suivi académique et communication
+- **Portail Parents** : prévu à l'origine, non implémenté
 
 ## ✨ Fonctionnalités
 
