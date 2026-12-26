@@ -1788,7 +1788,13 @@ d'être décidée directement par la Scolarité. Aucun écran.
 
 Backend livré (C-03, `apps/api/src/courrier/projets-actes/`) : « le service
 rédige des projets d'actes, qui sont signés par l'autorité hiérarchique »
-(entretien Groupe 5B). Aucun écran.
+(entretien Groupe 5B). Écrans livrés dans l'espace Courrier
+(`/courrier/projets`) : liste filtrée, projet libre ou tiré d'un modèle,
+modification, soumission et abandon par la rédaction, signature ou renvoi par
+l'autorité, versions précédentes et historique. Le lien des notifications y
+conduit. Restent sans écran : les modèles, à créer par l'API. Les écrans
+reprennent les rôles **par défaut** : si `PROJETS_ACTES_ROLES_*` change,
+reporter la valeur dans `apps/web/src/app/courrier/_lib/projets-actes.ts`.
 
 - **Routes** : modèles `GET/POST /modeles-actes`, `PATCH /modeles-actes/:id`
   (modification ou désactivation, jamais de suppression, code immuable) ;

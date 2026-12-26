@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useAuthStore } from "@/lib/auth";
 import type { ContenuCourrier, RegistreCourrier } from "@/lib/types/courriers";
 import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
 import {
@@ -10,9 +9,9 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from "@/app/bibliotheque/_components/ui";
-import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { aujourdhui } from "@/app/scolarite/_lib/inscriptions";
-import { libelleRubrique, REGISTRES } from "../_lib/courriers";
+import { REGISTRES } from "../_lib/courriers";
+import { ChampRubrique } from "./ChampRubrique";
 
 /** Miroirs des limites de CreerCourrierDto et CorrigerCourrierDto (API). */
 const OBJET_MAX = 500;
@@ -42,8 +41,6 @@ export function CourrierForm({
   onSubmit,
   onCancel,
 }: CourrierFormProps) {
-  const { accessToken } = useAuthStore();
-  const rubriques = useResource<{ rubriques: string[] }>("/courriers/rubriques", accessToken);
   const [rubrique, setRubrique] = useState(initial?.rubrique ?? "");
   const [objet, setObjet] = useState(initial?.objet ?? "");
   const [correspondant, setCorrespondant] = useState(initial?.correspondant ?? "");
@@ -70,11 +67,6 @@ export function CourrierForm({
     (!libelleCorrespondant || !!contenu.correspondant) &&
     (!initial || (!!motif.trim() && !inchange));
 
-  const proposees = rubriques.data?.rubriques ?? [];
-  // Une rubrique retirée de la configuration reste celle du courrier déjà enregistré.
-  const choix =
-    initial && !proposees.includes(initial.rubrique) ? [initial.rubrique, ...proposees] : proposees;
-
   function enregistrer(e: FormEvent) {
     e.preventDefault();
     if (complet && !pending) onSubmit(contenu, motif.trim());
@@ -83,31 +75,7 @@ export function CourrierForm({
   return (
     <form onSubmit={enregistrer} className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field label="Rubrique" htmlFor="rubrique" required>
-          <select
-            id="rubrique"
-            required
-            value={rubrique}
-            onChange={(e) => setRubrique(e.target.value)}
-            disabled={pending || !rubriques.data}
-            className={INPUT_CLASS}
-          >
-            <option value="">{rubriques.status === "loading" ? "Chargement…" : "Choisir une rubrique"}</option>
-            {choix.map((r) => (
-              <option key={r} value={r}>
-                {libelleRubrique(r)}
-              </option>
-            ))}
-          </select>
-          {rubriques.status === "error" && (
-            <p className="mt-1 text-xs text-status-red" role="alert">
-              {rubriques.error}{" "}
-              <button type="button" onClick={rubriques.reload} className="font-medium underline">
-                Réessayer
-              </button>
-            </p>
-          )}
-        </Field>
+        <ChampRubrique value={rubrique} onChange={setRubrique} disabled={pending} initiale={initial?.rubrique} />
         <Field label="Date portée par le document" htmlFor="date-courrier">
           <input
             id="date-courrier"
