@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Banknote, Coins, LayoutDashboard, ListChecks, Receipt } from "lucide-react";
+import { Banknote, Coins, Landmark, LayoutDashboard, ListChecks, Receipt } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
@@ -11,6 +11,7 @@ import { useRoleGuard } from "@/lib/useRoleGuard";
 import { PAGE_ENGAGEMENTS, ROLES_ESPACE_FINANCE } from "./_lib/engagements";
 import { PAGE_LIQUIDATIONS, ROLES_LIQUIDATIONS } from "./_lib/liquidations";
 import { PAGE_RECETTES } from "./_lib/recettes";
+import { PAGE_SUBVENTIONS } from "./_lib/subventions";
 import { PAGE_TYPES_DEPENSE } from "./_lib/types-depense";
 
 /** `roles` : entrée réservée, quand l'API refuse la liste aux autres rôles de l'espace. */
@@ -25,6 +26,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     roles: ROLES_LIQUIDATIONS,
   },
   { key: "recettes", label: "Ordres de recettes", icon: Coins, href: PAGE_RECETTES },
+  { key: "subventions", label: "Subventions de l'État", icon: Landmark, href: PAGE_SUBVENTIONS },
   { key: "types", label: "Types de dépense", icon: ListChecks, href: PAGE_TYPES_DEPENSE },
 ];
 

@@ -1343,6 +1343,9 @@ minimaux.
   `entity=OrdreRecettes` et `entityId` = identifiant de l'ordre, joint par la
   saisie ou l'agence comptable (avis de crédit) tant que l'ordre est en
   brouillon ou émis. Aucun retrait. Lecture réservée aux rôles de lecture.
+- **Écrans des subventions** (`/finance/subventions`) : suivi d'un exercice,
+  saisie du montant attendu, versements reçus et leur annulation, retards et
+  envoi des alertes.
 - **Routes des subventions** : `POST /subventions-trimestrielles` (exercice,
   trimestre 1 à 4, montant attendu, échéance facultative), `GET
   /subventions-trimestrielles` (filtre `exercice`, paginé), `GET

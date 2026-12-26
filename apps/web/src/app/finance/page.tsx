@@ -11,6 +11,7 @@ import {
   PAGE_LIQUIDATIONS,
 } from "./_lib/liquidations";
 import { API_RECETTES, COMPTEURS_RECETTES, PAGE_RECETTES } from "./_lib/recettes";
+import { API_SUBVENTIONS, COMPTEURS_SUBVENTIONS, PAGE_SUBVENTIONS } from "./_lib/subventions";
 
 /** Tableau de bord de la chaîne de dépense, commun à ses acteurs. */
 export default function FinanceDashboardPage() {
@@ -41,6 +42,13 @@ export default function FinanceDashboardPage() {
         api={API_RECETTES}
         page={PAGE_RECETTES}
         compteurs={COMPTEURS_RECETTES}
+      />
+      <GroupeCompteurs
+        id="titre-subventions"
+        titre="Subventions de l'État"
+        api={API_SUBVENTIONS}
+        page={PAGE_SUBVENTIONS}
+        compteurs={COMPTEURS_SUBVENTIONS}
       />
     </div>
   );
