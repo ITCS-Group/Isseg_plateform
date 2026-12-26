@@ -21,7 +21,7 @@ attendu, pas un bug.
 |---|---|---|---|
 | `SUPER_ADMIN` | `super_admin@isseg.local` | (aucun — traité comme identique à `ADMIN` pour l'instant, même absence de permission ; à différencier plus tard si un besoin métier concret apparaît) | N/A |
 | `COMPTABLE` | `comptable@isseg.local` | Finance/RH | Non implémenté (aucun code) |
-| `DIRECTEUR_INNOVATION` | `directeur_innovation@isseg.local` | Innovation Numérique | Centre d'innovation : non implémenté (agent `agent-innovation-numerique.md` non committé, non arbitré). Lecture des publications livrée (E-01, `GET /publications`, `EDITIONS_ROLES_LECTURE`) |
+| `DIRECTEUR_INNOVATION` | `directeur_innovation@isseg.local` | Innovation Numérique | Centre d'innovation : non implémenté (agent `agent-innovation-numerique.md` non committé, non arbitré). Lecture des publications livrée (E-01, `GET /publications`, `EDITIONS_ROLES_LECTURE`), écran `/publications` en consultation |
 | `PARENT` | `parent@isseg.local` | Portail Parent | Non implémenté |
 
 Mot de passe de tous les comptes ci-dessus : identique au reste des comptes de
@@ -52,7 +52,7 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `AGENT_COMPTABLE` | Finance — engagement de dépense (F-02), mandats (F-04), ordre de recettes (F-05) | Backend livré (F-02) : prise en charge ou rejet motivé d'un dossier signé (`POST /engagements-depense/:id/decision`) et lecture. Rôle configurable (`ENGAGEMENT_ROLES_PRISE_EN_CHARGE`). Suivi des mandats (F-04) : `POST /liquidations-depense/:id/mandat/pret-a-payer`, `.../paiement`, `.../annulation` (motivée), lecture ; jamais le paiement d'une liquidation qu'il a établie. Rôle configurable (`LIQUIDATION_ROLES_MANDAT`). Ordres de recettes (F-05) : notifié à l'émission (signataire), constat du recouvrement (`POST /ordres-recettes/:id/recouvrement`, `RECETTES_ROLES_RECOUVREMENT`), pièces ; réceptions des subventions trimestrielles avec la DAF (`SUBVENTIONS_ROLES_GESTION`). Écrans livrés pour l'engagement seulement (`/finance` : liste filtrée, prise en charge ou rejet motivé). |
 | `RESPONSABLE_MARCHES` | Finance — marchés publics (F-06) | Backend livré (F-06) : plans de passation par exercice et leurs lignes (`POST/GET /plans-passation`, `GET/PATCH /plans-passation/:id`, `POST/GET /plans-passation/:id/lignes`, `PATCH /plans-passation/:id/lignes/:ligneId`), marchés et transitions (`POST/GET /marches`, `GET /marches/:id`, `POST /marches/:id/{passation,attribution,execution,reception,liquidation,infructueux,annulation}`), retards (`GET /marches/retards`) et déclenchement des alertes de dépassement (`POST /marches/alertes`). Rôle configurable (`MARCHES_ROLES_GESTION`). Aucun écran. |
 | `CHARGE_TRAVAUX` | Demandes de travaux, maintenance des bâtiments (MB-01) ; énergie (MB-02) | Backend livré (MB-01) : constat, devis, exécution, rapport, clôture et annulation (`POST /demandes-travaux/:id/{constat,devis,execution,rapport,cloture,annulation}`), pièces (`POST /demandes-travaux/:id/pieces`), lecture de toutes les demandes (`GET /demandes-travaux`, registre par local avec `?localId=`). Rôle configurable (`TRAVAUX_ROLES_TRAITEMENT`). Énergie (MB-02) : relevés de carburant et coupures (`POST /groupes-electrogenes/:id/releves`, `POST /coupures-courant`), gestion des groupes électrogènes, alerte de niveau bas ; rôles configurables (`ENERGIE_ROLES_*`). Aucun écran. |
-| `RESPONSABLE_PUBLICATIONS` | Éditions universitaires (E-01) | Backend livré (E-01) : notices (`POST/GET /publications`, `GET/PUT /publications/:id`), pièces, transmission au comité de lecture, avis, décision, ISBN, parution, copie à la Bibliothèque et retrait (`POST /publications/:id/{pieces,transmission,avis,decision,isbn,publication,depot-bibliotheque,retrait}`). Rôles configurables (`EDITIONS_ROLES_*`). Compte de test : `responsable_publications@isseg.local`. Aucun écran. |
+| `RESPONSABLE_PUBLICATIONS` | Éditions universitaires (E-01) | Backend livré (E-01) : notices (`POST/GET /publications`, `GET/PUT /publications/:id`), pièces, transmission au comité de lecture, avis, décision, ISBN, parution, copie à la Bibliothèque et retrait (`POST /publications/:id/{pieces,transmission,avis,decision,isbn,publication,depot-bibliotheque,retrait}`). Rôles configurables (`EDITIONS_ROLES_*`). Compte de test : `responsable_publications@isseg.local`. Écrans livrés (`/publications`). |
 
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
@@ -1698,7 +1698,15 @@ service relais (écran à concevoir dans un chantier frontend distinct).
 
 Backend livré (E-01, `apps/api/src/editions/`), d'après l'entretien Groupe 5a :
 manuscrit reçu → comité de lecture → décision → ISBN → parution et archivage →
-copie à la Bibliothèque. Aucun écran.
+copie à la Bibliothèque.
+
+Écrans livrés (`apps/web/src/app/publications/`) : espace `/publications` avec
+la liste filtrée, l'enregistrement et la modification de la notice, les
+fichiers, la transmission au comité, les avis, la décision, l'ISBN, la parution,
+la remise à la Bibliothèque et le retrait. `DIRECTEUR_INNOVATION` et
+`DIRECTEUR_GENERAL` y consultent les dossiers. Le catalogue des publications
+parues (`GET /publications/catalogue`), ouvert à tout compte, n'a pas encore
+d'écran.
 
 - **Routes** (préfixe `/publications`) : `GET /catalogue` (publications parues,
   notice seule, tout compte connecté) ; `POST /`, `GET /` (filtres `statut`,
