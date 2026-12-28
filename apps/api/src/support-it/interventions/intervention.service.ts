@@ -3,7 +3,9 @@ import { Prisma, StatutRequete } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { assertCanViewRequete } from '../common/requete-access.helper';
+import { DEMANDEUR_A_PREVENIR_SELECT, notifierDemandeur } from '../common/requete-notification.helper';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { CreateInterventionDto } from './dto/create-intervention.dto';
 import { InterventionResponseDto, PaginatedInterventionResponseDto } from './dto/intervention.response.dto';
@@ -29,6 +31,7 @@ export class InterventionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -38,7 +41,10 @@ export class InterventionService {
     dto: CreateInterventionDto,
     utilisateurId: string,
   ): Promise<InterventionResponseDto> {
-    const requete = await this.prisma.requete.findUnique({ where: { id: requeteId } });
+    const requete = await this.prisma.requete.findUnique({
+      where: { id: requeteId },
+      include: { demandeur: DEMANDEUR_A_PREVENIR_SELECT },
+    });
     if (!requete) {
       throw new NotFoundException(`Requête introuvable (id: ${requeteId})`);
     }
@@ -59,14 +65,27 @@ export class InterventionService {
     }
 
     const created = await this.prisma.$transaction(async (tx) => {
+      // Condition sur le statut : de deux premières interventions simultanées,
+      // une seule fait la transition (et prévient le demandeur), et une requête
+      // clôturée entre-temps n'est jamais rouverte.
+      const priseEnCharge = await tx.requete.updateMany({
+        where: { id: requeteId, statut: StatutRequete.OUVERTE },
+        data: { statut: StatutRequete.EN_COURS },
+      });
+      if (priseEnCharge.count === 0) {
+        const actuelle = await tx.requete.findUniqueOrThrow({
+          where: { id: requeteId },
+          select: { statut: true },
+        });
+        if (actuelle.statut === StatutRequete.CLOTUREE) {
+          throw new ConflictException('Impossible d’intervenir sur une requête déjà clôturée.');
+        }
+      }
+
       const intervention = await tx.intervention.create({
         data: { requeteId, technicienId: technicien.id, compteRendu: dto.compteRendu },
         select: INTERVENTION_SELECT,
       });
-
-      if (requete.statut === StatutRequete.OUVERTE) {
-        await tx.requete.update({ where: { id: requeteId }, data: { statut: StatutRequete.EN_COURS } });
-      }
 
       // L'acteur est le compte authentifié du technicien, pas `technicien.id`
       // qui est son profil métier.
@@ -78,11 +97,14 @@ export class InterventionService {
         details: {
           requeteId,
           technicienId: technicien.id,
-          statutRequeteAvant: requete.statut,
-          statutRequeteApres:
-            requete.statut === StatutRequete.OUVERTE ? StatutRequete.EN_COURS : requete.statut,
+          statutRequeteAvant: priseEnCharge.count > 0 ? StatutRequete.OUVERTE : StatutRequete.EN_COURS,
+          statutRequeteApres: StatutRequete.EN_COURS,
         },
       });
+
+      if (priseEnCharge.count > 0) {
+        await notifierDemandeur(this.notifications, tx, requete, StatutRequete.EN_COURS, utilisateurId);
+      }
 
       return intervention;
     });

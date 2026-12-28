@@ -4,12 +4,15 @@ import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client'
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { RequeteService } from '../requetes/requete.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { InterventionService } from './intervention.service';
 
 let seq = 0;
 const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
 
 let prisma: PrismaClient;
+
+const notifications = () => new NotificationsService(prisma as never, new AuditService());
 
 async function makePersonnel() {
   const user = await prisma.utilisateur.create({
@@ -61,8 +64,8 @@ beforeEach(async () => {
 
 describe('Intégration — InterventionService (isseg_test)', () => {
   it('création : technicien du bon sous-service → intervention créée, requête OUVERTE passe EN_COURS', async () => {
-    const requeteService = new RequeteService(prisma as never, new AuditService());
-    const interventionService = new InterventionService(prisma as never, new AuditService());
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
+    const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());
     const { user: demandeur } = await makePersonnel();
     const { user: technicien } = await makeTechnicien(SousServiceIT.MAINTENANCE);
 
@@ -84,8 +87,8 @@ describe('Intégration — InterventionService (isseg_test)', () => {
   });
 
   it('création : technicien d’un autre sous-service → ForbiddenException, rien en base', async () => {
-    const requeteService = new RequeteService(prisma as never, new AuditService());
-    const interventionService = new InterventionService(prisma as never, new AuditService());
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
+    const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());
     const { user: demandeur } = await makePersonnel();
     const { user: technicienCyber } = await makeTechnicien(SousServiceIT.CYBER);
 
@@ -101,8 +104,8 @@ describe('Intégration — InterventionService (isseg_test)', () => {
   });
 
   it('création : requête clôturée → ConflictException', async () => {
-    const requeteService = new RequeteService(prisma as never, new AuditService());
-    const interventionService = new InterventionService(prisma as never, new AuditService());
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
+    const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());
     const { user: demandeur } = await makePersonnel();
 
     const requete = await requeteService.create(
@@ -118,8 +121,8 @@ describe('Intégration — InterventionService (isseg_test)', () => {
   });
 
   it('findAllForRequete : le demandeur voit les interventions de sa requête, un tiers non', async () => {
-    const requeteService = new RequeteService(prisma as never, new AuditService());
-    const interventionService = new InterventionService(prisma as never, new AuditService());
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
+    const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());
     const { user: demandeur } = await makePersonnel();
     const { user: tiers } = await makePersonnel();
     const { user: technicien } = await makeTechnicien(SousServiceIT.CENTRE_INFORMATIQUE);
@@ -143,7 +146,7 @@ describe('Intégration — InterventionService (isseg_test)', () => {
   });
 
   it('findAllForRequete : requête introuvable → NotFoundException', async () => {
-    const interventionService = new InterventionService(prisma as never, new AuditService());
+    const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());
     const { user } = await makePersonnel();
     await expect(
       interventionService.findAllForRequete(
@@ -154,11 +157,55 @@ describe('Intégration — InterventionService (isseg_test)', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  // ── Notification du demandeur ─────────────────────────────────────────────
+
+  it('demandeur prévenu une fois à la prise en charge, même simultanée, puis à la clôture', async () => {
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
+    const service = new InterventionService(prisma as never, new AuditService(), notifications());
+    const { user: demandeur } = await makePersonnel();
+    const { user: tech1 } = await makeTechnicien(SousServiceIT.MAINTENANCE);
+    const { user: tech2 } = await makeTechnicien(SousServiceIT.MAINTENANCE);
+    const requete = await requeteService.create(
+      { nature: NatureRequete.RESEAU, description: 'Coupure réseau bâtiment A' },
+      demandeur.id,
+    );
+
+    await Promise.all([
+      service.create(requete.id, { compteRendu: 'Câble vérifié' }, tech1.id),
+      service.create(requete.id, { compteRendu: 'Routeur redémarré' }, tech2.id),
+    ]);
+    await service.create(requete.id, { compteRendu: 'Contrôle final' }, tech1.id);
+    expect(await prisma.intervention.count()).toBe(3);
+    expect(await prisma.notification.count()).toBe(1);
+
+    const clotures = await Promise.allSettled([
+      requeteService.cloturer(requete.id, toAuthUser(tech1.id, ['TECHNICIEN'])),
+      requeteService.cloturer(requete.id, toAuthUser(tech2.id, ['TECHNICIEN'])),
+    ]);
+    expect(clotures.map((c) => c.status).sort()).toEqual(['fulfilled', 'rejected']);
+
+    const recues = await prisma.notification.findMany({ orderBy: { createdAt: 'asc' } });
+    expect(recues.map((n) => n.titre)).toEqual([
+      'Requête informatique prise en charge',
+      'Requête informatique clôturée',
+    ]);
+    for (const n of recues) {
+      expect(n).toMatchObject({
+        destinataireId: demandeur.id,
+        categorie: 'SUPPORT_IT',
+        lien: `/assistance/${requete.id}`,
+        entity: 'Requete',
+        entityId: requete.id,
+      });
+      expect(n.message).not.toContain('bâtiment A');
+    }
+  });
+
   // ── Audit métier (BACK-01, lot 6) — vérifié en base ───────────────────────
 
   describe('audit métier', () => {
     it('create : CREATE sur l\'intervention, décrivant la transition de la requête', async () => {
-      const service = new InterventionService(prisma as never, new AuditService());
+      const service = new InterventionService(prisma as never, new AuditService(), notifications());
       const { user: demandeur } = await makePersonnel();
       const { user: techUser } = await makeTechnicien(SousServiceIT.MAINTENANCE);
       const requete = await prisma.requete.create({
@@ -190,7 +237,7 @@ describe('Intégration — InterventionService (isseg_test)', () => {
     });
 
     it('ATOMICITÉ : un audit impossible annule l\'intervention ET la transition', async () => {
-      const service = new InterventionService(prisma as never, new AuditService());
+      const service = new InterventionService(prisma as never, new AuditService(), notifications());
       const { user: demandeur } = await makePersonnel();
       await makeTechnicien(SousServiceIT.MAINTENANCE);
       const requete = await prisma.requete.create({

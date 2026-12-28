@@ -2,12 +2,15 @@ import { NatureRequete, PrismaClient, SousServiceIT, StatutRequete } from '@pris
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { RequeteService } from '../requetes/requete.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { StatsService } from './stats.service';
 
 let seq = 0;
 const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
 
 let prisma: PrismaClient;
+
+const notifications = () => new NotificationsService(prisma as never, new AuditService());
 
 async function makePersonnel() {
   const user = await prisma.utilisateur.create({
@@ -44,7 +47,7 @@ describe('Intégration — StatsService.syntheseMensuelle (isseg_test)', () => {
   // § Points techniques à surveiller, même symptôme déjà documenté sur
   // emprunt.service.integration-spec.ts).
   it('compte uniquement les requêtes du mois demandé, ventilées par sous-service/nature/statut', async () => {
-    const requeteService = new RequeteService(prisma as never, new AuditService());
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
     const statsService = new StatsService(prisma as never);
     const { user: demandeur } = await makePersonnel();
 
