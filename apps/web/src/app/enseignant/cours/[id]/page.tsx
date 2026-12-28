@@ -12,12 +12,19 @@ import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { BackLink } from "@/app/bibliotheque/_components/BackLink";
 import { EmptyState, ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
-import { Field, INPUT_CLASS, LinkButton, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import {
+  Field,
+  INPUT_CLASS,
+  LinkButton,
+  PRIMARY_BUTTON_CLASS,
+  SuccessMessage,
+} from "@/app/bibliotheque/_components/ui";
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { SESSION_LABELS } from "@/app/etudiant/_lib/notes";
 import { ETAPE_NOTES_LABELS, PAGE_LOTS_ENSEIGNANT } from "@/app/pedagogie/_lib/lots-notes";
 import { AjoutEpreuve } from "../../_components/AjoutEpreuve";
 import { FeuilleNotes } from "../../_components/FeuilleNotes";
+import { SuppressionEpreuve } from "../../_components/SuppressionEpreuve";
 import { epreuvesDeSession } from "../../_lib/saisie";
 
 /** Saisie des notes d'une année et d'une session, puis constitution du lot à soumettre. */
@@ -30,6 +37,8 @@ function Saisie({ coursClasseId, annees }: { coursClasseId: string; annees: Anne
   );
   const [session, setSession] = useState<SessionNotes>(url.get("session") === "RATTRAPAGE" ? "RATTRAPAGE" : "NORMALE");
   const [choix, setChoix] = useState("");
+  /** Dernière épreuve supprimée : écartée sans attendre la liste relue. */
+  const [supprimee, setSupprimee] = useState<{ id: string; label: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
 
   const lots = usePaginatedFetch<LotNotes>("/lots-notes", {
@@ -48,8 +57,10 @@ function Saisie({ coursClasseId, annees }: { coursClasseId: string; annees: Anne
 
   const lot = lots.data?.[0];
   const verrouille = !!lot && lot.etapeCourante !== "SAISIE_ENSEIGNANT";
-  const liste = epreuvesDeSession(epreuves.data ?? [], session);
-  const epreuveId = (liste.find((e) => e.id === choix) ?? liste[0])?.id;
+  const restantes = (epreuves.data ?? []).filter((e) => e.id !== supprimee?.id);
+  const liste = epreuvesDeSession(restantes, session);
+  const epreuve = liste.find((e) => e.id === choix) ?? liste[0];
+  const epreuveId = epreuve?.id;
 
   async function preparer() {
     const cree = await creation.run<LotNotes>("/lots-notes", "POST", { coursClasseId, anneeId, session });
@@ -146,6 +157,22 @@ function Saisie({ coursClasseId, annees }: { coursClasseId: string; annees: Anne
                   }}
                 />
               )}
+              {!verrouille && epreuve && (
+                <SuppressionEpreuve
+                  key={epreuve.id}
+                  epreuve={epreuve}
+                  disabled={enCours}
+                  onSupprimee={() => {
+                    setSupprimee(epreuve);
+                    setChoix("");
+                    epreuves.refetch();
+                  }}
+                  onActualiser={epreuves.refetch}
+                />
+              )}
+            </div>
+            <div aria-live="polite">
+              {supprimee && !choix && <SuccessMessage>Épreuve « {supprimee.label} » supprimée.</SuccessMessage>}
             </div>
             {epreuveId ? (
               <FeuilleNotes
