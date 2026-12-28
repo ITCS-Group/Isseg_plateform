@@ -3,12 +3,14 @@ import { Prisma, StatutRequete } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import {
   assertCanHandleRequete,
   assertCanViewRequete,
   buildRequeteScopeFilter,
 } from '../common/requete-access.helper';
 import { NATURE_SOUS_SERVICE_MAP } from '../common/nature-sous-service.mapping';
+import { notifierDemandeur } from '../common/requete-notification.helper';
 import type { PaginationMetaDto } from '../../common/dto/pagination.dto';
 import { CreateRequeteDto } from './dto/create-requete.dto';
 import { ListRequeteQueryDto } from './dto/list-requete-query.dto';
@@ -25,7 +27,7 @@ const REQUETE_SELECT = {
   dateCloture: true,
   createdAt: true,
   updatedAt: true,
-  demandeur: { select: { utilisateur: { select: { nom: true, prenom: true } } } },
+  demandeur: { select: { utilisateur: { select: { id: true, estActif: true, nom: true, prenom: true } } } },
 } satisfies Prisma.RequeteSelect;
 
 type RequeteRow = Prisma.RequeteGetPayload<{ select: typeof REQUETE_SELECT }>;
@@ -37,6 +39,7 @@ export class RequeteService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Création ──────────────────────────────────────────────────────────────
@@ -134,11 +137,16 @@ export class RequeteService {
     await assertCanHandleRequete(this.prisma, row, user);
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const row2 = await tx.requete.update({
-        where: { id },
+      // Condition sur le statut : de deux clôtures simultanées, une seule
+      // aboutit et prévient le demandeur.
+      const { count } = await tx.requete.updateMany({
+        where: { id, statut: { not: StatutRequete.CLOTUREE } },
         data: { statut: StatutRequete.CLOTUREE, dateCloture: new Date() },
-        select: REQUETE_SELECT,
       });
+      if (count === 0) {
+        throw new ConflictException('Cette requête est déjà clôturée.');
+      }
+      const row2 = await tx.requete.findUniqueOrThrow({ where: { id }, select: REQUETE_SELECT });
 
       await this.audit.record(tx, {
         action: 'UPDATE',
@@ -147,6 +155,7 @@ export class RequeteService {
         actorId: user.id,
         details: { statutAvant: row.statut, statutApres: StatutRequete.CLOTUREE },
       });
+      await notifierDemandeur(this.notifications, tx, row2, StatutRequete.CLOTUREE, user.id);
 
       return row2;
     });

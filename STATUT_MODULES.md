@@ -55,6 +55,12 @@ test (`ChangeMe123!`, temporaire — cf. `apps/api/prisma/seed.ts`).
 | `RESPONSABLE_PUBLICATIONS` | Éditions universitaires (E-01) | Backend livré (E-01) : notices (`POST/GET /publications`, `GET/PUT /publications/:id`), pièces, transmission au comité de lecture, avis, ISBN, parution, copie à la Bibliothèque et retrait (`POST /publications/:id/{pieces,transmission,avis,isbn,publication,depot-bibliotheque,retrait}`) ; la décision du comité revient à `DGA_RECHERCHE`. Rôles configurables (`EDITIONS_ROLES_*`). Compte de test : `responsable_publications@isseg.local`. Écrans livrés (`/publications`). |
 | `DGA_RECHERCHE` | Éditions universitaires (E-01) : décision du comité de lecture | Backend livré : lecture de tous les dossiers (`GET /publications`, `GET /publications/:id`) et décision motivée (`POST /publications/:id/decision`, `EDITIONS_ROLES_DECISION`). Rôle créé par le seed ; sur une base déjà en service, le créer dans l'administration ou relancer le seed, puis l'attribuer. Compte de test : `dga_recherche@isseg.local`. Écrans livrés (`/publications`) : arrivée sur les publications en lecture, avis et fichiers, décision du comité. |
 
+**Requêtes informatiques — demandeur prévenu** : la personne qui a ouvert une
+requête reçoit une notification à la prise en charge (première intervention)
+et à la clôture, avec un lien vers sa fiche (`/assistance/:id`). Rien quand
+elle est elle-même l'auteur de l'action, ni pour les interventions suivantes ;
+ni la description ni le compte rendu ne sont recopiés.
+
 **Attestation Support IT — forme provisoire** : `AttestationService`
 (`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
 de PDF) avec un unique gabarit texte codé en dur, aucune signature,

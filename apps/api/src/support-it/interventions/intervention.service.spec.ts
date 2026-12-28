@@ -1,11 +1,11 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { StatutRequete, SousServiceIT } from '@prisma/client';
+import { NatureRequete, StatutRequete, SousServiceIT } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { InterventionService } from './intervention.service';
 
 interface PrismaMock {
-  requete: { findUnique: jest.Mock; update: jest.Mock };
+  requete: { findUnique: jest.Mock; findUniqueOrThrow: jest.Mock; updateMany: jest.Mock };
   technicien: { findFirst: jest.Mock };
   personnel: { findUnique: jest.Mock };
   intervention: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock };
@@ -20,6 +20,8 @@ const REQUETE = {
   demandeurId: 'pers-1',
   sousServiceCible: SousServiceIT.MAINTENANCE,
   statut: StatutRequete.OUVERTE,
+  nature: NatureRequete.RESEAU,
+  demandeur: { utilisateur: { id: 'user-dem', estActif: true } },
 };
 
 const TECHNICIEN = { id: 'tech-1', sousService: SousServiceIT.MAINTENANCE };
@@ -52,10 +54,15 @@ describe('InterventionService', () => {
   let service: InterventionService;
   let audit: AuditService;
   let prisma: PrismaMock;
+  let notifier: jest.Mock;
 
   beforeEach(() => {
     prisma = {
-      requete: { findUnique: jest.fn().mockResolvedValue(REQUETE), update: jest.fn() },
+      requete: {
+        findUnique: jest.fn().mockResolvedValue(REQUETE),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ statut: StatutRequete.EN_COURS }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       technicien: { findFirst: jest.fn().mockResolvedValue(TECHNICIEN) },
       personnel: { findUnique: jest.fn().mockResolvedValue(null) },
       intervention: {
@@ -68,7 +75,8 @@ describe('InterventionService', () => {
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new InterventionService(prisma as never, audit);
+    notifier = jest.fn().mockResolvedValue([]);
+    service = new InterventionService(prisma as never, audit, { notifier } as never);
   });
 
   describe('create', () => {
@@ -103,16 +111,39 @@ describe('InterventionService', () => {
     it('requête OUVERTE → intervention créée + statut passé à EN_COURS', async () => {
       const result = await service.create('req-1', { compteRendu: 'Remplacement écran' }, 'user-1');
       expect(result.id).toBe('int-1');
-      expect(prisma.requete.update).toHaveBeenCalledWith({
-        where: { id: 'req-1' },
+      expect(prisma.requete.updateMany).toHaveBeenCalledWith({
+        where: { id: 'req-1', statut: StatutRequete.OUVERTE },
         data: { statut: StatutRequete.EN_COURS },
       });
+      expect(notifier).toHaveBeenCalledTimes(1);
+      expect(notifier).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({
+          destinataireIds: ['user-dem'],
+          titre: 'Requête informatique prise en charge',
+          message: 'Votre requête « internet ou réseau » est prise en charge par le service informatique.',
+          lien: '/assistance/req-1',
+        }),
+        'user-1',
+      );
     });
 
-    it('requête déjà EN_COURS → pas de mise à jour de statut', async () => {
+    it('requête déjà EN_COURS → intervention créée, demandeur non prévenu à nouveau', async () => {
       prisma.requete.findUnique.mockResolvedValue({ ...REQUETE, statut: StatutRequete.EN_COURS });
+      prisma.requete.updateMany.mockResolvedValue({ count: 0 });
       await service.create('req-1', { compteRendu: 'Suivi' }, 'user-1');
-      expect(prisma.requete.update).not.toHaveBeenCalled();
+      expect(prisma.intervention.create).toHaveBeenCalledTimes(1);
+      expect(notifier).not.toHaveBeenCalled();
+    });
+
+    it('requête clôturée entre la lecture et l’écriture → ConflictException, rien de créé', async () => {
+      prisma.requete.updateMany.mockResolvedValue({ count: 0 });
+      prisma.requete.findUniqueOrThrow.mockResolvedValue({ statut: StatutRequete.CLOTUREE });
+      await expect(service.create('req-1', { compteRendu: 'Suivi' }, 'user-1')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(prisma.intervention.create).not.toHaveBeenCalled();
+      expect(notifier).not.toHaveBeenCalled();
     });
   });
 

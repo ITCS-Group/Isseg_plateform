@@ -7,7 +7,14 @@ import { RequeteService } from './requete.service';
 interface PrismaMock {
   personnel: { findUnique: jest.Mock };
   technicien: { findFirst: jest.Mock };
-  requete: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+  requete: {
+    create: jest.Mock;
+    findMany: jest.Mock;
+    count: jest.Mock;
+    findUnique: jest.Mock;
+    findUniqueOrThrow: jest.Mock;
+    updateMany: jest.Mock;
+  };
   auditLog: { create: jest.Mock };
   /** Transaction interactive : le callback reçoit le mock lui-même. */
   $transaction: jest.Mock;
@@ -15,7 +22,7 @@ interface PrismaMock {
 
 const PAGE_1 = { page: 1, limit: 20 };
 
-const DEMANDEUR = { utilisateur: { nom: 'Diallo', prenom: 'Fatou' } };
+const DEMANDEUR = { utilisateur: { id: 'user-dem', estActif: true, nom: 'Diallo', prenom: 'Fatou' } };
 
 function makeRow(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -51,6 +58,7 @@ describe('RequeteService', () => {
   let service: RequeteService;
   let audit: AuditService;
   let prisma: PrismaMock;
+  let notifier: jest.Mock;
 
   beforeEach(() => {
     prisma = {
@@ -61,14 +69,18 @@ describe('RequeteService', () => {
         findMany: jest.fn().mockResolvedValue([makeRow()]),
         count: jest.fn().mockResolvedValue(1),
         findUnique: jest.fn().mockResolvedValue(makeRow()),
-        update: jest.fn().mockResolvedValue(makeRow({ statut: StatutRequete.CLOTUREE, dateCloture: new Date() })),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue(makeRow({ statut: StatutRequete.CLOTUREE, dateCloture: new Date() })),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new RequeteService(prisma as never, audit);
+    notifier = jest.fn().mockResolvedValue([]);
+    service = new RequeteService(prisma as never, audit, { notifier } as never);
   });
 
   describe('create', () => {
@@ -171,12 +183,46 @@ describe('RequeteService', () => {
     it('RESPONSABLE_IT → clôture réussie', async () => {
       const result = await service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }));
       expect(result.statut).toBe(StatutRequete.CLOTUREE);
-      expect(prisma.requete.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'req-1' },
-          data: expect.objectContaining({ statut: StatutRequete.CLOTUREE }),
-        }),
+      expect(prisma.requete.updateMany).toHaveBeenCalledWith({
+        where: { id: 'req-1', statut: { not: StatutRequete.CLOTUREE } },
+        data: { statut: StatutRequete.CLOTUREE, dateCloture: expect.any(Date) },
+      });
+    });
+
+    it('prévient le demandeur, sans recopier la description', async () => {
+      await service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }));
+      expect(notifier).toHaveBeenCalledTimes(1);
+      expect(notifier).toHaveBeenCalledWith(
+        prisma,
+        {
+          destinataireIds: ['user-dem'],
+          categorie: 'SUPPORT_IT',
+          titre: 'Requête informatique clôturée',
+          message: 'Votre requête « panne de matériel » a été clôturée par le service informatique.',
+          lien: '/assistance/req-1',
+          entity: 'Requete',
+          entityId: 'req-1',
+        },
+        'user-1',
       );
+    });
+
+    it('demandeur qui clôture sa propre requête, ou compte désactivé → aucune notification', async () => {
+      await service.cloturer('req-1', makeUser({ id: 'user-dem', roles: ['RESPONSABLE_IT'] }));
+      prisma.requete.findUniqueOrThrow.mockResolvedValue(
+        makeRow({ demandeur: { utilisateur: { ...DEMANDEUR.utilisateur, estActif: false } } }),
+      );
+      await service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }));
+      expect(notifier).not.toHaveBeenCalled();
+    });
+
+    it('clôturée entre la lecture et l’écriture → ConflictException, ni audit ni notification', async () => {
+      prisma.requete.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }))).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(notifier).not.toHaveBeenCalled();
     });
   });
 });
