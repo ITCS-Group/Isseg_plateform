@@ -144,6 +144,31 @@ describe('Intégration — RequeteService (isseg_test)', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('OUVERTE → EN_COURS → CLOTUREE : aucune étape sautée, demandeur prévenu une fois par étape', async () => {
+    const service = new RequeteService(prisma as never, new AuditService(), notifications());
+    const { user: demandeur } = await makePersonnel();
+    const { user: autre } = await makePersonnel();
+    const responsable = toAuthUser(autre.id, ['RESPONSABLE_IT']);
+    const { id } = await service.create({ nature: NatureRequete.RESEAU, description: 'Coupure' }, demandeur.id);
+
+    await expect(service.cloturer(id, responsable)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.requete.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      statut: 'OUVERTE',
+      dateCloture: null,
+    });
+
+    const prises = await Promise.allSettled([
+      service.prendreEnCharge(id, responsable),
+      service.prendreEnCharge(id, responsable),
+    ]);
+    expect(prises.map((p) => p.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect((await service.findOne(id, responsable)).dateCloture).toBeNull();
+
+    expect((await service.cloturer(id, responsable)).statut).toBe(StatutRequete.CLOTUREE);
+    await expect(service.prendreEnCharge(id, responsable)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.notification.count({ where: { destinataireId: demandeur.id } })).toBe(2);
+  });
+
   it('cloturer : technicien du bon sous-service → statut CLOTUREE + dateCloture renseignée', async () => {
     const service = new RequeteService(prisma as never, new AuditService(), notifications());
     const { user: demandeur } = await makePersonnel();
@@ -154,6 +179,7 @@ describe('Intégration — RequeteService (isseg_test)', () => {
       demandeur.id,
     );
 
+    await service.prendreEnCharge(created.id, toAuthUser(technicien.id, ['TECHNICIEN']));
     const result = await service.cloturer(created.id, toAuthUser(technicien.id, ['TECHNICIEN']));
     expect(result.statut).toBe(StatutRequete.CLOTUREE);
     expect(result.dateCloture).not.toBeNull();
@@ -168,6 +194,7 @@ describe('Intégration — RequeteService (isseg_test)', () => {
       { nature: NatureRequete.PANNE_MATERIEL, description: 'Panne réseau salle A' },
       demandeur.id,
     );
+    await service.prendreEnCharge(created.id, toAuthUser(technicien.id, ['TECHNICIEN']));
     await service.cloturer(created.id, toAuthUser(technicien.id, ['TECHNICIEN']));
 
     await expect(
@@ -212,12 +239,13 @@ describe('Intégration — RequeteService (isseg_test)', () => {
         { nature: NatureRequete.PANNE_MATERIEL, description: 'Écran HS' },
         user.id,
       );
+      await service.prendreEnCharge(requete.id, toAuthUser(techUser.id, ['RESPONSABLE_IT']));
       await service.cloturer(requete.id, toAuthUser(techUser.id, ['RESPONSABLE_IT']));
 
       const audits = await auditsDe(requete.id);
-      expect(audits.map((a) => a.action)).toEqual(['CREATE', 'UPDATE']);
-      expect(audits[1].utilisateurId).toBe(techUser.id);
-      expect(audits[1].details).toMatchObject({ statutApres: 'CLOTUREE' });
+      expect(audits.map((a) => a.action)).toEqual(['CREATE', 'UPDATE', 'UPDATE']);
+      expect(audits[2].utilisateurId).toBe(techUser.id);
+      expect(audits[2].details).toMatchObject({ statutApres: 'CLOTUREE' });
     });
 
     it('ATOMICITÉ : un audit impossible annule la création de la requête', async () => {

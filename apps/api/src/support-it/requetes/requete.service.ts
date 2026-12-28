@@ -123,45 +123,65 @@ export class RequeteService {
     return this.toDto(row);
   }
 
-  // ── Clôture ───────────────────────────────────────────────────────────────
+  // ── Changements de statut ─────────────────────────────────────────────────
 
-  async cloturer(id: string, user: AuthenticatedUser): Promise<RequeteResponseDto> {
+  /** OUVERTE → EN_COURS, sans attendre une première intervention (qui le fait aussi). */
+  prendreEnCharge(id: string, user: AuthenticatedUser): Promise<RequeteResponseDto> {
+    return this.changerStatut(id, StatutRequete.OUVERTE, StatutRequete.EN_COURS, user);
+  }
+
+  /** EN_COURS → CLOTUREE : une requête que personne n'a prise en charge ne se clôture pas. */
+  cloturer(id: string, user: AuthenticatedUser): Promise<RequeteResponseDto> {
+    return this.changerStatut(id, StatutRequete.EN_COURS, StatutRequete.CLOTUREE, user);
+  }
+
+  private async changerStatut(
+    id: string,
+    de: StatutRequete,
+    vers: 'EN_COURS' | 'CLOTUREE',
+    user: AuthenticatedUser,
+  ): Promise<RequeteResponseDto> {
     const row = await this.prisma.requete.findUnique({ where: { id }, select: REQUETE_SELECT });
     if (!row) {
       throw new NotFoundException(`Requête introuvable (id: ${id})`);
     }
-    if (row.statut === StatutRequete.CLOTUREE) {
-      throw new ConflictException('Cette requête est déjà clôturée.');
-    }
+    if (row.statut !== de) throw this.transitionRefusee(row.statut);
 
     await assertCanHandleRequete(this.prisma, row, user);
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      // Condition sur le statut : de deux clôtures simultanées, une seule
+      // Condition sur le statut : de deux actions simultanées, une seule
       // aboutit et prévient le demandeur.
       const { count } = await tx.requete.updateMany({
-        where: { id, statut: { not: StatutRequete.CLOTUREE } },
-        data: { statut: StatutRequete.CLOTUREE, dateCloture: new Date() },
+        where: { id, statut: de },
+        data: { statut: vers, ...(vers === StatutRequete.CLOTUREE ? { dateCloture: new Date() } : {}) },
       });
-      if (count === 0) {
-        throw new ConflictException('Cette requête est déjà clôturée.');
-      }
       const row2 = await tx.requete.findUniqueOrThrow({ where: { id }, select: REQUETE_SELECT });
+      if (count === 0) throw this.transitionRefusee(row2.statut);
 
       await this.audit.record(tx, {
         action: 'UPDATE',
         entity: 'Requete',
         entityId: id,
         actorId: user.id,
-        details: { statutAvant: row.statut, statutApres: StatutRequete.CLOTUREE },
+        details: { statutAvant: de, statutApres: vers },
       });
-      await notifierDemandeur(this.notifications, tx, row2, StatutRequete.CLOTUREE, user.id);
+      await notifierDemandeur(this.notifications, tx, row2, vers, user.id);
 
       return row2;
     });
 
-    this.logger.log(`Requête clôturée : ${id}`);
+    this.logger.log(`Requête ${id} : ${de} → ${vers}`);
     return this.toDto(updated);
+  }
+
+  private transitionRefusee(statut: StatutRequete): ConflictException {
+    const motifs: Record<StatutRequete, string> = {
+      [StatutRequete.OUVERTE]: 'Cette requête doit être prise en charge avant d’être clôturée.',
+      [StatutRequete.EN_COURS]: 'Cette requête est déjà prise en charge.',
+      [StatutRequete.CLOTUREE]: 'Cette requête est déjà clôturée.',
+    };
+    return new ConflictException(motifs[statut]);
   }
 
   // ── Helpers privés ────────────────────────────────────────────────────────
