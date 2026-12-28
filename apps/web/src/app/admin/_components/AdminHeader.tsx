@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import { ProfileMenu } from "@isseg/ui";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 
@@ -24,12 +24,8 @@ export function AdminHeader({ userName, userRole, onLogout, onMenuClick }: Admin
       >
         <Menu size={20} strokeWidth={1.75} />
       </button>
-      <div className="hidden items-center gap-2 rounded-lg bg-page px-3 py-2 text-sm text-navy/50 md:flex">
-        <Search size={16} strokeWidth={1.75} />
-        <span>Rechercher un étudiant, un cours…</span>
-      </div>
 
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="ml-auto flex min-w-0 items-center gap-2">
         <HeaderNotifications />
 
         <div className="mx-2 h-6 w-px bg-navy/10" />
