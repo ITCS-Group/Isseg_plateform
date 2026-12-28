@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Headphones, PlusCircle } from "lucide-react";
+import { GraduationCap, Headphones, PlusCircle } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
@@ -19,6 +19,7 @@ const entrees = (roles: readonly string[]): (AppSidebarItem & { href: string })[
     href: PAGE_ASSISTANCE,
   },
   { key: "nouveau", label: "Demander de l'aide", icon: PlusCircle, href: `${PAGE_ASSISTANCE}/nouveau` },
+  { key: "formations", label: "Formations", icon: GraduationCap, href: `${PAGE_ASSISTANCE}/formations` },
 ];
 
 /**
@@ -75,7 +76,7 @@ export default function AssistanceLayout({ children }: { children: ReactNode }) 
       <AppSidebar
         banner="Assistance informatique"
         items={menu}
-        activeKey={pathname.startsWith(`${PAGE_ASSISTANCE}/nouveau`) ? "nouveau" : "requetes"}
+        activeKey={menu.find((e) => e.href !== PAGE_ASSISTANCE && pathname.startsWith(e.href))?.key ?? "requetes"}
         onSelect={(key) => {
           const entry = menu.find((e) => e.key === key);
           if (entry) router.push(entry.href);

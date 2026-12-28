@@ -2022,11 +2022,14 @@ reporter la valeur dans `apps/web/src/app/courrier/_lib/projets-actes.ts`.
 
 Écrans livrés (`/assistance`) pour tout le personnel : dépôt d'une requête
 (`POST /requetes`), liste de ses requêtes et suivi des interventions. Le
-traitement reste dans `/it`.
+traitement reste dans `/it`. Formations (`/assistance/formations`) : cours du
+service informatique et inscription (`POST /cours-support-it/:id/inscriptions`).
 
 - **Limites venant de l'API** : compte sans fiche du personnel refusé à
   l'envoi ; la requête d'un technicien adressée à un autre sous-service
-  n'apparaît pas dans sa liste ; aucune notification au demandeur.
+  n'apparaît pas dans sa liste ; aucune notification au demandeur ; aucune
+  désinscription d'une formation. Les étudiants peuvent s'inscrire par l'API,
+  mais n'ont pas d'écran : à confirmer avec le service informatique.
 
 ## Points ouverts — messagerie interne
 
