@@ -50,7 +50,7 @@ export function AjoutEpreuve({
       <Field
         label="Type d'épreuve"
         htmlFor="type-epreuve"
-        hint="Une épreuve ajoutée par erreur ne peut être retirée que par l'administrateur."
+        hint="Une épreuve ajoutée par erreur se supprime tant qu'elle ne contient aucune note."
       >
         <select
           id="type-epreuve"
