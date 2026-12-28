@@ -49,7 +49,7 @@ horizontal de page ni chevauchement, à ces 3 tailles de référence :
    référence). Ces props sont optionnelles côté composant pour ne pas casser un
    consommateur existant qui ne les fournirait pas encore, mais un nouvel écran ne
    doit **jamais** être livré sans elles si `AppSidebar` est utilisé. Un composant de
-   navigation local à un module (ex. `ItSidebar`, `AdminSidebar`) doit suivre le même
+   navigation local à un module (ex. `AdminSidebar`) doit suivre le même
    principe même s'il n'hérite pas directement de `AppSidebar`.
 5. **Texte et contenu variable** (noms, rôles concaténés, libellés longs) : toujours
    `truncate` + `min-w-0` sur le conteneur flex/grid parent plutôt que de laisser le

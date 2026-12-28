@@ -41,7 +41,7 @@ export default function ItCoursDetailPage({ params }: { params: { id: string } }
   }, [accessToken, fetchCours]);
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <BackLink href="/it/cours" label="Retour aux cours" />
 
       <h1 className="mt-2 text-xl font-semibold text-navy">Détail du cours</h1>

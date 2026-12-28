@@ -69,7 +69,7 @@ export default function ItCoursPage() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <h1 className="text-xl font-semibold text-navy">Cours</h1>
 
       {hasCapability(user?.roles ?? [], "cours", "create") && (
