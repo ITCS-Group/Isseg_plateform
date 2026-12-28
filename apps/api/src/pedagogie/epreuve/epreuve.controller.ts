@@ -85,19 +85,23 @@ export class EpreuveController {
   // ── DELETE /api/v1/epreuves/:id ──────────────────────────────────────────
 
   @Delete(':id')
+  @Roles('ADMIN', 'ENSEIGNANT')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer une épreuve',
-    description: 'Échoue si des notes étudiant sont encore rattachées à cette épreuve.',
+    description:
+      'L’enseignant ne supprime que les épreuves des cours dont il est titulaire. ' +
+      'Échoue si des notes étudiant sont encore rattachées à cette épreuve.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 204, description: 'Épreuve supprimée' })
+  @ApiResponse({ status: 403, description: 'Enseignant non titulaire du cours' })
   @ApiResponse({ status: 404, description: 'Épreuve introuvable' })
   @ApiResponse({ status: 409, description: 'Notes encore rattachées à cette épreuve' })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') actorId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    return this.epreuveService.remove(id, actorId);
+    return this.epreuveService.remove(id, user);
   }
 }

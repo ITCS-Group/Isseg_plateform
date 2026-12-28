@@ -1,5 +1,5 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { StatutValidation, TypeEpreuve } from '@prisma/client';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Prisma, StatutValidation, TypeEpreuve } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { EpreuveService } from './epreuve.service';
 import { makePerimetre } from '../../../test/perimetre-test';
@@ -41,6 +41,16 @@ function makeRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Enseignant titulaire du cours de l'épreuve. */
+const TITULAIRE = { id: 'titulaire-1', roles: ['ENSEIGNANT'] };
+
+/** Ligne lue par `remove` : l'épreuve et le titulaire de son cours. */
+function makeRowTitulaire() {
+  return makeRow({
+    coursClasse: { cours: { enseignant: { personnel: { userId: TITULAIRE.id } } } },
+  });
+}
+
 function makeCoursClasseWithCours(statutValidation: StatutValidation = StatutValidation.APPROUVE) {
   return {
     id: COURS_CLASSE_ID,
@@ -64,7 +74,7 @@ describe('EpreuveService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
         create: jest.fn(),
-        delete: jest.fn(),
+        delete: jest.fn().mockResolvedValue({}),
         count: jest.fn().mockResolvedValue(1),
       },
       coursClasse: { findUnique: jest.fn() },
@@ -275,26 +285,60 @@ describe('EpreuveService', () => {
     it('lève NotFoundException si l’Epreuve est absente', async () => {
       prisma.epreuve.findUnique.mockResolvedValue(null);
 
-      await expect(service.remove('absent', acteurId)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.remove('absent', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
       expect(prisma.epreuve.delete).not.toHaveBeenCalled();
     });
 
     it('lève ConflictException si des NoteEtudiant sont rattachées, Epreuve conservée', async () => {
-      prisma.epreuve.findUnique.mockResolvedValue(makeRow());
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
       prisma.noteEtudiant.count.mockResolvedValue(3);
 
-      await expect(service.remove(EPREUVE_ID, acteurId)).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.remove(EPREUVE_ID, ADMIN)).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.epreuve.delete).not.toHaveBeenCalled();
     });
 
     it('supprime l’Epreuve quand aucune note n’y est rattachée', async () => {
-      prisma.epreuve.findUnique.mockResolvedValue(makeRow());
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
       prisma.noteEtudiant.count.mockResolvedValue(0);
       prisma.epreuve.delete.mockResolvedValue(makeRow());
 
-      await service.remove(EPREUVE_ID, acteurId);
+      await service.remove(EPREUVE_ID, ADMIN);
 
       expect(prisma.epreuve.delete).toHaveBeenCalledWith({ where: { id: EPREUVE_ID } });
+    });
+
+    it('enseignant titulaire du cours : suppression autorisée', async () => {
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
+      prisma.noteEtudiant.count.mockResolvedValue(0);
+      prisma.epreuve.delete.mockResolvedValue(makeRow());
+
+      await service.remove(EPREUVE_ID, TITULAIRE);
+
+      expect(prisma.epreuve.delete).toHaveBeenCalledWith({ where: { id: EPREUVE_ID } });
+    });
+
+    it('autre enseignant : ForbiddenException avant tout comptage de notes', async () => {
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
+
+      await expect(
+        service.remove(EPREUVE_ID, { id: 'autre', roles: ['ENSEIGNANT'] }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.noteEtudiant.count).not.toHaveBeenCalled();
+      expect(prisma.epreuve.delete).not.toHaveBeenCalled();
+    });
+
+    it('note saisie entre le comptage et la suppression : ConflictException, aucun audit', async () => {
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
+      prisma.noteEtudiant.count.mockResolvedValue(0);
+      prisma.epreuve.delete.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('clé étrangère', {
+          code: 'P2003',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(service.remove(EPREUVE_ID, TITULAIRE)).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.auditLog.create).not.toHaveBeenCalled();
     });
   });
 
@@ -317,9 +361,9 @@ describe('EpreuveService', () => {
     });
 
     it('remove : DELETE conservant le type capturé avant suppression', async () => {
-      prisma.epreuve.findUnique.mockResolvedValue({ id: 'ep-1', coursClasseId: 'cc-1', type: 'CC' });
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
       prisma.noteEtudiant.count.mockResolvedValue(0);
-      await service.remove('ep-1', acteurId);
+      await service.remove('ep-1', ADMIN);
 
       const e = dernierAudit();
       expect(e.action).toBe('DELETE');
@@ -328,9 +372,9 @@ describe('EpreuveService', () => {
     });
 
     it('l\'audit passe par le client de la transaction', async () => {
-      prisma.epreuve.findUnique.mockResolvedValue({ id: 'ep-1', coursClasseId: 'cc-1', type: 'CC' });
+      prisma.epreuve.findUnique.mockResolvedValue(makeRowTitulaire());
       prisma.noteEtudiant.count.mockResolvedValue(0);
-      await service.remove('ep-1', acteurId);
+      await service.remove('ep-1', ADMIN);
 
       expect(prisma.$transaction).toHaveBeenCalled();
       expect(clientDuDernierAudit()).toBe(prisma);
@@ -339,7 +383,7 @@ describe('EpreuveService', () => {
     it('un refus métier avant la transaction n\'écrit aucun audit', async () => {
       prisma.noteEtudiant.count.mockResolvedValue(5);
 
-      await expect(service.remove('ep-1', acteurId)).rejects.toBeDefined();
+      await expect(service.remove('ep-1', ADMIN)).rejects.toBeDefined();
       expect(audit.record).not.toHaveBeenCalled();
     });
   });
