@@ -14,7 +14,13 @@ import type {
   StatutRequete,
 } from "@/lib/types/support-it";
 import { ErrorState } from "@/app/bibliotheque/_components/FetchStates";
-import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
+import {
+  Field,
+  INPUT_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+  SuccessMessage,
+} from "@/app/bibliotheque/_components/ui";
 import { Formulaire } from "@/components/formulaire/Formulaire";
 
 type FetchStatus = "loading" | "ready" | "error";
@@ -51,8 +57,10 @@ const STATUT_STYLES: Record<StatutRequete, string> = {
  * assertCanViewRequete côté backend (403 si hors périmètre du rôle/profil
  * de l'appelant) — aucun garde de rôle ajouté ici, le 403 s'affiche comme
  * une erreur standard.
- * Étape 2F-2 — bouton "Clôturer" (PATCH /requetes/:id/cloturer). Le garde
- * hasCapability("requetes","cloturer") ne vérifie que l'appartenance au
+ * Étape 2F-2 — boutons "Prendre en charge" (PATCH /requetes/:id/prendre-en-charge,
+ * requête ouverte) puis "Clôturer" (PATCH /requetes/:id/cloturer, requête en
+ * cours) : l'API refuse de sauter la prise en charge. Le garde
+ * hasCapability("requetes", …) ne vérifie que l'appartenance au
  * rôle, pas la correspondance de sous-service pour TECHNICIEN (impossible
  * à vérifier côté client) — le backend (assertCanHandleRequete) reste seul
  * juge. Confirmation via un composant inline (pas window.confirm — bloque
@@ -90,27 +98,33 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
     if (accessToken) fetchRequete();
   }, [accessToken, fetchRequete]);
 
-  const [clotureStatus, setClotureStatus] = useState<"idle" | "loading" | "error">("idle");
-  const [clotureError, setClotureError] = useState("");
+  const [actionStatus, setActionStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [actionError, setActionError] = useState("");
+  const [succes, setSucces] = useState("");
   const [showConfirmCloture, setShowConfirmCloture] = useState(false);
 
-  const confirmCloturer = useCallback(async () => {
-    if (!accessToken) return;
-    setShowConfirmCloture(false);
-    setClotureStatus("loading");
-    setClotureError("");
-    try {
-      await apiFetch<RequeteResponseDto>(`/requetes/${id}/cloturer`, {
-        method: "PATCH",
-        token: accessToken,
-      });
-      setClotureStatus("idle");
-      await fetchRequete();
-    } catch (e) {
-      setClotureError(e instanceof ApiError ? e.message : "Erreur réseau");
-      setClotureStatus("error");
-    }
-  }, [accessToken, id, fetchRequete]);
+  const changerStatut = useCallback(
+    async (action: "prendre-en-charge" | "cloturer") => {
+      if (!accessToken) return;
+      setShowConfirmCloture(false);
+      setActionStatus("loading");
+      setActionError("");
+      setSucces("");
+      try {
+        await apiFetch<RequeteResponseDto>(`/requetes/${id}/${action}`, {
+          method: "PATCH",
+          token: accessToken,
+        });
+        setActionStatus("idle");
+        setSucces(action === "cloturer" ? "Requête clôturée." : "Requête prise en charge.");
+        await fetchRequete();
+      } catch (e) {
+        setActionError(e instanceof ApiError ? e.message : "Erreur réseau");
+        setActionStatus("error");
+      }
+    },
+    [accessToken, id, fetchRequete],
+  );
 
   const interventions = usePaginatedFetch<InterventionResponseDto>(`/requetes/${id}/interventions`, {
     token: accessToken,
@@ -148,41 +162,55 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
 
       <h1 className="mt-2 text-xl font-semibold text-navy">Détail de la requête</h1>
 
+      {succes && <SuccessMessage>{succes}</SuccessMessage>}
       {status === "loading" && <p className="mt-4 text-sm text-navy/50">Chargement…</p>}
       {status === "error" && <p className="mt-4 text-sm text-status-red">{error}</p>}
 
       {status === "ready" && requete && (
         <>
           <div className="mt-4 rounded-2xl border border-navy/10 bg-white p-5">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm text-navy/50">Demandeur</p>
                 <p className="text-navy">
                   {requete.demandeurPrenom} {requete.demandeurNom}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUT_STYLES[requete.statut]}`}
                 >
                   {STATUT_LABELS[requete.statut]}
                 </span>
-                {requete.statut !== "CLOTUREE" &&
+                {requete.statut === "OUVERTE" &&
+                  hasCapability(user?.roles ?? [], "requetes", "prendreEnCharge") && (
+                    <button
+                      type="button"
+                      onClick={() => void changerStatut("prendre-en-charge")}
+                      disabled={actionStatus === "loading"}
+                      className={PRIMARY_BUTTON_CLASS}
+                    >
+                      {actionStatus === "loading" ? "Prise en charge…" : "Prendre en charge"}
+                    </button>
+                  )}
+                {requete.statut === "EN_COURS" &&
                   hasCapability(user?.roles ?? [], "requetes", "cloturer") && (
                     <button
                       type="button"
                       onClick={() => setShowConfirmCloture(true)}
-                      disabled={clotureStatus === "loading"}
-                      className="rounded border border-navy/20 px-3 py-1 text-xs font-medium text-navy disabled:opacity-40"
+                      disabled={actionStatus === "loading"}
+                      className={SECONDARY_BUTTON_CLASS}
                     >
-                      {clotureStatus === "loading" ? "Clôture…" : "Clôturer"}
+                      {actionStatus === "loading" ? "Clôture…" : "Clôturer"}
                     </button>
                   )}
               </div>
             </div>
 
-            {clotureStatus === "error" && (
-              <p className="mt-2 text-sm text-status-red">{clotureError}</p>
+            {actionStatus === "error" && (
+              <p role="alert" className="mt-2 text-sm text-status-red">
+                {actionError}
+              </p>
             )}
 
             <div className="mt-4 grid grid-cols-2 gap-4">
@@ -325,14 +353,14 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
               <button
                 type="button"
                 onClick={() => setShowConfirmCloture(false)}
-                className="rounded border border-navy/20 px-3 py-1 text-sm text-navy"
+                className={SECONDARY_BUTTON_CLASS}
               >
                 Annuler
               </button>
               <button
                 type="button"
-                onClick={confirmCloturer}
-                className="rounded border border-navy/20 px-3 py-1 text-sm text-navy"
+                onClick={() => void changerStatut("cloturer")}
+                className={PRIMARY_BUTTON_CLASS}
               >
                 Clôturer
               </button>

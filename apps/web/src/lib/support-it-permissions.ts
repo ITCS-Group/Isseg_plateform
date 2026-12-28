@@ -10,6 +10,8 @@
  */
 export const SUPPORT_IT_CAPABILITIES = {
   requetes: {
+    // PATCH /requetes/:id/prendre-en-charge — @Roles('TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN')
+    prendreEnCharge: ["TECHNICIEN", "RESPONSABLE_IT", "ADMIN"],
     // PATCH /requetes/:id/cloturer — @Roles('TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN')
     cloturer: ["TECHNICIEN", "RESPONSABLE_IT", "ADMIN"],
   },
