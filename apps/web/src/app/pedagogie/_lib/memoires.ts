@@ -87,6 +87,9 @@ export const SUITE_MEMOIRE: Partial<Record<StatutMemoire, string>> = {
   PROGRAMME: "Le résultat du jury sera enregistré après la soutenance, avec le procès-verbal.",
 };
 
+/** Avant la validation, l'étudiant corrige lui-même sa proposition ; après le dépôt, l'API refuse. */
+export const peutReformuler = (statut: StatutMemoire) => statut === "VALIDE";
+
 /** Miroir de ETATS_DEPART (API). Après l'autorisation, l'encadrant qui l'a donnée reste celui du mémoire. */
 export const peutChangerEncadrement = (statut: StatutMemoire) => statut === "VALIDE" || statut === "DEPOSE";
 
