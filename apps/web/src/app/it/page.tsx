@@ -69,7 +69,7 @@ export default function ItDashboardPage() {
 
   // Étape 2D-3 — endpoint restreint côté backend à RESPONSABLE_IT/ADMIN
   // (StatsController) : on évite l'appel réseau pour un rôle qui recevrait
-  // de toute façon un 403, via la même capacité que ItSidebar.
+  // de toute façon un 403, via la même capacité que le menu (layout.tsx).
   const peutVoirSynthese = hasCapability(user?.roles ?? [], "synthese", "view");
 
   const [synthese, setSynthese] = useState<SyntheseMensuelleResponseDto | null>(null);
@@ -98,7 +98,7 @@ export default function ItDashboardPage() {
   const totalRequetesMois = synthese?.parSousService.reduce((sum, s) => sum + s.totalRequetes, 0);
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <h1 className="text-xl font-semibold text-navy">Tableau de bord Support IT</h1>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

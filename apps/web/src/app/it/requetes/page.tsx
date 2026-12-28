@@ -56,7 +56,7 @@ export default function ItRequetesPage() {
   });
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <h1 className="text-xl font-semibold text-navy">Requêtes</h1>
 
       {status === "loading" && <p className="mt-4 text-sm text-navy/50">Chargement…</p>}

@@ -33,7 +33,7 @@ const STATUT_LABELS: Record<string, string> = {
  * Étape 2E-5 — GET /support-it/stats/synthese-mensuelle est restreint côté
  * backend à RESPONSABLE_IT/ADMIN (@Roles au niveau du StatsController). Le
  * lien "Synthèse mensuelle" est déjà masqué pour TECHNICIEN dans
- * ItSidebar, mais rien n'empêche une navigation directe vers cette URL —
+ * le menu, mais rien n'empêche une navigation directe vers cette URL —
  * donc la page entière (pas juste une carte, contrairement au dashboard
  * 2D-3) est gardée par hasCapability : aucun appel réseau n'est déclenché
  * si l'utilisateur n'a pas la capacité, un message d'accès non autorisé
@@ -69,7 +69,7 @@ export default function ItSynthesePage() {
 
   if (!peutVoir) {
     return (
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         <h1 className="text-xl font-semibold text-navy">Synthèse mensuelle</h1>
         <p className="mt-4 text-sm text-status-red">
           Accès non autorisé — réservé à RESPONSABLE_IT/ADMIN.
@@ -79,7 +79,7 @@ export default function ItSynthesePage() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <h1 className="text-xl font-semibold text-navy">
         Synthèse mensuelle{synthese ? ` — ${synthese.mois}` : ""}
       </h1>

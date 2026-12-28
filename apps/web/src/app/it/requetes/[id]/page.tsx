@@ -143,7 +143,7 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
   }, [accessToken, id, compteRendu, fetchRequete, interventions]);
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <BackLink href="/it/requetes" label="Retour aux requêtes" />
 
       <h1 className="mt-2 text-xl font-semibold text-navy">Détail de la requête</h1>
