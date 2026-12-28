@@ -2018,6 +2018,16 @@ reporter la valeur dans `apps/web/src/app/courrier/_lib/projets-actes.ts`.
   génération PDF de l'acte depuis le texte (B-06), modèles à champs
   structurés autres que `{{objet}}`.
 
+## Points ouverts — assistance informatique
+
+Écrans livrés (`/assistance`) pour tout le personnel : dépôt d'une requête
+(`POST /requetes`), liste de ses requêtes et suivi des interventions. Le
+traitement reste dans `/it`.
+
+- **Limites venant de l'API** : compte sans fiche du personnel refusé à
+  l'envoi ; la requête d'un technicien adressée à un autre sous-service
+  n'apparaît pas dans sa liste ; aucune notification au demandeur.
+
 ## Points ouverts — messagerie interne
 
 Backend livré (`apps/api/src/messagerie/`) : `POST /messages`, `GET

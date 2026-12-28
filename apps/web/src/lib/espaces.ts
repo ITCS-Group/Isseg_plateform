@@ -3,6 +3,7 @@ import {
   ClipboardList,
   GraduationCap,
   HardHat,
+  Headphones,
   Contact,
   Fuel,
   Landmark,
@@ -19,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ROLES_ESPACE_ANNONCES } from "@/app/annonces/_lib/annonces";
+import { ROLES_ESPACE_ASSISTANCE } from "@/app/assistance/_lib/assistance";
 import { BIBLIOTHEQUE_SPACE_ROLES } from "@/app/bibliotheque/_lib/permissions";
 import { ROLES_ESPACE_COURRIER } from "@/app/courrier/_lib/courriers";
 import { ROLES_ESPACE_DIRECTION } from "@/app/direction/_lib/diplomes";
@@ -66,6 +68,7 @@ export const ESPACES: readonly Espace[] = [
   // En derniers : jamais la page d'arrivée d'un compte qui a un autre espace.
   { href: "/annonces", label: "Annonces", icon: Megaphone, roles: ROLES_ESPACE_ANNONCES },
   { href: "/travaux", label: "Travaux", icon: HardHat, roles: ROLES_ESPACE_TRAVAUX },
+  { href: "/assistance", label: "Assistance", icon: Headphones, roles: ROLES_ESPACE_ASSISTANCE },
   { href: "/messages", label: "Messages", icon: MessageSquare, roles: ROLES_ESPACE_MESSAGES },
 ];
 
