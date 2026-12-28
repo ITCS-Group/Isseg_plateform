@@ -102,6 +102,10 @@ describe('Intégration — InscriptionCoursSupportITService (isseg_test)', () =>
     expect(vuParA.data).toHaveLength(1);
 
     const vuParResponsable = await service.findAll({ page: 1, limit: 20 }, toAuthUser(userA.id, ['RESPONSABLE_IT']));
+    expect(vuParResponsable.data[0]).toMatchObject({
+      participantNom: 'Camara',
+      participantPrenom: 'Aissatou',
+    });
     expect(vuParResponsable.data).toHaveLength(2);
   });
 

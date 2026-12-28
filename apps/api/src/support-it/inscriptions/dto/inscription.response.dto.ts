@@ -9,6 +9,12 @@ export class InscriptionCoursSupportITResponseDto {
   @ApiProperty({ format: 'uuid' })
   participantId: string;
 
+  @ApiProperty()
+  participantNom: string;
+
+  @ApiProperty()
+  participantPrenom: string;
+
   @ApiProperty({ format: 'uuid' })
   coursId: string;
 

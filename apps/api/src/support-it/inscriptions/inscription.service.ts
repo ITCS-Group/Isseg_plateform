@@ -24,6 +24,7 @@ const INSCRIPTION_SELECT = {
   createdAt: true,
   updatedAt: true,
   cours: { select: { titre: true } },
+  participant: { select: { nom: true, prenom: true } },
 } satisfies Prisma.InscriptionCoursSupportITSelect;
 
 type InscriptionRow = Prisma.InscriptionCoursSupportITGetPayload<{ select: typeof INSCRIPTION_SELECT }>;
@@ -208,6 +209,8 @@ export class InscriptionCoursSupportITService {
     return {
       id: row.id,
       participantId: row.participantId,
+      participantNom: row.participant.nom,
+      participantPrenom: row.participant.prenom,
       coursId: row.coursId,
       coursTitre: row.cours.titre,
       statut: row.statut,

@@ -30,6 +30,7 @@ const INSCRIPTION_ROW = {
   createdAt: new Date(),
   updatedAt: new Date(),
   cours: COURS,
+  participant: { nom: 'Bah', prenom: 'Mamadou' },
 };
 
 function makeUser(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser {
@@ -104,6 +105,7 @@ describe('InscriptionCoursSupportITService', () => {
       const result = await service.enroll('cours-1', 'user-1', acteurId);
       expect(result.id).toBe('insc-1');
       expect(result.coursTitre).toBe('Bureautique niveau 1');
+      expect(result).toMatchObject({ participantNom: 'Bah', participantPrenom: 'Mamadou' });
     });
   });
 
