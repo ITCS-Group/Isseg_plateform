@@ -15,17 +15,20 @@ import {
   MOTIF_MEMOIRE_MAX,
   peutChangerEncadrement,
   peutFixerSoutenance,
+  peutReformuler,
   peutSaisirResultat,
 } from "../_lib/memoires";
 import { EncadrementForm } from "./EncadrementForm";
+import { ReformulationForm } from "./ReformulationForm";
 import { ResultatForm } from "./ResultatForm";
 import { SoutenanceForm } from "./SoutenanceForm";
 
-type Action = "valider" | "refuser" | "encadrement" | "soutenance" | "resultat" | "abandon";
+type Action = "valider" | "refuser" | "reformulation" | "encadrement" | "soutenance" | "resultat" | "abandon";
 
 /**
  * Actions de la gestion sur un mémoire en cours : décision sur le sujet,
- * encadrement, soutenance, résultat, constat d'abandon — POST /memoires/:id/….
+ * reformulation (PUT /memoires/:id), encadrement, soutenance, résultat, constat
+ * d'abandon (POST /memoires/:id/…).
  */
 export function ActionsMemoire({
   memoire: m,
@@ -57,8 +60,8 @@ export function ActionsMemoire({
     setAction(prochaine);
   }
 
-  async function envoyer(chemin: string, corps: object, message: string) {
-    const suivant = await run<MemoireSuiviDetail>(`/memoires/${m.id}/${chemin}`, "POST", {
+  async function envoyer(chemin: string, corps: object, message: string, methode: "POST" | "PUT" = "POST") {
+    const suivant = await run<MemoireSuiviDetail>(`/memoires/${m.id}${chemin && `/${chemin}`}`, methode, {
       version: m.version,
       ...corps,
     });
@@ -111,6 +114,11 @@ export function ActionsMemoire({
                   {m.statut === "AUTORISE" ? "Fixer la soutenance" : "Refixer la soutenance"}
                 </button>
               )}
+              {peutReformuler(m.statut) && (
+                <button type="button" onClick={() => choisir("reformulation")} className={SECONDARY_BUTTON_CLASS}>
+                  Reformuler le sujet
+                </button>
+              )}
               {peutChangerEncadrement(m.statut) && (
                 <button type="button" onClick={() => choisir("encadrement")} className={SECONDARY_BUTTON_CLASS}>
                   Changer l&rsquo;encadrement
@@ -151,6 +159,14 @@ export function ActionsMemoire({
           onSubmit={(motif) =>
             envoyer("decision-sujet", { decision: "REFUSE", motif }, "Sujet refusé. L'étudiant est prévenu.")
           }
+          onCancel={() => choisir(null)}
+        />
+      )}
+      {action === "reformulation" && (
+        <ReformulationForm
+          memoire={m}
+          pending={submitting}
+          onSubmit={(r) => envoyer("", r, "Sujet reformulé. L'étudiant et l'encadrant sont prévenus.", "PUT")}
           onCancel={() => choisir(null)}
         />
       )}
