@@ -113,6 +113,7 @@ describe('Intégration — InterventionService (isseg_test)', () => {
       demandeur.id,
     );
     const { user: technicienMaintenance } = await makeTechnicien(SousServiceIT.MAINTENANCE);
+    await requeteService.prendreEnCharge(requete.id, toAuthUser(technicienMaintenance.id, ['TECHNICIEN']));
     await requeteService.cloturer(requete.id, toAuthUser(technicienMaintenance.id, ['TECHNICIEN']));
 
     await expect(

@@ -66,16 +66,36 @@ export class RequeteController {
     return this.requeteService.findOne(id, user);
   }
 
-  // ── PATCH /api/v1/requetes/:id/cloturer ──────────────────────────────────
+  // ── PATCH /api/v1/requetes/:id/prendre-en-charge ─────────────────────────
 
-  @Patch(':id/cloturer')
+  @Patch(':id/prendre-en-charge')
   @Roles('TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN')
-  @ApiOperation({ summary: 'Clôturer une requête' })
+  @ApiOperation({
+    summary: 'Prendre en charge une requête ouverte',
+    description: 'La première intervention d’un technicien prend aussi la requête en charge.',
+  })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: RequeteResponseDto })
   @ApiResponse({ status: 403, description: 'Technicien d’un autre sous-service' })
   @ApiResponse({ status: 404, description: 'Requête introuvable' })
-  @ApiResponse({ status: 409, description: 'Requête déjà clôturée' })
+  @ApiResponse({ status: 409, description: 'Requête déjà prise en charge ou clôturée' })
+  prendreEnCharge(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<RequeteResponseDto> {
+    return this.requeteService.prendreEnCharge(id, user);
+  }
+
+  // ── PATCH /api/v1/requetes/:id/cloturer ──────────────────────────────────
+
+  @Patch(':id/cloturer')
+  @Roles('TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN')
+  @ApiOperation({ summary: 'Clôturer une requête prise en charge' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: RequeteResponseDto })
+  @ApiResponse({ status: 403, description: 'Technicien d’un autre sous-service' })
+  @ApiResponse({ status: 404, description: 'Requête introuvable' })
+  @ApiResponse({ status: 409, description: 'Requête pas encore prise en charge, ou déjà clôturée' })
   cloturer(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,

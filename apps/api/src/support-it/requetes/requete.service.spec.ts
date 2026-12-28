@@ -165,7 +165,51 @@ describe('RequeteService', () => {
     });
   });
 
+  describe('prendreEnCharge', () => {
+    it('requête ouverte → EN_COURS, tracée, demandeur prévenu', async () => {
+      prisma.requete.findUniqueOrThrow.mockResolvedValue(makeRow({ statut: StatutRequete.EN_COURS }));
+      const result = await service.prendreEnCharge('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }));
+      expect(result.statut).toBe(StatutRequete.EN_COURS);
+      expect(prisma.requete.updateMany).toHaveBeenCalledWith({
+        where: { id: 'req-1', statut: StatutRequete.OUVERTE },
+        data: { statut: StatutRequete.EN_COURS },
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({ actorId: 'user-1', details: { statutAvant: 'OUVERTE', statutApres: 'EN_COURS' } }),
+      );
+      expect(notifier.mock.calls[0][1]).toMatchObject({ titre: 'Requête informatique prise en charge' });
+    });
+
+    it('déjà en cours → ConflictException', async () => {
+      prisma.requete.findUnique.mockResolvedValue(makeRow({ statut: StatutRequete.EN_COURS }));
+      await expect(service.prendreEnCharge('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }))).rejects.toThrow(
+        'Cette requête est déjà prise en charge.',
+      );
+    });
+
+    it('technicien d’un autre sous-service → ForbiddenException', async () => {
+      prisma.technicien.findFirst.mockResolvedValue({ id: 'tech-1', sousService: SousServiceIT.CYBER });
+      await expect(service.prendreEnCharge('req-1', makeUser({ roles: ['TECHNICIEN'] }))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.requete.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('cloturer', () => {
+    beforeEach(() => {
+      prisma.requete.findUnique.mockResolvedValue(makeRow({ statut: StatutRequete.EN_COURS }));
+    });
+
+    it('requête jamais prise en charge → ConflictException, rien n’est écrit', async () => {
+      prisma.requete.findUnique.mockResolvedValue(makeRow());
+      await expect(service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }))).rejects.toThrow(
+        'Cette requête doit être prise en charge avant d’être clôturée.',
+      );
+      expect(prisma.requete.updateMany).not.toHaveBeenCalled();
+    });
+
     it('déjà clôturée → ConflictException', async () => {
       prisma.requete.findUnique.mockResolvedValue(makeRow({ statut: StatutRequete.CLOTUREE }));
       await expect(service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }))).rejects.toBeInstanceOf(
@@ -184,7 +228,7 @@ describe('RequeteService', () => {
       const result = await service.cloturer('req-1', makeUser({ roles: ['RESPONSABLE_IT'] }));
       expect(result.statut).toBe(StatutRequete.CLOTUREE);
       expect(prisma.requete.updateMany).toHaveBeenCalledWith({
-        where: { id: 'req-1', statut: { not: StatutRequete.CLOTUREE } },
+        where: { id: 'req-1', statut: StatutRequete.EN_COURS },
         data: { statut: StatutRequete.CLOTUREE, dateCloture: expect.any(Date) },
       });
     });
