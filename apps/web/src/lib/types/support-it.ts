@@ -65,6 +65,8 @@ export interface CoursSupportITResponseDto {
 export interface InscriptionCoursSupportITResponseDto {
   id: string;
   participantId: string;
+  participantNom: string;
+  participantPrenom: string;
   coursId: string;
   coursTitre: string;
   statut: StatutInscriptionCoursSupportIT;

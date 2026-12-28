@@ -1,235 +1,186 @@
 "use client";
 
 import { useState } from "react";
-import { apiFetch, ApiError } from "@/lib/api";
+import { formatDate } from "@/app/admin/referentiels/_lib/referentiels";
+import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
+import { EmptyState, ErrorState, LoadingState } from "@/app/bibliotheque/_components/FetchStates";
+import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
+import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
+import {
+  Field,
+  INPUT_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+  StatusBadge,
+  SuccessMessage,
+} from "@/app/bibliotheque/_components/ui";
+import { Formulaire } from "@/components/formulaire/Formulaire";
 import { useAuthStore } from "@/lib/auth";
-import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { hasCapability } from "@/lib/support-it-permissions";
 import type {
   EvaluationSupportITResponseDto,
   InscriptionCoursSupportITResponseDto,
   StatutInscriptionCoursSupportIT,
 } from "@/lib/types/support-it";
-import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
-import { Formulaire } from "@/components/formulaire/Formulaire";
+import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 
-const STATUT_LABELS: Record<StatutInscriptionCoursSupportIT, string> = {
-  EN_COURS: "En cours",
-  TERMINE: "Terminée",
-  ABANDONNE: "Abandonnée",
+const BADGES: Record<StatutInscriptionCoursSupportIT, { label: string; className: string }> = {
+  EN_COURS: { label: "En cours", className: "bg-status-neutral/10 text-status-neutral" },
+  TERMINE: { label: "Terminée", className: "bg-status-green/10 text-status-green" },
+  ABANDONNE: { label: "Abandonnée", className: "bg-status-red/10 text-status-red" },
 };
 
-const STATUT_STYLES: Record<StatutInscriptionCoursSupportIT, string> = {
-  EN_COURS: "bg-status-neutral/10 text-status-neutral",
-  TERMINE: "bg-status-green/10 text-status-green",
-  ABANDONNE: "bg-status-red/10 text-status-red",
-};
-
-/**
- * Étape 2E-4 — liste en lecture seule. GET /inscriptions-support-it n'a pas
- * de @Roles, mais le scope diffère par rôle côté service
- * (InscriptionCoursSupportITService.findAll) : RESPONSABLE_IT/ADMIN voient
- * tout, tout autre rôle (dont TECHNICIEN) ne voit que ses propres
- * inscriptions (participantId = son user.id). Pas de garde hasCapability
- * ici — la restriction est déjà appliquée par le backend. Pas de colonne
- * participant : InscriptionCoursSupportITResponseDto n'expose pas de
- * nom/prénom, seulement coursTitre/statut/progression.
- * Étape 2G-3 — formulaire d'évaluation par ligne (POST .../evaluation),
- * réutilise hasCapability("evaluations","create") déjà existant, inchangé.
- * Le backend ne vérifie pas le statut de l'inscription pour cette action —
- * le bouton n'est affiché ici que sur EN_COURS (choix UI, pas une
- * contrainte backend). L'attestation renvoyée par le POST n'est jamais
- * persistée côté backend (stub) : affichée une seule fois, immédiatement
- * après un succès avec statutReussite = true.
- */
-export default function ItInscriptionsPage() {
-  const { accessToken, user } = useAuthStore();
-
-  const { data, meta, status, error, setPage, refetch } = usePaginatedFetch<InscriptionCoursSupportITResponseDto>(
-    "/inscriptions-support-it",
-    {
-      token: accessToken,
-      limit: 20,
-      enabled: !!accessToken,
-    },
-  );
-
-  const [evaluatingId, setEvaluatingId] = useState<string | null>(null);
+/** Note et réussite d'un participant — POST /inscriptions-support-it/:id/evaluation, une seule fois. */
+function EvaluationForm({
+  inscription,
+  onDone,
+  onCancel,
+}: {
+  inscription: InscriptionCoursSupportITResponseDto;
+  onDone: (evaluation: EvaluationSupportITResponseDto) => void;
+  onCancel: () => void;
+}) {
+  const { submitting, error, run } = useSubmit();
   const [note, setNote] = useState("");
   const [statutReussite, setStatutReussite] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState<"idle" | "loading" | "error">("idle");
-  const [submitError, setSubmitError] = useState("");
-  const [attestation, setAttestation] = useState<EvaluationSupportITResponseDto["attestation"]>(undefined);
 
-  function openEvaluer(id: string) {
-    setEvaluatingId(id);
-    setNote("");
-    setStatutReussite(false);
-    setSubmitStatus("idle");
-    setSubmitError("");
-  }
-
-  async function handleEvaluer(inscriptionId: string) {
-    if (!accessToken) return;
-    const noteNombre = Number(note);
-    if (!Number.isFinite(noteNombre) || noteNombre < 0 || noteNombre > 20) return;
-    setSubmitStatus("loading");
-    setSubmitError("");
-    try {
-      const data = await apiFetch<EvaluationSupportITResponseDto>(
-        `/inscriptions-support-it/${inscriptionId}/evaluation`,
-        {
-          method: "POST",
-          token: accessToken,
-          body: { note: noteNombre, statutReussite },
-        },
-      );
-      setSubmitStatus("idle");
-      setEvaluatingId(null);
-      setAttestation(data.attestation);
-      refetch();
-    } catch (e) {
-      setSubmitError(e instanceof ApiError ? e.message : "Erreur réseau");
-      setSubmitStatus("error");
-    }
+  async function evaluer() {
+    if (submitting) return;
+    const evaluation = await run<EvaluationSupportITResponseDto>(
+      `/inscriptions-support-it/${inscription.id}/evaluation`,
+      "POST",
+      { note: Number(note), statutReussite },
+    );
+    if (evaluation) onDone(evaluation);
   }
 
   return (
-    <div className="p-4 md:p-6">
-      <h1 className="text-xl font-semibold text-navy">Inscriptions</h1>
+    <Formulaire
+      onSubmit={() => void evaluer()}
+      aria-label={`Évaluation de ${inscription.participantPrenom} ${inscription.participantNom}`}
+      className="mt-4 rounded-xl border border-navy/10 bg-page p-3"
+    >
+      <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Note sur 20" htmlFor="note-evaluation" required>
+          <input
+            id="note-evaluation"
+            type="number"
+            inputMode="decimal"
+            required
+            min={0}
+            max={20}
+            step="any"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </Field>
+        <label className="flex min-h-[2.75rem] items-center gap-2 text-sm text-navy sm:mt-6">
+          <input
+            type="checkbox"
+            checked={statutReussite}
+            onChange={(e) => setStatutReussite(e.target.checked)}
+            className="h-4 w-4 accent-navy"
+          />
+          Réussite
+        </label>
+      </fieldset>
+      <p className="mt-2 text-xs text-navy/60">Une évaluation validée ne se modifie plus.</p>
+      {error && <ErrorState message={error} />}
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <button type="submit" disabled={submitting} className={PRIMARY_BUTTON_CLASS}>
+          {submitting ? "Envoi…" : "Valider l'évaluation"}
+        </button>
+        <button type="button" onClick={onCancel} disabled={submitting} className={SECONDARY_BUTTON_CLASS}>
+          Annuler
+        </button>
+      </div>
+    </Formulaire>
+  );
+}
 
-      {status === "loading" && <p className="mt-4 text-sm text-navy/50">Chargement…</p>}
-      {status === "error" && <p className="mt-4 text-sm text-status-red">{error}</p>}
-      {status === "ready" && data && data.length === 0 && (
-        <p className="mt-4 text-sm text-navy/50">Aucune inscription pour le moment.</p>
+/**
+ * Inscriptions aux cours — GET /inscriptions-support-it : toutes pour
+ * RESPONSABLE_IT et ADMIN, les siennes pour les autres. L'API n'enregistre pas
+ * l'attestation : elle n'est montrée qu'au moment de l'évaluation.
+ */
+export default function ItInscriptionsPage() {
+  const { accessToken, user } = useAuthStore();
+  const { data, meta, status, error, setPage, refetch } = usePaginatedFetch<InscriptionCoursSupportITResponseDto>(
+    "/inscriptions-support-it",
+    { token: accessToken, limit: 20, enabled: !!accessToken },
+  );
+  const [evaluee, setEvaluee] = useState("");
+  const [resultat, setResultat] = useState<{ nom: string; attestation?: string } | null>(null);
+  const evalue = hasCapability(user?.roles ?? [], "evaluations", "create");
+
+  return (
+    <div className="p-4 md:p-6">
+      <PageHeader title="Inscriptions" description="Participants aux cours du support informatique." />
+
+      <div aria-live="polite">
+        {resultat && <SuccessMessage>Évaluation de {resultat.nom} enregistrée.</SuccessMessage>}
+      </div>
+      {resultat?.attestation && (
+        <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4" aria-labelledby="titre-attestation">
+          <h2 id="titre-attestation" className="text-sm font-medium text-navy">
+            Attestation générée
+          </h2>
+          <p className="mt-2 whitespace-pre-line break-words text-sm text-navy/70">{resultat.attestation}</p>
+        </section>
       )}
 
+      {status === "loading" && <LoadingState label="Chargement des inscriptions…" />}
+      {status === "error" && <ErrorState message={error} onRetry={refetch} />}
+      {status === "ready" && data?.length === 0 && <EmptyState message="Aucune inscription pour le moment." />}
       {status === "ready" && data && data.length > 0 && (
         <>
-          <div className="mt-4 overflow-x-auto rounded-xl bg-white shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-navy/10 text-navy/50">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Cours</th>
-                  <th className="px-4 py-3 font-medium">Statut</th>
-                  <th className="px-4 py-3 font-medium">Progression</th>
-                  <th className="px-4 py-3 font-medium">Date d&rsquo;inscription</th>
-                  {hasCapability(user?.roles ?? [], "evaluations", "create") && (
-                    <th className="px-4 py-3 font-medium"></th>
+          <ul className="mt-4 space-y-3">
+            {data.map((i) => {
+              const nom = `${i.participantPrenom} ${i.participantNom}`;
+              return (
+                <li key={i.id} className="rounded-2xl border border-navy/10 bg-white p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium text-navy">{nom}</p>
+                      <p className="mt-0.5 break-words text-sm text-navy/70">{i.coursTitre}</p>
+                      <p className="mt-0.5 text-xs text-navy/60">
+                        Inscription du {formatDate(i.createdAt)} · Progression {i.progression} %
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                      <StatusBadge {...BADGES[i.statut]} />
+                      {evalue && i.statut === "EN_COURS" && evaluee !== i.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResultat(null);
+                            setEvaluee(i.id);
+                          }}
+                          aria-label={`Évaluer ${nom}`}
+                          className={SECONDARY_BUTTON_CLASS}
+                        >
+                          Évaluer
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {evaluee === i.id && (
+                    <EvaluationForm
+                      inscription={i}
+                      onDone={(e) => {
+                        setEvaluee("");
+                        setResultat({ nom, attestation: e.attestation?.contenu });
+                        refetch();
+                      }}
+                      onCancel={() => setEvaluee("")}
+                    />
                   )}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((i) => (
-                  <tr key={i.id} className="border-b border-navy/5 last:border-0">
-                    <td className="px-4 py-3">{i.coursTitre}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUT_STYLES[i.statut]}`}
-                      >
-                        {STATUT_LABELS[i.statut]}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-navy/60">{i.progression} %</td>
-                    <td className="px-4 py-3 text-navy/60">
-                      {new Date(i.createdAt).toLocaleDateString("fr-FR")}
-                    </td>
-                    {hasCapability(user?.roles ?? [], "evaluations", "create") && (
-                      <td className="px-4 py-3">
-                        {i.statut === "EN_COURS" &&
-                          (evaluatingId === i.id ? (
-                            <Formulaire
-                              onSubmit={() => void handleEvaluer(i.id)}
-                              className="flex min-w-[16rem] flex-wrap items-end gap-3"
-                            >
-                              <div className="w-28">
-                                <Field label="Note sur 20" htmlFor="note-evaluation" required>
-                                  <input
-                                    id="note-evaluation"
-                                    type="number"
-                                    inputMode="decimal"
-                                    required
-                                    min={0}
-                                    max={20}
-                                    step="any"
-                                    value={note}
-                                    onChange={(e) => setNote(e.target.value)}
-                                    disabled={submitStatus === "loading"}
-                                    className={INPUT_CLASS}
-                                  />
-                                </Field>
-                              </div>
-                              <label className="flex min-h-[2.5rem] items-center gap-2 text-sm text-navy">
-                                <input
-                                  type="checkbox"
-                                  checked={statutReussite}
-                                  onChange={(e) => setStatutReussite(e.target.checked)}
-                                  disabled={submitStatus === "loading"}
-                                  className="h-4 w-4 accent-navy"
-                                />
-                                Réussite
-                              </label>
-                              <button
-                                type="submit"
-                                disabled={submitStatus === "loading"}
-                                className={PRIMARY_BUTTON_CLASS}
-                              >
-                                {submitStatus === "loading" ? "Envoi…" : "Valider l'évaluation"}
-                              </button>
-                            </Formulaire>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => openEvaluer(i.id)}
-                              className="rounded border border-navy/20 px-2 py-1 text-xs font-medium text-navy"
-                            >
-                              Évaluer
-                            </button>
-                          ))}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {submitStatus === "error" && (
-            <p className="mt-2 text-sm text-status-red">{submitError}</p>
-          )}
-
-          {attestation && (
-            <div className="mt-4 rounded-2xl border border-navy/10 bg-white p-5">
-              <p className="text-sm font-medium text-navy">Attestation générée</p>
-              <p className="mt-2 whitespace-pre-line text-sm text-navy/70">{attestation.contenu}</p>
-            </div>
-          )}
-
-          {meta && (
-            <div className="mt-4 flex items-center justify-between text-sm text-navy/50">
-              <span>
-                Page {meta.page} / {meta.totalPages} · {meta.total} inscription(s)
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPage(Math.max(1, meta.page - 1))}
-                  disabled={meta.page <= 1}
-                  className="rounded border border-navy/20 px-3 py-1 disabled:opacity-40"
-                >
-                  Précédent
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPage(Math.min(meta.totalPages, meta.page + 1))}
-                  disabled={meta.page >= meta.totalPages}
-                  className="rounded border border-navy/20 px-3 py-1 disabled:opacity-40"
-                >
-                  Suivant
-                </button>
-              </div>
-            </div>
-          )}
+                </li>
+              );
+            })}
+          </ul>
+          {meta && <PaginationBar meta={meta} onPageChange={setPage} itemLabel="inscription(s)" />}
         </>
       )}
     </div>
