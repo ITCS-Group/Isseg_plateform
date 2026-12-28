@@ -6,8 +6,10 @@ import { INPUT_CLASS, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { SynchroMoodle } from "@/components/moodle/SynchroMoodle";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
+import { CarteRole, type RoleItem } from "./CarteRole";
 import { NouveauCompte } from "./NouveauCompte";
 import { NouveauMotDePasse } from "./NouveauMotDePasse";
+import { OngletPermissions, PorteePermissions, type PermissionItem } from "./OngletPermissions";
 
 interface RoleBasic {
   id: string;
@@ -35,27 +37,9 @@ interface PaginatedUtilisateurs {
   meta: PaginationMeta;
 }
 
-interface PermissionBasic {
-  id: string;
-  nomPermission: string;
-  description?: string;
-}
-
-interface RoleItem {
-  id: string;
-  nomRole: string;
-  permissions: PermissionBasic[];
-}
-
 interface PaginatedRoles {
   data: RoleItem[];
   meta: PaginationMeta;
-}
-
-interface PermissionItem {
-  id: string;
-  nomPermission: string;
-  description?: string;
 }
 
 interface PaginatedPermissions {
@@ -124,6 +108,7 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
       const res = await apiFetch<PaginatedRoles>("/roles?limit=100", { token: accessToken });
       setRoles(res.data);
       setRolesTotal(res.meta.total);
+      setRolesError("");
     } catch (e) {
       setRolesError(e instanceof ApiError ? e.message : "Erreur réseau");
     }
@@ -139,6 +124,7 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
       });
       setPermissions(res.data);
       setPermissionsTotal(res.meta.total);
+      setPermissionsError("");
     } catch (e) {
       setPermissionsError(e instanceof ApiError ? e.message : "Erreur réseau");
     }
@@ -551,63 +537,28 @@ export function IdentityManagement({ header }: IdentityManagementProps = {}) {
           {tab === "roles" && (
             <section>
               <h2 className="mb-4 text-lg font-semibold text-navy">Rôles</h2>
+              <PorteePermissions />
               {rolesError && <p className="text-sm text-status-red">{rolesError}</p>}
               {roles === null && !rolesError && <p className="text-sm text-navy/50">Chargement…</p>}
               {roles?.length === 0 && <p className="text-sm text-navy/50">Aucun rôle pour le moment.</p>}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {roles?.map((r) => (
-                  <div key={r.id} className="rounded-xl bg-white p-4 shadow-sm">
-                    <p className="font-semibold text-navy">{r.nomRole}</p>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {r.permissions.length === 0 && (
-                        <span className="text-xs text-navy/40">Aucune permission</span>
-                      )}
-                      {r.permissions.map((p) => (
-                        <span
-                          key={p.id}
-                          className="rounded-full bg-gold/10 px-2 py-0.5 text-xs font-medium text-gold"
-                        >
-                          {p.nomPermission}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                  <CarteRole key={r.id} role={r} permissions={permissions ?? []} onChange={fetchRoles} />
                 ))}
               </div>
             </section>
           )}
 
           {tab === "permissions" && (
-            <section>
-              <h2 className="mb-4 text-lg font-semibold text-navy">Permissions</h2>
-              {permissionsError && <p className="text-sm text-status-red">{permissionsError}</p>}
-              {permissions === null && !permissionsError && (
-                <p className="text-sm text-navy/50">Chargement…</p>
-              )}
-              {permissions?.length === 0 && (
-                <p className="text-sm text-navy/50">Aucune permission pour le moment.</p>
-              )}
-              {permissions && permissions.length > 0 && (
-                <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-navy/10 text-navy/50">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">Nom</th>
-                        <th className="px-4 py-3 font-medium">Description</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {permissions.map((p) => (
-                        <tr key={p.id} className="border-b border-navy/5 last:border-0">
-                          <td className="px-4 py-3 font-medium text-navy">{p.nomPermission}</td>
-                          <td className="px-4 py-3 text-navy/60">{p.description ?? "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+            <OngletPermissions
+              permissions={permissions}
+              error={permissionsError}
+              roles={roles ?? []}
+              onChange={() => {
+                void fetchPermissions();
+                void fetchRoles();
+              }}
+            />
           )}
       </div>
     </div>
