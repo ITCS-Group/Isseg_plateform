@@ -5,6 +5,7 @@ interface PrismaMock {
   $transaction: jest.Mock;
   $queryRaw: jest.Mock;
   utilisateur: { count: jest.Mock };
+  fichierStocke: { updateMany: jest.Mock };
   messageInterne: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
 }
 
@@ -18,6 +19,8 @@ const MESSAGE_ROW = {
   createdAt: new Date(),
   expediteur: { nom: 'Bah', prenom: 'Mamadou' },
   destinataires: [{ id: 'user-2', nom: 'Diallo', prenom: 'Fatou' }],
+  _count: { pieces: 0 },
+  pieces: [] as unknown[],
 };
 
 describe('MessageService', () => {
@@ -25,13 +28,15 @@ describe('MessageService', () => {
   let prisma: PrismaMock;
   const audit = { record: jest.fn() };
   const notifications = { notifier: jest.fn() };
-  const limites = { destinatairesMax: 2, destinatairesParHeure: 5, contenuMax: 10 };
+  const limites = { destinatairesMax: 2, destinatairesParHeure: 5, contenuMax: 10, piecesMax: 2 };
+  const storage = { enregistrerRegleAcces: jest.fn() };
 
   beforeEach(() => {
     prisma = {
       $transaction: jest.fn((f: (tx: unknown) => unknown) => f(prisma)),
       $queryRaw: jest.fn().mockResolvedValue([]),
       utilisateur: { count: jest.fn().mockResolvedValue(1) },
+      fichierStocke: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       messageInterne: {
         create: jest.fn().mockResolvedValue(MESSAGE_ROW),
         findMany: jest.fn().mockResolvedValue([MESSAGE_ROW]),
@@ -39,7 +44,13 @@ describe('MessageService', () => {
         findUnique: jest.fn().mockResolvedValue(MESSAGE_ROW),
       },
     };
-    service = new MessageService(prisma as never, audit as never, notifications as never, limites);
+    service = new MessageService(
+      prisma as never,
+      audit as never,
+      notifications as never,
+      limites,
+      storage as never,
+    );
   });
 
   describe('create', () => {
@@ -93,7 +104,7 @@ describe('MessageService', () => {
         entity: 'MessageInterne',
         entityId: 'msg-1',
         actorId: 'user-1',
-        details: { destinataires: 1, longueur: 6 },
+        details: { destinataires: 1, longueur: 6, pieces: [] },
       });
     });
 
@@ -117,12 +128,43 @@ describe('MessageService', () => {
       expect(result.id).toBe('msg-1');
       expect(prisma.messageInterne.create).toHaveBeenCalledWith({
         data: {
+          id: expect.any(String),
           expediteurId: 'user-1',
           contenu: 'Bonjour',
           destinataires: { connect: [{ id: 'user-2' }] },
+          pieces: { create: [] },
         },
         select: expect.anything(),
       });
+      expect(prisma.fichierStocke.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('trop de pièces → BadRequestException, rien en base', async () => {
+      await expect(
+        service.create({ destinataireIds: ['user-2'], contenu: 'x', fichierIds: ['a', 'b', 'c'] }, 'user-1'),
+      ).rejects.toThrow(new BadRequestException('Un message ne peut pas avoir plus de 2 pièces jointes.'));
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('pièces : seuls les dépôts libres de l’expéditeur sont rattachés, une seule fois', async () => {
+      atteints();
+      prisma.fichierStocke.updateMany.mockResolvedValue({ count: 1 });
+      await service.create({ destinataireIds: ['user-2'], contenu: 'x', fichierIds: ['f-1', 'f-1'] }, 'user-1');
+      const { data } = prisma.messageInterne.create.mock.calls[0][0];
+      expect(data.pieces).toEqual({ create: [{ fichierId: 'f-1' }] });
+      expect(prisma.fichierStocke.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['f-1'] }, deposeParId: 'user-1', entity: null },
+        data: { entity: 'MessageInterne', entityId: data.id },
+      });
+    });
+
+    it('pièce absente, d’autrui ou déjà jointe → NotFoundException, aucun message', async () => {
+      atteints();
+      prisma.fichierStocke.updateMany.mockResolvedValue({ count: 1 });
+      await expect(
+        service.create({ destinataireIds: ['user-2'], contenu: 'x', fichierIds: ['f-1', 'f-2'] }, 'user-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.messageInterne.create).not.toHaveBeenCalled();
     });
   });
 
@@ -160,6 +202,18 @@ describe('MessageService', () => {
     it('destinataire → accès autorisé', async () => {
       const result = await service.findOne('msg-1', 'user-2');
       expect(result.id).toBe('msg-1');
+    });
+
+    it('pièces jointes dans le détail, sans information interne', async () => {
+      const fichier = { nomOriginal: 'note.pdf', typeMime: 'application/pdf', taille: 12 };
+      prisma.messageInterne.findUnique.mockResolvedValue({
+        ...MESSAGE_ROW,
+        _count: { pieces: 1 },
+        pieces: [{ fichier: { id: 'f-1', ...fichier } }],
+      });
+      const result = await service.findOne('msg-1', 'user-2');
+      expect(result.nombrePieces).toBe(1);
+      expect(result.pieces).toEqual([{ fichierId: 'f-1', ...fichier }]);
     });
 
     it('expéditeur → accès autorisé', async () => {

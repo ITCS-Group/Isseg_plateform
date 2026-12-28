@@ -1,14 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { CONTENU_PLAFOND, DESTINATAIRES_PLAFOND } from '../messagerie.config';
+import { CONTENU_PLAFOND, DESTINATAIRES_PLAFOND, PIECES_PLAFOND } from '../messagerie.config';
 
 export class CreateMessageDto {
   // Plafonds absolus ; les limites configurées, plus basses, sont contrôlées
@@ -29,4 +30,17 @@ export class CreateMessageDto {
   @MinLength(1)
   @MaxLength(CONTENU_PLAFOND)
   contenu: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Fichiers déposés auparavant par l’expéditeur (`POST /fichiers`, sans entity ni entityId). ' +
+      '5 au plus par défaut (MESSAGERIE_PIECES_MAX).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(PIECES_PLAFOND)
+  @IsUUID('4', { each: true })
+  fichierIds?: string[];
 }
