@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, StatutValidation } from '@prisma/client';
 import { PerimetreService } from '../../academic/perimetre/perimetre.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
@@ -115,9 +121,30 @@ export class EpreuveService {
 
   // ── Suppression ───────────────────────────────────────────────────────────
 
-  async remove(id: string, actorId: string): Promise<void> {
+  /**
+   * Une épreuve sans note n'entre dans aucun lot ni aucun calcul : son
+   * enseignant titulaire peut la retirer, quelle que soit l'étape du lot.
+   */
+  async remove(id: string, user: Appelant): Promise<void> {
     // Type et cours-classe capturés avant la suppression.
-    const epreuve = await this.findRowOrThrow(id, null);
+    const epreuve = await this.prisma.epreuve.findUnique({
+      where: { id },
+      select: {
+        coursClasseId: true,
+        type: true,
+        coursClasse: {
+          select: {
+            cours: { select: { enseignant: { select: { personnel: { select: { userId: true } } } } } },
+          },
+        },
+      },
+    });
+    if (!epreuve) throw new NotFoundException(`Epreuve introuvable (id: ${id})`);
+
+    const titulaireId = epreuve.coursClasse.cours.enseignant.personnel.userId;
+    if (!user.roles.includes('ADMIN') && titulaireId !== user.id) {
+      throw new ForbiddenException("Vous n'êtes pas l'enseignant titulaire de ce cours.");
+    }
 
     const notesCount = await this.prisma.noteEtudiant.count({ where: { epreuveId: id } });
     if (notesCount > 0) {
@@ -127,13 +154,21 @@ export class EpreuveService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.epreuve.delete({ where: { id } });
+      await tx.epreuve.delete({ where: { id } }).catch((e: unknown) => {
+        // Note saisie depuis le comptage : la clé étrangère protège l'épreuve.
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
+          throw new ConflictException(
+            "Impossible de supprimer cette épreuve : une note vient d'y être saisie.",
+          );
+        }
+        throw e;
+      });
 
       await this.audit.record(tx, {
         action: 'DELETE',
         entity: 'Epreuve',
         entityId: id,
-        actorId,
+        actorId: user.id,
         details: { coursClasseId: epreuve.coursClasseId, type: epreuve.type },
       });
     });

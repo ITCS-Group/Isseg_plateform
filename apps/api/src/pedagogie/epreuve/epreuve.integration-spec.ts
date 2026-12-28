@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaClient, StatutValidation, TypeEpreuve } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../../test/prisma-test-client';
 import { AuditService } from '../../common/audit/audit.service';
@@ -289,17 +289,29 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
 
   // ── D. remove ─────────────────────────────────────────────────────────────
   describe('remove', () => {
+    /** Appelant ADMIN réel : l'audit référence son compte. */
+    const admin = () => ({ id: acteurId, roles: ['ADMIN'] });
+
+    /** Enseignant titulaire du cours du cours-classe donné. */
+    async function titulaireDe(coursClasseId: string) {
+      const cc = await prisma.coursClasse.findUniqueOrThrow({
+        where: { id: coursClasseId },
+        select: { cours: { select: { enseignant: { select: { personnel: true } } } } },
+      });
+      return { id: cc.cours.enseignant.personnel.userId, roles: ['ENSEIGNANT'] };
+    }
+
     it('D1 — suppression nominale : absente en base ensuite', async () => {
       const cc = await makeCoursClasse();
       const created = await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
 
-      await service.remove(created.id, acteurId);
+      await service.remove(created.id, admin());
 
       expect(await prisma.epreuve.findUnique({ where: { id: created.id } })).toBeNull();
     });
 
     it('D2 — Epreuve inexistante : NotFoundException', async () => {
-      await expect(service.remove('00000000-0000-4000-8000-000000000000', acteurId)).rejects.toBeInstanceOf(
+      await expect(service.remove('00000000-0000-4000-8000-000000000000', admin())).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
@@ -312,10 +324,51 @@ describe('Intégration — EpreuveService (isseg_test)', () => {
         data: { epreuveId: created.id, inscriptionId: inscription.id, noteBrute: 15 },
       });
 
-      await expect(service.remove(created.id, acteurId)).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.remove(created.id, admin())).rejects.toBeInstanceOf(ConflictException);
 
       expect(await prisma.epreuve.findUnique({ where: { id: created.id } })).not.toBeNull();
       expect(await prisma.noteEtudiant.findUnique({ where: { id: note.id } })).not.toBeNull();
+    });
+
+    it('D4 — titulaire du cours : épreuve sans note supprimée et tracée à son nom', async () => {
+      const cc = await makeCoursClasse();
+      const created = await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
+      const titulaire = await titulaireDe(cc.id);
+
+      await service.remove(created.id, titulaire);
+
+      expect(await prisma.epreuve.findUnique({ where: { id: created.id } })).toBeNull();
+      const trace = await prisma.auditLog.findFirst({
+        where: { entity: 'Epreuve', entityId: created.id, action: 'DELETE' },
+      });
+      expect(trace?.utilisateurId).toBe(titulaire.id);
+    });
+
+    it("D5 — enseignant d'un autre cours : ForbiddenException, épreuve conservée", async () => {
+      const cc = await makeCoursClasse();
+      const autre = await makeCoursClasse();
+      const created = await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
+
+      await expect(service.remove(created.id, await titulaireDe(autre.id))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(await prisma.epreuve.findUnique({ where: { id: created.id } })).not.toBeNull();
+    });
+
+    it('D6 — titulaire, épreuve portant une note : ConflictException, tout est conservé', async () => {
+      const cc = await makeCoursClasse();
+      const created = await service.create({ coursClasseId: cc.id, type: TypeEpreuve.CC }, acteurId);
+      const inscription = await makeInscription();
+      await prisma.noteEtudiant.create({
+        data: { epreuveId: created.id, inscriptionId: inscription.id, noteBrute: 12 },
+      });
+
+      await expect(service.remove(created.id, await titulaireDe(cc.id))).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      expect(await prisma.noteEtudiant.count({ where: { epreuveId: created.id } })).toBe(1);
     });
   });
 

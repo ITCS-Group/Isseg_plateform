@@ -10,7 +10,7 @@ import { EpreuveController } from './epreuve.controller';
 describe('EpreuveController — RBAC (métadonnées @Roles)', () => {
   const reflector = new Reflector();
 
-  it('classe : ADMIN par défaut (valeur héritée par remove())', () => {
+  it('classe : ADMIN par défaut', () => {
     const roles = reflector.get<string[]>(ROLES_KEY, EpreuveController);
     expect(roles).toEqual(['ADMIN']);
   });
@@ -30,15 +30,8 @@ describe('EpreuveController — RBAC (métadonnées @Roles)', () => {
     expect(roles).toEqual(['ADMIN', 'DGA_ETUDES', 'CHEF_DEPARTEMENT', 'ENSEIGNANT']);
   });
 
-  it('remove : aucune métadonnée locale → hérite ADMIN de la classe', () => {
+  it('remove : ADMIN, ENSEIGNANT (le service vérifie le titulaire)', () => {
     const roles = reflector.get<string[]>(ROLES_KEY, EpreuveController.prototype.remove);
-    expect(roles).toBeUndefined();
-
-    // Reproduit la résolution effective de RolesGuard (getAllAndOverride) :
-    // méthode d'abord, puis classe si absente au niveau méthode.
-    const effective =
-      reflector.get<string[]>(ROLES_KEY, EpreuveController.prototype.remove) ??
-      reflector.get<string[]>(ROLES_KEY, EpreuveController);
-    expect(effective).toEqual(['ADMIN']);
+    expect(roles).toEqual(['ADMIN', 'ENSEIGNANT']);
   });
 });
