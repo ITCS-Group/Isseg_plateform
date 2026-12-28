@@ -2049,12 +2049,20 @@ message », sans le contenu, avec le lien `/messages/:id`.
 rédaction avec recherche des destinataires, lecture et réponse. Les anciennes
 pages `/enseignant/messages` et `/it/messagerie` y renvoient.
 
+Pièces jointes (API) : l'expéditeur dépose ses fichiers (`POST /fichiers`, sans
+`entity`), puis les cite dans `fichierIds` à l'envoi. Un fichier ne part qu'une
+fois ; seuls l'expéditeur et les destinataires peuvent le lire
+(`GET /fichiers/:id/contenu`), sans exception pour `ADMIN`. Le détail du message
+donne la liste des pièces, les listes seulement leur nombre.
+
 - **Hypothèses V1 à confirmer avec l'ISSEG** :
+  - 5 pièces au plus par message (`MESSAGERIE_PIECES_MAX`), mêmes types et taille
+    que les autres dépôts (`STORAGE_*`) ;
   - seul le personnel (fiche active) cherche un destinataire, et seulement parmi
     le personnel en activité ; la réponse donne nom, prénom et poste ;
   - l'envoi lui-même reste ouvert à tout compte qui connaît l'identifiant du
     destinataire, donc à une réponse d'un étudiant à un agent.
-- **Limites** : pas de pièce jointe, pas de fil de discussion, pas d'état « lu »
+- **Limites** : pas de fil de discussion, pas d'état « lu »
   sur le message (la notification, elle, se marque lue).
 - **Emploi du temps de l'enseignant** : aucun modèle ni règle dans le dépôt ;
   à cadrer avec l'ISSEG avant tout développement.

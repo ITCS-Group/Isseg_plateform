@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { StorageModule } from '../storage/storage.module';
 import { MessageController } from './message.controller';
 import { MessageService } from './message.service';
 import { CONFIG_MESSAGERIE, type ConfigMessagerie } from './messagerie.config';
@@ -12,7 +13,7 @@ import { CONFIG_MESSAGERIE, type ConfigMessagerie } from './messagerie.config';
  * Parent inclus).
  */
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, StorageModule],
   controllers: [MessageController],
   providers: [
     MessageService,

@@ -31,11 +31,33 @@ export class MessageResponseDto {
   @ApiProperty()
   contenu: string;
 
+  @ApiProperty({ description: 'Nombre de pièces jointes ; leur liste est dans le détail du message' })
+  nombrePieces: number;
+
   @ApiProperty()
   date: Date;
 
   @ApiProperty()
   createdAt: Date;
+}
+
+export class PieceMessageDto {
+  @ApiProperty({ format: 'uuid', description: 'À lire par GET /fichiers/:id/contenu' })
+  fichierId: string;
+
+  @ApiProperty({ example: 'note-de-service.pdf' })
+  nomOriginal: string;
+
+  @ApiProperty({ example: 'application/pdf' })
+  typeMime: string;
+
+  @ApiProperty({ description: 'Taille en octets' })
+  taille: number;
+}
+
+export class MessageDetailResponseDto extends MessageResponseDto {
+  @ApiProperty({ type: [PieceMessageDto] })
+  pieces: PieceMessageDto[];
 }
 
 export class PaginatedMessageResponseDto {

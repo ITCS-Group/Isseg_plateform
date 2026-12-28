@@ -2,7 +2,9 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../test/prisma-test-client';
 import { AuditService } from '../common/audit/audit.service';
+import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { NotificationsService } from '../notifications/notifications.service';
+import { StorageService } from '../storage/storage.service';
 import { MessageService } from './message.service';
 
 let seq = 0;
@@ -10,14 +12,37 @@ const uid = (p: string) => `${p}-${Date.now()}-${seq++}`;
 
 let prisma: PrismaClient;
 
-const creerService = (destinatairesParHeure = 200) => {
+const creerStockage = () =>
+  new StorageService(prisma as never, new AuditService(), new Map() as never, {} as never);
+
+const creerService = (destinatairesParHeure = 200, storage = creerStockage()) => {
   const audit = new AuditService();
-  return new MessageService(prisma as never, audit, new NotificationsService(prisma as never, audit), {
-    destinatairesMax: 50,
-    destinatairesParHeure,
-    contenuMax: 5_000,
-  });
+  const service = new MessageService(
+    prisma as never,
+    audit,
+    new NotificationsService(prisma as never, audit),
+    { destinatairesMax: 50, destinatairesParHeure, contenuMax: 5_000, piecesMax: 5 },
+    storage,
+  );
+  service.onModuleInit();
+  return service;
 };
+
+const deposer = (deposeParId: string, rattachement: { entity?: string; entityId?: string } = {}) =>
+  prisma.fichierStocke.create({
+    data: {
+      cle: uid('cle'),
+      pilote: 'local',
+      nomOriginal: 'note.pdf',
+      typeMime: 'application/pdf',
+      taille: 12,
+      sha256: 'a'.repeat(64),
+      deposeParId,
+      ...rattachement,
+    },
+  });
+
+const enTantQue = (id: string, roles: string[] = []) => ({ id, roles }) as AuthenticatedUser;
 
 const makePersonnel = async (nom: string, prenom: string, actif = true) => {
   const compte = await makeUtilisateur(nom, prenom);
@@ -107,6 +132,69 @@ describe('Intégration — MessageService (isseg_test)', () => {
 
     await expect(service.findOne(message.id, tiers.id)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.findOne(message.id, destinataire.id)).resolves.toMatchObject({ id: message.id });
+  });
+
+  it('pièce jointe : lue par l’expéditeur et le destinataire, par personne d’autre', async () => {
+    const storage = creerStockage();
+    const service = creerService(200, storage);
+    const [expediteur, destinataire, tiers] = await Promise.all([
+      makeUtilisateur(),
+      makeUtilisateur(),
+      makeUtilisateur(),
+    ]);
+    const fichier = await deposer(expediteur.id);
+    await expect(storage.trouver(fichier.id, enTantQue(destinataire.id))).rejects.toBeInstanceOf(NotFoundException);
+
+    const message = await service.create(
+      { destinataireIds: [destinataire.id], contenu: 'Voir la note', fichierIds: [fichier.id] },
+      expediteur.id,
+    );
+    expect(message.nombrePieces).toBe(1);
+    expect((await service.findRecus({ page: 1, limit: 20 }, destinataire.id)).data[0].nombrePieces).toBe(1);
+    expect((await service.findOne(message.id, destinataire.id)).pieces).toEqual([
+      { fichierId: fichier.id, nomOriginal: 'note.pdf', typeMime: 'application/pdf', taille: 12 },
+    ]);
+    for (const { id } of [expediteur, destinataire]) {
+      await expect(storage.trouver(fichier.id, enTantQue(id))).resolves.toMatchObject({ entityId: message.id });
+    }
+    await expect(storage.trouver(fichier.id, enTantQue(tiers.id, ['ADMIN']))).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('pièce d’autrui, d’un autre dossier ou déjà jointe : refusée, fichier inchangé', async () => {
+    const service = creerService();
+    const [expediteur, destinataire] = await Promise.all([makeUtilisateur(), makeUtilisateur()]);
+    const libre = await deposer(expediteur.id);
+    const dAutrui = await deposer(destinataire.id);
+    const autreDossier = await deposer(expediteur.id, { entity: 'DossierInscription', entityId: 'd-1' });
+    const envoyer = (...fichierIds: string[]) =>
+      service.create({ destinataireIds: [destinataire.id], contenu: 'x', fichierIds }, expediteur.id);
+
+    await expect(envoyer(libre.id, dAutrui.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(envoyer(libre.id, autreDossier.id)).rejects.toBeInstanceOf(NotFoundException);
+    expect(await prisma.messageInterne.count()).toBe(0);
+    expect((await prisma.fichierStocke.findUniqueOrThrow({ where: { id: libre.id } })).entity).toBeNull();
+
+    // Deux envois simultanés du même fichier : un seul message part.
+    const issues = await Promise.allSettled([envoyer(libre.id), envoyer(libre.id)]);
+    expect(issues.map((i) => i.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await prisma.pieceMessage.count()).toBe(1);
+  });
+
+  it('fichier déposé en se disant rattaché au message d’autrui : ni pièce, ni accès', async () => {
+    const storage = creerStockage();
+    const service = creerService(200, storage);
+    const [expediteur, destinataire, intrus] = await Promise.all([
+      makeUtilisateur(),
+      makeUtilisateur(),
+      makeUtilisateur(),
+    ]);
+    const message = await service.create({ destinataireIds: [destinataire.id], contenu: 'x' }, expediteur.id);
+    const faux = await deposer(intrus.id, { entity: 'MessageInterne', entityId: message.id });
+
+    expect((await service.findOne(message.id, destinataire.id)).pieces).toEqual([]);
+    await expect(storage.trouver(faux.id, enTantQue(destinataire.id))).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('create : compte désactivé refusé, ni message ni audit', async () => {

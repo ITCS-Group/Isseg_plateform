@@ -5,7 +5,11 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { PaginatedDestinatairesDto, RechercheDestinatairesQueryDto } from './dto/destinataires.dto';
 import { ListMessageQueryDto } from './dto/list-message-query.dto';
-import { MessageResponseDto, PaginatedMessageResponseDto } from './dto/message.response.dto';
+import {
+  MessageDetailResponseDto,
+  MessageResponseDto,
+  PaginatedMessageResponseDto,
+} from './dto/message.response.dto';
 import { MessageService } from './message.service';
 
 @ApiTags('Messagerie interne')
@@ -18,8 +22,11 @@ export class MessageController {
   @ApiOperation({ summary: 'Envoyer un message interne à un ou plusieurs destinataires' })
   @ApiBody({ type: CreateMessageDto })
   @ApiResponse({ status: 201, type: MessageResponseDto })
-  @ApiResponse({ status: 400, description: 'Trop de destinataires ou message trop long' })
-  @ApiResponse({ status: 404, description: 'Un ou plusieurs destinataires introuvables ou inactifs' })
+  @ApiResponse({ status: 400, description: 'Trop de destinataires ou de pièces, ou message trop long' })
+  @ApiResponse({
+    status: 404,
+    description: 'Destinataire introuvable ou inactif, pièce absente de vos dépôts ou déjà jointe',
+  })
   @ApiResponse({ status: 429, description: 'Trop de destinataires atteints sur une heure' })
   create(
     @Body() dto: CreateMessageDto,
@@ -62,13 +69,13 @@ export class MessageController {
   @Get(':id')
   @ApiOperation({ summary: 'Détail d’un message' })
   @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({ status: 200, type: MessageDetailResponseDto })
   @ApiResponse({ status: 403, description: 'Ni expéditeur ni destinataire de ce message' })
   @ApiResponse({ status: 404, description: 'Message introuvable' })
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<MessageResponseDto> {
+  ): Promise<MessageDetailResponseDto> {
     return this.messageService.findOne(id, user.id);
   }
 }

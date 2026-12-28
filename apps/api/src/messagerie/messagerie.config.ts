@@ -15,11 +15,14 @@ const LIMITES = {
   destinatairesParHeure: { cle: 'MESSAGERIE_DESTINATAIRES_PAR_HEURE', defaut: 200, max: 100_000 },
   /** Longueur du message, en caractères. */
   contenuMax: { cle: 'MESSAGERIE_CONTENU_MAX', defaut: 5_000, max: 20_000 },
+  /** Pièces jointes à un message ; taille et types : voir STORAGE_*. */
+  piecesMax: { cle: 'MESSAGERIE_PIECES_MAX', defaut: 5, max: 20 },
 } as const;
 
 /** Plafonds absolus, contrôlés par le DTO quelle que soit la configuration. */
 export const DESTINATAIRES_PLAFOND = LIMITES.destinatairesMax.max;
 export const CONTENU_PLAFOND = LIMITES.contenuMax.max;
+export const PIECES_PLAFOND = LIMITES.piecesMax.max;
 
 export type ConfigMessagerie = { [K in keyof typeof LIMITES]: number };
 

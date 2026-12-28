@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -7,16 +8,22 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleInit,
 } from '@nestjs/common';
 import { CategorieNotification, Prisma } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import type { PaginationMetaDto } from '../common/dto/pagination.dto';
 import { PrismaService } from '../database/prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { StorageService } from '../storage/storage.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import type { PaginatedDestinatairesDto, RechercheDestinatairesQueryDto } from './dto/destinataires.dto';
 import { ListMessageQueryDto } from './dto/list-message-query.dto';
-import { MessageResponseDto, PaginatedMessageResponseDto } from './dto/message.response.dto';
+import {
+  MessageDetailResponseDto,
+  MessageResponseDto,
+  PaginatedMessageResponseDto,
+} from './dto/message.response.dto';
 import { CONFIG_MESSAGERIE, type ConfigMessagerie } from './messagerie.config';
 
 const UNE_HEURE_MS = 3_600_000;
@@ -29,12 +36,21 @@ const MESSAGE_SELECT = {
   createdAt: true,
   expediteur: { select: { nom: true, prenom: true } },
   destinataires: { select: { id: true, nom: true, prenom: true } },
+  _count: { select: { pieces: true } },
+} satisfies Prisma.MessageInterneSelect;
+
+const MESSAGE_DETAIL_SELECT = {
+  ...MESSAGE_SELECT,
+  pieces: {
+    select: { fichier: { select: { id: true, nomOriginal: true, typeMime: true, taille: true } } },
+    orderBy: [{ fichier: { nomOriginal: 'asc' } }, { id: 'asc' }],
+  },
 } satisfies Prisma.MessageInterneSelect;
 
 type MessageRow = Prisma.MessageInterneGetPayload<{ select: typeof MESSAGE_SELECT }>;
 
 @Injectable()
-export class MessageService {
+export class MessageService implements OnModuleInit {
   private readonly logger = new Logger(MessageService.name);
 
   constructor(
@@ -42,7 +58,21 @@ export class MessageService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     @Inject(CONFIG_MESSAGERIE) private readonly limites: ConfigMessagerie,
+    private readonly storage: StorageService,
   ) {}
+
+  /** Une pièce jointe se lit par les destinataires du message (et son déposant, l'expéditeur). */
+  onModuleInit(): void {
+    this.storage.enregistrerRegleAcces('MessageInterne', async (utilisateur, fichier) => {
+      const recue = await this.prisma.pieceMessage.count({
+        where: {
+          fichierId: fichier.id,
+          message: { destinataires: { some: { id: utilisateur.id } } },
+        },
+      });
+      return recue > 0;
+    });
+  }
 
   /**
    * Envoie un message à des comptes actifs. Le quota horaire, le message et sa
@@ -52,7 +82,8 @@ export class MessageService {
    */
   async create(dto: CreateMessageDto, expediteurId: string): Promise<MessageResponseDto> {
     const destinataireIds = [...new Set(dto.destinataireIds)];
-    const { destinatairesMax, contenuMax } = this.limites;
+    const fichierIds = [...new Set(dto.fichierIds ?? [])];
+    const { destinatairesMax, contenuMax, piecesMax } = this.limites;
     if (destinataireIds.length > destinatairesMax) {
       throw new BadRequestException(
         `Un message ne peut pas avoir plus de ${destinatairesMax} destinataires.`,
@@ -60,6 +91,9 @@ export class MessageService {
     }
     if (dto.contenu.length > contenuMax) {
       throw new BadRequestException(`Un message ne peut pas dépasser ${contenuMax} caractères.`);
+    }
+    if (fichierIds.length > piecesMax) {
+      throw new BadRequestException(`Un message ne peut pas avoir plus de ${piecesMax} pièces jointes.`);
     }
 
     const created = await this.prisma.$transaction(
@@ -75,11 +109,15 @@ export class MessageService {
           throw new NotFoundException('Un ou plusieurs destinataires sont introuvables.');
         }
 
+        const messageId = randomUUID();
+        await this.reserverFichiers(tx, fichierIds, expediteurId, messageId);
         const message = await tx.messageInterne.create({
           data: {
+            id: messageId,
             expediteurId,
             contenu: dto.contenu,
             destinataires: { connect: destinataireIds.map((id) => ({ id })) },
+            pieces: { create: fichierIds.map((fichierId) => ({ fichierId })) },
           },
           select: MESSAGE_SELECT,
         });
@@ -88,7 +126,11 @@ export class MessageService {
           entity: 'MessageInterne',
           entityId: message.id,
           actorId: expediteurId,
-          details: { destinataires: destinataireIds.length, longueur: dto.contenu.length },
+          details: {
+            destinataires: destinataireIds.length,
+            longueur: dto.contenu.length,
+            pieces: fichierIds,
+          },
         });
         // Sans le contenu : la notification n'en garde pas une copie.
         await this.notifications.notifier(
@@ -111,6 +153,30 @@ export class MessageService {
 
     this.logger.log(`Message créé (id: ${created.id}, expediteurId: ${expediteurId})`);
     return this.toDto(created);
+  }
+
+  /**
+   * Rattache au message des fichiers déposés par l'expéditeur et encore libres.
+   * La condition porte sur l'écriture : un même fichier ne part pas dans deux
+   * envois simultanés, et le fichier d'autrui ou d'un autre dossier est refusé
+   * comme un fichier absent.
+   */
+  private async reserverFichiers(
+    tx: Prisma.TransactionClient,
+    fichierIds: string[],
+    expediteurId: string,
+    messageId: string,
+  ): Promise<void> {
+    if (fichierIds.length === 0) return;
+    const { count } = await tx.fichierStocke.updateMany({
+      where: { id: { in: fichierIds }, deposeParId: expediteurId, entity: null },
+      data: { entity: 'MessageInterne', entityId: messageId },
+    });
+    if (count !== fichierIds.length) {
+      throw new NotFoundException(
+        'Une ou plusieurs pièces sont introuvables parmi vos dépôts, ou déjà jointes.',
+      );
+    }
   }
 
   private async verifierQuotaHoraire(
@@ -212,8 +278,11 @@ export class MessageService {
     return { data: rows.map(this.toDto), meta };
   }
 
-  async findOne(id: string, utilisateurId: string): Promise<MessageResponseDto> {
-    const row = await this.prisma.messageInterne.findUnique({ where: { id }, select: MESSAGE_SELECT });
+  async findOne(id: string, utilisateurId: string): Promise<MessageDetailResponseDto> {
+    const row = await this.prisma.messageInterne.findUnique({
+      where: { id },
+      select: MESSAGE_DETAIL_SELECT,
+    });
     if (!row) {
       throw new NotFoundException(`Message introuvable (id: ${id})`);
     }
@@ -224,7 +293,10 @@ export class MessageService {
       throw new ForbiddenException("Vous n'avez pas accès à ce message.");
     }
 
-    return this.toDto(row);
+    return {
+      ...this.toDto(row),
+      pieces: row.pieces.map(({ fichier: { id: fichierId, ...fichier } }) => ({ fichierId, ...fichier })),
+    };
   }
 
   private toDto(row: MessageRow): MessageResponseDto {
@@ -235,6 +307,7 @@ export class MessageService {
       expediteurPrenom: row.expediteur.prenom,
       destinataires: row.destinataires,
       contenu: row.contenu,
+      nombrePieces: row._count.pieces,
       date: row.date,
       createdAt: row.createdAt,
     };

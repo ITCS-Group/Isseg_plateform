@@ -1782,8 +1782,24 @@ model MessageInterne {
 
   expediteur    Utilisateur   @relation("MessageExpediteur", fields: [expediteurId], references: [id])
   destinataires Utilisateur[] @relation("MessageDestinataires")
+  pieces        PieceMessage[]
 
   @@index([expediteurId])
+}
+
+/// Pièce jointe à un message, par son expéditeur, au moment de l'envoi. Fait
+/// foi pour l'accès des destinataires au fichier : `FichierStocke.entity` est
+/// indicatif.
+model PieceMessage {
+  id        String   @id @default(uuid())
+  messageId String
+  fichierId String   @unique
+  createdAt DateTime @default(now())
+
+  message MessageInterne @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  fichier FichierStocke  @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+
+  @@index([messageId])
 }
 
 // ----------------------------------------------------
@@ -2027,6 +2043,8 @@ model FichierStocke {
   pieceConge       PieceConge?
   /// Pièce jointe à un ordre de recettes (F-05).
   pieceRecette     PieceOrdreRecettes?
+  /// Pièce jointe à un message interne.
+  pieceMessage     PieceMessage?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
