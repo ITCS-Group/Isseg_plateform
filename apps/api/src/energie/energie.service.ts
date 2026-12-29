@@ -95,6 +95,7 @@ type NiveauActuel = { niveauLitres: Decimal; releveLe: Date };
 const GROUPE_INTROUVABLE = 'Groupe électrogène introuvable';
 const RELEVE_INTROUVABLE = 'Relevé de carburant introuvable';
 const COUPURE_INTROUVABLE = 'Coupure de courant introuvable';
+const CLE_DEJA_UTILISEE = 'Clé d’idempotence déjà utilisée pour une autre saisie';
 const MESSAGE_VERSION = 'L’enregistrement a été modifié entre-temps : relire puis recommencer';
 
 const decimal = (valeur: string): Decimal => new Prisma.Decimal(valeur);
@@ -283,6 +284,20 @@ export class EnergieService {
       throw new BadRequestException('La quantité livrée doit être strictement positive');
     }
 
+    return this.sansDoublon(
+      dto.cleIdempotence,
+      (cle) => this.rejouerReleve(cle, groupeId, user),
+      () => this.creerReleve(groupeId, dto, { releveLe, niveau, livraison, quantite }, user),
+    );
+  }
+
+  private async creerReleve(
+    groupeId: string,
+    dto: SaisirReleveCarburantDto,
+    mesure: { releveLe: Date; niveau: Decimal; livraison: boolean; quantite: Decimal | null },
+    user: Appelant,
+  ): Promise<ReleveEtGroupeDto> {
+    const { releveLe, niveau, livraison, quantite } = mesure;
     return this.prisma.$transaction(async (tx) => {
       await this.verrouillerGroupe(tx, groupeId);
       const groupe = await tx.groupeElectrogene.findUniqueOrThrow({
@@ -311,6 +326,7 @@ export class EnergieService {
           fournisseur: livraison ? (dto.fournisseur ?? null) : null,
           observations: dto.observations ?? null,
           saisiParId: user.id,
+          cleIdempotence: dto.cleIdempotence ?? null,
         },
         select: RELEVE_SELECT,
       });
@@ -459,6 +475,19 @@ export class EnergieService {
     if (dto.groupeDemarre && !dto.groupeId) {
       throw new BadRequestException('Indiquer le groupe électrogène démarré');
     }
+    return this.sansDoublon(
+      dto.cleIdempotence,
+      (cle) => this.rejouerCoupure(cle, user),
+      () => this.creerCoupure(dto, debut, fin, user),
+    );
+  }
+
+  private async creerCoupure(
+    dto: DeclarerCoupureDto,
+    debut: Date,
+    fin: Date | null,
+    user: Appelant,
+  ): Promise<CoupureCourantDto> {
     const coupure = await this.prisma.$transaction(async (tx) => {
       if (dto.groupeId) await this.groupeExiste(dto.groupeId, tx);
       const creee = await tx.coupureCourant.create({
@@ -469,6 +498,7 @@ export class EnergieService {
           groupeDemarre: dto.groupeDemarre,
           observations: dto.observations ?? null,
           saisieParId: user.id,
+          cleIdempotence: dto.cleIdempotence ?? null,
         },
         select: COUPURE_SELECT,
       });
@@ -658,6 +688,52 @@ export class EnergieService {
     const local = await tx.local.findUnique({ where: { id: localId }, select: { actif: true } });
     if (!local) throw new NotFoundException('Local introuvable');
     if (!local.actif) throw new UnprocessableEntityException('Local désactivé');
+  }
+
+  /**
+   * Création protégée par la clé du client : après une coupure du réseau, le
+   * même envoi rend la première saisie au lieu d'en ajouter une. L'unicité de
+   * la clé en base départage deux envois simultanés.
+   */
+  private async sansDoublon<T>(
+    cle: string | undefined,
+    rejouer: (cle: string) => Promise<T | null>,
+    creer: () => Promise<T>,
+  ): Promise<T> {
+    if (!cle) return creer();
+    const existant = await rejouer(cle);
+    if (existant) return existant;
+    try {
+      return await creer();
+    } catch (erreur) {
+      if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === 'P2002') {
+        const premier = await rejouer(cle);
+        if (premier) return premier;
+      }
+      throw erreur;
+    }
+  }
+
+  private async rejouerReleve(cle: string, groupeId: string, user: Appelant): Promise<ReleveEtGroupeDto | null> {
+    const releve = await this.prisma.releveCarburant.findUnique({
+      where: { cleIdempotence: cle },
+      select: RELEVE_SELECT,
+    });
+    if (!releve) return null;
+    if (releve.saisiParId !== user.id || releve.groupeId !== groupeId) {
+      throw new ConflictException(CLE_DEJA_UTILISEE);
+    }
+    return { releve: this.versReleve(releve), groupe: await this.detailGroupe(groupeId) };
+  }
+
+  private async rejouerCoupure(cle: string, user: Appelant): Promise<CoupureCourantDto | null> {
+    const coupure = await this.prisma.coupureCourant.findUnique({
+      where: { cleIdempotence: cle },
+      select: COUPURE_SELECT,
+    });
+    if (!coupure) return null;
+    if (coupure.saisieParId !== user.id) throw new ConflictException(CLE_DEJA_UTILISEE);
+    return this.versCoupure(coupure);
   }
 
   /** Verrou de la ligne du groupe : niveau courant et alerte calculés sans concurrence. */

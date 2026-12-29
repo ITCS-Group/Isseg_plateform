@@ -218,6 +218,14 @@ export class SaisirReleveCarburantDto {
   @MinLength(1)
   @MaxLength(1000)
   observations?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Clé d’idempotence : renvoyer la même clé rejoue la saisie sans doublon',
+  })
+  @IsOptional()
+  @IsUUID()
+  cleIdempotence?: string;
 }
 
 export class AnnulerReleveCarburantDto extends Motive {}
@@ -347,6 +355,14 @@ export class DeclarerCoupureDto {
   @MinLength(1)
   @MaxLength(1000)
   observations?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Clé d’idempotence : renvoyer la même clé rejoue la saisie sans doublon',
+  })
+  @IsOptional()
+  @IsUUID()
+  cleIdempotence?: string;
 }
 
 export class TerminerCoupureDto extends Versionne {
