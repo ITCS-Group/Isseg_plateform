@@ -43,4 +43,5 @@ export interface MessageDetailResponseDto extends MessageResponseDto {
 /** Collègue trouvé par GET /messages/destinataires. */
 export interface DestinatairePossible extends DestinataireDto {
   poste: string;
+  departement: string | null;
 }
