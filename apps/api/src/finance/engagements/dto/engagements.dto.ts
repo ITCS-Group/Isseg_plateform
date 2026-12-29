@@ -16,6 +16,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { PaginationDto, PaginationMetaDto } from '../../../common/dto/pagination.dto';
+import { ActeurFinanceDto } from '../../common/acteur.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -291,6 +292,7 @@ export class HistoriqueEngagementDto {
   @ApiProperty({ nullable: true, type: String }) motif: string | null;
   @ApiProperty({ nullable: true, type: Object }) details: unknown;
   @ApiProperty() acteurId: string;
+  @ApiProperty({ type: ActeurFinanceDto }) acteur: ActeurFinanceDto;
   @ApiProperty() createdAt: Date;
 }
 

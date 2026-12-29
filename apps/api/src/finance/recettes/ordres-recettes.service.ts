@@ -21,6 +21,7 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { NumerotationService } from '../../documents/numerotation.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { StorageService } from '../../storage/storage.service';
+import { ACTEUR_SELECT } from '../common/acteur.dto';
 import { CONFIG_RECETTES, type ConfigRecettes } from './recettes.config';
 import {
   AjouterPieceOrdreRecettesDto,
@@ -513,6 +514,7 @@ export class OrdresRecettesService implements OnModuleInit {
             motif: true,
             details: true,
             acteurId: true,
+            acteur: { select: ACTEUR_SELECT },
             createdAt: true,
           },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

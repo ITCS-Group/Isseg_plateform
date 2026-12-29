@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { ACTEUR_SELECT } from '../common/acteur.dto';
 import {
   AlertesMarchesResponseDto,
   AttribuerMarcheDto,
@@ -713,6 +714,7 @@ export class MarchesService {
           motif: true,
           details: true,
           acteurId: true,
+          acteur: { select: ACTEUR_SELECT },
           createdAt: true,
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

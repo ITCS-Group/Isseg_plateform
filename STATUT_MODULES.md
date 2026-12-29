@@ -1215,9 +1215,9 @@ l'agence comptable. Aucun paiement.
   chaque étape, historique. La direction y passe par « Autres espaces ». Les
   notifications ouvrent la fiche. L'écran reprend les rôles par défaut : si
   `ENGAGEMENT_ROLES_*` change, reporter la valeur dans
-  `apps/web/src/app/finance/_lib/engagements.ts`. L'historique de l'API ne
-  donne que l'identifiant des acteurs : la fiche dit l'étape et la date, pas
-  le nom.
+  `apps/web/src/app/finance/_lib/engagements.ts`. L'historique des
+  engagements, mandats, marchés et ordres de recettes donne le nom et le
+  prénom de chaque acteur (`acteur`) ; les fiches ne les affichent pas encore.
 - **Consultations journalisées (25/12/2026, REGLES § 5.3)** : toute lecture
   aboutie des engagements, liquidations et mandats, ordres de recettes,
   subventions, plans de passation et marchés écrit une entrée `READ` dans

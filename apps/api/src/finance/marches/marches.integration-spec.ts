@@ -204,6 +204,13 @@ describe('MarchesService — plans de passation et marchés (F-06)', () => {
       ['EN_EXECUTION', 'CONTROLE'],
       ['CONTROLE', 'LIQUIDE'],
     ]);
+    // Nom et prénom de l'auteur, sans adresse ni autre donnée du compte.
+    expect(detail.historique[0].acteur).toEqual(
+      await prisma.utilisateur.findUniqueOrThrow({
+        where: { id: detail.historique[0].acteurId },
+        select: { nom: true, prenom: true },
+      }),
+    );
     expect(detail.liquidations).toEqual([
       { id: liq.id, numero: liq.numero, montant: '140000000.00', statutMandat: 'PAYE' },
     ]);
