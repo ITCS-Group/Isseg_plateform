@@ -73,6 +73,10 @@ const nonLusPar = (utilisateurId: string): Prisma.MessageInterneWhereInput => ({
   lectures: { none: { utilisateurId } },
 });
 
+/** Forme de comparaison d'un texte cherché : minuscules, sans accents. */
+const sansAccents = (texte: string): string =>
+  texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 @Injectable()
 export class MessageService implements OnModuleInit {
   private readonly logger = new Logger(MessageService.name);
@@ -242,9 +246,9 @@ export class MessageService implements OnModuleInit {
   }
 
   /**
-   * Personnel en activité dont le compte est actif, cherché par son
-   * nom, son poste ou son département : on connaît parfois la fonction, pas la
-   * personne.
+   * Personnel en activité dont le compte est actif, cherché par son nom, son
+   * poste ou son département (on connaît parfois la fonction, pas la personne),
+   * avec ou sans accents.
    * Réservé au personnel : la liste des agents n'est pas ouverte aux étudiants
    * ni aux parents (hypothèse de première version).
    */
@@ -261,20 +265,21 @@ export class MessageService implements OnModuleInit {
     }
 
     const { page, limit } = query;
-    const mots = query.q.split(/\s+/).filter(Boolean);
-    const where: Prisma.PersonnelWhereInput = {
-      actif: true,
-      userId: { not: utilisateurId },
-      utilisateur: { estActif: true },
-      AND: mots.map((mot) => ({
-        OR: [
-          { utilisateur: { nom: { contains: mot, mode: 'insensitive' } } },
-          { utilisateur: { prenom: { contains: mot, mode: 'insensitive' } } },
-          { poste: { contains: mot, mode: 'insensitive' } },
-          { departement: { nom: { contains: mot, mode: 'insensitive' } } },
-        ],
-      })),
-    };
+    const mots = sansAccents(query.q).split(/\s+/).filter(Boolean);
+    // Prisma ne sait pas ignorer les accents : la base désigne les fiches, le
+    // reste de la requête est inchangé. `strpos` prend « % » et « _ » au mot.
+    const trouvees = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT f."id" FROM (
+        SELECT p."id", lower(regexp_replace(
+          normalize(concat_ws(' ', u."nom", u."prenom", p."poste", d."nom"), NFD),
+          '[\\u0300-\\u036f]', '', 'g')) AS "texte"
+        FROM "Personnel" p
+        JOIN "Utilisateur" u ON u."id" = p."userId"
+        LEFT JOIN "Departement" d ON d."id" = p."departementId"
+        WHERE p."actif" AND u."estActif" AND p."userId" <> ${utilisateurId}
+      ) f
+      WHERE NOT EXISTS (SELECT 1 FROM unnest(${mots}::text[]) AS mot WHERE strpos(f."texte", mot) = 0)`;
+    const where: Prisma.PersonnelWhereInput = { id: { in: trouvees.map((f) => f.id) } };
     const [fiches, total] = await Promise.all([
       this.prisma.personnel.findMany({
         where,

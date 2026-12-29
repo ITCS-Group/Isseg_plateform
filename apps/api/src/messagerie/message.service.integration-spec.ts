@@ -148,7 +148,13 @@ describe('Intégration — MessageService (isseg_test)', () => {
     expect(await chercher('humaines')).toEqual([
       { id: bah.id, nom: 'Bah', prenom: 'Moussa', poste: 'Secrétaire', departement: 'Sciences humaines' },
     ]);
-    expect((await chercher('bah sciences secrétaire')).map((p) => p.id)).toEqual([bah.id]);
+    // Avec ou sans accents, dans la recherche comme dans les fiches.
+    for (const q of ['bah sciences secrétaire', 'BAH secretaire', 'SECRÉTAIRE bah', 'bàh']) {
+      expect((await chercher(q)).map((p) => p.id)).toEqual([bah.id]);
+    }
+    // « % » et « _ » sont cherchés tels quels.
+    expect(await chercher('b%h')).toEqual([]);
+    expect(await chercher('__')).toEqual([]);
     expect(await chercher('bah comptable')).toEqual([]);
   });
 

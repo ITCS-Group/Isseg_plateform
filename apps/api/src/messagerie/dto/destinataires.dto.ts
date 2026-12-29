@@ -8,7 +8,7 @@ export class RechercheDestinatairesQueryDto extends PaginationDto {
     minLength: 2,
     maxLength: 100,
     example: 'mamadou bah',
-    description: 'Mots du nom, du prénom, du poste ou du département, dans n’importe quel ordre',
+    description: 'Mots du nom, du prénom, du poste ou du département, dans n’importe quel ordre, avec ou sans accents',
   })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
