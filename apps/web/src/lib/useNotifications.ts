@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { NotificationCenterItem, NotificationCenterProps, NotificationCenterStatus } from "@isseg/ui";
 import { apiFetch, ApiError } from "./api";
 import { useAuthStore } from "./auth";
+import { surMessagesLus } from "./messagesLus";
 import {
   CATEGORIE_NOTIFICATION_LABELS,
   type NotificationCountDto,
@@ -216,6 +217,9 @@ export function useNotifications(): NotificationCenterProps {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [token, request]);
+
+  // Lire un message lit aussi sa notification côté serveur.
+  useEffect(() => surMessagesLus(() => refreshCountRef.current()), []);
 
   // ── Liste ─────────────────────────────────────────────────────────────────
   const loadFirstPage = useCallback(async () => {

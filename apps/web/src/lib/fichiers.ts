@@ -19,16 +19,19 @@ async function erreurApi(res: Response): Promise<ApiError> {
 /**
  * Dépose un fichier pour un objet métier — POST /fichiers (multipart). Le
  * fichier n'est rattaché qu'ensuite, par la route du module concerné. Pas de
- * nouvel essai automatique : chaque dépôt est conservé côté serveur.
+ * nouvel essai automatique : chaque dépôt est conservé côté serveur. Sans
+ * `cible` quand l'objet n'existe pas encore (pièce d'un message à envoyer).
  */
 export async function deposerFichier(
   fichier: File,
-  cible: { entity: string; entityId: string },
+  cible: { entity: string; entityId: string } | null,
   token: string,
 ): Promise<FichierDepose> {
   const corps = new FormData();
-  corps.append("entity", cible.entity);
-  corps.append("entityId", cible.entityId);
+  if (cible) {
+    corps.append("entity", cible.entity);
+    corps.append("entityId", cible.entityId);
+  }
   corps.append("fichier", fichier);
   const res = await fetchAvecSession("/fichiers", { method: "POST", body: corps }, token);
   if (!res.ok) throw await erreurApi(res);
