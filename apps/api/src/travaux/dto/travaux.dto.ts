@@ -231,11 +231,13 @@ export class DemandeTravauxDto {
   @ApiProperty({ nullable: true, type: String }) signalantExterne: string | null;
   @ApiProperty({ nullable: true, type: String }) constat: string | null;
   @ApiProperty({ nullable: true, type: Date }) constateLe: Date | null;
+  @ApiProperty({ nullable: true, type: ActeurTravauxDto }) constatePar: ActeurTravauxDto | null;
   @ApiProperty({ type: [String] }) ouvriers: string[];
   @ApiProperty({ nullable: true, type: Date }) executionLe: Date | null;
   @ApiProperty({ nullable: true, type: String }) rapport: string | null;
   @ApiProperty({ nullable: true, type: Date }) termineLe: Date | null;
   @ApiProperty({ nullable: true, type: Date }) clotureLe: Date | null;
+  @ApiProperty({ nullable: true, type: ActeurTravauxDto }) cloturePar: ActeurTravauxDto | null;
   @ApiProperty({ nullable: true, type: String }) motifAnnulation: string | null;
   @ApiProperty() version: number;
   @ApiProperty() createdAt: Date;
