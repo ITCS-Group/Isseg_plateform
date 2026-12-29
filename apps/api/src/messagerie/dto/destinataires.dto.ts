@@ -8,7 +8,7 @@ export class RechercheDestinatairesQueryDto extends PaginationDto {
     minLength: 2,
     maxLength: 100,
     example: 'mamadou bah',
-    description: 'Mots du nom ou du prénom, dans n’importe quel ordre',
+    description: 'Mots du nom, du prénom, du poste ou du département, dans n’importe quel ordre',
   })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
@@ -23,6 +23,8 @@ export class DestinatairePossibleDto {
   @ApiProperty() nom: string;
   @ApiProperty() prenom: string;
   @ApiProperty() poste: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Nom du département de rattachement' })
+  departement: string | null;
 }
 
 export class PaginatedDestinatairesDto {

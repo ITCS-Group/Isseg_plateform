@@ -116,10 +116,40 @@ describe('Intégration — MessageService (isseg_test)', () => {
     const chercher = (q: string, id: string) => service.chercherDestinataires({ q, page: 1, limit: 20 }, id);
 
     const trouves = await chercher('mamadou BAH', moi.id);
-    expect(trouves.data).toEqual([{ id: autre.id, nom: 'Bah', prenom: 'Mamadou Alpha', poste: 'Secrétaire' }]);
+    expect(trouves.data).toEqual([
+      { id: autre.id, nom: 'Bah', prenom: 'Mamadou Alpha', poste: 'Secrétaire', departement: null },
+    ]);
     expect(trouves.meta.total).toBe(1);
     expect((await chercher('mamadou camara', moi.id)).data).toEqual([]);
     await expect(chercher('bah', etudiant.id)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('chercherDestinataires : par poste ou par département, combinés au nom', async () => {
+    const service = creerService();
+    const moi = await makePersonnel('Sylla', 'Awa');
+    const [bah, camara, parti] = await Promise.all([
+      makePersonnel('Bah', 'Moussa'),
+      makePersonnel('Camara', 'Ibrahima'),
+      makePersonnel('Diallo', 'Fatou', false),
+    ]);
+    const departement = await prisma.departement.create({
+      data: { code: uid('D'), nom: 'Sciences humaines', description: 'Test' },
+    });
+    await prisma.personnel.updateMany({
+      where: { userId: { in: [bah.id, parti.id] } },
+      data: { departementId: departement.id },
+    });
+    await prisma.personnel.update({ where: { userId: camara.id }, data: { poste: 'Agent comptable' } });
+    const chercher = async (q: string) =>
+      (await service.chercherDestinataires({ q, page: 1, limit: 20 }, moi.id)).data;
+
+    expect((await chercher('COMPTABLE')).map((p) => p.id)).toEqual([camara.id]);
+    // Une fiche inactive reste introuvable, quel que soit le critère.
+    expect(await chercher('humaines')).toEqual([
+      { id: bah.id, nom: 'Bah', prenom: 'Moussa', poste: 'Secrétaire', departement: 'Sciences humaines' },
+    ]);
+    expect((await chercher('bah sciences secrétaire')).map((p) => p.id)).toEqual([bah.id]);
+    expect(await chercher('bah comptable')).toEqual([]);
   });
 
   it('findOne : un tiers ne peut pas lire un message qui ne le concerne pas', async () => {
