@@ -69,10 +69,12 @@ export function formatDuree(minutes: number): string {
 }
 
 /**
- * Écriture sans clé d'unicité : après une panne réseau, elle a pu être
- * enregistrée. L'écran invite à vérifier avant de recommencer.
+ * Après une panne réseau, la saisie a pu être enregistrée. Envoyée avec une clé
+ * (`protege`), elle se renvoie sans doublon ; sinon, l'écran invite à vérifier.
  */
-export const messageEcriture = (error: string, liste: string) =>
-  error.startsWith("Erreur réseau")
-    ? `Erreur réseau : actualisez ${liste} pour vérifier que la saisie n'est pas déjà enregistrée avant de recommencer.`
-    : error;
+export const messageEcriture = (error: string, protege: boolean) =>
+  !error.startsWith("Erreur réseau")
+    ? error
+    : protege
+      ? "Erreur réseau : vérifiez votre connexion, puis recommencez. La saisie ne sera pas enregistrée deux fois."
+      : "Erreur réseau : actualisez la page pour vérifier que la saisie n'est pas déjà enregistrée avant de recommencer.";

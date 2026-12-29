@@ -18,6 +18,7 @@ import { MotifForm } from "@/app/etudiant/_components/MotifForm";
 import { ErreurAction } from "@/app/scolarite/_components/ErreurAction";
 import { useAuthStore } from "@/lib/auth";
 import type { CoupureCourant } from "@/lib/types/energie";
+import { useCleEnvoi } from "@/lib/useCleEnvoi";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { CoupureForm, type ContenuCoupure } from "../_components/CoupureForm";
 import { SelectGroupe } from "../_components/SelectGroupe";
@@ -43,6 +44,7 @@ export default function CoupuresPage() {
   const { accessToken, user } = useAuthStore();
   const saisit = saisitEnergie(user?.roles ?? []);
   const { submitting, error: refus, run, reset } = useSubmit();
+  const envoi = useCleEnvoi();
   const [filtres, setFiltres] = useState({ etat: "", du: "", au: "", groupeId: "" });
   const [action, setAction] = useState<{ type: "declarer" | "terminer" | "annuler"; id?: string } | null>(null);
   const [succes, setSucces] = useState("");
@@ -80,6 +82,7 @@ export default function CoupuresPage() {
   async function envoyer(route: string, corps: object, fait: string) {
     const r = await run<CoupureCourant>(route, "POST", corps);
     if (!r) return;
+    envoi.oublier();
     ouvrir(null);
     setSucces(fait);
     refetch();
@@ -104,8 +107,10 @@ export default function CoupuresPage() {
       {action?.type === "declarer" && (
         <CoupureForm
           submitting={submitting}
-          apiError={messageEcriture(refus, "la page")}
-          onSubmit={(contenu: ContenuCoupure) => envoyer(API_COUPURES, contenu, "Coupure enregistrée.")}
+          apiError={messageEcriture(refus, envoi.protege())}
+          onSubmit={(contenu: ContenuCoupure) =>
+            envoyer(API_COUPURES, { ...contenu, cleIdempotence: envoi.clePour(contenu) }, "Coupure enregistrée.")
+          }
           onCancel={() => ouvrir(null)}
         />
       )}
