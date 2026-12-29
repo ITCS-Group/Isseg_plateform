@@ -45,6 +45,9 @@ import type { PaginationDto } from '../common/dto/pagination.dto';
 type Appelant = Pick<AuthenticatedUser, 'id' | 'roles'>;
 type Tx = Prisma.TransactionClient;
 
+/** Le strict nécessaire pour nommer l'auteur d'une action. */
+const ACTEUR_SELECT = { nom: true, prenom: true } satisfies Prisma.UtilisateurSelect;
+
 const DEMANDE_SELECT = {
   id: true,
   local: { select: { id: true, code: true, libelle: true, batiment: true } },
@@ -54,6 +57,7 @@ const DEMANDE_SELECT = {
   urgent: true,
   statut: true,
   signaleParId: true,
+  signalePar: { select: ACTEUR_SELECT },
   signalantExterne: true,
   constat: true,
   constateLe: true,
@@ -73,9 +77,11 @@ const DEVIS_SELECT = {
   statut: true,
   montantTotal: true,
   etabliParId: true,
+  etabliPar: { select: ACTEUR_SELECT },
   soumisLe: true,
   dispenseSeuil: true,
   decideParId: true,
+  decidePar: { select: ACTEUR_SELECT },
   decideLe: true,
   motifRefus: true,
   lignes: {

@@ -212,6 +212,12 @@ export class LocalResumeDto {
   @ApiProperty() batiment: string;
 }
 
+/** Auteur d'une action : nom et prénom seulement, sans adresse ni rôle. */
+export class ActeurTravauxDto {
+  @ApiProperty() nom: string;
+  @ApiProperty() prenom: string;
+}
+
 export class DemandeTravauxDto {
   @ApiProperty() id: string;
   @ApiProperty({ type: LocalResumeDto, nullable: true }) local: LocalResumeDto | null;
@@ -221,6 +227,7 @@ export class DemandeTravauxDto {
   @ApiProperty() urgent: boolean;
   @ApiProperty({ enum: StatutDemandeTravaux }) statut: StatutDemandeTravaux;
   @ApiProperty() signaleParId: string;
+  @ApiProperty({ type: ActeurTravauxDto }) signalePar: ActeurTravauxDto;
   @ApiProperty({ nullable: true, type: String }) signalantExterne: string | null;
   @ApiProperty({ nullable: true, type: String }) constat: string | null;
   @ApiProperty({ nullable: true, type: Date }) constateLe: Date | null;
@@ -248,10 +255,12 @@ export class DevisTravauxDto {
   @ApiProperty({ enum: StatutDevisTravaux }) statut: StatutDevisTravaux;
   @ApiProperty({ example: '170000.00' }) montantTotal: string;
   @ApiProperty() etabliParId: string;
+  @ApiProperty({ type: ActeurTravauxDto }) etabliPar: ActeurTravauxDto;
   @ApiProperty() soumisLe: Date;
   @ApiProperty({ description: 'Validé sans la DAF (montant sous le seuil configuré)' })
   dispenseSeuil: boolean;
   @ApiProperty({ nullable: true, type: String }) decideParId: string | null;
+  @ApiProperty({ nullable: true, type: ActeurTravauxDto }) decidePar: ActeurTravauxDto | null;
   @ApiProperty({ nullable: true, type: Date }) decideLe: Date | null;
   @ApiProperty({ nullable: true, type: String }) motifRefus: string | null;
   @ApiProperty({ type: [LigneDevisResponseDto] }) lignes: LigneDevisResponseDto[];
