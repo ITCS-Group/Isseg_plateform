@@ -27,7 +27,7 @@ function Resultats({
   );
   if (status === "loading") return <LoadingState label="Recherche…" />;
   if (status === "error") return <ErrorState message={error} onRetry={refetch} />;
-  if (!data?.length) return <EmptyState message="Aucun collègue ne correspond. Essayez le nom seul." />;
+  if (!data?.length) return <EmptyState message="Aucun collègue ne correspond. Essayez un seul mot, avec ses accents." />;
   return (
     <>
       <ul id="resultats" className="mt-2 divide-y divide-navy/10 rounded-lg border border-navy/10 bg-white">
@@ -45,7 +45,7 @@ function Resultats({
                   {p.prenom} {p.nom}
                 </span>
                 <span className="block break-words text-xs text-navy/60">
-                  {p.poste}
+                  {[p.poste, p.departement].filter(Boolean).join(" · ")}
                   {deja && " · déjà ajouté"}
                 </span>
               </button>
@@ -111,7 +111,7 @@ export function Destinataires({
                   type="search"
                   maxLength={100}
                   autoComplete="off"
-                  placeholder="Nom ou prénom"
+                  placeholder="Nom, fonction ou département"
                   value={saisie}
                   disabled={disabled}
                   onChange={(e) => setSaisie(e.target.value)}
