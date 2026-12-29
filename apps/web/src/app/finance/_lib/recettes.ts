@@ -104,6 +104,7 @@ export const etapesRecette = (historique: EvenementOrdreRecettes[]) =>
     return {
       label: ACTION_LABELS[h.action],
       le: h.createdAt,
+      par: h.acteur,
       detail: h.action === "MODIFICATION" && champs.length > 0 ? `Changé : ${champs.join(", ")}` : h.motif,
     };
   });

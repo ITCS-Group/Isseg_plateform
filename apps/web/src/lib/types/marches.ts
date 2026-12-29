@@ -1,5 +1,7 @@
 // Miroirs partiels de apps/api/src/finance/marches/dto/marches.dto.ts
 
+import type { Acteur } from "./acteur";
+
 export type StatutMarche =
   | "PLANIFIE"
   | "EN_PASSATION"
@@ -68,6 +70,7 @@ export interface EtapeMarche {
   statutApres: StatutMarche;
   motif: string | null;
   details: { observations?: string } | null;
+  acteur: Acteur;
   createdAt: string;
 }
 

@@ -78,7 +78,7 @@ const ACTION_LABELS: Record<EvenementMandat["action"], string> = {
 };
 
 export const etapesMandat = (historique: EvenementMandat[]) =>
-  historique.map((h) => ({ label: ACTION_LABELS[h.action], le: h.createdAt, detail: h.motif }));
+  historique.map((h) => ({ label: ACTION_LABELS[h.action], le: h.createdAt, par: h.acteur, detail: h.motif }));
 
 // ── Reste à liquider ───────────────────────────────────────────────────────
 

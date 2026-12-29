@@ -1,3 +1,4 @@
+import type { Acteur } from "./acteur";
 import type { PieceJointe } from "@/components/PiecesJointes";
 
 // Miroirs partiels de apps/api/src/finance/recettes/dto/ordres-recettes.dto.ts
@@ -34,6 +35,7 @@ export interface EvenementOrdreRecettes {
   motif: string | null;
   details: { apres?: Record<string, unknown> } | null;
   acteurId: string;
+  acteur: Acteur;
   createdAt: string;
 }
 

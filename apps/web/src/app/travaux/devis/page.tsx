@@ -49,7 +49,7 @@ export default function DevisAValiderPage() {
                     <span className="line-clamp-2 break-words font-medium text-navy">{v.demande.description}</span>
                     <span className="mt-1 block break-words text-sm text-navy/70">{lieuTravaux(v.demande)}</span>
                     <span className="mt-1 block text-xs text-navy/60">
-                      Devis n° {v.rang} établi le {formatDate(v.soumisLe)}
+                      Devis n° {v.rang} établi le {formatDate(v.soumisLe)} par {v.etabliPar.prenom} {v.etabliPar.nom}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-wrap items-center gap-2">

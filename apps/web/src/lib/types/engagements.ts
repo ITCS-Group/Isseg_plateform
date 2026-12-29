@@ -1,5 +1,7 @@
 // Miroirs partiels de apps/api/src/finance/{engagements,types-depense}/dto
 
+import type { Acteur } from "./acteur";
+
 export type StatutEngagement =
   | "BROUILLON"
   | "SOUMIS_CONTROLE"
@@ -74,6 +76,7 @@ export interface EvenementEngagement {
     apres?: Record<string, string | null> | string | null;
   } | null;
   acteurId: string;
+  acteur: Acteur;
   createdAt: string;
 }
 
