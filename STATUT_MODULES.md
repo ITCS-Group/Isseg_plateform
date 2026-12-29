@@ -2052,7 +2052,9 @@ remplacer WhatsApp. Chaque destinataire reçoit une notification « Nouveau
 message », sans le contenu, avec le lien `/messages/:id`.
 
 Écrans livrés (`/messages`) pour tout le personnel : messages reçus et envoyés,
-rédaction avec recherche des destinataires, lecture et réponse. Les anciennes
+rédaction avec recherche des destinataires et pièces jointes, discussion
+complète avec réponse (à l'auteur ou à tous), messages non lus signalés et
+accusés de lecture sur les messages envoyés. Les anciennes
 pages `/enseignant/messages` et `/it/messagerie` y renvoient.
 
 Pièces jointes (API) : l'expéditeur dépose ses fichiers (`POST /fichiers`, sans

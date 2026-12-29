@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Inbox, PenSquare, Send } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
+import { useResource } from "@/app/bibliotheque/_lib/useResource";
+import { useAuthStore } from "@/lib/auth";
+import { surMessagesLus } from "@/lib/messagesLus";
 import { useRoleGuard } from "@/lib/useRoleGuard";
-import { PAGE_ECRIRE, PAGE_ENVOYES, PAGE_MESSAGES, ROLES_ESPACE_MESSAGES } from "./_lib/messages";
+import { API_MESSAGES, PAGE_ECRIRE, PAGE_ENVOYES, PAGE_MESSAGES, ROLES_ESPACE_MESSAGES } from "./_lib/messages";
 
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "recus", label: "Reçus", icon: Inbox, href: PAGE_MESSAGES },
@@ -26,6 +29,21 @@ export default function MessagesLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { accessToken } = useAuthStore();
+  // Simple repère : un échec n'affiche pas de nombre, sans gêner la lecture.
+  const { data: nonLus, reload } = useResource<{ count: number }>(
+    `${API_MESSAGES}/non-lus/compte`,
+    accessToken,
+    allowed,
+  );
+  // Relu à chaque changement de page, et dès que des messages sont lus.
+  const pageLue = useRef(pathname);
+  useEffect(() => {
+    if (pageLue.current === pathname) return;
+    pageLue.current = pathname;
+    void reload();
+  }, [pathname, reload]);
+  useEffect(() => surMessagesLus(() => void reload()), [reload]);
 
   if (status !== "ready" || !user) {
     return (
@@ -68,7 +86,7 @@ export default function MessagesLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <AppSidebar
         banner="Messages"
-        items={NAV_ENTRIES}
+        items={NAV_ENTRIES.map((e) => (e.key === "recus" ? { ...e, badge: nonLus?.count } : e))}
         activeKey={NAV_ENTRIES.find((e) => e.href === pathname)?.key ?? "recus"}
         onSelect={(key) => {
           const entry = NAV_ENTRIES.find((e) => e.key === key);
