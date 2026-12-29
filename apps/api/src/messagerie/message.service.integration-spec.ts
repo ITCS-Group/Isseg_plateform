@@ -134,6 +134,42 @@ describe('Intégration — MessageService (isseg_test)', () => {
     await expect(service.findOne(message.id, destinataire.id)).resolves.toMatchObject({ id: message.id });
   });
 
+  it('fil : chacun ne voit que les messages envoyés ou reçus par lui', async () => {
+    const service = creerService();
+    const [awa, bah, camara, tiers] = await Promise.all([
+      makeUtilisateur('Sylla', 'Awa'),
+      makeUtilisateur('Bah', 'Moussa'),
+      makeUtilisateur('Camara', 'Ibrahima'),
+      makeUtilisateur(),
+    ]);
+    const PAGE = { page: 1, limit: 20 };
+    const m1 = await service.create({ destinataireIds: [bah.id], contenu: 'Question' }, awa.id);
+    const m2 = await service.create({ destinataireIds: [awa.id], contenu: 'Réponse', reponseAId: m1.id }, bah.id);
+    // Camara n'est ajouté qu'à la troisième étape.
+    const m3 = await service.create(
+      { destinataireIds: [bah.id, camara.id], contenu: 'Suite', reponseAId: m2.id },
+      awa.id,
+    );
+    await service.create({ destinataireIds: [bah.id], contenu: 'Autre sujet' }, awa.id);
+
+    const fil = await service.findFil(m2.id, PAGE, awa.id);
+    expect(fil.data.map((m) => [m.contenu, m.reponseAId])).toEqual([
+      ['Suite', m2.id],
+      ['Réponse', m1.id],
+      ['Question', null],
+    ]);
+    expect(fil.meta.total).toBe(3);
+    expect((await service.findFil(m1.id, { page: 2, limit: 2 }, bah.id)).data.map((m) => m.contenu)).toEqual(['Question']);
+    expect((await service.findFil(m3.id, PAGE, camara.id)).data.map((m) => m.contenu)).toEqual(['Suite']);
+
+    await expect(service.findFil(m1.id, PAGE, camara.id)).rejects.toBeInstanceOf(ForbiddenException);
+    const nombre = await prisma.messageInterne.count();
+    await expect(
+      service.create({ destinataireIds: [awa.id], contenu: 'x', reponseAId: m1.id }, tiers.id),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(await prisma.messageInterne.count()).toBe(nombre);
+  });
+
   it('pièce jointe : lue par l’expéditeur et le destinataire, par personne d’autre', async () => {
     const storage = creerStockage();
     const service = creerService(200, storage);

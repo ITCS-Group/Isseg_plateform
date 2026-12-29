@@ -43,4 +43,12 @@ export class CreateMessageDto {
   @ArrayMaxSize(PIECES_PLAFOND)
   @IsUUID('4', { each: true })
   fichierIds?: string[];
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Message auquel celui-ci répond, reçu ou envoyé par l’expéditeur : les deux forment un fil.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  reponseAId?: string;
 }
