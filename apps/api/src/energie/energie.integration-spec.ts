@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -298,6 +299,46 @@ describe('Intégration — groupes électrogènes et relevés (MB-02)', () => {
     await expect(energie.bilan(groupe.id, { du: ilYa(0), au: ilYa(10) })).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+});
+
+describe('Intégration — saisies rejouées (clé d’idempotence)', () => {
+  const erreurCle = /Clé d’idempotence déjà utilisée/;
+
+  it('relevé : même envoi répété ou simultané → une ligne, un audit ; clé d’autrui ou d’un autre groupe : 409', async () => {
+    const { groupe, charge, admin } = await scenario();
+    const autre = await energie.creerGroupe(
+      { code: uid('GF').toUpperCase().slice(0, 30), libelle: 'Groupe B', capaciteLitres: '500' },
+      admin,
+    );
+    const dto = {
+      type: TypeReleveCarburant.NIVEAU,
+      releveLe: ilYa(5),
+      niveauLitres: '300',
+      cleIdempotence: randomUUID(),
+    };
+    const envois = await Promise.all([1, 2, 3].map(() => energie.saisirReleve(groupe.id, dto, charge)));
+    const rejoue = await energie.saisirReleve(groupe.id, dto, charge);
+    expect(new Set([...envois, rejoue].map((r) => r.releve.id)).size).toBe(1);
+    expect(rejoue.groupe.niveauActuelLitres).toBe('300.00');
+    expect(await prisma.releveCarburant.count()).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entity: 'ReleveCarburant' } })).toBe(1);
+    await expect(energie.saisirReleve(groupe.id, dto, admin)).rejects.toThrow(erreurCle);
+    await expect(energie.saisirReleve(autre.id, dto, charge)).rejects.toThrow(erreurCle);
+    // Sans clé, deux saisies identiques restent deux saisies.
+    await energie.saisirReleve(groupe.id, { ...dto, cleIdempotence: undefined }, charge);
+    expect(await prisma.releveCarburant.count()).toBe(2);
+  });
+
+  it('coupure : même envoi répété ou simultané → une ligne ; clé d’autrui : 409', async () => {
+    const { charge, admin } = await scenario();
+    const dto = { debut: ilYa(60), groupeDemarre: false, cleIdempotence: randomUUID() };
+    const envois = await Promise.all([1, 2, 3].map(() => energie.declarerCoupure(dto, charge)));
+    const rejoue = await energie.declarerCoupure(dto, charge);
+    expect(new Set([...envois, rejoue].map((c) => c.id)).size).toBe(1);
+    expect(await prisma.coupureCourant.count()).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entity: 'CoupureCourant' } })).toBe(1);
+    await expect(energie.declarerCoupure(dto, admin)).rejects.toThrow(erreurCle);
   });
 });
 

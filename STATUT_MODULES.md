@@ -1886,6 +1886,9 @@ recommencer.
   consommation estimée, coupures du groupe ; un an au plus) ; `GET` et `POST
   /coupures-courant` (filtres `du`, `au`, `groupeId`, `enCours`),
   `POST /coupures-courant/:id/fin`, `POST /coupures-courant/:id/annulation`.
+- **Réseau coupé pendant l'envoi** : relevés et coupures acceptent une clé
+  d'idempotence facultative (`cleIdempotence`) ; renvoyer la même clé rend la
+  première saisie au lieu d'en ajouter une. Les écrans ne l'envoient pas encore.
 - **Modèles** : `GroupeElectrogene` (code, local B-08 facultatif, capacité,
   seuil propre facultatif, état d'alerte), `ReleveCarburant` (`NIVEAU` ou
   `APPROVISIONNEMENT` : quantité livrée, montant et fournisseur facultatifs),

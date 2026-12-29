@@ -3262,6 +3262,8 @@ model ReleveCarburant {
   annuleLe        DateTime?
   annuleParId     String?
   motifAnnulation String?
+  /// Clé fournie par le client pour rejouer une saisie sans doublon.
+  cleIdempotence  String?             @unique
   createdAt       DateTime            @default(now())
 
   groupe    GroupeElectrogene @relation(fields: [groupeId], references: [id], onDelete: Restrict)
@@ -3285,6 +3287,8 @@ model CoupureCourant {
   annuleeLe       DateTime?
   annuleeParId    String?
   motifAnnulation String?
+  /// Clé fournie par le client pour rejouer une saisie sans doublon.
+  cleIdempotence  String?   @unique
   /// Verrou optimiste (fin de coupure, annulation).
   version         Int       @default(1)
   createdAt       DateTime  @default(now())
