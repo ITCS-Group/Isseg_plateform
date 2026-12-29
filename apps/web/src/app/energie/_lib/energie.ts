@@ -76,5 +76,5 @@ export const messageEcriture = (error: string, protege: boolean) =>
   !error.startsWith("Erreur réseau")
     ? error
     : protege
-      ? "Erreur réseau : vérifiez votre connexion, puis recommencez. La saisie ne sera pas enregistrée deux fois."
+      ? "Erreur réseau : vérifiez votre connexion, puis renvoyez sans rien changer. La saisie ne sera pas enregistrée deux fois."
       : "Erreur réseau : actualisez la page pour vérifier que la saisie n'est pas déjà enregistrée avant de recommencer.";
