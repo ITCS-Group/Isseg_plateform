@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
+import type { AuditEntity } from '../common/audit/audit.types';
 import type { PaginationMetaDto } from '../common/dto/pagination.dto';
 import { PrismaService } from '../database/prisma/prisma.service';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
@@ -263,6 +264,38 @@ export class NotificationsService {
 
       return this.findOwnedOrThrow(tx, id, utilisateurId);
     });
+  }
+
+  /**
+   * API interne : lit les notifications d'un utilisateur sur des objets qu'il
+   * vient d'ouvrir ailleurs que par la cloche (ex. un message, depuis sa liste).
+   */
+  async marquerLuesPourObjets(
+    tx: Prisma.TransactionClient,
+    entity: AuditEntity,
+    entityIds: string[],
+    utilisateurId: string,
+  ): Promise<void> {
+    const concernees = await tx.notification.findMany({
+      where: { destinataireId: utilisateurId, entity, entityId: { in: entityIds }, lueLe: null },
+      select: { id: true },
+    });
+    if (concernees.length === 0) return;
+    const maintenant = new Date();
+    await tx.notification.updateMany({
+      where: { id: { in: concernees.map((n) => n.id) }, lueLe: null },
+      data: { lueLe: maintenant },
+    });
+    await this.audit.recordMany(
+      tx,
+      concernees.map((n) => ({
+        action: 'UPDATE' as const,
+        entity: 'Notification' as const,
+        entityId: n.id,
+        actorId: utilisateurId,
+        details: { operation: 'LECTURE', lueLe: maintenant.toISOString() },
+      })),
+    );
   }
 
   async markAllAsRead(utilisateurId: string): Promise<{ count: number }> {

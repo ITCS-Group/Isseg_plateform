@@ -2067,6 +2067,12 @@ au plus ancien. Chacun n'y voit que les messages qu'il a envoyés ou reçus : un
 personne ajoutée en cours d'échange ne lit pas ce qui précède. Les messages
 antérieurs à cette version ne sont pas regroupés.
 
+Accusés de lecture (API) : `PATCH /messages/lecture` date la première lecture des
+messages reçus et lit leurs notifications ; `GET /messages/non-lus/compte` donne
+le nombre de messages non lus. L'expéditeur voit qui a lu et quand (hypothèse à
+confirmer) ; un destinataire ne sait pas si les autres ont lu. Les messages
+antérieurs à cette version restent « non lus » jusqu'à leur ouverture.
+
 - **Hypothèses V1 à confirmer avec l'ISSEG** :
   - 5 pièces au plus par message (`MESSAGERIE_PIECES_MAX`), mêmes types et taille
     que les autres dépôts (`STORAGE_*`) ;
@@ -2074,8 +2080,6 @@ antérieurs à cette version ne sont pas regroupés.
     le personnel en activité ; la réponse donne nom, prénom et poste ;
   - l'envoi lui-même reste ouvert à tout compte qui connaît l'identifiant du
     destinataire, donc à une réponse d'un étudiant à un agent.
-- **Limites** : pas d'état « lu »
-  sur le message (la notification, elle, se marque lue).
 - **Emploi du temps de l'enseignant** : aucun modèle ni règle dans le dépôt ;
   à cadrer avec l'ISSEG avant tout développement.
 

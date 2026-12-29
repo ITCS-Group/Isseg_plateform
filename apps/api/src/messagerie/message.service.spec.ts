@@ -19,8 +19,10 @@ const MESSAGE_ROW = {
   createdAt: new Date(),
   expediteur: { nom: 'Bah', prenom: 'Mamadou' },
   destinataires: [{ id: 'user-2', nom: 'Diallo', prenom: 'Fatou' }],
-  _count: { pieces: 0 },
+  reponseAId: null,
+  _count: { pieces: 0, lectures: 1 },
   pieces: [] as unknown[],
+  lectures: [{ utilisateurId: 'user-2', luLe: new Date('2026-12-28T10:00:00Z') }],
 };
 
 describe('MessageService', () => {
@@ -225,11 +227,21 @@ describe('MessageService', () => {
       expect(result.id).toBe('msg-1');
     });
 
+    it('accusés : détaillés à l’expéditeur seulement, sa propre lecture au destinataire', async () => {
+      const { lectures } = MESSAGE_ROW;
+      expect(await service.findOne('msg-1', 'user-1')).toMatchObject({ luLe: null, nombreLectures: 1, lectures });
+      expect(await service.findOne('msg-1', 'user-2')).toMatchObject({
+        luLe: lectures[0].luLe,
+        nombreLectures: null,
+        lectures: [],
+      });
+    });
+
     it('pièces jointes dans le détail, sans information interne', async () => {
       const fichier = { nomOriginal: 'note.pdf', typeMime: 'application/pdf', taille: 12 };
       prisma.messageInterne.findUnique.mockResolvedValue({
         ...MESSAGE_ROW,
-        _count: { pieces: 1 },
+        _count: { pieces: 1, lectures: 0 },
         pieces: [{ fichier: { id: 'f-1', ...fichier } }],
       });
       const result = await service.findOne('msg-1', 'user-2');

@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { PaginatedDestinatairesDto, RechercheDestinatairesQueryDto } from './dto/destinataires.dto';
+import { CompteMessagesDto, MarquerLusDto } from './dto/lecture-message.dto';
 import { ListMessageQueryDto } from './dto/list-message-query.dto';
 import {
   MessageDetailResponseDto,
@@ -67,6 +68,28 @@ export class MessageController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaginatedDestinatairesDto> {
     return this.messageService.chercherDestinataires(query, user.id);
+  }
+
+  @Get('non-lus/compte')
+  @ApiOperation({ summary: 'Compter mes messages reçus et non lus' })
+  @ApiResponse({ status: 200, type: CompteMessagesDto })
+  compterNonLus(@CurrentUser() user: AuthenticatedUser): Promise<CompteMessagesDto> {
+    return this.messageService.compterNonLus(user.id);
+  }
+
+  @Patch('lecture')
+  @ApiOperation({
+    summary: 'Marquer comme lus des messages reçus',
+    description:
+      'Renvoie le nombre de messages passés à l’état lu. Un message déjà lu, inconnu ou non ' +
+      'reçu est ignoré : l’appel peut être rejoué. Les notifications de ces messages sont lues aussi.',
+  })
+  @ApiResponse({ status: 200, type: CompteMessagesDto })
+  marquerLus(
+    @Body() dto: MarquerLusDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<CompteMessagesDto> {
+    return this.messageService.marquerLus(dto.messageIds, user.id);
   }
 
   @Get(':id/fil')
