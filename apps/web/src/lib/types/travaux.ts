@@ -31,11 +31,13 @@ export interface DemandeTravaux {
   signalantExterne: string | null;
   constat: string | null;
   constateLe: string | null;
+  constatePar: Acteur | null;
   ouvriers: string[];
   executionLe: string | null;
   rapport: string | null;
   termineLe: string | null;
   clotureLe: string | null;
+  cloturePar: Acteur | null;
   motifAnnulation: string | null;
   version: number;
   createdAt: string;
