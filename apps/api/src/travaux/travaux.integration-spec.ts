@@ -178,6 +178,8 @@ describe('TravauxService — circuit (MB-01)', () => {
     const nomDe = (id: string) =>
       prisma.utilisateur.findUniqueOrThrow({ where: { id }, select: { nom: true, prenom: true } });
     expect(valide.signalePar).toEqual(await nomDe(s.agent.id));
+    expect(valide.constatePar).toEqual(await nomDe(s.charge.id));
+    expect(valide.cloturePar).toBeNull();
     expect(valide.devis[0].etabliPar).toEqual(await nomDe(valide.devis[0].etabliParId));
     expect(valide.devis[0].decidePar).toEqual(await nomDe(s.daf.id));
 
@@ -189,6 +191,7 @@ describe('TravauxService — circuit (MB-01)', () => {
     await joindre(travaux, d.id, s.charge, TypePieceTravaux.FACTURE);
     await joindre(travaux, d.id, s.charge, TypePieceTravaux.RECU);
     const close = await travaux.cloturer(d.id, { version: 6 }, s.charge);
+    expect(close.cloturePar).toEqual(await nomDe(s.charge.id));
     expect(close).toMatchObject({
       statut: 'CLOTUREE',
       ouvriers: ['M. Bah', 'M. Sow'],
