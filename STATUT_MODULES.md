@@ -1217,7 +1217,7 @@ l'agence comptable. Aucun paiement.
   `ENGAGEMENT_ROLES_*` change, reporter la valeur dans
   `apps/web/src/app/finance/_lib/engagements.ts`. L'historique des
   engagements, mandats, marchés et ordres de recettes donne le nom et le
-  prénom de chaque acteur (`acteur`) ; les fiches ne les affichent pas encore.
+  prénom de chaque acteur (`acteur`), affichés dans les étapes des fiches.
 - **Consultations journalisées (25/12/2026, REGLES § 5.3)** : toute lecture
   aboutie des engagements, liquidations et mandats, ordres de recettes,
   subventions, plans de passation et marchés écrit une entrée `READ` dans
@@ -1766,7 +1766,7 @@ DAF (`/travaux/devis`), lancement, rapport, pièces, clôture et annulation. Un
 compte sans fiche du personnel active y entre, mais l'API refuse son
 signalement. L'API donne le nom et
 le prénom du signalant, de l'auteur du devis et du décideur (`signalePar`,
-`etabliPar`, `decidePar`) ; les écrans ne les affichent pas encore.
+`etabliPar`, `decidePar`), affichés dans les étapes de la fiche.
 
 - **Routes** (préfixe `/demandes-travaux`) : `POST /` (signaler), `GET /`
   (filtres `statut`, `localId`, `corpsMetier`, `urgent`, paginé), `GET /:id`,

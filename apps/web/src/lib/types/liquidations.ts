@@ -1,3 +1,4 @@
+import type { Acteur } from "./acteur";
 import type { StatutDocumentGenere } from "./documents-etudiant";
 
 // Miroirs partiels de apps/api/src/finance/liquidations/dto/liquidations.dto.ts
@@ -30,6 +31,7 @@ export interface EvenementMandat {
   action: "CREATION" | "PRET_A_PAYER" | "PAIEMENT" | "ANNULATION";
   motif: string | null;
   createdAt: string;
+  acteur: Acteur;
 }
 
 export interface LiquidationDetail extends Liquidation {

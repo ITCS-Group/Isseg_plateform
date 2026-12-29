@@ -226,5 +226,6 @@ export const etapesEngagement = (historique: EvenementEngagement[]) =>
   historique.map((h) => ({
     label: (h.action === "REJET" && h.statutAvant && ETAPE_LABELS[h.statutAvant]) || ACTION_LABELS[h.action],
     le: h.createdAt,
+    par: h.acteur,
     detail: h.action === "MODIFICATION" ? detailModification(h) : h.motif,
   }));

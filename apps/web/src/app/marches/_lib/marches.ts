@@ -98,6 +98,7 @@ export const etapesMarche = (historique: EtapeMarche[]) =>
   historique.map((h) => ({
     label: ETAPE_LABELS[h.statutApres],
     le: h.createdAt,
+    par: h.acteur,
     detail: h.motif ?? h.details?.observations ?? null,
   }));
 

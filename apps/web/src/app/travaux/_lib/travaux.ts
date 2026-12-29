@@ -1,3 +1,4 @@
+import type { Etape } from "@/app/etudiant/_components/Etapes";
 import type { LocalResume } from "@/components/LocalPicker";
 import type {
   CorpsMetier,
@@ -140,18 +141,20 @@ export function piecesManquantes(d: DemandeTravauxDetail): TypePieceTravaux[] {
 
 /** Étapes datées par l'API ; l'annulation ne l'est pas, elle s'affiche à part. */
 export function etapesTravaux(d: DemandeTravauxDetail) {
-  const etapes: { label: string; le: string | null; detail?: string | null }[] = [
+  const etapes: (Omit<Etape, "le"> & { le: string | null })[] = [
     {
       label: "Signalement",
       le: d.createdAt,
+      par: d.signalePar,
       detail: d.signalantExterne && `Pour ${d.signalantExterne}`,
     },
     { label: "Constat sur place", le: d.constateLe, detail: d.constat },
     ...d.devis.flatMap((v) => [
-      { label: `Devis n° ${v.rang} établi`, le: v.soumisLe },
+      { label: `Devis n° ${v.rang} établi`, le: v.soumisLe, par: v.etabliPar },
       {
         label: `Devis n° ${v.rang} ${v.statut === "VALIDE" ? "validé" : "refusé"}`,
         le: v.decideLe,
+        par: v.decidePar,
         detail: v.motifRefus,
       },
     ]),

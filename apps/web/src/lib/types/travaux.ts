@@ -1,5 +1,6 @@
 // Miroirs partiels de apps/api/src/travaux/dto/travaux.dto.ts
 
+import type { Acteur } from "./acteur";
 import type { LocalResume } from "@/components/LocalPicker";
 
 export type CorpsMetier = "PLOMBERIE" | "ELECTRICITE" | "MACONNERIE" | "AUTRE";
@@ -26,6 +27,7 @@ export interface DemandeTravaux {
   urgent: boolean;
   statut: StatutTravaux;
   signaleParId: string;
+  signalePar: Acteur;
   signalantExterne: string | null;
   constat: string | null;
   constateLe: string | null;
@@ -46,8 +48,11 @@ export interface DevisTravaux {
   /** Francs guinéens, chaîne décimale : jamais un nombre flottant. */
   montantTotal: string;
   etabliParId: string;
+  etabliPar: Acteur;
   soumisLe: string;
   dispenseSeuil: boolean;
+  /** Null tant que le devis attend, ou s'il est dispensé de validation. */
+  decidePar: Acteur | null;
   decideLe: string | null;
   motifRefus: string | null;
   lignes: { ordre: number; libelle: string; quantite: string; prixUnitaire: string; montant: string }[];
