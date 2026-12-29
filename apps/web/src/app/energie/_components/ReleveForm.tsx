@@ -6,6 +6,7 @@ import { useSubmit } from "@/app/admin/referentiels/_lib/useSubmit";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { lireMontant } from "@/app/finance/_lib/engagements";
 import type { ReleveEtGroupe, TypeReleve } from "@/lib/types/energie";
+import { useCleEnvoi } from "@/lib/useCleEnvoi";
 import {
   API_GROUPES,
   heureLocale,
@@ -28,6 +29,7 @@ export function ReleveForm({
   onCancel: () => void;
 }) {
   const { submitting, error, run } = useSubmit();
+  const envoi = useCleEnvoi();
   const [type, setType] = useState<TypeReleve>("NIVEAU");
   const [le, setLe] = useState(() => heureLocale(new Date()));
   const [saisie, setSaisie] = useState({ niveau: "", quantite: "", montant: "", fournisseur: "", observations: "" });
@@ -49,7 +51,7 @@ export function ReleveForm({
           : "";
     setManque(probleme);
     if (probleme) return;
-    const r = await run<ReleveEtGroupe>(`${API_GROUPES}/${groupeId}/releves`, "POST", {
+    const contenu = {
       type,
       releveLe: versIso(le),
       niveauLitres,
@@ -57,8 +59,14 @@ export function ReleveForm({
       ...(livraison
         ? { quantiteLitres, montant: montant ?? undefined, fournisseur: saisie.fournisseur.trim() || undefined }
         : {}),
+    };
+    const r = await run<ReleveEtGroupe>(`${API_GROUPES}/${groupeId}/releves`, "POST", {
+      ...contenu,
+      cleIdempotence: envoi.clePour(contenu),
     });
-    if (r) onDone(r);
+    if (!r) return;
+    envoi.oublier();
+    onDone(r);
   }
 
   const champ = (nom: keyof typeof saisie) => ({
@@ -117,7 +125,7 @@ export function ReleveForm({
       </fieldset>
       <FormFooter
         validationError={manque}
-        apiError={messageEcriture(error, "la page")}
+        apiError={messageEcriture(error, envoi.protege())}
         submitting={submitting}
         submitLabel="Enregistrer le relevé"
         onCancel={onCancel}
