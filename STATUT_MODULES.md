@@ -1764,8 +1764,9 @@ Internet sur place : la saisie se fait depuis un mobile ou par un service relais
 personnel, avec signalement, suivi, constat, devis en lignes, décision de la
 DAF (`/travaux/devis`), lancement, rapport, pièces, clôture et annulation. Un
 compte sans fiche du personnel active y entre, mais l'API refuse son
-signalement. L'API ne donne que l'identifiant de la personne qui a signalé, de
-l'auteur du devis et du décideur : leurs noms ne s'affichent pas.
+signalement. L'API donne le nom et
+le prénom du signalant, de l'auteur du devis et du décideur (`signalePar`,
+`etabliPar`, `decidePar`) ; les écrans ne les affichent pas encore.
 
 - **Routes** (préfixe `/demandes-travaux`) : `POST /` (signaler), `GET /`
   (filtres `statut`, `localId`, `corpsMetier`, `urgent`, paginé), `GET /:id`,

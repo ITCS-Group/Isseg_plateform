@@ -174,6 +174,12 @@ describe('TravauxService — circuit (MB-01)', () => {
     );
     expect(valide.statut).toBe('DEVIS_VALIDE');
     expect(valide.devis[0]).toMatchObject({ statut: 'VALIDE', decideParId: s.daf.id });
+    // Nom et prénom des auteurs, sans adresse ni autre donnée du compte.
+    const nomDe = (id: string) =>
+      prisma.utilisateur.findUniqueOrThrow({ where: { id }, select: { nom: true, prenom: true } });
+    expect(valide.signalePar).toEqual(await nomDe(s.agent.id));
+    expect(valide.devis[0].etabliPar).toEqual(await nomDe(valide.devis[0].etabliParId));
+    expect(valide.devis[0].decidePar).toEqual(await nomDe(s.daf.id));
 
     await travaux.demarrer(d.id, { version: 4, ouvriers: ['M. Bah', 'M. Sow'] }, s.charge);
     await travaux.terminer(d.id, { version: 5, rapport: 'Joint remplacé, essai concluant' }, s.charge);
@@ -282,7 +288,7 @@ describe('TravauxService — circuit (MB-01)', () => {
       s.charge,
     );
     expect(dispense.statut).toBe('DEVIS_VALIDE');
-    expect(dispense.devis[0]).toMatchObject({ statut: 'VALIDE', dispenseSeuil: true, decideParId: null });
+    expect(dispense.devis[0]).toMatchObject({ statut: 'VALIDE', dispenseSeuil: true, decideParId: null, decidePar: null });
     expect(
       await prisma.notification.count({ where: { entityId: petite.id, destinataireId: s.daf.id } }),
     ).toBe(0);
