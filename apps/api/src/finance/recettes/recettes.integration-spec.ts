@@ -157,6 +157,13 @@ describe('OrdresRecettesService (F-05)', () => {
       ['EMISSION', 'EMIS', s.daf.id],
       ['RECOUVREMENT', 'RECOUVRE', s.ac.id],
     ]);
+    // Nom et prénom de l'auteur, sans adresse ni autre donnée du compte.
+    expect(detail.historique[0].acteur).toEqual(
+      await prisma.utilisateur.findUniqueOrThrow({
+        where: { id: s.daf.id },
+        select: { nom: true, prenom: true },
+      }),
+    );
     expect(await prisma.auditLog.count({ where: { entity: 'OrdreRecettes', entityId: o.id } })).toBe(3);
     await expect(ordres.annuler(o.id, { version: 3, motif: 'Trop tard' }, s.daf)).rejects.toBeInstanceOf(
       ConflictException,

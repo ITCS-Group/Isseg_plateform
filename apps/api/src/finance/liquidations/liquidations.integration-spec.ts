@@ -145,6 +145,13 @@ describe('LiquidationsService — liquidation et mandats (F-04)', () => {
       ['PRET_A_PAYER', 'PRET_A_PAYER', s.ac.id],
       ['PAIEMENT', 'PAYE', s.ac2.id],
     ]);
+    // Nom et prénom de l'auteur, sans adresse ni autre donnée du compte.
+    expect(detail.historique[0].acteur).toEqual(
+      await prisma.utilisateur.findUniqueOrThrow({
+        where: { id: s.daf.id },
+        select: { nom: true, prenom: true },
+      }),
+    );
     expect(detail.situation).toEqual({
       montantEngage: '1000000.00',
       montantLiquide: '400000.00',

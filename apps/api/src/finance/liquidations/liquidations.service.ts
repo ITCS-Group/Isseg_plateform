@@ -15,6 +15,7 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { DocumentsService } from '../../documents/documents.service';
 import { NumerotationService } from '../../documents/numerotation.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { ACTEUR_SELECT } from '../common/acteur.dto';
 import {
   AnnulerMandatDto,
   CreerLiquidationDto,
@@ -366,6 +367,7 @@ export class LiquidationsService implements OnModuleInit {
           motif: true,
           details: true,
           acteurId: true,
+          acteur: { select: ACTEUR_SELECT },
           createdAt: true,
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

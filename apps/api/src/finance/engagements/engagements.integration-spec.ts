@@ -161,6 +161,13 @@ describe('EngagementsService — chaîne de dépense (F-02)', () => {
       ['SIGNATURE', 'SIGNE', s.dg.id],
       ['PRISE_EN_CHARGE', 'PRIS_EN_CHARGE', s.ac.id],
     ]);
+    // Nom et prénom de l'auteur, sans adresse ni autre donnée du compte.
+    expect(detail.historique[0].acteur).toEqual(
+      await prisma.utilisateur.findUniqueOrThrow({
+        where: { id: s.daf.id },
+        select: { nom: true, prenom: true },
+      }),
+    );
     expect(detail.pieces).toHaveLength(1);
     expect(await prisma.auditLog.count({ where: { entity: 'EngagementDepense', entityId: e.id } })).toBe(6);
     await expect(service.decider(e.id, { version: 5, decision: 'APPROUVE' }, s.ac)).rejects.toBeInstanceOf(
