@@ -18,6 +18,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import type { PaginatedDestinatairesDto, RechercheDestinatairesQueryDto } from './dto/destinataires.dto';
+import type { CompteMessagesDto } from './dto/lecture-message.dto';
 import { ListMessageQueryDto } from './dto/list-message-query.dto';
 import {
   MessageDetailResponseDto,
@@ -39,8 +40,15 @@ const MESSAGE_SELECT = {
   filId: true,
   expediteur: { select: { nom: true, prenom: true } },
   destinataires: { select: { id: true, nom: true, prenom: true } },
-  _count: { select: { pieces: true } },
+  _count: { select: { pieces: true, lectures: true } },
 } satisfies Prisma.MessageInterneSelect;
+
+/** Champs d'une liste ; `lectures` y est limité à l'appelant. */
+const messageSelect = (utilisateurId: string) =>
+  ({
+    ...MESSAGE_SELECT,
+    lectures: { where: { utilisateurId }, select: { utilisateurId: true, luLe: true } },
+  }) satisfies Prisma.MessageInterneSelect;
 
 const MESSAGE_DETAIL_SELECT = {
   ...MESSAGE_SELECT,
@@ -48,14 +56,21 @@ const MESSAGE_DETAIL_SELECT = {
     select: { fichier: { select: { id: true, nomOriginal: true, typeMime: true, taille: true } } },
     orderBy: [{ fichier: { nomOriginal: 'asc' } }, { id: 'asc' }],
   },
+  lectures: { select: { utilisateurId: true, luLe: true }, orderBy: { luLe: 'asc' } },
 } satisfies Prisma.MessageInterneSelect;
 
-type MessageRow = Prisma.MessageInterneGetPayload<{ select: typeof MESSAGE_SELECT }>;
+type MessageRow = Prisma.MessageInterneGetPayload<{ select: ReturnType<typeof messageSelect> }>;
 type MessageDetailRow = Prisma.MessageInterneGetPayload<{ select: typeof MESSAGE_DETAIL_SELECT }>;
 
 /** Messages que ce compte peut lire : envoyés ou reçus par lui. */
 const lisiblesPar = (utilisateurId: string): Prisma.MessageInterneWhereInput => ({
   OR: [{ expediteurId: utilisateurId }, { destinataires: { some: { id: utilisateurId } } }],
+});
+
+/** Messages reçus par ce compte et pas encore ouverts. */
+const nonLusPar = (utilisateurId: string): Prisma.MessageInterneWhereInput => ({
+  destinataires: { some: { id: utilisateurId } },
+  lectures: { none: { utilisateurId } },
 });
 
 @Injectable()
@@ -130,7 +145,7 @@ export class MessageService implements OnModuleInit {
             destinataires: { connect: destinataireIds.map((id) => ({ id })) },
             pieces: { create: fichierIds.map((fichierId) => ({ fichierId })) },
           },
-          select: MESSAGE_SELECT,
+          select: messageSelect(expediteurId),
         });
         await this.audit.record(tx, {
           action: 'CREATE',
@@ -164,7 +179,7 @@ export class MessageService implements OnModuleInit {
     );
 
     this.logger.log(`Message créé (id: ${created.id}, expediteurId: ${expediteurId})`);
-    return this.toDto(created);
+    return this.toDto(created, expediteurId);
   }
 
   /** On ne répond qu'à un message envoyé ou reçu : celui d'autrui est refusé comme absent. */
@@ -275,21 +290,22 @@ export class MessageService implements OnModuleInit {
   }
 
   findRecus(query: ListMessageQueryDto, utilisateurId: string): Promise<PaginatedMessageResponseDto> {
-    return this.findPaginated(query, { destinataires: { some: { id: utilisateurId } } });
+    return this.findPaginated(query, { destinataires: { some: { id: utilisateurId } } }, utilisateurId);
   }
 
   findEnvoyes(query: ListMessageQueryDto, utilisateurId: string): Promise<PaginatedMessageResponseDto> {
-    return this.findPaginated(query, { expediteurId: utilisateurId });
+    return this.findPaginated(query, { expediteurId: utilisateurId }, utilisateurId);
   }
 
   private async findPaginated(
     query: ListMessageQueryDto,
     where: Prisma.MessageInterneWhereInput,
+    utilisateurId: string,
   ): Promise<PaginatedMessageResponseDto> {
     const [rows, total] = await Promise.all([
       this.prisma.messageInterne.findMany({
         where,
-        select: MESSAGE_SELECT,
+        select: messageSelect(utilisateurId),
         orderBy: { date: 'desc' },
         skip: (query.page - 1) * query.limit,
         take: query.limit,
@@ -303,11 +319,11 @@ export class MessageService implements OnModuleInit {
       limit: query.limit,
       totalPages: Math.max(1, Math.ceil(total / query.limit)),
     };
-    return { data: rows.map(this.toDto), meta };
+    return { data: rows.map((row) => this.toDto(row, utilisateurId)), meta };
   }
 
   async findOne(id: string, utilisateurId: string): Promise<MessageDetailResponseDto> {
-    return this.toDetailDto(await this.chargerLisible(id, utilisateurId));
+    return this.toDetailDto(await this.chargerLisible(id, utilisateurId), utilisateurId);
   }
 
   private async chargerLisible(id: string, utilisateurId: string): Promise<MessageDetailRow> {
@@ -350,19 +366,62 @@ export class MessageService implements OnModuleInit {
       this.prisma.messageInterne.count({ where }),
     ]);
     return {
-      data: rows.map((row) => this.toDetailDto(row)),
+      data: rows.map((row) => this.toDetailDto(row, utilisateurId)),
       meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
     };
   }
 
-  private toDetailDto(row: MessageDetailRow): MessageDetailResponseDto {
+  // ── Lecture ───────────────────────────────────────────────────────────────
+
+  async compterNonLus(utilisateurId: string): Promise<CompteMessagesDto> {
+    const count = await this.prisma.messageInterne.count({ where: nonLusPar(utilisateurId) });
+    return { count };
+  }
+
+  /**
+   * Date la première lecture des messages reçus parmi `messageIds`, et lit
+   * leurs notifications. Rejouer l'appel, par exemple après une coupure
+   * réseau, ne change ni la date ni l'audit.
+   */
+  async marquerLus(messageIds: string[], utilisateurId: string): Promise<CompteMessagesDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const aLire = await tx.messageInterne.findMany({
+        where: { id: { in: messageIds }, ...nonLusPar(utilisateurId) },
+        select: { id: true },
+      });
+      if (aLire.length === 0) return { count: 0 };
+
+      const lus = await tx.lectureMessage.createManyAndReturn({
+        data: aLire.map(({ id }) => ({ messageId: id, utilisateurId })),
+        skipDuplicates: true,
+        select: { messageId: true },
+      });
+      const ids = lus.map((l) => l.messageId);
+      await this.audit.recordMany(
+        tx,
+        ids.map((entityId) => ({
+          action: 'UPDATE' as const,
+          entity: 'MessageInterne' as const,
+          entityId,
+          actorId: utilisateurId,
+          details: { operation: 'LECTURE' },
+        })),
+      );
+      await this.notifications.marquerLuesPourObjets(tx, 'MessageInterne', ids, utilisateurId);
+      return { count: ids.length };
+    });
+  }
+
+  private toDetailDto(row: MessageDetailRow, utilisateurId: string): MessageDetailResponseDto {
     return {
-      ...this.toDto(row),
+      ...this.toDto(row, utilisateurId),
+      // Un destinataire ne sait pas si les autres ont lu.
+      lectures: row.expediteurId === utilisateurId ? row.lectures : [],
       pieces: row.pieces.map(({ fichier: { id: fichierId, ...fichier } }) => ({ fichierId, ...fichier })),
     };
   }
 
-  private toDto(row: MessageRow): MessageResponseDto {
+  private toDto(row: MessageRow, utilisateurId: string): MessageResponseDto {
     return {
       id: row.id,
       expediteurId: row.expediteurId,
@@ -372,6 +431,8 @@ export class MessageService implements OnModuleInit {
       contenu: row.contenu,
       nombrePieces: row._count.pieces,
       reponseAId: row.reponseAId,
+      luLe: row.lectures.find((l) => l.utilisateurId === utilisateurId)?.luLe ?? null,
+      nombreLectures: row.expediteurId === utilisateurId ? row._count.lectures : null,
       date: row.date,
       createdAt: row.createdAt,
     };

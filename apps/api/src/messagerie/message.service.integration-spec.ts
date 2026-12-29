@@ -170,6 +170,34 @@ describe('Intégration — MessageService (isseg_test)', () => {
     expect(await prisma.messageInterne.count()).toBe(nombre);
   });
 
+  it('lecture : datée une fois, connue de l’expéditeur, notification lue ; les autres messages ignorés', async () => {
+    const service = creerService();
+    const [awa, bah, camara] = await Promise.all([makeUtilisateur(), makeUtilisateur(), makeUtilisateur()]);
+    const PAGE = { page: 1, limit: 20 };
+    const m = await service.create({ destinataireIds: [bah.id, camara.id], contenu: 'Note' }, awa.id);
+    const autre = await service.create({ destinataireIds: [camara.id], contenu: 'Autre' }, awa.id);
+    expect(await service.compterNonLus(bah.id)).toEqual({ count: 1 });
+    expect((await service.findRecus(PAGE, bah.id)).data[0].luLe).toBeNull();
+
+    // Deux onglets à la fois : une seule lecture. Un message non reçu est ignoré.
+    const lectures = await Promise.all([
+      service.marquerLus([m.id, autre.id], bah.id),
+      service.marquerLus([m.id, autre.id], bah.id),
+    ]);
+    expect(lectures.map((l) => l.count).sort()).toEqual([0, 1]);
+    expect(await service.marquerLus([m.id], awa.id)).toEqual({ count: 0 });
+    expect(await prisma.lectureMessage.findMany()).toMatchObject([{ messageId: m.id, utilisateurId: bah.id }]);
+    expect(await prisma.auditLog.count({ where: { entity: 'MessageInterne', action: 'UPDATE' } })).toBe(1);
+    expect(await prisma.notification.count({ where: { destinataireId: bah.id, lueLe: null } })).toBe(0);
+    expect(await prisma.notification.count({ where: { destinataireId: camara.id, lueLe: null } })).toBe(2);
+
+    expect(await service.compterNonLus(bah.id)).toEqual({ count: 0 });
+    expect((await service.findRecus(PAGE, bah.id)).data[0]).toMatchObject({ luLe: expect.any(Date), nombreLectures: null });
+    expect((await service.findEnvoyes(PAGE, awa.id)).data.map((x) => x.nombreLectures)).toEqual([0, 1]);
+    expect((await service.findOne(m.id, awa.id)).lectures.map((l) => l.utilisateurId)).toEqual([bah.id]);
+    expect((await service.findOne(m.id, camara.id)).lectures).toEqual([]);
+  });
+
   it('pièce jointe : lue par l’expéditeur et le destinataire, par personne d’autre', async () => {
     const storage = creerStockage();
     const service = creerService(200, storage);

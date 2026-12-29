@@ -115,6 +115,7 @@ model Utilisateur {
   inscriptionsCoursSupportIT InscriptionCoursSupportIT[]
   messagesEnvoyes            MessageInterne[]            @relation("MessageExpediteur")
   messagesRecus              MessageInterne[]            @relation("MessageDestinataires")
+  lecturesMessages           LectureMessage[]
   notifications              Notification[]
 
   decisionsLotsNotes         DecisionLotNotes[]            @relation("DecisionLotNotesApprobateur")
@@ -1783,6 +1784,7 @@ model MessageInterne {
   expediteur    Utilisateur   @relation("MessageExpediteur", fields: [expediteurId], references: [id])
   destinataires Utilisateur[] @relation("MessageDestinataires")
   pieces        PieceMessage[]
+  lectures      LectureMessage[]
 
   /// Message auquel celui-ci répond ; nul pour un premier message.
   reponseAId String?
@@ -1797,6 +1799,19 @@ model MessageInterne {
 
   @@index([expediteurId])
   @@index([filId, date])
+}
+
+/// Première lecture d'un message par un de ses destinataires.
+model LectureMessage {
+  messageId     String
+  utilisateurId String
+  luLe          DateTime @default(now())
+
+  message     MessageInterne @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  utilisateur Utilisateur    @relation(fields: [utilisateurId], references: [id], onDelete: Restrict)
+
+  @@id([messageId, utilisateurId])
+  @@index([utilisateurId])
 }
 
 /// Pièce jointe à un message, par son expéditeur, au moment de l'envoi. Fait
