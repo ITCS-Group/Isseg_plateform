@@ -34,6 +34,9 @@ export class MessageResponseDto {
   @ApiProperty({ description: 'Nombre de pièces jointes ; leur liste est dans le détail du message' })
   nombrePieces: number;
 
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'Message auquel celui-ci répond' })
+  reponseAId: string | null;
+
   @ApiProperty()
   date: Date;
 
@@ -58,6 +61,14 @@ export class PieceMessageDto {
 export class MessageDetailResponseDto extends MessageResponseDto {
   @ApiProperty({ type: [PieceMessageDto] })
   pieces: PieceMessageDto[];
+}
+
+export class PaginatedFilResponseDto {
+  @ApiProperty({ type: [MessageDetailResponseDto] })
+  data: MessageDetailResponseDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  meta: PaginationMetaDto;
 }
 
 export class PaginatedMessageResponseDto {

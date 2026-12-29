@@ -8,6 +8,7 @@ import { ListMessageQueryDto } from './dto/list-message-query.dto';
 import {
   MessageDetailResponseDto,
   MessageResponseDto,
+  PaginatedFilResponseDto,
   PaginatedMessageResponseDto,
 } from './dto/message.response.dto';
 import { MessageService } from './message.service';
@@ -25,7 +26,9 @@ export class MessageController {
   @ApiResponse({ status: 400, description: 'Trop de destinataires ou de pièces, ou message trop long' })
   @ApiResponse({
     status: 404,
-    description: 'Destinataire introuvable ou inactif, pièce absente de vos dépôts ou déjà jointe',
+    description:
+      'Destinataire introuvable ou inactif, pièce absente de vos dépôts ou déjà jointe, ' +
+      'message auquel répondre introuvable parmi les vôtres',
   })
   @ApiResponse({ status: 429, description: 'Trop de destinataires atteints sur une heure' })
   create(
@@ -64,6 +67,25 @@ export class MessageController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaginatedDestinatairesDto> {
     return this.messageService.chercherDestinataires(query, user.id);
+  }
+
+  @Get(':id/fil')
+  @ApiOperation({
+    summary: 'Fil de discussion d’un message',
+    description:
+      'Du plus récent au plus ancien, le message demandé compris. Seuls les messages que ' +
+      'l’appelant a envoyés ou reçus y figurent.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: PaginatedFilResponseDto })
+  @ApiResponse({ status: 403, description: 'Ni expéditeur ni destinataire de ce message' })
+  @ApiResponse({ status: 404, description: 'Message introuvable' })
+  findFil(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListMessageQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaginatedFilResponseDto> {
+    return this.messageService.findFil(id, query, user.id);
   }
 
   @Get(':id')

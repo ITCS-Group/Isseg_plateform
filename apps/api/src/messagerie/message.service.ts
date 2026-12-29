@@ -22,6 +22,7 @@ import { ListMessageQueryDto } from './dto/list-message-query.dto';
 import {
   MessageDetailResponseDto,
   MessageResponseDto,
+  PaginatedFilResponseDto,
   PaginatedMessageResponseDto,
 } from './dto/message.response.dto';
 import { CONFIG_MESSAGERIE, type ConfigMessagerie } from './messagerie.config';
@@ -34,6 +35,8 @@ const MESSAGE_SELECT = {
   contenu: true,
   date: true,
   createdAt: true,
+  reponseAId: true,
+  filId: true,
   expediteur: { select: { nom: true, prenom: true } },
   destinataires: { select: { id: true, nom: true, prenom: true } },
   _count: { select: { pieces: true } },
@@ -48,6 +51,12 @@ const MESSAGE_DETAIL_SELECT = {
 } satisfies Prisma.MessageInterneSelect;
 
 type MessageRow = Prisma.MessageInterneGetPayload<{ select: typeof MESSAGE_SELECT }>;
+type MessageDetailRow = Prisma.MessageInterneGetPayload<{ select: typeof MESSAGE_DETAIL_SELECT }>;
+
+/** Messages que ce compte peut lire : envoyés ou reçus par lui. */
+const lisiblesPar = (utilisateurId: string): Prisma.MessageInterneWhereInput => ({
+  OR: [{ expediteurId: utilisateurId }, { destinataires: { some: { id: utilisateurId } } }],
+});
 
 @Injectable()
 export class MessageService implements OnModuleInit {
@@ -109,6 +118,7 @@ export class MessageService implements OnModuleInit {
           throw new NotFoundException('Un ou plusieurs destinataires sont introuvables.');
         }
 
+        const reponse = dto.reponseAId ? await this.lierAuFil(tx, dto.reponseAId, expediteurId) : {};
         const messageId = randomUUID();
         await this.reserverFichiers(tx, fichierIds, expediteurId, messageId);
         const message = await tx.messageInterne.create({
@@ -116,6 +126,7 @@ export class MessageService implements OnModuleInit {
             id: messageId,
             expediteurId,
             contenu: dto.contenu,
+            ...reponse,
             destinataires: { connect: destinataireIds.map((id) => ({ id })) },
             pieces: { create: fichierIds.map((fichierId) => ({ fichierId })) },
           },
@@ -130,6 +141,7 @@ export class MessageService implements OnModuleInit {
             destinataires: destinataireIds.length,
             longueur: dto.contenu.length,
             pieces: fichierIds,
+            ...(dto.reponseAId ? { reponseAId: dto.reponseAId } : {}),
           },
         });
         // Sans le contenu : la notification n'en garde pas une copie.
@@ -153,6 +165,22 @@ export class MessageService implements OnModuleInit {
 
     this.logger.log(`Message créé (id: ${created.id}, expediteurId: ${expediteurId})`);
     return this.toDto(created);
+  }
+
+  /** On ne répond qu'à un message envoyé ou reçu : celui d'autrui est refusé comme absent. */
+  private async lierAuFil(
+    tx: Prisma.TransactionClient,
+    reponseAId: string,
+    expediteurId: string,
+  ): Promise<{ reponseAId: string; filId: string }> {
+    const parent = await tx.messageInterne.findFirst({
+      where: { id: reponseAId, ...lisiblesPar(expediteurId) },
+      select: { id: true, filId: true },
+    });
+    if (!parent) {
+      throw new NotFoundException('Le message auquel vous répondez est introuvable.');
+    }
+    return { reponseAId: parent.id, filId: parent.filId ?? parent.id };
   }
 
   /**
@@ -279,6 +307,10 @@ export class MessageService implements OnModuleInit {
   }
 
   async findOne(id: string, utilisateurId: string): Promise<MessageDetailResponseDto> {
+    return this.toDetailDto(await this.chargerLisible(id, utilisateurId));
+  }
+
+  private async chargerLisible(id: string, utilisateurId: string): Promise<MessageDetailRow> {
     const row = await this.prisma.messageInterne.findUnique({
       where: { id },
       select: MESSAGE_DETAIL_SELECT,
@@ -293,6 +325,37 @@ export class MessageService implements OnModuleInit {
       throw new ForbiddenException("Vous n'avez pas accès à ce message.");
     }
 
+    return row;
+  }
+
+  /**
+   * Fil du message, du plus récent au plus ancien. Limité aux messages que
+   * l'appelant peut lire : être destinataire d'une réponse n'ouvre pas les
+   * échanges précédents.
+   */
+  async findFil(id: string, query: ListMessageQueryDto, utilisateurId: string): Promise<PaginatedFilResponseDto> {
+    const racineId = (await this.chargerLisible(id, utilisateurId)).filId ?? id;
+    const where: Prisma.MessageInterneWhereInput = {
+      AND: [{ OR: [{ id: racineId }, { filId: racineId }] }, lisiblesPar(utilisateurId)],
+    };
+    const { page, limit } = query;
+    const [rows, total] = await Promise.all([
+      this.prisma.messageInterne.findMany({
+        where,
+        select: MESSAGE_DETAIL_SELECT,
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.messageInterne.count({ where }),
+    ]);
+    return {
+      data: rows.map((row) => this.toDetailDto(row)),
+      meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
+  }
+
+  private toDetailDto(row: MessageDetailRow): MessageDetailResponseDto {
     return {
       ...this.toDto(row),
       pieces: row.pieces.map(({ fichier: { id: fichierId, ...fichier } }) => ({ fichierId, ...fichier })),
@@ -308,6 +371,7 @@ export class MessageService implements OnModuleInit {
       destinataires: row.destinataires,
       contenu: row.contenu,
       nombrePieces: row._count.pieces,
+      reponseAId: row.reponseAId,
       date: row.date,
       createdAt: row.createdAt,
     };

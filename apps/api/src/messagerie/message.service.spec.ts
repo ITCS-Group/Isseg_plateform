@@ -6,7 +6,7 @@ interface PrismaMock {
   $queryRaw: jest.Mock;
   utilisateur: { count: jest.Mock };
   fichierStocke: { updateMany: jest.Mock };
-  messageInterne: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
+  messageInterne: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock; findFirst: jest.Mock };
 }
 
 const PAGE_1 = { page: 1, limit: 20 };
@@ -42,6 +42,7 @@ describe('MessageService', () => {
         findMany: jest.fn().mockResolvedValue([MESSAGE_ROW]),
         count: jest.fn().mockResolvedValue(1),
         findUnique: jest.fn().mockResolvedValue(MESSAGE_ROW),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
     };
     service = new MessageService(
@@ -137,6 +138,26 @@ describe('MessageService', () => {
         select: expect.anything(),
       });
       expect(prisma.fichierStocke.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('réponse : rattachée au message et au premier message du fil', async () => {
+      atteints();
+      const repondre = async () => {
+        await service.create({ destinataireIds: ['user-2'], contenu: 'x', reponseAId: 'msg-2' }, 'user-1');
+        return prisma.messageInterne.create.mock.lastCall[0].data;
+      };
+      prisma.messageInterne.findFirst.mockResolvedValue({ id: 'msg-2', filId: null });
+      expect(await repondre()).toMatchObject({ reponseAId: 'msg-2', filId: 'msg-2' });
+      prisma.messageInterne.findFirst.mockResolvedValue({ id: 'msg-2', filId: 'msg-0' });
+      expect(await repondre()).toMatchObject({ reponseAId: 'msg-2', filId: 'msg-0' });
+    });
+
+    it('réponse à un message illisible → NotFoundException, rien d’envoyé', async () => {
+      atteints();
+      await expect(
+        service.create({ destinataireIds: ['user-2'], contenu: 'x', reponseAId: 'msg-2' }, 'user-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.messageInterne.create).not.toHaveBeenCalled();
     });
 
     it('trop de pièces → BadRequestException, rien en base', async () => {

@@ -2061,6 +2061,12 @@ fois ; seuls l'expéditeur et les destinataires peuvent le lire
 (`GET /fichiers/:id/contenu`), sans exception pour `ADMIN`. Le détail du message
 donne la liste des pièces, les listes seulement leur nombre.
 
+Fils de discussion (API) : `reponseAId` à l'envoi rattache une réponse à un
+message envoyé ou reçu ; `GET /messages/:id/fil` rend l'échange, du plus récent
+au plus ancien. Chacun n'y voit que les messages qu'il a envoyés ou reçus : une
+personne ajoutée en cours d'échange ne lit pas ce qui précède. Les messages
+antérieurs à cette version ne sont pas regroupés.
+
 - **Hypothèses V1 à confirmer avec l'ISSEG** :
   - 5 pièces au plus par message (`MESSAGERIE_PIECES_MAX`), mêmes types et taille
     que les autres dépôts (`STORAGE_*`) ;
@@ -2068,7 +2074,7 @@ donne la liste des pièces, les listes seulement leur nombre.
     le personnel en activité ; la réponse donne nom, prénom et poste ;
   - l'envoi lui-même reste ouvert à tout compte qui connaît l'identifiant du
     destinataire, donc à une réponse d'un étudiant à un agent.
-- **Limites** : pas de fil de discussion, pas d'état « lu »
+- **Limites** : pas d'état « lu »
   sur le message (la notification, elle, se marque lue).
 - **Emploi du temps de l'enseignant** : aucun modèle ni règle dans le dépôt ;
   à cadrer avec l'ISSEG avant tout développement.

@@ -1784,7 +1784,19 @@ model MessageInterne {
   destinataires Utilisateur[] @relation("MessageDestinataires")
   pieces        PieceMessage[]
 
+  /// Message auquel celui-ci répond ; nul pour un premier message.
+  reponseAId String?
+  /// Premier message du fil, recopié de réponse en réponse ; nul pour ce
+  /// premier message lui-même.
+  filId      String?
+
+  reponseA    MessageInterne?  @relation("MessageReponse", fields: [reponseAId], references: [id], onDelete: Restrict)
+  reponses    MessageInterne[] @relation("MessageReponse")
+  fil         MessageInterne?  @relation("MessageFil", fields: [filId], references: [id], onDelete: Restrict)
+  messagesFil MessageInterne[] @relation("MessageFil")
+
   @@index([expediteurId])
+  @@index([filId, date])
 }
 
 /// Pièce jointe à un message, par son expéditeur, au moment de l'envoi. Fait
