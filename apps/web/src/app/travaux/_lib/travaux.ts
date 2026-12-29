@@ -148,7 +148,7 @@ export function etapesTravaux(d: DemandeTravauxDetail) {
       par: d.signalePar,
       detail: d.signalantExterne && `Pour ${d.signalantExterne}`,
     },
-    { label: "Constat sur place", le: d.constateLe, detail: d.constat },
+    { label: "Constat sur place", le: d.constateLe, par: d.constatePar, detail: d.constat },
     ...d.devis.flatMap((v) => [
       { label: `Devis n° ${v.rang} établi`, le: v.soumisLe, par: v.etabliPar },
       {
@@ -160,7 +160,7 @@ export function etapesTravaux(d: DemandeTravauxDetail) {
     ]),
     { label: "Début des travaux", le: d.executionLe, detail: d.ouvriers.join("\n") },
     { label: "Rapport d'intervention", le: d.termineLe, detail: d.rapport },
-    { label: "Clôture", le: d.clotureLe },
+    { label: "Clôture", le: d.clotureLe, par: d.cloturePar },
   ];
   return etapes
     .filter((e): e is typeof e & { le: string } => !!e.le)
