@@ -2048,7 +2048,7 @@ service informatique et inscription (`POST /cours-support-it/:id/inscriptions`).
 
 Backend livré (`apps/api/src/messagerie/`) : `POST /messages`, `GET
 /messages/recus`, `/envoyes`, `/:id`, et `GET /messages/destinataires?q=`
-(recherche d'un collègue par son nom). Besoin exprimé par les Groupes 5a et 5B :
+(recherche d'un collègue par nom, poste ou département). Besoin exprimé par les Groupes 5a et 5B :
 remplacer WhatsApp. Chaque destinataire reçoit une notification « Nouveau
 message », sans le contenu, avec le lien `/messages/:id`.
 

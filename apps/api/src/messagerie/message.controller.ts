@@ -60,7 +60,7 @@ export class MessageController {
   }
 
   @Get('destinataires')
-  @ApiOperation({ summary: 'Chercher un membre du personnel à qui écrire, par son nom' })
+  @ApiOperation({ summary: 'Chercher un membre du personnel à qui écrire, par nom, poste ou département' })
   @ApiResponse({ status: 200, type: PaginatedDestinatairesDto })
   @ApiResponse({ status: 403, description: 'Compte sans fiche active du personnel' })
   chercherDestinataires(

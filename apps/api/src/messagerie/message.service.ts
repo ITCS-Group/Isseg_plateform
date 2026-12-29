@@ -242,7 +242,9 @@ export class MessageService implements OnModuleInit {
   }
 
   /**
-   * Personnel en activité dont le compte est actif, cherché par son nom.
+   * Personnel en activité dont le compte est actif, cherché par son
+   * nom, son poste ou son département : on connaît parfois la fonction, pas la
+   * personne.
    * Réservé au personnel : la liste des agents n'est pas ouverte aux étudiants
    * ni aux parents (hypothèse de première version).
    */
@@ -263,20 +265,24 @@ export class MessageService implements OnModuleInit {
     const where: Prisma.PersonnelWhereInput = {
       actif: true,
       userId: { not: utilisateurId },
-      utilisateur: {
-        estActif: true,
-        AND: mots.map((mot) => ({
-          OR: [
-            { nom: { contains: mot, mode: 'insensitive' } },
-            { prenom: { contains: mot, mode: 'insensitive' } },
-          ],
-        })),
-      },
+      utilisateur: { estActif: true },
+      AND: mots.map((mot) => ({
+        OR: [
+          { utilisateur: { nom: { contains: mot, mode: 'insensitive' } } },
+          { utilisateur: { prenom: { contains: mot, mode: 'insensitive' } } },
+          { poste: { contains: mot, mode: 'insensitive' } },
+          { departement: { nom: { contains: mot, mode: 'insensitive' } } },
+        ],
+      })),
     };
     const [fiches, total] = await Promise.all([
       this.prisma.personnel.findMany({
         where,
-        select: { poste: true, utilisateur: { select: { id: true, nom: true, prenom: true } } },
+        select: {
+          poste: true,
+          departement: { select: { nom: true } },
+          utilisateur: { select: { id: true, nom: true, prenom: true } },
+        },
         orderBy: [{ utilisateur: { nom: 'asc' } }, { utilisateur: { prenom: 'asc' } }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -284,7 +290,11 @@ export class MessageService implements OnModuleInit {
       this.prisma.personnel.count({ where }),
     ]);
     return {
-      data: fiches.map(({ poste, utilisateur }) => ({ ...utilisateur, poste })),
+      data: fiches.map(({ poste, departement, utilisateur }) => ({
+        ...utilisateur,
+        poste,
+        departement: departement?.nom ?? null,
+      })),
       meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
     };
   }
