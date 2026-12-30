@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { StatutInscriptionCoursSupportIT } from '@prisma/client';
 import { PaginationMetaDto } from '../../../common/dto/pagination.dto';
+import { AttestationInscriptionDto } from '../../attestations/attestation.types';
 
 export class InscriptionCoursSupportITResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -26,6 +27,16 @@ export class InscriptionCoursSupportITResponseDto {
 
   @ApiProperty()
   progression: number;
+
+  @ApiProperty({ nullable: true, type: Boolean, description: 'Résultat de l’évaluation ; null avant elle' })
+  reussite: boolean | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: AttestationInscriptionDto,
+    description: 'Dernière attestation demandée ; null s’il n’y en a aucune',
+  })
+  attestation: AttestationInscriptionDto | null;
 
   @ApiProperty()
   createdAt: Date;

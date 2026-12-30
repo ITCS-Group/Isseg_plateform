@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { AttestationInscriptionDto } from '../attestations/attestation.types';
 import { CreateEvaluationSupportITDto } from './dto/create-evaluation.dto';
 import { EvaluationSupportITResponseDto } from './dto/evaluation.response.dto';
 import {
@@ -49,8 +50,8 @@ export class InscriptionController {
   @ApiOperation({
     summary: 'Saisir la note d’évaluation',
     description:
-      'Saisie manuelle par RESPONSABLE_IT (pas d’auto-calcul). Déclenche l’attestation provisoire ' +
-      'si statutReussite = true (voir AttestationService).',
+      'Saisie manuelle par RESPONSABLE_IT (pas d’auto-calcul). Une réussite demande aussitôt ' +
+      'l’attestation numérotée (PDF vérifiable), si son registre existe.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: CreateEvaluationSupportITDto })
@@ -63,5 +64,25 @@ export class InscriptionController {
     @CurrentUser('id') actorId: string,
   ): Promise<EvaluationSupportITResponseDto> {
     return this.inscriptionService.evaluer(id, dto, actorId);
+  }
+
+  @Post(':id/attestation')
+  @HttpCode(200)
+  @Roles('RESPONSABLE_IT', 'ADMIN')
+  @ApiOperation({
+    summary: 'Demander l’attestation d’une formation réussie',
+    description:
+      'Pour une réussite sans attestation (registre créé après l’évaluation) ou dont l’attestation a ' +
+      'été révoquée. Une attestation en vigueur est renvoyée telle quelle, sans nouveau numéro.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: AttestationInscriptionDto })
+  @ApiResponse({ status: 404, description: 'Inscription introuvable' })
+  @ApiResponse({ status: 409, description: 'Formation non réussie, ou registre absent ou inactif' })
+  demanderAttestation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+  ): Promise<AttestationInscriptionDto> {
+    return this.inscriptionService.demanderAttestation(id, actorId);
   }
 }
