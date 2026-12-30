@@ -16,6 +16,8 @@ interface ConfirmPanelProps {
   pending: boolean;
   /** `danger` pour une suppression, `primary` pour une action non destructive (activation). */
   tone: "danger" | "primary";
+  /** À préciser quand l'action est elle-même une annulation. */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -32,6 +34,7 @@ export function ConfirmPanel({
   pendingLabel,
   pending,
   tone,
+  cancelLabel = "Annuler",
   onConfirm,
   onCancel,
 }: ConfirmPanelProps) {
@@ -54,7 +57,7 @@ export function ConfirmPanel({
           {pending ? pendingLabel : confirmLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={SECONDARY_BUTTON_CLASS}>
-          Annuler
+          {cancelLabel}
         </button>
       </div>
     </div>

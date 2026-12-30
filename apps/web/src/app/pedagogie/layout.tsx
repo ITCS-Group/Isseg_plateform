@@ -19,6 +19,7 @@ import {
   Network,
   RotateCcw,
   UserCheck,
+  UserPlus,
 } from "lucide-react";
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
@@ -30,6 +31,7 @@ import { PAGE_REPRISES_PEDAGOGIE, ROLES_REPRISES_PEDAGOGIE } from "@/components/
 import { PAGE_RESULTATS_PEDAGOGIE, ROLES_RESULTATS_PEDAGOGIE } from "@/components/resultats-annuels/resultats";
 import { useRoleGuard } from "@/lib/useRoleGuard";
 import { ROLES_ESPACE_PEDAGOGIE, ROLES_SIGNATURE_DEPARTEMENT } from "./_lib/diplomes";
+import { PAGE_ADMISSIONS, ROLES_LECTURE_ADMISSION } from "./_lib/admission-master";
 import { adresseDeLaCorrection, PAGE_CORRECTIONS, ROLES_DECISION_CORRECTION } from "./_lib/corrections";
 import { adresseDuLot, PAGE_DEPOTS_DEPARTEMENT, ROLES_DEPOT_DEPARTEMENT } from "./_lib/depots";
 import { PAGE_LOTS, ROLES_VALIDATION_NOTES } from "./_lib/lots-notes";
@@ -105,6 +107,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
     icon: BookOpenCheck,
     href: PAGE_MEMOIRES,
     roles: ROLES_LECTURE_MEMOIRES,
+  },
+  {
+    key: "admissions-master",
+    label: "Admission en master",
+    icon: UserPlus,
+    href: PAGE_ADMISSIONS,
+    roles: ROLES_LECTURE_ADMISSION,
   },
   {
     key: "reprises",
