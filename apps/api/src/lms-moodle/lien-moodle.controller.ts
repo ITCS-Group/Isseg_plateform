@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@ne
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
-import { LienMoodleResponseDto } from './dto/lien-moodle.response.dto';
+import { EtatMoodleResponseDto, LienMoodleResponseDto } from './dto/lien-moodle.response.dto';
 import { LienMoodleService, ROLES_LIEN_MOODLE } from './lien-moodle.service';
 
 /**
@@ -39,5 +39,26 @@ export class LienMoodleController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<LienMoodleResponseDto> {
     return this.lienMoodleService.lien(id, user);
+  }
+
+  // ── GET /api/v1/cours-classes/:id/etat-moodle ─────────────────────────────
+
+  @Get(':id/etat-moodle')
+  @Roles(...ROLES_LIEN_MOODLE)
+  @ApiOperation({
+    summary: "Où en est le cours Moodle d'un cours-classe",
+    description:
+      'Même accès que le lien. Suit le cours et l’inscription de son enseignant, jusqu’à leur ' +
+      'traitement par le worker ; ne répond pas 404 quand le cours n’est pas encore dans Moodle.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: EtatMoodleResponseDto })
+  @ApiResponse({ status: 403, description: "Ni enseignant du cours, ni étudiant de la classe" })
+  @ApiResponse({ status: 404, description: 'Cours-classe introuvable' })
+  etat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<EtatMoodleResponseDto> {
+    return this.lienMoodleService.etat(id, user);
   }
 }

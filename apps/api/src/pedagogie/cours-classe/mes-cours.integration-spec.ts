@@ -16,7 +16,7 @@ let anneeId: string;
 let anneePasseeId: string;
 
 const creerService = (config: typeof MOODLE) =>
-  new MesCoursService(prisma as never, new LienMoodleService(prisma as never, config));
+  new MesCoursService(prisma as never, new LienMoodleService(prisma as never, config, {} as never));
 
 const compte = (nom: string, prenom: string) =>
   prisma.utilisateur.create({

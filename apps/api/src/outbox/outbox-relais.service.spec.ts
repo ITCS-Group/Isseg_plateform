@@ -66,10 +66,16 @@ class RelaisTest extends OutboxRelaisService {
 function construire(options: { config?: Partial<ConfigOutbox>; registre?: RegistreOutbox } = {}) {
   const prisma = {
     $queryRaw: jest.fn().mockResolvedValue([]),
-    outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    outboxEvent: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      count: jest.fn().mockResolvedValue(0),
+    },
   };
   const publicateur: jest.Mocked<PublicateurFiles> = {
     publier: jest.fn().mockResolvedValue(undefined),
+    echecs: jest.fn().mockResolvedValue([]),
+    retirer: jest.fn().mockResolvedValue(undefined),
+    avancement: jest.fn().mockResolvedValue('TERMINE'),
     fermer: jest.fn().mockResolvedValue(undefined),
   };
   const relais = new RelaisTest(
@@ -108,6 +114,73 @@ describe('OutboxRelaisService — réservation', () => {
     expect(sql.trim()).toMatch(/SELECT \* FROM reserves ORDER BY "ordre" ASC$/);
     // Valeurs passées en paramètres, jamais concaténées dans le SQL.
     expect(valeurs).toEqual([MAINTENANT, MAINTENANT, CONFIG.tailleLot]);
+  });
+});
+
+describe('OutboxRelaisService — échecs du worker', () => {
+  function avecEchec(options: Parameters<typeof construire>[0] = {}) {
+    const essai = construire(options);
+    essai.publicateur.echecs.mockImplementation((file) =>
+      Promise.resolve(file === 'moodle-sync' ? [{ id: 'evt-9', motif: 'moodle_indisponible' }] : []),
+    );
+    return essai;
+  }
+
+  it('passe l’événement en FAILED avec le motif, puis retire le job pour permettre la relance', async () => {
+    const { relais, prisma, publicateur } = avecEchec();
+
+    await expect(relais.releverEchecs()).resolves.toBe(1);
+
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: { id: 'evt-9', status: OutboxEventStatus.PROCESSED },
+      data: {
+        status: OutboxEventStatus.FAILED,
+        lastError: 'Abandonné par le worker, à relancer. Dernier motif : moodle_indisponible',
+      },
+    });
+    expect(publicateur.retirer).toHaveBeenCalledWith('moodle-sync', 'evt-9');
+    expect(prisma.outboxEvent.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      publicateur.retirer.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('événement déjà relancé : son statut est respecté, le job qui bloquerait est retiré', async () => {
+    const { relais, prisma, publicateur } = avecEchec();
+    prisma.outboxEvent.updateMany.mockResolvedValue({ count: 0 });
+    prisma.outboxEvent.count.mockResolvedValue(1);
+
+    await expect(relais.releverEchecs()).resolves.toBe(0);
+    expect(publicateur.retirer).toHaveBeenCalledWith('moodle-sync', 'evt-9');
+  });
+
+  it('job d’une autre base : laissé en place', async () => {
+    const { relais, prisma, publicateur } = avecEchec();
+    prisma.outboxEvent.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(relais.releverEchecs()).resolves.toBe(0);
+    expect(publicateur.retirer).not.toHaveBeenCalled();
+  });
+
+  it('ne relève pas les documents, dont le worker signale lui-même les échecs', async () => {
+    const { relais, publicateur } = construire();
+    await relais.releverEchecs();
+    expect(publicateur.echecs.mock.calls.map(([file]) => file)).toEqual(['moodle-sync', 'notifications-email']);
+  });
+
+  it('un relevé impossible n’empêche pas la publication, et n’est retenté qu’une minute après', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { relais, prisma, publicateur } = construire();
+    publicateur.echecs.mockRejectedValue(new Error('Redis injoignable'));
+    try {
+      relais.onApplicationBootstrap();
+      await jest.advanceTimersByTimeAsync(CONFIG.intervalleMs * 3 + 10);
+      expect(publicateur.echecs).toHaveBeenCalledTimes(1);
+      expect(prisma.$queryRaw.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      await relais.onModuleDestroy();
+      jest.useRealTimers();
+    }
   });
 });
 

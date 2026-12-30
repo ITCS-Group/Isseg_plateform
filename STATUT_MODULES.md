@@ -415,6 +415,12 @@ l'enseignant ; bouton « Moodle » par classe sur la fiche d'un cours approuvé
   ou suspendre l'accès dans Moodle ?
 - Le lien apparaît dès que la création du cours est demandée : le cours peut
   n'être disponible dans Moodle qu'un moment après.
+  `GET /cours-classes/:id/etat-moodle` donne l'état réel (non approuvé, jamais
+  envoyé, en cours, disponible, en échec) ; **écran à livrer**.
+- Une fois par minute, l'API relève les envois Moodle et les e-mails que le
+  worker a abandonnés : ils passent en `FAILED` dans l'outbox, donc visibles et
+  relançables dans `/admin/supervision`. Les PDF gardent leur propre relance, sur
+  la fiche du document.
 
 ## Points ouverts — résultats annuels (N-07)
 

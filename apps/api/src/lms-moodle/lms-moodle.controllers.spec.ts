@@ -42,6 +42,18 @@ describe('LienMoodleController — GET /cours-classes/:id/lien-moodle', () => {
   });
 });
 
+describe('LienMoodleController — GET /cours-classes/:id/etat-moodle', () => {
+  const handler = LienMoodleController.prototype.etat;
+
+  it('même accès que le lien', () => {
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(':id/etat-moodle');
+    expect(reflector.get<string[]>(ROLES_KEY, handler)).toEqual(
+      reflector.get<string[]>(ROLES_KEY, LienMoodleController.prototype.lien),
+    );
+    expect(reflector.get<boolean>(IS_PUBLIC_KEY, handler)).toBeUndefined();
+  });
+});
+
 describe('MoodleController — POST /moodle/resynchroniser', () => {
   const handler = MoodleController.prototype.resynchroniser;
 
