@@ -39,7 +39,7 @@ function SemestreForm({
   onCancel: () => void;
 }) {
   const { accessToken } = useAuthStore();
-  const { submitting, error, run } = useSubmit();
+  const { submitting, error, run, reset } = useSubmit();
   const annees = usePaginatedFetch<AnneeUniversitaireResponseDto>("/annees-universitaires", {
     token: accessToken,
     limit: 20,
@@ -56,6 +56,7 @@ function SemestreForm({
 
   async function enregistrer() {
     if (submitting) return;
+    reset();
     const invalide = dateFin <= dateDebut ? "La fin du semestre doit être après son début." : "";
     setErreur(invalide);
     if (invalide || (!semestre && !annee)) return;

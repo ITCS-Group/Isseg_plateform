@@ -45,6 +45,7 @@ export function ActionsSeance({
 
   async function envoyer() {
     if (submitting) return;
+    reset();
     if (action === "annuler") {
       if ((await run(`${base}/annulations`, "POST", { date, motif: motif.trim() })) !== null) {
         onChange(`${quoi} : séance annulée.`);

@@ -36,7 +36,7 @@ export function CreneauForm({
   onCancel: () => void;
 }) {
   const { accessToken } = useAuthStore();
-  const { submitting, error, run } = useSubmit();
+  const { submitting, error, run, reset } = useSubmit();
   const cours = usePaginatedFetch<CoursPlacable>(`${API_EMPLOIS_DU_TEMPS}/cours`, {
     token: accessToken,
     limit: 100,
@@ -51,6 +51,7 @@ export function CreneauForm({
 
   async function enregistrer() {
     if (submitting) return;
+    reset();
     const invalide = erreurHoraire(horaire.heureDebut, horaire.heureFin);
     setErreur(invalide);
     if (invalide) return;
