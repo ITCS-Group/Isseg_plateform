@@ -71,19 +71,35 @@ export interface InscriptionCoursSupportITResponseDto {
   coursTitre: string;
   statut: StatutInscriptionCoursSupportIT;
   progression: number;
+  /** Null tant que la formation n'est pas évaluée. */
+  reussite: boolean | null;
+  /** Dernière attestation demandée ; null s'il n'y en a aucune. */
+  attestation: AttestationInscriptionDto | null;
   createdAt: string;
   updatedAt: string;
 }
 
+// Miroir de AttestationInscriptionDto (apps/api/src/support-it/attestations/attestation.types.ts)
+export interface AttestationInscriptionDto {
+  documentId: string;
+  numero: string;
+  /** GENERE : le PDF est disponible (`fichierId`) ; DEMANDE : en préparation. */
+  statut: "DEMANDE" | "GENERE" | "ECHEC";
+  demandeLe: string;
+  fichierId: string | null;
+  revoqueLe: string | null;
+}
+
 // Miroir de AttestationSupportITData (apps/api/src/support-it/attestations/attestation.types.ts)
-// Forme provisoire du backend — voir le commentaire de tête du fichier source.
 export interface AttestationSupportITData {
   participantNom: string;
   participantPrenom: string;
   coursTitre: string;
   dateReussite: string;
+  /** Numéro du registre des attestations. */
   numeroReference: string;
   contenu: string;
+  documentId: string;
 }
 
 // Miroir de EvaluationSupportITResponseDto (apps/api/src/support-it/inscriptions/dto/evaluation.response.dto.ts)
@@ -93,7 +109,7 @@ export interface EvaluationSupportITResponseDto {
   note: number;
   date: string;
   statutReussite: boolean;
-  /** Présent uniquement si statutReussite === true (cf. commentaire du DTO backend). */
+  /** Absente en cas d'échec, ou si le registre des attestations n'existe pas encore. */
   attestation?: AttestationSupportITData;
 }
 

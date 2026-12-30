@@ -11,6 +11,11 @@ export const REGISTRES_ATTENDUS: readonly RegistreAttendu[] = [
   { code: "RELEVE_NOTES", libelle: "Relevés de notes", sert: "Délivrer un relevé de notes" },
   { code: "ATTESTATIONS", libelle: "Attestations", sert: "Délivrer une attestation" },
   { code: "CERTIFICATS_SCOLARITE", libelle: "Certificats de scolarité", sert: "Délivrer un certificat de scolarité" },
+  {
+    code: "ATTESTATIONS_SUPPORT_IT",
+    libelle: "Attestations de formation informatique",
+    sert: "Délivrer l'attestation d'une formation du service informatique",
+  },
   { code: "DIPLOMES", libelle: "Diplômes", sert: "Délivrer un diplôme" },
   { code: "COURRIER_ARRIVEE", libelle: "Courrier arrivé", sert: "Enregistrer un courrier arrivé" },
   { code: "COURRIER_DEPART", libelle: "Courrier départ", sert: "Enregistrer un courrier départ" },

@@ -74,7 +74,9 @@ du socle B-06 : numéro du registre `ATTESTATIONS_SUPPORT_IT`, modèle
 porte le participant, la formation, son niveau et la date de réussite, jamais
 la note. Lecture (fiche et PDF) : le participant, `RESPONSABLE_IT` et la
 personne qui l'a demandé. `GET /inscriptions-support-it` et sa fiche donnent
-`reussite` et la dernière `attestation`.
+`reussite` et la dernière `attestation`. Écrans livrés : demande et PDF dans
+`/it/inscriptions`, téléchargement par le participant dans
+`/assistance/formations`.
 - **Prérequis d'exploitation** : l'`ADMIN` crée le registre
   `ATTESTATIONS_SUPPORT_IT` ; le worker doit générer les PDF
   (`DOCUMENTS_ACTIFS=true`). Sans registre, l'évaluation est enregistrée quand

@@ -14,6 +14,7 @@ import {
   StatusBadge,
   SuccessMessage,
 } from "@/app/bibliotheque/_components/ui";
+import { AttestationFormation } from "@/app/it/_components/AttestationFormation";
 import { Formulaire } from "@/components/formulaire/Formulaire";
 import { useAuthStore } from "@/lib/auth";
 import { hasCapability } from "@/lib/support-it-permissions";
@@ -101,8 +102,8 @@ function EvaluationForm({
 
 /**
  * Inscriptions aux cours — GET /inscriptions-support-it : toutes pour
- * RESPONSABLE_IT et ADMIN, les siennes pour les autres. L'API n'enregistre pas
- * l'attestation : elle n'est montrée qu'au moment de l'évaluation.
+ * RESPONSABLE_IT et ADMIN, les siennes pour les autres. Une réussite donne une
+ * attestation numérotée, dont le PDF est préparé en différé.
  */
 export default function ItInscriptionsPage() {
   const { accessToken, user } = useAuthStore();
@@ -111,7 +112,7 @@ export default function ItInscriptionsPage() {
     { token: accessToken, limit: 20, enabled: !!accessToken },
   );
   const [evaluee, setEvaluee] = useState("");
-  const [resultat, setResultat] = useState<{ nom: string; attestation?: string } | null>(null);
+  const [resultat, setResultat] = useState<{ nom: string; reussite: boolean; numero?: string } | null>(null);
   const evalue = hasCapability(user?.roles ?? [], "evaluations", "create");
 
   return (
@@ -119,16 +120,16 @@ export default function ItInscriptionsPage() {
       <PageHeader title="Inscriptions" description="Participants aux cours du support informatique." />
 
       <div aria-live="polite">
-        {resultat && <SuccessMessage>Évaluation de {resultat.nom} enregistrée.</SuccessMessage>}
+        {resultat && (
+          <SuccessMessage>
+            Évaluation de {resultat.nom} enregistrée.
+            {resultat.numero && ` Attestation n° ${resultat.numero} : le PDF est en préparation.`}
+            {resultat.reussite &&
+              !resultat.numero &&
+              " L'attestation n'a pas pu être numérotée : le registre des attestations de formation informatique doit d'abord être créé par l'administration."}
+          </SuccessMessage>
+        )}
       </div>
-      {resultat?.attestation && (
-        <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4" aria-labelledby="titre-attestation">
-          <h2 id="titre-attestation" className="text-sm font-medium text-navy">
-            Attestation générée
-          </h2>
-          <p className="mt-2 whitespace-pre-line break-words text-sm text-navy/70">{resultat.attestation}</p>
-        </section>
-      )}
 
       {status === "loading" && <LoadingState label="Chargement des inscriptions…" />}
       {status === "error" && <ErrorState message={error} onRetry={refetch} />}
@@ -165,12 +166,13 @@ export default function ItInscriptionsPage() {
                       )}
                     </div>
                   </div>
+                  {i.reussite && <AttestationFormation inscription={i} peutDemander={evalue} onChange={refetch} />}
                   {evaluee === i.id && (
                     <EvaluationForm
                       inscription={i}
                       onDone={(e) => {
                         setEvaluee("");
-                        setResultat({ nom, attestation: e.attestation?.contenu });
+                        setResultat({ nom, reussite: e.statutReussite, numero: e.attestation?.numeroReference });
                         refetch();
                       }}
                       onCancel={() => setEvaluee("")}
