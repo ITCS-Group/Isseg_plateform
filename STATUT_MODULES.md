@@ -1872,6 +1872,42 @@ d'accès à l'écran.
   - auteurs et lecteurs sont des noms libres, sans lien avec un compte, et ne
     sont pas notifiés. Ventes, tirages et droits d'auteur sont hors périmètre.
 
+## Points ouverts — certifications du Centre d'innovation pédagogique
+
+API livrée (`/certifications`). **Écrans à livrer.** Le PDF est produit par le
+modèle `CERTIFICAT_CIP_V1` du worker.
+
+- **Source** : entretien Groupe 5a — certificats obtenus après deux
+  regroupements et du travail à distance ; besoin de suivre l'assiduité et de
+  produire les certificats avec un QR code. Le reste est une **hypothèse de
+  première version**.
+- **Session** (`GET/POST /sessions`, `GET/PUT /sessions/:id`) : intitulé, dates
+  et assiduité exigée en %, fixée par le centre (aucune valeur par défaut : elle
+  n'est pas citée en entretien ; absente, le centre décide seul).
+- **Journées** (`POST /sessions/:id/journees`, `DELETE /journees/:id`) : jours où
+  la présence se relève, 100 au plus. Elles ne changent plus dès qu'un résultat
+  est prononcé.
+- **Présences** (`GET/PUT /journees/:id/presences`) : relevées par participant,
+  corrigibles jusqu'à son résultat ; l'audit garde chaque valeur changée.
+- **Participants** (`GET/POST /sessions/:id/participants`, `GET/PUT/DELETE
+  /participants/:id`) : saisis par le centre, sans compte ; une inscription par
+  personne et par session (nom, prénom, date de naissance).
+- **Résultat** (`POST/DELETE /participants/:id/resultat`) : réussite refusée si
+  une présence manque ou si l'assiduité est insuffisante ; échec avec motif. Un
+  résultat s'annule tant qu'aucun certificat n'est en vigueur.
+- **Certificats** (`POST /sessions/:id/certificats`) : demandés pour toutes les
+  réussites qui n'en ont pas, 50 par appel, numérotés dans le registre
+  `CERTIFICATS_CIP` que l'`ADMIN` crée. Un seul en vigueur par participant ;
+  révoqué par l'`ADMIN`, il peut être remplacé.
+- **Rôles** (`CERTIFICATIONS_ROLES_*`) : gestion `DIRECTEUR_INNOVATION`, lecture
+  `DIRECTEUR_GENERAL`.
+- **À confirmer par l'ISSEG** : modèle, signataire et valeur du certificat ;
+  assiduité exigée et autres conditions de réussite (évaluation, travail à
+  distance) ; qui relève les présences ; durée de conservation des fiches.
+- **Limites connues** : les cours restent dans Moodle, sans lien avec la session ;
+  le participant ne consulte ni son assiduité ni son certificat en ligne : le
+  centre le lui remet ; pas d'absence justifiée distincte.
+
 ## Points ouverts — référentiel des locaux (B-08)
 
 Backend et écrans livrés : `/admin/referentiels/locaux` (`ADMIN` seul écrit,

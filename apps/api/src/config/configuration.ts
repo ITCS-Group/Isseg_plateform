@@ -28,6 +28,7 @@ import { lireConfigLiquidations } from '../finance/liquidations/liquidations.con
 import { lireConfigRecettes } from '../finance/recettes/recettes.config';
 import { lireConfigMarches } from '../finance/marches/marches.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
+import { lireConfigCertifications } from '../certifications/certifications.config';
 import { lireConfigEditions } from '../editions/editions.config';
 import { lireConfigMemoires } from '../memoires/memoires.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
@@ -175,6 +176,8 @@ export default () => ({
   // Éditions universitaires (chantier E-01, hypothèses) : EDITIONS_ROLES_*,
   // EDITIONS_REVUES, EDITIONS_AVIS_MINIMUM, EDITIONS_TYPES_ISBN_OBLIGATOIRE.
   editions: lireConfigEditions(process.env),
+  // Certifications du Centre d'innovation pédagogique : CERTIFICATIONS_ROLES_*.
+  certifications: lireConfigCertifications(process.env),
 
   // Mémoires de fin d'études (chantier R-01, hypothèses) : MEMOIRES_*,
   // validées au démarrage par env.validation.ts.
