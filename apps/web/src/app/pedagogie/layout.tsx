@@ -8,6 +8,7 @@ import {
   BookOpen,
   BookOpenCheck,
   Calculator,
+  CalendarClock,
   ClipboardCheck,
   FileCheck2,
   FileEdit,
@@ -22,6 +23,7 @@ import {
 import { AppHeader, AppSidebar, type AppSidebarItem } from "@isseg/ui";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_COURS, ROLES_COURS } from "@/components/cours/cours";
+import { PAGE_EMPLOIS_PEDAGOGIE, ROLES_LECTURE_EMPLOI } from "@/components/emploi-du-temps/emploi-du-temps";
 import { PAGE_INSTALLATIONS_PEDAGOGIE } from "@/components/installations/installations";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { PAGE_REPRISES_PEDAGOGIE, ROLES_REPRISES_PEDAGOGIE } from "@/components/reprises/reprises";
@@ -69,6 +71,13 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   },
   { key: "installations", label: "Installation en section", icon: UserCheck, href: PAGE_INSTALLATIONS_PEDAGOGIE },
   { key: "cours", label: "Cours", icon: BookOpen, href: PAGE_COURS, roles: ROLES_COURS },
+  {
+    key: "emplois-du-temps",
+    label: "Emplois du temps",
+    icon: CalendarClock,
+    href: PAGE_EMPLOIS_PEDAGOGIE,
+    roles: ROLES_LECTURE_EMPLOI,
+  },
   {
     key: "regles",
     label: "Règles de calcul",

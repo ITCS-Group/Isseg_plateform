@@ -1923,9 +1923,10 @@ API livrée (`/admissions-master`). **Écrans à livrer.**
 
 API livrée (`/emplois-du-temps`) ; écrans livrés : `/scolarite/emplois-du-temps`
 (semaine type d'une classe, séances à annuler, déplacer ou rétablir, dates des
-semestres), `/enseignant/emploi-du-temps` et `/etudiant/emploi-du-temps` (une
-semaine à la fois). **Écrans à livrer** : la consultation pour `DGA_ETUDES`, les
-chefs de département et de section et les secrétaires, déjà ouverte dans l'API.
+semestres), `/pedagogie/emplois-du-temps` (consultation pour `DGA_ETUDES`, les
+chefs de département et de section et les secrétaires, dans leur périmètre),
+`/enseignant/emploi-du-temps` et `/etudiant/emploi-du-temps` (une semaine à la
+fois).
 
 - **Sources** : les entretiens citent les emplois du temps et les salles, sans
   règle. Tout ce qui suit est une **hypothèse de première version**.
