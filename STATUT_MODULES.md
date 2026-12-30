@@ -414,9 +414,8 @@ l'enseignant ; bouton « Moodle » par classe sur la fiche d'un cours approuvé
 `ETUDIANT` ou `ENSEIGNANT` dans les paramètres de l'administration. Les envois en
 échec se suivent dans `/admin/supervision`.
 
-- **Écran de l'étudiant à livrer** : `GET /cours-classes/mes-cours` lui donne
-  ses cours approuvés de l'année active, avec leur adresse Moodle quand elle est
-  disponible.
+- **Écran de l'étudiant livré** (`/etudiant/cours`) : ses cours approuvés de
+  l'année active, avec leur adresse Moodle quand elle est disponible.
 - **Régularité et cours en ligne, à confirmer** : la régularité est une condition
   d'accès aux cours en ligne, mais ni le lien Moodle ni l'inscription dans Moodle
   ne la vérifient aujourd'hui. À décider avec l'ISSEG : faut-il masquer le lien,
@@ -424,7 +423,8 @@ l'enseignant ; bouton « Moodle » par classe sur la fiche d'un cours approuvé
 - Le lien apparaît dès que la création du cours est demandée : le cours peut
   n'être disponible dans Moodle qu'un moment après.
   `GET /cours-classes/:id/etat-moodle` donne l'état réel (non approuvé, jamais
-  envoyé, en cours, disponible, en échec) ; **écran à livrer**.
+  envoyé, en cours, disponible, en échec) ; l'enseignant et l'administration le
+  lisent à la place du bouton tant que le cours ne s'ouvre pas.
 - Une fois par minute, l'API relève les envois Moodle et les e-mails que le
   worker a abandonnés : ils passent en `FAILED` dans l'outbox, donc visibles et
   relançables dans `/admin/supervision`. Les PDF gardent leur propre relance, sur

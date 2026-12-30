@@ -71,7 +71,7 @@ export function ClassesDuCours({ cours }: { cours: DetailCours }) {
         <p className="mt-1 text-sm text-navy/60">
           {cours.nombreClasses > 0 && !message
             ? "Ce cours n'est donné à aucune classe de votre périmètre."
-            : "Ce cours n'est encore donné à aucune classe."}
+            : "Ce cours n'est encore donné à aucune classe. S'il doit être suivi dans Moodle, il y sera créé quand la DGA Études ou l'administrateur l'aura donné à une classe."}
         </p>
       )}
       {status === "ready" && !!data?.length && (
