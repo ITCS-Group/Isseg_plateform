@@ -464,6 +464,7 @@ model AnneeUniversitaire {
   /// Mémoires de fin d'études, par année de proposition (R-01).
   memoires                  Memoire[]
   diplomes                  Diplome[]
+  semestres                 SemestreAcademique[]
 }
 
 model Filiere {
@@ -921,6 +922,8 @@ model CoursClasse {
   lotsNotes LotNotes[]
   /// Coefficient et crédits du cours dans le programme de la classe (N-07).
   maquette  MaquetteCoursClasse?
+  /// Emploi du temps : créneaux hebdomadaires du cours dans la classe.
+  creneaux  CreneauCours[]
 
   @@unique([coursId, classeId])
   @@index([classeId])
@@ -1781,8 +1784,8 @@ model MessageInterne {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  expediteur    Utilisateur   @relation("MessageExpediteur", fields: [expediteurId], references: [id])
-  destinataires Utilisateur[] @relation("MessageDestinataires")
+  expediteur    Utilisateur      @relation("MessageExpediteur", fields: [expediteurId], references: [id])
+  destinataires Utilisateur[]    @relation("MessageDestinataires")
   pieces        PieceMessage[]
   lectures      LectureMessage[]
 
@@ -1856,6 +1859,8 @@ enum CategorieNotification {
   TRAVAUX
   /// Mémoires de fin d'études (R-01).
   MEMOIRE
+  /// Séances annulées, déplacées ou rétablies.
+  EMPLOI_DU_TEMPS
 }
 
 /// Notification destinée à un utilisateur. Mécanisme transverse unique
@@ -1997,6 +2002,9 @@ model Local {
   demandesTravaux     DemandeTravaux[]
   /// Groupes électrogènes installés dans le local (MB-02).
   groupesElectrogenes GroupeElectrogene[]
+  /// Emploi du temps : créneaux et séances déplacées dans ce local.
+  creneaux            CreneauCours[]
+  seancesDeplacees    ExceptionSeance[]
 
   @@index([batiment])
   @@index([type])
@@ -4141,4 +4149,88 @@ model JournalMemoire {
   acteur  Utilisateur @relation("JournalMemoireActeur", fields: [acteurId], references: [id], onDelete: Restrict)
 
   @@index([memoireId, createdAt])
+}
+
+// ----------------------------------------------------
+// Emploi du temps (hypothèses V1, voir STATUT_MODULES.md)
+// ----------------------------------------------------
+
+/// Bornes d'un semestre d'enseignement. Deux semestres ne se chevauchent pas :
+/// les conflits se cherchent donc à l'intérieur d'un seul semestre.
+model SemestreAcademique {
+  id        String   @id @default(uuid())
+  anneeId   String
+  /// 1 ou 2 (CHECK en base).
+  numero    Int
+  dateDebut DateTime @db.Date
+  dateFin   DateTime @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  anneeUniversitaire AnneeUniversitaire @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  creneaux           CreneauCours[]
+
+  @@unique([anneeId, numero])
+  @@index([dateDebut])
+}
+
+/// Semaine type : un cours d'une classe, chaque semaine du semestre, le même
+/// jour aux mêmes heures. Le contrôle des conflits (classe, enseignant, local)
+/// se fait dans le service, sous verrou de la ligne du semestre.
+model CreneauCours {
+  id            String  @id @default(uuid())
+  semestreId    String
+  coursClasseId String
+  /// Salle ; nulle tant qu'elle n'est pas attribuée.
+  localId       String?
+  /// Jour ISO : 1 = lundi … 7 = dimanche (CHECK en base).
+  jour          Int
+  /// Minutes depuis minuit (480 = 08:00), début avant fin (CHECK en base).
+  debut         Int
+  fin           Int
+  /// Verrou optimiste.
+  version       Int     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  semestre    SemestreAcademique @relation(fields: [semestreId], references: [id], onDelete: Restrict)
+  coursClasse CoursClasse        @relation(fields: [coursClasseId], references: [id], onDelete: Restrict)
+  local       Local?             @relation(fields: [localId], references: [id], onDelete: Restrict)
+  exceptions  ExceptionSeance[]
+
+  @@index([semestreId, jour])
+  @@index([coursClasseId])
+  @@index([localId])
+}
+
+enum TypeExceptionSeance {
+  ANNULEE
+  DEPLACEE
+}
+
+/// Une séance d'un créneau, à une date précise, annulée ou déplacée. Les
+/// champs du report ne sont remplis que pour DEPLACEE (CHECK en base).
+model ExceptionSeance {
+  id           String              @id @default(uuid())
+  creneauId    String
+  /// Date prévue par la semaine type.
+  dateOrigine  DateTime            @db.Date
+  type         TypeExceptionSeance
+  motif        String
+  nouvelleDate DateTime?           @db.Date
+  nouveauDebut Int?
+  nouvelleFin  Int?
+  /// Salle du report ; nulle si elle reste à attribuer.
+  localId      String?
+
+  createdAt DateTime @default(now())
+
+  creneau CreneauCours @relation(fields: [creneauId], references: [id], onDelete: Cascade)
+  local   Local?       @relation(fields: [localId], references: [id], onDelete: Restrict)
+
+  @@unique([creneauId, dateOrigine])
+  @@index([nouvelleDate])
+  @@index([localId])
 }

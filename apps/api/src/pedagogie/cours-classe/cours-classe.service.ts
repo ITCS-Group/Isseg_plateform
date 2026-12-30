@@ -195,6 +195,13 @@ export class CoursClasseService {
       );
     }
 
+    const creneauxCount = await this.prisma.creneauCours.count({ where: { coursClasseId: id } });
+    if (creneauxCount > 0) {
+      throw new ConflictException(
+        `Impossible de supprimer cette association : ${creneauxCount} créneau(x) de l'emploi du temps l'utilisent encore.`,
+      );
+    }
+
     await this.prisma.$transaction(async (tx) => {
       await tx.coursClasse.delete({ where: { id } });
 

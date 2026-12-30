@@ -1863,6 +1863,38 @@ travaux, désactivation et réactivation ; aucune suppression, pour garder
 l'historique des interventions. À confirmer avec l'ISSEG : la liste réelle des
 bâtiments et des locaux, et qui la tient à jour. Pas d'import de fichier.
 
+## Points ouverts — emploi du temps
+
+API livrée (`/emplois-du-temps`), écrans à venir.
+
+- **Sources** : les entretiens citent les emplois du temps et les salles, sans
+  règle. Tout ce qui suit est une **hypothèse de première version**.
+- **Semestres** (`GET/POST /semestres`, `PUT /semestres/:id`) : deux par année au
+  plus, dates communes à toutes les classes, sans chevauchement.
+- **Semaine type** (`GET/POST /creneaux`, `PUT/DELETE /creneaux/:id`) : un cours
+  rattaché à une classe, un jour, des heures libres et une salle du référentiel
+  des locaux (facultative). `GET /cours?classeId=` donne les cours à placer.
+- **Conflits refusés (409)** : même salle, même enseignant ou même classe à la
+  même heure, séances déplacées comprises. Le contrôle se fait sous verrou du
+  semestre : deux saisies simultanées ne prennent pas la même place. Une salle
+  désactivée ou en travaux est refusée.
+- **Séances** : `POST /creneaux/:id/annulations` et `/deplacements` (motif
+  obligatoire, report dans le même semestre), `DELETE
+  /creneaux/:id/exceptions/:date` pour rétablir. L'enseignant et les étudiants
+  actifs de la classe reçoivent une notification, sauf pour une séance passée.
+- **Lecture** : `GET /seances` (classe, enseignant ou salle, six semaines au
+  plus) ; `GET /mes-seances` pour l'enseignant (ses cours) et l'étudiant (sa
+  classe, année active).
+- **Rôles** (`EMPLOI_DU_TEMPS_ROLES_*`) : saisie `SCOLARITE` ; lecture de tout
+  `ADMIN` et `DGA_ETUDES` ; chefs de département, de section et secrétaires dans
+  leur périmètre.
+- **Limites connues** : pas de demi-groupes (une classe n'a qu'un cours à la
+  fois) ; pas de jours fériés (chaque séance s'annule une par une) ; modifier un
+  créneau change tout le semestre, semaines passées comprises ; le changement
+  d'enseignant d'un cours déjà placé ne revérifie pas les conflits.
+- **À confirmer par l'ISSEG** : qui saisit, calendrier commun ou par niveau,
+  heures d'ouverture, cours le dimanche.
+
 ## Points ouverts — énergie (MB-02)
 
 Backend livré (MB-02, `apps/api/src/energie/`) : suivi du carburant des groupes

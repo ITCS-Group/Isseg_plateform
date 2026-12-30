@@ -17,6 +17,7 @@ interface PrismaMock {
   coursScenarise: { findUnique: jest.Mock };
   classe: { findUnique: jest.Mock };
   epreuve: { count: jest.Mock };
+  creneauCours: { count: jest.Mock };
   enseignant: { findFirst: jest.Mock };
   auditLog: {
     create: jest.Mock;
@@ -81,6 +82,7 @@ describe('CoursClasseService', () => {
       coursScenarise: { findUnique: jest.fn() },
       classe: { findUnique: jest.fn() },
       epreuve: { count: jest.fn() },
+      creneauCours: { count: jest.fn().mockResolvedValue(0) },
       enseignant: { findFirst: jest.fn() },
       auditLog: {
         create: jest.fn().mockResolvedValue({}),
@@ -348,6 +350,15 @@ describe('CoursClasseService', () => {
       prisma.epreuve.count.mockResolvedValue(2);
 
       await expect(service.remove(ASSOCIATION_ID, acteurId)).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.coursClasse.delete).not.toHaveBeenCalled();
+    });
+
+    it('lève ConflictException si le cours est encore placé dans un emploi du temps', async () => {
+      prisma.coursClasse.findUnique.mockResolvedValue(makeRow());
+      prisma.epreuve.count.mockResolvedValue(0);
+      prisma.creneauCours.count.mockResolvedValue(1);
+
+      await expect(service.remove(ASSOCIATION_ID, acteurId)).rejects.toThrow(/emploi du temps/);
       expect(prisma.coursClasse.delete).not.toHaveBeenCalled();
     });
 

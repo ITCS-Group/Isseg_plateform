@@ -33,6 +33,7 @@ import { listerAnomaliesConfigEditions } from '../editions/editions.config';
 import { listerAnomaliesConfigMemoires } from '../memoires/memoires.config';
 import { listerAnomaliesConfigTravaux } from '../travaux/travaux.config';
 import { listerAnomaliesConfigEnergie } from '../energie/energie.config';
+import { listerAnomaliesConfigEmploiDuTemps } from '../emploi-du-temps/emploi-du-temps.config';
 import { listerAnomaliesConfigAbandon } from '../scolarite/abandon/abandon.config';
 
 /**
@@ -174,6 +175,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigMemoires(config),
     ...listerAnomaliesConfigTravaux(config),
     ...listerAnomaliesConfigEnergie(config),
+    ...listerAnomaliesConfigEmploiDuTemps(config),
     ...listerAnomaliesConfigAbandon(config),
     ...listerAnomaliesConfigProjetsActes(config),
   ];
