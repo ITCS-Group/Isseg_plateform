@@ -12,6 +12,7 @@ import type { InterventionResponseDto, RequeteResponseDto } from "@/lib/types/su
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import {
   API_REQUETES,
+  attenteIntervention,
   badgeRequete,
   NATURE_LABELS,
   PAGE_ASSISTANCE,
@@ -62,6 +63,17 @@ export default function RequetePage({ params }: { params: { id: string } }) {
         <p className="whitespace-pre-line break-words text-sm text-navy">{r.description}</p>
         <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <DetailItem label="Service chargé de la requête">{SOUS_SERVICE_LABELS[r.sousServiceCible]}</DetailItem>
+          {r.priseEnChargeLe && (
+            <DetailItem label="Prise en charge">
+              {formatDateTime(r.priseEnChargeLe)}
+              {r.priseEnChargePar && `, par ${r.priseEnChargePar.prenom} ${r.priseEnChargePar.nom}`}
+            </DetailItem>
+          )}
+          {r.technicien && (
+            <DetailItem label="Technicien">
+              {r.technicien.prenom} {r.technicien.nom}
+            </DetailItem>
+          )}
           {r.dateCloture && <DetailItem label="Clôturée le">{formatDateTime(r.dateCloture)}</DetailItem>}
         </dl>
       </section>
@@ -75,11 +87,7 @@ export default function RequetePage({ params }: { params: { id: string } }) {
           <ErrorState message={interventions.error} onRetry={interventions.refetch} />
         )}
         {interventions.status === "ready" && interventions.data?.length === 0 && (
-          <EmptyState
-            message={
-              r.statut === "CLOTUREE" ? "Aucune intervention enregistrée." : "Aucune intervention pour le moment."
-            }
-          />
+          <EmptyState message={attenteIntervention(r)} />
         )}
         {interventions.status === "ready" && interventions.data && interventions.data.length > 0 && (
           <>

@@ -1,4 +1,4 @@
-import type { NatureRequete, SousServiceIT, StatutRequete } from "@/lib/types/support-it";
+import type { NatureRequete, RequeteResponseDto, SousServiceIT, StatutRequete } from "@/lib/types/support-it";
 import { ROLES_ESPACE_MESSAGES } from "@/app/messages/_lib/messages";
 
 export const API_REQUETES = "/requetes";
@@ -31,6 +31,16 @@ export const SOUS_SERVICE_LABELS: Record<SousServiceIT, string> = {
   CYBER: "Cyber",
   MAINTENANCE: "Maintenance",
 };
+
+/** Ce qu'on attend quand aucune intervention n'est enregistrée. */
+export function attenteIntervention(r: RequeteResponseDto): string {
+  if (r.statut === "CLOTUREE") return "Aucune intervention enregistrée.";
+  if (r.technicien) return `En attente de l'intervention de ${r.technicien.prenom} ${r.technicien.nom}.`;
+  const service = SOUS_SERVICE_LABELS[r.sousServiceCible];
+  return r.statut === "OUVERTE"
+    ? `La requête attend d'être prise en charge par le sous-service ${service}.`
+    : `En attente de l'intervention d'un technicien du sous-service ${service}.`;
+}
 
 const BADGES: Record<StatutRequete, { label: string; className: string }> = {
   OUVERTE: { label: "En attente", className: "bg-status-orange/10 text-status-orange" },

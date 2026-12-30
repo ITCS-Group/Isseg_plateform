@@ -4,6 +4,8 @@
  * jamais en `Date` — conversion à faire uniquement à l'affichage.
  */
 
+import type { Acteur } from "@/lib/types/acteur";
+
 // Enums — miroir exact de apps/api/prisma/schema.prisma
 export type NatureRequete =
   | "PANNE_MATERIEL"
@@ -33,8 +35,19 @@ export interface RequeteResponseDto {
   statut: StatutRequete;
   dateOuverture: string;
   dateCloture: string | null;
+  /** Nul pour une requête ouverte, ou prise en charge avant que l'API ne l'enregistre. */
+  priseEnChargePar: Acteur | null;
+  priseEnChargeLe: string | null;
+  /** Nul tant que la requête n'est confiée à personne. */
+  technicien: ({ id: string } & Acteur) | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// Miroir de TechnicienDisponibleDto — GET /requetes/:id/techniciens
+export interface TechnicienDisponible extends Acteur {
+  id: string;
+  requetesEnCours: number;
 }
 
 // Miroir de InterventionResponseDto (apps/api/src/support-it/interventions/dto/intervention.response.dto.ts)

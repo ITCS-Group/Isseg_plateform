@@ -15,6 +15,10 @@ export const SUPPORT_IT_CAPABILITIES = {
     // PATCH /requetes/:id/cloturer — @Roles('TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN')
     cloturer: ["TECHNICIEN", "RESPONSABLE_IT", "ADMIN"],
   },
+  techniciens: {
+    // PATCH /requetes/:id/confier et GET /requetes/:id/techniciens — @Roles('RESPONSABLE_IT', 'ADMIN')
+    confier: ["RESPONSABLE_IT", "ADMIN"],
+  },
   interventions: {
     // POST /requetes/:requeteId/interventions — @Roles('TECHNICIEN')
     create: ["TECHNICIEN"],

@@ -2098,7 +2098,9 @@ service informatique et inscription (`POST /cours-support-it/:id/inscriptions`).
   `PATCH /requetes/:id/confier`, parmi `GET /requetes/:id/techniciens`
   (techniciens en activité du sous-service). À défaut, elle revient au premier
   technicien qui la prend en charge ou intervient. Hypothèse : la désignation
-  n'empêche pas ses collègues du sous-service d'intervenir. **Écrans à livrer.**
+  n'empêche pas ses collègues du sous-service d'intervenir. Écrans livrés : le
+  technicien se choisit sur la fiche `/it/requetes/:id`, et le demandeur voit dans
+  `/assistance/:id` qui s'occupe de sa requête ou quel sous-service l'attend.
   Les requêtes déjà en cours avant le 30/12/2026 n'ont ni auteur ni date.
 
 ## Points ouverts — messagerie interne
