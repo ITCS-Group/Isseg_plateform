@@ -1,3 +1,5 @@
+import type { SousServiceIT } from "@/lib/types/support-it";
+
 /** Miroir partiel de PersonnelResponseDto — GET /personnels. */
 export interface Personnel {
   id: string;
@@ -16,6 +18,8 @@ export interface FichePersonnel extends Personnel {
   dateEmbauche: string;
   /** `null` : personne qui n'enseigne pas. */
   enseignant: ({ id: string } & ContenuEnseignant) | null;
+  /** `null` : personne étrangère au support informatique. */
+  technicien: { id: string; sousService: SousServiceIT } | null;
   /** `false` : personne partie ou suspendue. */
   actif: boolean;
   createdAt: string;

@@ -16,8 +16,10 @@ import { DetailItem, SECONDARY_BUTTON_CLASS, StatusBadge, SuccessMessage } from 
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
 import { useAuthStore } from "@/lib/auth";
 import type { ContenuEnseignant, ContenuFiche, FichePersonnel } from "@/lib/types/personnel";
+import type { SousServiceIT } from "@/lib/types/support-it";
 import { FicheEnseignant } from "../_components/FicheEnseignant";
 import { FicheForm } from "../_components/FicheForm";
+import { FicheTechnicien } from "../_components/FicheTechnicien";
 import { PAGE_PERSONNEL, STATUTS_EMPLOI } from "../_lib/personnel";
 
 /** Fiche du personnel : lecture, modification, départ et retour. L'API n'a pas de suppression. */
@@ -26,7 +28,7 @@ export default function FichePersonnelPage({ params }: { params: { id: string } 
   const chemin = `/personnels/${params.id}`;
   const { data: fiche, status, error, reload, setData } = useResource<FichePersonnel>(chemin, accessToken);
   const { submitting, error: refus, run, reset } = useSubmit();
-  const [enCours, setEnCours] = useState<"" | "modification" | "enseignant" | "situation">("");
+  const [enCours, setEnCours] = useState<"" | "modification" | "enseignant" | "technicien" | "situation">("");
   const [message, setMessage] = useState("");
 
   function ouvrir(suivant: typeof enCours) {
@@ -52,6 +54,15 @@ export default function FichePersonnelPage({ params }: { params: { id: string } 
     afficher(
       await run<FichePersonnel>(`${chemin}/enseignant`, "PUT", contenu),
       actuel ? "Spécialité et grade enregistrés." : "La personne est enregistrée comme enseignant.",
+    );
+  }
+
+  async function enregistrerTechnicien(sousService: SousServiceIT) {
+    const actuel = fiche?.technicien;
+    if (actuel?.sousService === sousService) return ouvrir("");
+    afficher(
+      await run<FichePersonnel>(`${chemin}/technicien`, "PUT", { sousService }),
+      actuel ? "Sous-service enregistré." : "La personne est enregistrée comme technicien.",
     );
   }
 
@@ -121,6 +132,16 @@ export default function FichePersonnelPage({ params }: { params: { id: string } 
                 apiError={refus}
                 onEdit={() => ouvrir("enseignant")}
                 onSubmit={(contenu) => void enregistrerEnseignant(contenu)}
+                onCancel={() => ouvrir("")}
+              />
+
+              <FicheTechnicien
+                fiche={fiche}
+                editing={enCours === "technicien"}
+                submitting={submitting}
+                apiError={refus}
+                onEdit={() => ouvrir("technicien")}
+                onSubmit={(sousService) => void enregistrerTechnicien(sousService)}
                 onCancel={() => ouvrir("")}
               />
 
