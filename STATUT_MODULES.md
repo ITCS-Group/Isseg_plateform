@@ -1920,7 +1920,9 @@ bâtiments et des locaux, et qui la tient à jour. Pas d'import de fichier.
 
 ## Points ouverts — admission en master
 
-API livrée (`/admissions-master`). **Écrans à livrer.**
+API livrée (`/admissions-master`) ; écrans livrés dans l'espace Pédagogie
+(`/pedagogie/admissions-master`) : campagnes, dossiers, pièces, notes, décisions.
+Le directeur général les consulte sans pouvoir agir.
 
 - **Source** : entretien Groupe 5B (Recherche et Formation) — pièces par
   programme, frais de dossier non remboursables dont l'accord se trace, test
