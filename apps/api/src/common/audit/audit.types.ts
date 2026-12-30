@@ -149,6 +149,9 @@ export type AuditEntity =
   // Éditions universitaires (E-01) : enregistrement (CREATE), puis UPDATE à
   // chaque étape. Ni nom de lecteur ni commentaire dans le journal.
   | 'Publication'
+  // Certifications du CIP : ni identité du participant ni motif dans le journal
+  | 'SessionCertifiante'
+  | 'ParticipantCertification'
   // Mémoires de fin d'études (R-01) : proposition (CREATE), puis UPDATE à
   // chaque étape
   | 'Memoire'

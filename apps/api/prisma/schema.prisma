@@ -4386,3 +4386,83 @@ model ExceptionSeance {
   @@index([nouvelleDate])
   @@index([localId])
 }
+
+// ── Certifications du Centre d'innovation pédagogique (Groupe 5a) ────────────
+
+/// Session d'un programme certifiant : dates, participants, journées de
+/// présence. Rien n'est lié à la scolarité : un participant n'a pas de compte.
+model SessionCertifiante {
+  id               String   @id @default(uuid())
+  intitule         String
+  dateDebut        DateTime @db.Date
+  dateFin          DateTime @db.Date
+  /// En %, fixée par le centre ; nulle : aucune assiduité exigée.
+  assiduiteMinimum Int?
+  /// Verrou optimiste.
+  version          Int      @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  journees     JourneeCertification[]
+  participants ParticipantCertification[]
+
+  @@index([dateDebut])
+}
+
+/// Jour de regroupement où la présence se relève.
+model JourneeCertification {
+  id        String   @id @default(uuid())
+  sessionId String
+  date      DateTime @db.Date
+
+  createdAt DateTime @default(now())
+
+  session   SessionCertifiante      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  presences PresenceCertification[]
+
+  @@unique([sessionId, date])
+}
+
+model ParticipantCertification {
+  id            String    @id @default(uuid())
+  sessionId     String
+  nom           String
+  prenom        String
+  dateNaissance DateTime  @db.Date
+  telephone     String?
+  email         String?
+  etablissement String?
+  /// Nom, prénom et date de naissance normalisés : une inscription par personne.
+  cle           String
+  /// Nul tant que rien n'est prononcé ; prononcé, présences et identité se figent.
+  reussi        Boolean?
+  /// Motif d'un échec.
+  motif         String?
+  decideLe      DateTime?
+  /// Verrou optimiste.
+  version       Int       @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  session   SessionCertifiante      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  presences PresenceCertification[]
+
+  @@unique([sessionId, cle])
+  @@index([sessionId, nom, prenom])
+}
+
+model PresenceCertification {
+  journeeId     String
+  participantId String
+  present       Boolean
+
+  updatedAt DateTime @updatedAt
+
+  journee     JourneeCertification     @relation(fields: [journeeId], references: [id], onDelete: Restrict)
+  participant ParticipantCertification @relation(fields: [participantId], references: [id], onDelete: Restrict)
+
+  @@id([journeeId, participantId])
+  @@index([participantId])
+}
