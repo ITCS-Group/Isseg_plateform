@@ -32,6 +32,7 @@ import { lireConfigEditions } from '../editions/editions.config';
 import { lireConfigMemoires } from '../memoires/memoires.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
 import { lireConfigEnergie } from '../energie/energie.config';
+import { lireConfigEmploiDuTemps } from '../emploi-du-temps/emploi-du-temps.config';
 import { lireConfigAbandon } from '../scolarite/abandon/abandon.config';
 
 export default () => ({
@@ -183,6 +184,8 @@ export default () => ({
   travaux: lireConfigTravaux(process.env),
   // Énergie (chantier MB-02, hypothèses) : ENERGIE_ROLES_*, ENERGIE_SEUIL_ALERTE_POURCENT.
   energie: lireConfigEnergie(process.env),
+  // Emploi du temps (hypothèses) : EMPLOI_DU_TEMPS_ROLES_*.
+  emploiDuTemps: lireConfigEmploiDuTemps(process.env),
   // Reprise après abandon (chantier S-07, hypothèses) : ABANDON_REPRISE_ROLES_DEMANDE,
   // ABANDON_REPRISE_PAR_ETUDIANT ; circulation par le circuit REPRISE_COURS (C-04).
   abandon: lireConfigAbandon(process.env),

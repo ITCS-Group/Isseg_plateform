@@ -30,6 +30,7 @@ import { EditionsModule } from './editions/editions.module';
 import { MemoiresModule } from './memoires/memoires.module';
 import { TravauxModule } from './travaux/travaux.module';
 import { EnergieModule } from './energie/energie.module';
+import { EmploiDuTempsModule } from './emploi-du-temps/emploi-du-temps.module';
 import { ObservabiliteModule } from './observabilite/observabilite.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { PedagogieModule } from './pedagogie/pedagogie.module';
@@ -133,6 +134,7 @@ import { SupportItModule } from './support-it/support-it.module';
     MemoiresModule,
     TravauxModule,
     EnergieModule,
+    EmploiDuTempsModule,
 
     // ── Transverse : Stockage de fichiers (scans, pièces, devis, preuves) ────
     StorageModule,

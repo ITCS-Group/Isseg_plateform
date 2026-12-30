@@ -158,6 +158,8 @@ export type AuditEntity =
   | 'GroupeElectrogene'
   | 'ReleveCarburant'
   | 'CoupureCourant'
+  | 'SemestreAcademique'
+  | 'CreneauCours'
   // Projets d'actes et modèles de rédaction (C-03)
   | 'ProjetActe'
   | 'ModeleActe';
