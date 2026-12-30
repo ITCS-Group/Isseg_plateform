@@ -3,9 +3,10 @@ import { OutboxEventStatus, StatutValidation } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
 import { PrismaService } from '../database/prisma/prisma.service';
 import type { ConfigMoodle } from './moodle.config';
-import { MOODLE_COURS_SYNC } from './moodle-sync.events';
+import { type EtatEnvoi, SuiviEnvoisService } from '../outbox/suivi-envois.service';
+import { MOODLE_COURS_SYNC, MOODLE_INSCRIPTION_SYNC } from './moodle-sync.events';
 import { CONFIG_MOODLE, filtreEtudiantsActifsDeClasse } from './moodle-sync.service';
-import type { LienMoodleResponseDto } from './dto/lien-moodle.response.dto';
+import type { EtatMoodle, EtatMoodleResponseDto, LienMoodleResponseDto } from './dto/lien-moodle.response.dto';
 
 /**
  * Rôles pédagogiques de lecture qui obtiennent le lien de tout cours-classe.
@@ -31,6 +32,14 @@ const MESSAGE_INDISPONIBLE = 'Lien Moodle indisponible pour ce cours-classe.';
 const adresseCours = (urlPublique: string, coursClasseId: string) =>
   `${urlPublique}/course/view.php?idnumber=${encodeURIComponent(coursClasseId)}`;
 
+/** L'état le moins avancé l'emporte ; `null` : envoi jamais demandé. */
+function combiner(etats: ReadonlyArray<EtatEnvoi | null>): EtatMoodle {
+  if (etats.includes('ECHEC')) return 'ECHEC';
+  if (etats.includes(null)) return 'NON_DEMANDE';
+  if (etats.includes('EN_COURS')) return 'EN_COURS';
+  return etats.includes('INDETERMINE') ? 'INDETERMINE' : 'DISPONIBLE';
+}
+
 /**
  * Lien vers le cours Moodle d'un cours-classe.
  *
@@ -48,6 +57,7 @@ export class LienMoodleService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(CONFIG_MOODLE) private readonly config: ConfigMoodle,
+    private readonly suivi: SuiviEnvoisService,
   ) {}
 
   async lien(
@@ -59,27 +69,7 @@ export class LienMoodleService {
       throw new NotFoundException(MESSAGE_INDISPONIBLE);
     }
 
-    const coursClasse = await this.prisma.coursClasse.findUnique({
-      where: { id: coursClasseId },
-      select: {
-        id: true,
-        classeId: true,
-        cours: {
-          select: {
-            codeCours: true,
-            statutValidation: true,
-            enseignant: { select: { personnel: { select: { userId: true } } } },
-          },
-        },
-        classe: { select: { codeClasse: true } },
-      },
-    });
-    if (!coursClasse) {
-      throw new NotFoundException(`Cours-classe introuvable (id: ${coursClasseId})`);
-    }
-
-    await this.verifierAcces(user, coursClasse.classeId, coursClasse.cours.enseignant.personnel.userId);
-
+    const coursClasse = await this.lireAccessible(coursClasseId, user);
     if (coursClasse.cours.statutValidation !== StatutValidation.APPROUVE) {
       throw new NotFoundException(MESSAGE_INDISPONIBLE);
     }
@@ -97,6 +87,57 @@ export class LienMoodleService {
     }
 
     return { url: adresseCours(urlPublique, coursClasse.id) };
+  }
+
+  /**
+   * Où en est le cours dans Moodle, y compris quand il n'y est pas encore. Le
+   * cours et l'inscription de son enseignant sont suivis ensemble : sans la
+   * seconde, l'enseignant ouvrirait un cours où il n'a aucun droit.
+   */
+  async etat(
+    coursClasseId: string,
+    user: Pick<AuthenticatedUser, 'id' | 'roles'>,
+  ): Promise<EtatMoodleResponseDto> {
+    const coursClasse = await this.lireAccessible(coursClasseId, user);
+    const urlPublique = this.config.urlPublique;
+    if (!this.config.actif || !urlPublique) return { etat: 'INACTIF', url: null };
+    if (coursClasse.cours.statutValidation !== StatutValidation.APPROUVE) {
+      return { etat: 'COURS_NON_APPROUVE', url: null };
+    }
+
+    const etat = combiner(
+      await Promise.all([
+        this.suivi.dernierEtat(coursClasse.id, MOODLE_COURS_SYNC),
+        this.suivi.dernierEtat(coursClasse.id, MOODLE_INSCRIPTION_SYNC, {
+          path: ['utilisateurIdnumber'],
+          equals: coursClasse.cours.enseignant.personnel.userId,
+        }),
+      ]),
+    );
+    const ouvrable = etat === 'DISPONIBLE' || etat === 'INDETERMINE';
+    return { etat, url: ouvrable ? adresseCours(urlPublique, coursClasse.id) : null };
+  }
+
+  /** Cours-classe, après contrôle de l'accès de l'appelant. */
+  private async lireAccessible(coursClasseId: string, user: Pick<AuthenticatedUser, 'id' | 'roles'>) {
+    const coursClasse = await this.prisma.coursClasse.findUnique({
+      where: { id: coursClasseId },
+      select: {
+        id: true,
+        classeId: true,
+        cours: {
+          select: {
+            statutValidation: true,
+            enseignant: { select: { personnel: { select: { userId: true } } } },
+          },
+        },
+      },
+    });
+    if (!coursClasse) {
+      throw new NotFoundException(`Cours-classe introuvable (id: ${coursClasseId})`);
+    }
+    await this.verifierAcces(user, coursClasse.classeId, coursClasse.cours.enseignant.personnel.userId);
+    return coursClasse;
   }
 
   /**

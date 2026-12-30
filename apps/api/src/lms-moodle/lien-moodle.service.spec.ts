@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { OutboxEventStatus, StatutValidation } from '@prisma/client';
 import type { ConfigMoodle } from './moodle.config';
-import { MOODLE_COURS_SYNC } from './moodle-sync.events';
+import { MOODLE_COURS_SYNC, MOODLE_INSCRIPTION_SYNC } from './moodle-sync.events';
 import { filtreEtudiantsActifsDeClasse } from './moodle-sync.service';
 import { LienMoodleService } from './lien-moodle.service';
 
@@ -33,11 +33,13 @@ const URL_ATTENDUE = `${URL_PUBLIQUE}/course/view.php?idnumber=cc-1`;
 
 describe('LienMoodleService', () => {
   let prisma: ReturnType<typeof makePrisma>;
+  let suivi: { dernierEtat: jest.Mock };
   let service: LienMoodleService;
 
   beforeEach(() => {
     prisma = makePrisma();
-    service = new LienMoodleService(prisma as never, CONFIG_ACTIVE);
+    suivi = { dernierEtat: jest.fn().mockResolvedValue('REUSSI') };
+    service = new LienMoodleService(prisma as never, CONFIG_ACTIVE, suivi as never);
   });
 
   // ── Construction de l'URL ──────────────────────────────────────────────────
@@ -69,7 +71,7 @@ describe('LienMoodleService', () => {
   // ── Indisponibilité (404) ──────────────────────────────────────────────────
 
   it('option désactivée → 404, sans aucune requête', async () => {
-    service = new LienMoodleService(prisma as never, { actif: false, urlPublique: URL_PUBLIQUE });
+    service = new LienMoodleService(prisma as never, { actif: false, urlPublique: URL_PUBLIQUE }, suivi as never);
     await expect(service.lien('cc-1', { id: 'admin', roles: ['ADMIN'] })).rejects.toThrow(
       NotFoundException,
     );
@@ -97,6 +99,47 @@ describe('LienMoodleService', () => {
     await expect(service.lien('cc-1', { id: 'admin', roles: ['ADMIN'] })).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  // ── État du cours dans Moodle ──────────────────────────────────────────────
+
+  const ADMIN = { id: 'admin', roles: ['ADMIN'] };
+
+  it('état : suit le cours et l’inscription de son enseignant', async () => {
+    await expect(service.etat('cc-1', ADMIN)).resolves.toEqual({ etat: 'DISPONIBLE', url: URL_ATTENDUE });
+    expect(suivi.dernierEtat.mock.calls).toEqual([
+      ['cc-1', MOODLE_COURS_SYNC],
+      ['cc-1', MOODLE_INSCRIPTION_SYNC, { path: ['utilisateurIdnumber'], equals: 'user-ens' }],
+    ]);
+  });
+
+  it.each([
+    ['REUSSI', 'ECHEC', 'ECHEC', null],
+    ['EN_COURS', 'ECHEC', 'ECHEC', null],
+    ['REUSSI', 'EN_COURS', 'EN_COURS', null],
+    [null, null, 'NON_DEMANDE', null],
+    ['REUSSI', null, 'NON_DEMANDE', null],
+    ['REUSSI', 'INDETERMINE', 'INDETERMINE', URL_ATTENDUE],
+  ])('état : cours %s et inscription %s → %s', async (cours, inscription, etat, url) => {
+    suivi.dernierEtat.mockResolvedValueOnce(cours).mockResolvedValueOnce(inscription);
+    await expect(service.etat('cc-1', ADMIN)).resolves.toEqual({ etat, url });
+  });
+
+  it('état : cours non approuvé, sans lire les envois', async () => {
+    prisma.coursClasse.findUnique.mockResolvedValue(makeCoursClasse({ statut: StatutValidation.EN_ATTENTE }));
+    await expect(service.etat('cc-1', ADMIN)).resolves.toEqual({ etat: 'COURS_NON_APPROUVE', url: null });
+    expect(suivi.dernierEtat).not.toHaveBeenCalled();
+  });
+
+  it('état : plateforme non reliée à Moodle → INACTIF, accès contrôlé quand même', async () => {
+    service = new LienMoodleService(prisma as never, { actif: false, urlPublique: null }, suivi as never);
+    await expect(service.etat('cc-1', ADMIN)).resolves.toEqual({ etat: 'INACTIF', url: null });
+    await expect(service.etat('cc-1', { id: 'autre', roles: ['ENSEIGNANT'] })).rejects.toThrow(ForbiddenException);
+  });
+
+  it('état : cours-classe introuvable → 404', async () => {
+    prisma.coursClasse.findUnique.mockResolvedValue(null);
+    await expect(service.etat('cc-x', ADMIN)).rejects.toThrow(NotFoundException);
   });
 
   // ── Accès ──────────────────────────────────────────────────────────────────

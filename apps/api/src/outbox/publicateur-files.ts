@@ -14,9 +14,23 @@ export interface OptionsPublication {
   delaiReessaiMs: number;
 }
 
+/** Job abandonné par le worker, ses tentatives épuisées ou son erreur définitive. */
+export interface EchecTraitement {
+  /** Identifiant du job, donc de l'`OutboxEvent`. */
+  id: string;
+  /** Message construit par le worker : ni donnée personnelle ni secret. */
+  motif: string;
+}
+
 /**
- * Publication d'un job dans une file. Abstraction utilisée par le relais,
- * pour qu'il soit testable sans Redis.
+ * Avancement d'un job. `INTROUVABLE` : job terminé puis effacé de Redis (les
+ * échecs, eux, y restent 30 jours), ou jamais publié.
+ */
+export type AvancementJob = 'EN_COURS' | 'TERMINE' | 'ECHEC' | 'INTROUVABLE';
+
+/**
+ * Publication d'un job dans une file, et suivi de son traitement. Abstraction
+ * utilisée par le relais, pour qu'il soit testable sans Redis.
  */
 export interface PublicateurFiles {
   publier(
@@ -25,6 +39,11 @@ export interface PublicateurFiles {
     donnees: EnveloppeJobOutbox,
     options: OptionsPublication,
   ): Promise<void>;
+  /** Jobs en échec définitif de la file, au plus `max`. */
+  echecs(file: NomFileOutbox, max: number): Promise<EchecTraitement[]>;
+  /** Retire un job en échec, pour que son identifiant puisse être republié. */
+  retirer(file: NomFileOutbox, jobId: string): Promise<void>;
+  avancement(file: NomFileOutbox, jobId: string): Promise<AvancementJob>;
   fermer(): Promise<void>;
 }
 
@@ -100,6 +119,23 @@ export class PublicateurBullMQ implements PublicateurFiles {
       }),
       DELAI_PUBLICATION_MS,
     );
+  }
+
+  async echecs(file: NomFileOutbox, max: number): Promise<EchecTraitement[]> {
+    const jobs = await avecDelai(this.file(file).getFailed(0, max - 1), DELAI_PUBLICATION_MS);
+    // Un job effacé entre la lecture de la liste et la sienne vaut `undefined`.
+    return jobs.flatMap((job) => (job?.id ? [{ id: job.id, motif: job.failedReason ?? '' }] : []));
+  }
+
+  async retirer(file: NomFileOutbox, jobId: string): Promise<void> {
+    await avecDelai(this.file(file).remove(jobId), DELAI_PUBLICATION_MS);
+  }
+
+  async avancement(file: NomFileOutbox, jobId: string): Promise<AvancementJob> {
+    const etat = await avecDelai(this.file(file).getJobState(jobId), DELAI_PUBLICATION_MS);
+    if (etat === 'completed') return 'TERMINE';
+    if (etat === 'failed') return 'ECHEC';
+    return etat === 'unknown' ? 'INTROUVABLE' : 'EN_COURS';
   }
 
   async fermer(): Promise<void> {

@@ -7,6 +7,7 @@ import { OutboxController } from './outbox.controller';
 import { REGISTRE_OUTBOX, registreOutboxParDefaut } from './outbox.evenements';
 import { OutboxService } from './outbox.service';
 import { PUBLICATEUR_FILES, PublicateurBullMQ } from './publicateur-files';
+import { SuiviEnvoisService } from './suivi-envois.service';
 
 /**
  * Module transverse — Outbox (chantier B-05a).
@@ -41,7 +42,8 @@ import { PUBLICATEUR_FILES, PublicateurBullMQ } from './publicateur-files';
     OutboxService,
     OutboxAdminService,
     OutboxRelaisService,
+    SuiviEnvoisService,
   ],
-  exports: [OutboxService],
+  exports: [OutboxService, SuiviEnvoisService],
 })
 export class OutboxModule {}

@@ -69,6 +69,43 @@ describe('PublicateurBullMQ', () => {
   });
 });
 
+describe('PublicateurBullMQ — suivi des jobs', () => {
+  const file = { getFailed: jest.fn(), getJobState: jest.fn(), remove: jest.fn(), on: jest.fn(), close: jest.fn() };
+  let publicateur: PublicateurBullMQ;
+
+  beforeEach(() => {
+    QueueMock.mockImplementationOnce(() => file);
+    publicateur = new PublicateurBullMQ({ host: 'redis', port: 6379 });
+  });
+
+  it('liste les échecs, sans les jobs effacés entre-temps', async () => {
+    file.getFailed.mockResolvedValue([{ id: 'evt-1', failedReason: 'refus' }, undefined, { id: 'evt-2' }]);
+    await expect(publicateur.echecs('moodle-sync', 100)).resolves.toEqual([
+      { id: 'evt-1', motif: 'refus' },
+      { id: 'evt-2', motif: '' },
+    ]);
+    expect(file.getFailed).toHaveBeenCalledWith(0, 99);
+  });
+
+  it('retire un job', async () => {
+    file.remove.mockResolvedValue(1);
+    await publicateur.retirer('moodle-sync', 'evt-1');
+    expect(file.remove).toHaveBeenCalledWith('evt-1');
+  });
+
+  it.each([
+    ['completed', 'TERMINE'],
+    ['failed', 'ECHEC'],
+    ['unknown', 'INTROUVABLE'],
+    ['waiting', 'EN_COURS'],
+    ['active', 'EN_COURS'],
+    ['delayed', 'EN_COURS'],
+  ])('avancement : %s → %s', async (etat, attendu) => {
+    file.getJobState.mockResolvedValue(etat);
+    await expect(publicateur.avancement('moodle-sync', 'evt-1')).resolves.toBe(attendu);
+  });
+});
+
 describe('avecDelai', () => {
   afterEach(() => jest.useRealTimers());
 

@@ -8,7 +8,7 @@ import {
 import { OutboxEventStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma/prisma.service';
 import { CONFIG_OUTBOX, CONFIG_REDIS, type ConfigOutbox, type ConfigRedis } from './outbox.config';
-import { REGISTRE_OUTBOX, type RegistreOutbox } from './outbox.evenements';
+import { FILES_OUTBOX, REGISTRE_OUTBOX, type RegistreOutbox } from './outbox.evenements';
 import { PUBLICATEUR_FILES, type PublicateurFiles } from './publicateur-files';
 
 /** Événement réservé par un cycle (ligne renvoyée par `RETURNING`). */
@@ -49,6 +49,17 @@ export const LONGUEUR_MAX_ERREUR = 500;
 export const DELAI_REPORT_INITIAL_MS = 30_000;
 /** Plafond du délai entre deux tentatives de publication. */
 export const DELAI_REPORT_MAX_MS = 30 * 60_000;
+
+/** Délai entre deux relevés des échecs du worker. */
+export const INTERVALLE_RELEVE_ECHECS_MS = 60_000;
+/** Échecs relevés au plus par file et par relevé ; le reste attend le suivant. */
+export const MAX_ECHECS_RELEVES = 100;
+/**
+ * Files dont les échecs de traitement sont relevés. `documents-pdf` n'en fait
+ * pas partie : son worker signale lui-même l'échec à l'API, et le document se
+ * relance depuis sa fiche.
+ */
+const FILES_RELEVEES = [FILES_OUTBOX.MOODLE_SYNC, FILES_OUTBOX.NOTIFICATIONS_EMAIL] as const;
 
 const MESSAGE_BLOCAGE_REPRIS = 'Reprise : événement resté en PROCESSING au-delà du délai de reprise';
 const MESSAGE_BLOCAGE_NON_REESSAYABLE =
@@ -107,6 +118,11 @@ export function delaiAvantNouvelleTentative(tentatives: number): number {
  * une tentative : une panne de Redis n'épuise pas les tentatives de tout le
  * lot en un cycle.
  *
+ * Une fois par minute, les jobs que le worker a **abandonnés** (tentatives
+ * épuisées, erreur définitive) repassent leur événement en `FAILED` : sans ce
+ * relevé, `PROCESSED` ne dirait que « remis à la file », et l'échec ne serait
+ * ni visible ni relançable.
+ *
  * Chaque mise à jour après réservation est conditionnée par `status =
  * PROCESSING` et `lockedAt` : si l'événement a été repris entre-temps par une
  * autre instance, la mise à jour est sans effet.
@@ -120,6 +136,7 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
   private minuterie?: NodeJS.Timeout;
   private cycleEnCours?: Promise<void>;
   private arrete = false;
+  private dernierReleveMs = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -162,7 +179,8 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
 
   private async tourner(): Promise<void> {
     let resteAPublier = false;
-    this.cycleEnCours = this.executerCycle()
+    this.cycleEnCours = this.releverEchecsSiBesoin()
+      .then(() => this.executerCycle())
       .then((bilan) => {
         this.journaliser(bilan);
         // Lot plein et publié : d'autres événements attendent sans doute.
@@ -177,6 +195,49 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
     await this.cycleEnCours;
     this.cycleEnCours = undefined;
     this.planifier(resteAPublier ? 0 : undefined);
+  }
+
+  // ── Échecs du worker ──────────────────────────────────────────────────────
+
+  private async releverEchecsSiBesoin(): Promise<void> {
+    const maintenant = this.maintenant().getTime();
+    if (maintenant - this.dernierReleveMs < INTERVALLE_RELEVE_ECHECS_MS) return;
+    this.dernierReleveMs = maintenant;
+    try {
+      const releves = await this.releverEchecs();
+      if (releves > 0) this.logger.warn(`${releves} envoi(s) abandonné(s) par le worker, passés en FAILED`);
+    } catch (erreur) {
+      // Redis indisponible : la publication ne doit pas en dépendre.
+      this.logger.warn(`Relevé des échecs du worker impossible : ${this.messageSur(erreur)}`);
+    }
+  }
+
+  /**
+   * Reporte dans l'outbox les échecs définitifs du worker. L'événement passe
+   * en `FAILED` **avant** le retrait du job : un arrêt entre les deux est
+   * rattrapé au relevé suivant. Le retrait est nécessaire à la relance : BullMQ
+   * ignorerait un nouvel ajout portant le même identifiant.
+   *
+   * Un job sans événement dans cette base (Redis partagé avec une autre base)
+   * est laissé en place.
+   */
+  async releverEchecs(): Promise<number> {
+    let releves = 0;
+    for (const file of FILES_RELEVEES) {
+      for (const { id, motif } of await this.publicateur.echecs(file, MAX_ECHECS_RELEVES)) {
+        const { count } = await this.prisma.outboxEvent.updateMany({
+          where: { id, status: OutboxEventStatus.PROCESSED },
+          data: {
+            status: OutboxEventStatus.FAILED,
+            lastError: this.messageSur(`Abandonné par le worker, à relancer. Dernier motif : ${motif || 'inconnu'}`),
+          },
+        });
+        const connu = count > 0 || (await this.prisma.outboxEvent.count({ where: { id } })) > 0;
+        if (connu) await this.publicateur.retirer(file, id);
+        releves += count;
+      }
+    }
+    return releves;
   }
 
   // ── Cycle ─────────────────────────────────────────────────────────────────
