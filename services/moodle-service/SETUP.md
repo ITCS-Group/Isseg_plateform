@@ -321,6 +321,27 @@ Vérification : *Site administration → Server → Email → Test outgoing mail
 configuration*, puis lire le message dans Mailpit (ou la boîte du
 destinataire).
 
+## 6 ter. Passer Moodle en français (avant la synchronisation)
+
+Le code source de Moodle ne contient que l'anglais ; les autres langues sont des
+paquets à installer. Le faire **avant** la première synchronisation : les comptes
+créés par le microservice prennent la langue par défaut du site à leur création.
+
+1. *Site administration → General → Language → Language packs*
+   (`/admin/tool/langimport/index.php`) : choisir **Français (fr)** dans la liste
+   de droite, puis *Install selected language pack(s)*. L'installation est faite
+   par la tâche planifiée (conteneur `moodle-cron`), une à deux minutes après.
+2. *Site administration → General → Language → Language settings*
+   (`/admin/settings.php?section=langsettings`) : *Default language* = Français.
+3. *Site administration → General → Location → Location settings*
+   (`/admin/settings.php?section=locationsettings`) : *Default timezone* =
+   `Africa/Conakry`.
+4. Comptes créés avant l'étape 2 : ils restent en anglais. Chacun se change sur
+   `/user/language.php`, ou par l'administrateur sur `/user/language.php?id=<id>`.
+
+Le paquet est enregistré dans `moodledata` (volume) : il survit à une recréation
+des conteneurs.
+
 ## 7. Activer les Web Services REST + générer un token API
 
 > **Mise à jour du 22/12/2026 (B-10a)** : le microservice synchronise
