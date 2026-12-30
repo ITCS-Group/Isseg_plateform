@@ -172,7 +172,11 @@ describe('RequeteService', () => {
       expect(result.statut).toBe(StatutRequete.EN_COURS);
       expect(prisma.requete.updateMany).toHaveBeenCalledWith({
         where: { id: 'req-1', statut: StatutRequete.OUVERTE },
-        data: { statut: StatutRequete.EN_COURS },
+        data: {
+          statut: StatutRequete.EN_COURS,
+          priseEnChargeParId: 'user-1',
+          priseEnChargeLe: expect.any(Date),
+        },
       });
       expect(audit.record).toHaveBeenCalledWith(
         prisma,
