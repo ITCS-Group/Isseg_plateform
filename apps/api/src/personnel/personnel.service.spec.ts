@@ -41,6 +41,7 @@ const LIGNE = {
   utilisateur: { nom: 'Nom', prenom: 'Prénom' },
   departement: { id: DEPARTEMENT_ID, nom: 'Département de test' },
   enseignant: null,
+  technicien: null,
   salaire: new Prisma.Decimal('1500000'),
 };
 
@@ -54,6 +55,7 @@ const REPONSE = {
   statutEmploi: StatutEmploi.FONCTIONNAIRE,
   departement: { id: DEPARTEMENT_ID, nom: 'Département de test' },
   enseignant: null,
+  technicien: null,
   dateEmbauche: new Date('2020-09-01T00:00:00.000Z'),
   actif: true,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -168,6 +170,7 @@ describe('PersonnelService', () => {
           'matricule',
           'poste',
           'statutEmploi',
+          'technicien',
           'updatedAt',
           'userId',
           'utilisateur',

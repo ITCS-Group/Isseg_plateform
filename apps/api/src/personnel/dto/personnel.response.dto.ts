@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { StatutEmploi } from '@prisma/client';
+import { SousServiceIT, StatutEmploi } from '@prisma/client';
 import { PaginationMetaDto } from '../../common/dto/pagination.dto';
 
 export class DepartementResumeDto {
@@ -19,6 +19,14 @@ export class FicheEnseignantResumeDto {
 
   @ApiProperty({ example: 'Maître-assistant' })
   grade: string;
+}
+
+export class FicheTechnicienResumeDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ enum: SousServiceIT })
+  sousService: SousServiceIT;
 }
 
 /**
@@ -56,6 +64,13 @@ export class PersonnelResponseDto {
     description: 'Nul pour une personne qui n’enseigne pas',
   })
   enseignant: FicheEnseignantResumeDto | null;
+
+  @ApiProperty({
+    type: FicheTechnicienResumeDto,
+    nullable: true,
+    description: 'Nul pour une personne qui n’est pas technicienne du support informatique',
+  })
+  technicien: FicheTechnicienResumeDto | null;
 
   @ApiProperty()
   dateEmbauche: Date;
