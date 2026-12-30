@@ -886,6 +886,71 @@ export const MODELE_ATTESTATION_SUPPORT_IT_V1: ModeleDocument<DonneesAttestation
   },
 };
 
+// ── CERTIFICAT_CIP_V1 ────────────────────────────────────────────────────────
+
+/**
+ * Données d'un certificat du Centre d'innovation pédagogique. CONTRAT avec
+ * l'API : `donneesCertificat` dans
+ * apps/api/src/certifications/certificats.service.ts.
+ */
+export interface DonneesCertificatCip {
+  participantId: string;
+  participant: { nom: string; prenom: string; dateNaissance: string };
+  /** Dates de la session, AAAA-MM-JJ. */
+  programme: { intitule: string; dateDebut: string; dateFin: string };
+  /** Jour où la réussite a été prononcée, AAAA-MM-JJ. */
+  dateDecision: string;
+}
+
+/**
+ * Mise en page PROVISOIRE : le modèle, le signataire et la valeur du certificat
+ * ne sont pas arrêtés par l'ISSEG. Aucune signature, aucun cachet, ni note ni
+ * assiduité : l'authenticité repose sur le QR code du pied de page.
+ */
+export const MODELE_CERTIFICAT_CIP_V1: ModeleDocument<DonneesCertificatCip> = {
+  code: 'CERTIFICAT_CIP_V1',
+  intitule: 'Certificat',
+  valider(donnees) {
+    const problemes: string[] = [];
+    refuserChampsInconnus(donnees, ['participantId', 'participant', 'programme', 'dateDecision'], problemes);
+    const p = objet(donnees, 'participant', ['nom', 'prenom', 'dateNaissance'], problemes);
+    const f = objet(donnees, 'programme', ['intitule', 'dateDebut', 'dateFin'], problemes);
+    const resultat: DonneesCertificatCip = {
+      participantId: texte(donnees, 'participantId', 50, problemes),
+      participant: {
+        nom: texteChemin(p, 'participant.', 'nom', 200, problemes),
+        prenom: texteChemin(p, 'participant.', 'prenom', 200, problemes),
+        dateNaissance: format(p, 'participant.', 'dateNaissance', DATE_ISO, DATE_ATTENDUE, problemes),
+      },
+      programme: {
+        intitule: texteChemin(f, 'programme.', 'intitule', 300, problemes),
+        dateDebut: format(f, 'programme.', 'dateDebut', DATE_ISO, DATE_ATTENDUE, problemes),
+        dateFin: format(f, 'programme.', 'dateFin', DATE_ISO, DATE_ATTENDUE, problemes),
+      },
+      dateDecision: format(donnees, '', 'dateDecision', DATE_ISO, DATE_ATTENDUE, problemes),
+    };
+    if (problemes.length > 0) throw new DonneesModeleInvalidesError(this.code, problemes);
+    return resultat;
+  },
+  dessiner(doc, d) {
+    const x0 = doc.page.margins.left;
+    doc
+      .font('Helvetica')
+      .fontSize(10)
+      .text("Le Centre d'innovation pédagogique certifie que la personne suivante a réussi le programme :", x0, doc.y, {
+        width: LARGEUR_CORPS,
+      });
+    doc.moveDown(0.8);
+    dessinerChamp(doc, 'Nom', d.participant.nom, x0);
+    dessinerChamp(doc, 'Prénom(s)', d.participant.prenom, x0);
+    dessinerChamp(doc, 'Date de naissance', dateFr(d.participant.dateNaissance), x0);
+    doc.moveDown(1);
+    dessinerChamp(doc, 'Programme', d.programme.intitule, x0);
+    dessinerChamp(doc, 'Session', `du ${dateFr(d.programme.dateDebut)} au ${dateFr(d.programme.dateFin)}`, x0);
+    dessinerChamp(doc, 'Date de réussite', dateFr(d.dateDecision), x0);
+  },
+};
+
 /** Registre des modèles connus du worker, par code versionné. */
 export const MODELES: ReadonlyMap<string, ModeleDocument<unknown>> = new Map<string, ModeleDocument<unknown>>([
   [MODELE_DEMONSTRATION_V1.code, MODELE_DEMONSTRATION_V1 as ModeleDocument<unknown>],
@@ -895,6 +960,7 @@ export const MODELES: ReadonlyMap<string, ModeleDocument<unknown>> = new Map<str
   [MODELE_CERTIFICAT_SCOLARITE_V1.code, MODELE_CERTIFICAT_SCOLARITE_V1 as ModeleDocument<unknown>],
   [MODELE_DIPLOME_V1.code, MODELE_DIPLOME_V1 as ModeleDocument<unknown>],
   [MODELE_ATTESTATION_SUPPORT_IT_V1.code, MODELE_ATTESTATION_SUPPORT_IT_V1 as ModeleDocument<unknown>],
+  [MODELE_CERTIFICAT_CIP_V1.code, MODELE_CERTIFICAT_CIP_V1 as ModeleDocument<unknown>],
 ]);
 
 export function trouverModele(code: string): ModeleDocument<unknown> | undefined {

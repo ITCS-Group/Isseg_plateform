@@ -1022,7 +1022,9 @@ différer, la page le dit.
   (relevé de notes annuel, N-08b), `LIQUIDATION_V1` (bon de liquidation,
   F-04b), `ATTESTATION_V1` (cinq types), `CERTIFICAT_SCOLARITE_V1` et
   `DIPLOME_V1` (documents officiels, S-05b), `ATTESTATION_SUPPORT_IT_V1`
-  (formations du support informatique). Hors démonstration, toutes les
+  (formations du support informatique), `CERTIFICAT_CIP_V1` (certificats du
+  Centre d'innovation pédagogique ; l'API qui les demande reste à livrer). Hors
+  démonstration, toutes les
   mises en page sont **provisoires** : aucun modèle officiel reçu (D-07),
   aucune formule réglementaire, signature ni cachet supposés.
 - **Vérification publique** : renvoie numéro, type (libellé du registre),
