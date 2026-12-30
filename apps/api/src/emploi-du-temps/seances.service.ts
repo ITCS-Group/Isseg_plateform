@@ -13,7 +13,9 @@ import {
 } from './creneaux.lecture';
 import type {
   CoursDeClasseQueryDto,
+  ListClassesQueryDto,
   ListCreneauxQueryDto,
+  PaginatedClassesDto,
   PaginatedCoursPlacablesDto,
   PaginatedCreneauxDto,
   PeriodeQueryDto,
@@ -58,6 +60,30 @@ export class SeancesService {
       this.prisma.creneauCours.count({ where }),
     ]);
     return { data: rows.map(versCreneau), meta: metaPagination(total, query.page, query.limit) };
+  }
+
+  /** Classes dont l'appelant peut lire l'emploi du temps, pour en choisir une. */
+  async classes(query: ListClassesQueryDto, user: Appelant): Promise<PaginatedClassesDto> {
+    const filieres = await this.habilitations.filieresEnLecture(user);
+    const contient = query.q ? { contains: query.q, mode: 'insensitive' as const } : undefined;
+    const where: Prisma.ClasseWhereInput = {
+      ...(filieres && { filiereId: { in: filieres } }),
+      ...(contient && { OR: [{ codeClasse: contient }, { libelle: contient }] }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.classe.findMany({
+        where,
+        select: { id: true, codeClasse: true, libelle: true },
+        orderBy: { codeClasse: 'asc' },
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.classe.count({ where }),
+    ]);
+    return {
+      data: rows.map(({ id, codeClasse, libelle }) => ({ id, code: codeClasse, libelle })),
+      meta: metaPagination(total, query.page, query.limit),
+    };
   }
 
   /** Cours rattachés à une classe, donc plaçables dans son emploi du temps. */

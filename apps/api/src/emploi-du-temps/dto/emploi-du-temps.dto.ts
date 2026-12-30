@@ -118,6 +118,15 @@ export class CoursDeClasseQueryDto extends PaginationDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() classeId: string;
 }
 
+export class ListClassesQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ maxLength: 100, description: 'Recherche dans le code et le libellé' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
 export class CoursPlacableDto {
   @ApiProperty({ format: 'uuid' }) coursClasseId: string;
   @ApiProperty({ example: 'SEDU-301' }) code: string;
@@ -136,6 +145,11 @@ export class ClasseCreneauDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ example: 'SEDU-L3-A' }) code: string;
   @ApiProperty() libelle: string;
+}
+
+export class PaginatedClassesDto {
+  @ApiProperty({ type: [ClasseCreneauDto] }) data: ClasseCreneauDto[];
+  @ApiProperty({ type: PaginationMetaDto }) meta: PaginationMetaDto;
 }
 
 export class LocalCreneauDto {
