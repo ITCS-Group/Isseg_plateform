@@ -8,6 +8,7 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { PaginationBar } from "@/app/bibliotheque/_components/PaginationBar";
 import { SECONDARY_BUTTON_CLASS, StatusBadge, SuccessMessage } from "@/app/bibliotheque/_components/ui";
 import { useAuthStore } from "@/lib/auth";
+import { AttestationFormation } from "@/app/it/_components/AttestationFormation";
 import type {
   CoursSupportITResponseDto,
   InscriptionCoursSupportITResponseDto,
@@ -26,10 +27,12 @@ function CarteFormation({
   cours: c,
   inscription,
   onInscrit,
+  onActualiser,
 }: {
   cours: CoursSupportITResponseDto;
-  inscription?: StatutInscriptionCoursSupportIT;
+  inscription?: InscriptionCoursSupportITResponseDto;
   onInscrit: () => void;
+  onActualiser: () => void;
 }) {
   const { submitting, error, run, reset } = useSubmit();
   const [confirme, setConfirme] = useState(false);
@@ -51,7 +54,7 @@ function CarteFormation({
         </div>
         <div className="flex-shrink-0">
           {inscription ? (
-            <StatusBadge {...BADGES[inscription]} />
+            <StatusBadge {...BADGES[inscription.statut]} />
           ) : (
             !confirme && (
               <button
@@ -67,6 +70,12 @@ function CarteFormation({
         </div>
       </div>
       <p className="mt-2 whitespace-pre-line break-words text-sm text-navy/70">{c.contenu}</p>
+      {inscription?.reussite === false && (
+        <p className="mt-2 text-sm text-navy/70">Formation terminée sans réussite : aucune attestation n&rsquo;est délivrée.</p>
+      )}
+      {inscription?.reussite && (
+        <AttestationFormation inscription={inscription} peutDemander={false} onChange={onActualiser} />
+      )}
       {confirme && !inscription && (
         <ConfirmPanel
           id={`formation-${c.id}`}
@@ -107,7 +116,7 @@ export default function FormationsPage() {
   const [message, setMessage] = useState("");
 
   const miennes = new Map(
-    (inscriptions.data ?? []).filter((i) => i.participantId === user?.id).map((i) => [i.coursId, i.statut]),
+    (inscriptions.data ?? []).filter((i) => i.participantId === user?.id).map((i) => [i.coursId, i]),
   );
   const erreur = cours.status === "error" ? cours.error : inscriptions.status === "error" ? inscriptions.error : "";
   const pret = cours.status === "ready" && !!inscriptions.data;
@@ -140,6 +149,7 @@ export default function FormationsPage() {
                 key={c.id}
                 cours={c}
                 inscription={miennes.get(c.id)}
+                onActualiser={inscriptions.refetch}
                 onInscrit={() => {
                   setMessage(`Inscription à « ${c.titre} » enregistrée.`);
                   inscriptions.refetch();
