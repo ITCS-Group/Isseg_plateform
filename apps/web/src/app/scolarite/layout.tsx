@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
   BarChart3,
+  CalendarClock,
   CalendarDays,
   ClipboardList,
   FileCheck2,
@@ -26,6 +27,7 @@ import {
 } from "@/components/authentifications/authentifications";
 import { AutresEspaces } from "@/components/AutresEspaces";
 import { PAGE_INSTALLATIONS_SCOLARITE } from "@/components/installations/installations";
+import { PAGE_EMPLOIS_SCOLARITE } from "@/components/emploi-du-temps/emploi-du-temps";
 import { HeaderNotifications } from "@/components/HeaderNotifications";
 import { PAGE_ABANDONS_SCOLARITE } from "@/components/reprises/reprises";
 import { PAGE_RESULTATS_SCOLARITE, ROLES_RESULTATS_SCOLARITE } from "@/components/resultats-annuels/resultats";
@@ -44,6 +46,7 @@ const NAV_ENTRIES: (AppSidebarItem & { href: string; roles?: string[] })[] = [
   { key: "pieces", label: "Pièces à fournir", icon: ListChecks, href: PAGE_PIECES_REQUISES },
   { key: "imports", label: "Imports Parcoursup", icon: FileInput, href: PAGE_IMPORTS },
   { key: "installations", label: "Installation en section", icon: UserCheck, href: PAGE_INSTALLATIONS_SCOLARITE },
+  { key: "emplois", label: "Emplois du temps", icon: CalendarClock, href: PAGE_EMPLOIS_SCOLARITE },
   {
     key: "documents",
     label: "Documents officiels",

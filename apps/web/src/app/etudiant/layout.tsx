@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
   BookMarked,
+  CalendarClock,
   CalendarDays,
   ClipboardCheck,
   FileText,
@@ -27,6 +28,7 @@ import { ROLES_ESPACE_ETUDIANT } from "./_lib/notes";
 const NAV_ENTRIES: (AppSidebarItem & { href: string })[] = [
   { key: "dashboard", label: "Accueil", icon: LayoutDashboard, href: "/etudiant" },
   { key: "cours", label: "Mes cours", icon: BookMarked, href: "/etudiant/cours" },
+  { key: "emploi", label: "Emploi du temps", icon: CalendarClock, href: "/etudiant/emploi-du-temps" },
   { key: "presentations", label: "Notes à vérifier", icon: ClipboardCheck, href: "/etudiant/presentations-notes" },
   { key: "resultats", label: "Notes publiées", icon: FileText, href: "/etudiant/resultats" },
   { key: "annuels", label: "Résultats de l'année", icon: GraduationCap, href: "/etudiant/resultats-annuels" },

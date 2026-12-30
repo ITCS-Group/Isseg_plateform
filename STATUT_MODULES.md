@@ -1880,7 +1880,11 @@ bâtiments et des locaux, et qui la tient à jour. Pas d'import de fichier.
 
 ## Points ouverts — emploi du temps
 
-API livrée (`/emplois-du-temps`), écrans à venir.
+API livrée (`/emplois-du-temps`) ; écrans livrés : `/scolarite/emplois-du-temps`
+(semaine type d'une classe, séances à annuler, déplacer ou rétablir, dates des
+semestres), `/enseignant/emploi-du-temps` et `/etudiant/emploi-du-temps` (une
+semaine à la fois). **Écrans à livrer** : la consultation pour `DGA_ETUDES`, les
+chefs de département et de section et les secrétaires, déjà ouverte dans l'API.
 
 - **Sources** : les entretiens citent les emplois du temps et les salles, sans
   règle. Tout ce qui suit est une **hypothèse de première version**.
@@ -2140,8 +2144,8 @@ antérieurs à cette version restent « non lus » jusqu'à leur ouverture.
     le personnel en activité ; la réponse donne nom, prénom et poste ;
   - l'envoi lui-même reste ouvert à tout compte qui connaît l'identifiant du
     destinataire, donc à une réponse d'un étudiant à un agent.
-- **Emploi du temps de l'enseignant** : aucun modèle ni règle dans le dépôt ;
-  à cadrer avec l'ISSEG avant tout développement.
+- **Emploi du temps de l'enseignant** : livré, voir « Points ouverts — emploi du
+  temps ».
 
 ## Points techniques à surveiller
 

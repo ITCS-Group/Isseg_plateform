@@ -17,7 +17,8 @@ export type CategorieNotification =
   | "SYSTEME"
   | "ANNONCE"
   | "TRAVAUX"
-  | "MEMOIRE";
+  | "MEMOIRE"
+  | "EMPLOI_DU_TEMPS";
 
 /** Libellés affichés dans le centre de notifications. */
 export const CATEGORIE_NOTIFICATION_LABELS: Record<CategorieNotification, string> = {
@@ -30,6 +31,7 @@ export const CATEGORIE_NOTIFICATION_LABELS: Record<CategorieNotification, string
   ANNONCE: "Annonce",
   TRAVAUX: "Travaux",
   MEMOIRE: "Mémoire",
+  EMPLOI_DU_TEMPS: "Emploi du temps",
 };
 
 /** `NotificationResponseDto` — notification vue par son destinataire. */
