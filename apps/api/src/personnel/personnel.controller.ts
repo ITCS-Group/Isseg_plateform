@@ -18,6 +18,7 @@ import {
 } from './dto/choix-personnel.dto';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
 import { FicheEnseignantDto } from './dto/fiche-enseignant.dto';
+import { FicheTechnicienDto } from './dto/fiche-technicien.dto';
 import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
 import {
   PaginatedPersonnelResponseDto,
@@ -175,5 +176,30 @@ export class PersonnelController {
     @CurrentUser('id') actorId: string,
   ): Promise<PersonnelResponseDto> {
     return this.personnelService.definirEnseignant(id, dto, actorId);
+  }
+
+  // ── PUT /api/v1/personnels/:id/technicien ────────────────────────────────
+
+  @Put(':id/technicien')
+  @Roles(...ROLES_ECRITURE_PERSONNEL)
+  @ApiOperation({
+    summary: 'Rattacher une personne à un sous-service informatique, ou l’en changer',
+    description:
+      'Sans ce rattachement, un compte `TECHNICIEN` ne voit aucune requête et ne peut pas ' +
+      'intervenir. N’attribue pas le rôle à son compte, qui relève de l’administration. ' +
+      'Il n’existe pas de suppression.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', description: 'UUID de la fiche du personnel' })
+  @ApiBody({ type: FicheTechnicienDto })
+  @ApiResponse({ status: 200, type: PersonnelResponseDto })
+  @ApiResponse({ status: 403, description: `Rôle requis : ${ROLES_ECRITURE_PERSONNEL.join(' ou ')}` })
+  @ApiResponse({ status: 404, description: 'Fiche du personnel introuvable' })
+  @ApiResponse({ status: 409, description: 'Fiche du personnel désactivée' })
+  definirTechnicien(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: FicheTechnicienDto,
+    @CurrentUser('id') actorId: string,
+  ): Promise<PersonnelResponseDto> {
+    return this.personnelService.definirTechnicien(id, dto, actorId);
   }
 }

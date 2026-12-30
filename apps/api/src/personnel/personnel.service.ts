@@ -13,6 +13,7 @@ import {
 } from './dto/choix-personnel.dto';
 import { CreatePersonnelDto } from './dto/create-personnel.dto';
 import { FicheEnseignantDto } from './dto/fiche-enseignant.dto';
+import { FicheTechnicienDto } from './dto/fiche-technicien.dto';
 import { ListPersonnelQueryDto } from './dto/list-personnel-query.dto';
 import {
   PaginatedPersonnelResponseDto,
@@ -42,6 +43,7 @@ const PERSONNEL_SELECT = {
   utilisateur: { select: { nom: true, prenom: true } },
   departement: { select: { id: true, nom: true } },
   enseignant: { select: { id: true, specialite: true, grade: true } },
+  technicien: { select: { id: true, sousService: true } },
 } satisfies Prisma.PersonnelSelect;
 
 type PersonnelRow = Prisma.PersonnelGetPayload<{ select: typeof PERSONNEL_SELECT }>;
@@ -67,6 +69,9 @@ function versReponse(row: PersonnelRow): PersonnelResponseDto {
     enseignant: row.enseignant
       ? { id: row.enseignant.id, specialite: row.enseignant.specialite, grade: row.enseignant.grade }
       : null,
+    technicien: row.technicien
+      ? { id: row.technicien.id, sousService: row.technicien.sousService }
+      : null,
     dateEmbauche: row.dateEmbauche,
     actif: row.actif,
     createdAt: row.createdAt,
@@ -87,8 +92,9 @@ function versReponse(row: PersonnelRow): PersonnelResponseDto {
  *   violation concurrente (P2002) est traduite en 409 ;
  * - aucune suppression physique : un départ se traduit par `actif = false` ;
  * - le salaire n'est jamais lu, écrit, renvoyé ni journalisé par ce module ;
- * - la fiche d'enseignant complète celle du personnel ; elle ne se supprime
- *   pas, des cours et des notes pouvant s'y rattacher ;
+ * - les fiches d'enseignant et de technicien complètent celle du personnel ;
+ *   elles ne se suppriment pas, des cours, des notes ou des interventions
+ *   pouvant s'y rattacher ;
  * - lecture filtrée par périmètre (B-03) : un CHEF_DEPARTEMENT ne voit que le
  *   personnel de son département ; une autre fiche répond 404 ;
  * - chaque création ou modification est journalisée dans la même transaction,
@@ -308,11 +314,7 @@ export class PersonnelService {
     actorId: string,
   ): Promise<PersonnelResponseDto> {
     return this.prisma.$transaction(async (tx) => {
-      // Deux saisies simultanées se suivent : l'audit garde le bon « avant ».
-      await tx.$queryRaw`SELECT "id" FROM "Personnel" WHERE "id" = ${id} FOR UPDATE`;
-      const personnel = await tx.personnel.findUnique({ where: { id }, select: PERSONNEL_SELECT });
-      if (!personnel) throw new NotFoundException(`Fiche du personnel introuvable (id: ${id})`);
-
+      const personnel = await this.verrouiller(tx, id);
       const avant = personnel.enseignant;
       if (!avant && !personnel.actif) {
         throw new ConflictException(
@@ -343,7 +345,57 @@ export class PersonnelService {
     }, OPTIONS_TX);
   }
 
+  // ── Fiche de technicien ───────────────────────────────────────────────────
+
+  /**
+   * Rattache une personne à un sous-service informatique, ou l'en change : elle
+   * en traite alors les requêtes. Rejouer la même demande n'écrit rien. Le rôle
+   * `TECHNICIEN` du compte reste attribué par l'administration.
+   */
+  async definirTechnicien(
+    id: string,
+    { sousService }: FicheTechnicienDto,
+    actorId: string,
+  ): Promise<PersonnelResponseDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const personnel = await this.verrouiller(tx, id);
+      const avant = personnel.technicien;
+      if (!avant && !personnel.actif) {
+        throw new ConflictException(
+          'Cette fiche du personnel est désactivée : réactivez-la avant de rattacher la personne au support informatique.',
+        );
+      }
+      if (avant?.sousService === sousService) return versReponse(personnel);
+
+      const technicien = await tx.technicien.upsert({
+        where: { personnelId: id },
+        create: { personnelId: id, sousService },
+        update: { sousService },
+        select: PERSONNEL_SELECT.technicien.select,
+      });
+      await this.audit.record(tx, {
+        action: avant ? 'UPDATE' : 'CREATE',
+        entity: 'Technicien',
+        entityId: technicien.id,
+        actorId,
+        details: {
+          personnelId: id,
+          ...(avant ? detailsModification(avant, { sousService }) : { sousService }),
+        },
+      });
+      return versReponse({ ...personnel, technicien });
+    }, OPTIONS_TX);
+  }
+
   // ── Helpers privés ────────────────────────────────────────────────────────
+
+  /** Fiche verrouillée : deux saisies simultanées se suivent, l'audit garde le bon « avant ». */
+  private async verrouiller(tx: Prisma.TransactionClient, id: string): Promise<PersonnelRow> {
+    await tx.$queryRaw`SELECT "id" FROM "Personnel" WHERE "id" = ${id} FOR UPDATE`;
+    const personnel = await tx.personnel.findUnique({ where: { id }, select: PERSONNEL_SELECT });
+    if (!personnel) throw new NotFoundException(`Fiche du personnel introuvable (id: ${id})`);
+    return personnel;
+  }
 
   /** Restriction Prisma de l'appelant ; `null` = aucune (lecture complète). */
   private async restriction(
