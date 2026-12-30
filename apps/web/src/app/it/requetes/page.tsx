@@ -93,7 +93,7 @@ export default function ItRequetesPage() {
                     <td className="px-4 py-3 text-navy/60">{SOUS_SERVICE_LABELS[r.sousServiceCible]}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUT_STYLES[r.statut]}`}
+                        className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUT_STYLES[r.statut]}`}
                       >
                         {STATUT_LABELS[r.statut]}
                       </span>
