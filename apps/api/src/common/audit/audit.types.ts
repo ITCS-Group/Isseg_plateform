@@ -160,6 +160,9 @@ export type AuditEntity =
   | 'CoupureCourant'
   | 'SemestreAcademique'
   | 'CreneauCours'
+  // Admission en master : ni identité du candidat ni motif dans le journal
+  | 'CampagneAdmission'
+  | 'CandidatureMaster'
   // Projets d'actes et modèles de rédaction (C-03)
   | 'ProjetActe'
   | 'ModeleActe';
