@@ -67,15 +67,23 @@ requête reçoit une notification à la prise en charge et à la clôture, avec 
 elle est elle-même l'auteur de l'action, ni pour les interventions suivantes ;
 ni la description ni le compte rendu ne sont recopiés.
 
-**Attestation Support IT — forme provisoire** : `AttestationService`
-(`apps/api/src/support-it/attestations/`) génère un objet structuré (pas
-de PDF) avec un unique gabarit texte codé en dur, aucune signature,
-aucune numérotation officielle réelle — voir le commentaire de tête dans
-`attestation.types.ts`. Scopé à Support IT uniquement, volontairement pas
-un service de certification générique. À généraliser (multi-templates,
-signature, numérotation officielle) seulement quand le Centre
-d'Innovation Pédagogique fournira un second cas d'usage réel — ne pas
-anticiper cette forme finale avant.
+**Attestation Support IT — document numéroté** : une formation réussie
+(`POST /inscriptions-support-it/:id/evaluation`) demande aussitôt un document
+du socle B-06 : numéro du registre `ATTESTATIONS_SUPPORT_IT`, modèle
+`ATTESTATION_SUPPORT_IT_V1` (worker), PDF avec QR code de vérification. Il
+porte le participant, la formation, son niveau et la date de réussite, jamais
+la note. Lecture (fiche et PDF) : le participant, `RESPONSABLE_IT` et la
+personne qui l'a demandé. `GET /inscriptions-support-it` et sa fiche donnent
+`reussite` et la dernière `attestation`.
+- **Prérequis d'exploitation** : l'`ADMIN` crée le registre
+  `ATTESTATIONS_SUPPORT_IT` ; le worker doit générer les PDF
+  (`DOCUMENTS_ACTIFS=true`). Sans registre, l'évaluation est enregistrée quand
+  même et l'attestation se demande ensuite par
+  `POST /inscriptions-support-it/:id/attestation` (`RESPONSABLE_IT`, `ADMIN`),
+  aussi pour les réussites antérieures. Une attestation en vigueur est
+  renvoyée telle quelle ; une attestation révoquée peut être remplacée.
+- **À arrêter par l'ISSEG** : signataire et valeur de l'attestation. En
+  attendant, le PDF ne porte ni signature ni cachet.
 
 **Migration Prisma du module Support IT** : appliquée sur `isseg_test`
 (25/08) puis sur `isseg` (dev, 26/08) après feu vert explicite de
@@ -1011,7 +1019,8 @@ différer, la page le dit.
   Modèles existants : `DEMONSTRATION_V1` (B-06b), `RELEVE_NOTES_V1`
   (relevé de notes annuel, N-08b), `LIQUIDATION_V1` (bon de liquidation,
   F-04b), `ATTESTATION_V1` (cinq types), `CERTIFICAT_SCOLARITE_V1` et
-  `DIPLOME_V1` (documents officiels, S-05b). Hors démonstration, toutes les
+  `DIPLOME_V1` (documents officiels, S-05b), `ATTESTATION_SUPPORT_IT_V1`
+  (formations du support informatique). Hors démonstration, toutes les
   mises en page sont **provisoires** : aucun modèle officiel reçu (D-07),
   aucune formule réglementaire, signature ni cachet supposés.
 - **Vérification publique** : renvoie numéro, type (libellé du registre),

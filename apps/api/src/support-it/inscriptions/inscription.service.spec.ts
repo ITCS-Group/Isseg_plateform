@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Prisma, StatutInscriptionCoursSupportIT } from '@prisma/client';
+import { Prisma, StatutDocumentGenere, StatutInscriptionCoursSupportIT } from '@prisma/client';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
-import { AttestationService } from '../attestations/attestation.service';
+import type { AttestationService } from '../attestations/attestation.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { InscriptionCoursSupportITService } from './inscription.service';
 
@@ -16,6 +16,7 @@ interface PrismaMock {
   };
   evaluationSupportIT: { findUnique: jest.Mock; create: jest.Mock };
   $transaction: jest.Mock;
+  $queryRaw: jest.Mock;
   auditLog: { create: jest.Mock };
 }
 
@@ -31,6 +32,16 @@ const INSCRIPTION_ROW = {
   updatedAt: new Date(),
   cours: COURS,
   participant: { nom: 'Bah', prenom: 'Mamadou' },
+  evaluation: null,
+};
+
+const ATTESTATION = {
+  documentId: 'doc-1',
+  numero: 'ATT-IT-2026-00001',
+  statut: StatutDocumentGenere.GENERE,
+  demandeLe: new Date(),
+  fichierId: 'fichier-1',
+  revoqueLe: null,
 };
 
 function makeUser(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser {
@@ -53,7 +64,7 @@ describe('InscriptionCoursSupportITService', () => {
   let service: InscriptionCoursSupportITService;
   let audit: AuditService;
   let prisma: PrismaMock;
-  let attestationService: AttestationService;
+  let attestationService: jest.Mocked<Pick<AttestationService, 'registreDisponible' | 'demander' | 'dernieres'>>;
 
   beforeEach(() => {
     prisma = {
@@ -64,7 +75,7 @@ describe('InscriptionCoursSupportITService', () => {
         count: jest.fn().mockResolvedValue(1),
         findUnique: jest.fn().mockResolvedValue({
           ...INSCRIPTION_ROW,
-          cours: { titre: 'Bureautique niveau 1' },
+          cours: { titre: 'Bureautique niveau 1', niveau: 'Débutant' },
           participant: { nom: 'Bah', prenom: 'Mamadou' },
         }),
         update: jest.fn(),
@@ -80,12 +91,17 @@ describe('InscriptionCoursSupportITService', () => {
         }),
       },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
     };
-    attestationService = new AttestationService();
+    attestationService = {
+      registreDisponible: jest.fn().mockResolvedValue(true),
+      demander: jest.fn().mockResolvedValue({ numeroReference: 'ATT-IT-2026-00001', documentId: 'doc-1' }),
+      dernieres: jest.fn().mockResolvedValue(new Map()),
+    };
     audit = new AuditService();
     jest.spyOn(audit, 'record');
-    service = new InscriptionCoursSupportITService(prisma as never, attestationService, audit);
+    service = new InscriptionCoursSupportITService(prisma as never, attestationService as never, audit);
   });
 
   describe('enroll', () => {
@@ -166,12 +182,24 @@ describe('InscriptionCoursSupportITService', () => {
 
     it('réussite → attestation générée dans la réponse', async () => {
       const result = await service.evaluer('insc-1', { note: 16, statutReussite: true }, acteurId);
-      expect(result.attestation).toBeDefined();
-      expect(result.attestation?.coursTitre).toBe('Bureautique niveau 1');
+      expect(result.attestation).toMatchObject({ numeroReference: 'ATT-IT-2026-00001', documentId: 'doc-1' });
+      expect(attestationService.demander).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({ inscriptionId: 'insc-1', coursNiveau: 'Débutant', participantNom: 'Bah' }),
+        acteurId,
+      );
       expect(prisma.inscriptionCoursSupportIT.update).toHaveBeenCalledWith({
         where: { id: 'insc-1' },
         data: { statut: StatutInscriptionCoursSupportIT.TERMINE },
       });
+    });
+
+    it('réussite sans registre → note enregistrée, attestation à demander plus tard', async () => {
+      attestationService.registreDisponible.mockResolvedValue(false);
+      const result = await service.evaluer('insc-1', { note: 16, statutReussite: true }, acteurId);
+      expect(result.attestation).toBeUndefined();
+      expect(result.statutReussite).toBe(true);
+      expect(attestationService.demander).not.toHaveBeenCalled();
     });
 
     it('échec → pas d’attestation', async () => {
@@ -184,6 +212,39 @@ describe('InscriptionCoursSupportITService', () => {
       });
       const result = await service.evaluer('insc-1', { note: 5, statutReussite: false }, acteurId);
       expect(result.attestation).toBeUndefined();
+      expect(attestationService.demander).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('demanderAttestation', () => {
+    const reussie = (statutReussite: boolean) => ({
+      cours: { titre: 'Bureautique niveau 1', niveau: 'Débutant' },
+      participant: { nom: 'Bah', prenom: 'Mamadou' },
+      evaluation: { statutReussite, date: new Date('2026-12-29T10:00:00Z') },
+    });
+
+    it('inscription introuvable → 404 ; sans réussite → 409', async () => {
+      prisma.inscriptionCoursSupportIT.findUnique.mockResolvedValue(null);
+      await expect(service.demanderAttestation('missing', acteurId)).rejects.toBeInstanceOf(NotFoundException);
+      prisma.inscriptionCoursSupportIT.findUnique.mockResolvedValue({ ...reussie(true), evaluation: null });
+      await expect(service.demanderAttestation('insc-1', acteurId)).rejects.toBeInstanceOf(ConflictException);
+      prisma.inscriptionCoursSupportIT.findUnique.mockResolvedValue(reussie(false));
+      await expect(service.demanderAttestation('insc-1', acteurId)).rejects.toBeInstanceOf(ConflictException);
+      expect(attestationService.demander).not.toHaveBeenCalled();
+    });
+
+    it('attestation en vigueur → renvoyée sans nouveau numéro, même sans registre', async () => {
+      prisma.inscriptionCoursSupportIT.findUnique.mockResolvedValue(reussie(true));
+      attestationService.registreDisponible.mockResolvedValue(false);
+      attestationService.dernieres.mockResolvedValue(new Map([['insc-1', ATTESTATION]]));
+      await expect(service.demanderAttestation('insc-1', acteurId)).resolves.toEqual(ATTESTATION);
+      expect(attestationService.demander).not.toHaveBeenCalled();
+    });
+
+    it('registre absent → 409 qui nomme le registre', async () => {
+      prisma.inscriptionCoursSupportIT.findUnique.mockResolvedValue(reussie(true));
+      attestationService.registreDisponible.mockResolvedValue(false);
+      await expect(service.demanderAttestation('insc-1', acteurId)).rejects.toThrow('ATTESTATIONS_SUPPORT_IT');
     });
   });
 });

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { AttestationSupportITData } from '../../attestations/attestation.types';
+import { AttestationSupportITData } from '../../attestations/attestation.types';
 
 export class EvaluationSupportITResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -18,7 +18,11 @@ export class EvaluationSupportITResponseDto {
   statutReussite: boolean;
 
   @ApiPropertyOptional({
-    description: 'Présent uniquement si statutReussite = true (stub provisoire, voir AttestationService)',
+    type: AttestationSupportITData,
+    description:
+      'Attestation numérotée demandée à la réussite. Absente en cas d’échec, ou si le registre ' +
+      '`ATTESTATIONS_SUPPORT_IT` n’est pas créé : elle se demande alors plus tard ' +
+      '(POST /inscriptions-support-it/:id/attestation)',
   })
   attestation?: AttestationSupportITData;
 }
