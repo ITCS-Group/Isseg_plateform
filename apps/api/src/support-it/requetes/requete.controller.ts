@@ -3,9 +3,15 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } 
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ConfierRequeteDto } from './dto/confier-requete.dto';
 import { CreateRequeteDto } from './dto/create-requete.dto';
 import { ListRequeteQueryDto } from './dto/list-requete-query.dto';
-import { PaginatedRequeteResponseDto, RequeteResponseDto } from './dto/requete.response.dto';
+import {
+  PaginatedRequeteResponseDto,
+  PaginatedTechnicienDisponibleDto,
+  RequeteResponseDto,
+} from './dto/requete.response.dto';
 import { RequeteService } from './requete.service';
 
 @ApiTags('Support IT — Requêtes')
@@ -72,7 +78,9 @@ export class RequeteController {
   @Roles('TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN')
   @ApiOperation({
     summary: 'Prendre en charge une requête ouverte',
-    description: 'La première intervention d’un technicien prend aussi la requête en charge.',
+    description:
+      'La première intervention d’un technicien prend aussi la requête en charge. Un technicien ' +
+      'du sous-service se voit confier la requête qu’il prend en charge.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 200, type: RequeteResponseDto })
@@ -84,6 +92,50 @@ export class RequeteController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<RequeteResponseDto> {
     return this.requeteService.prendreEnCharge(id, user);
+  }
+
+  // ── GET /api/v1/requetes/:id/techniciens ─────────────────────────────────
+
+  @Get(':id/techniciens')
+  @Roles('RESPONSABLE_IT', 'ADMIN')
+  @ApiOperation({
+    summary: 'Techniciens à qui la requête peut être confiée',
+    description: 'Techniciens en activité du sous-service de la requête, avec leur charge en cours.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: PaginatedTechnicienDisponibleDto })
+  @ApiResponse({ status: 404, description: 'Requête introuvable' })
+  techniciens(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PaginationDto,
+  ): Promise<PaginatedTechnicienDisponibleDto> {
+    return this.requeteService.techniciens(id, query);
+  }
+
+  // ── PATCH /api/v1/requetes/:id/confier ───────────────────────────────────
+
+  @Patch(':id/confier')
+  @Roles('RESPONSABLE_IT', 'ADMIN')
+  @ApiOperation({
+    summary: 'Confier une requête à un technicien, ou en changer',
+    description:
+      'Prend aussi en charge une requête encore ouverte. Le technicien est prévenu. Les autres ' +
+      'techniciens du sous-service peuvent toujours intervenir.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiBody({ type: ConfierRequeteDto })
+  @ApiResponse({ status: 200, type: RequeteResponseDto })
+  @ApiResponse({ status: 404, description: 'Requête introuvable' })
+  @ApiResponse({
+    status: 409,
+    description: 'Requête clôturée, ou technicien inconnu, inactif ou d’un autre sous-service',
+  })
+  confier(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfierRequeteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<RequeteResponseDto> {
+    return this.requeteService.confier(id, dto.technicienId, user);
   }
 
   // ── PATCH /api/v1/requetes/:id/cloturer ──────────────────────────────────

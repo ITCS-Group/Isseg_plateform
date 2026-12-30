@@ -113,6 +113,7 @@ model Utilisateur {
   abonne   Abonne?
 
   inscriptionsCoursSupportIT InscriptionCoursSupportIT[]
+  requetesPrisesEnCharge     Requete[]                   @relation("RequetePriseEnCharge")
   messagesEnvoyes            MessageInterne[]            @relation("MessageExpediteur")
   messagesRecus              MessageInterne[]            @relation("MessageDestinataires")
   lecturesMessages           LectureMessage[]
@@ -1664,14 +1665,25 @@ model Requete {
   dateOuverture    DateTime      @default(now())
   dateCloture      DateTime?
 
+  /// Compte qui a pris la requête en charge, et quand. Nuls pour une requête
+  /// ouverte, ou prise en charge avant l'ajout de ces colonnes.
+  priseEnChargeParId String?
+  priseEnChargeLe    DateTime?
+  /// Technicien à qui la requête est confiée. Les autres techniciens du
+  /// sous-service peuvent toujours intervenir.
+  technicienId       String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  demandeur     Personnel      @relation(fields: [demandeurId], references: [id])
-  interventions Intervention[]
+  demandeur        Personnel      @relation(fields: [demandeurId], references: [id])
+  priseEnChargePar Utilisateur?   @relation("RequetePriseEnCharge", fields: [priseEnChargeParId], references: [id])
+  technicien       Technicien?    @relation(fields: [technicienId], references: [id])
+  interventions    Intervention[]
 
   @@index([demandeurId])
   @@index([sousServiceCible])
+  @@index([technicienId])
 }
 
 model Intervention {
@@ -1704,6 +1716,7 @@ model Technicien {
 
   personnel     Personnel      @relation(fields: [personnelId], references: [id])
   interventions Intervention[]
+  requetes      Requete[]
 }
 
 model CoursSupportIT {
@@ -1781,8 +1794,8 @@ model MessageInterne {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  expediteur    Utilisateur   @relation("MessageExpediteur", fields: [expediteurId], references: [id])
-  destinataires Utilisateur[] @relation("MessageDestinataires")
+  expediteur    Utilisateur      @relation("MessageExpediteur", fields: [expediteurId], references: [id])
+  destinataires Utilisateur[]    @relation("MessageDestinataires")
   pieces        PieceMessage[]
   lectures      LectureMessage[]
 

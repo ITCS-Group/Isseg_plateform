@@ -113,7 +113,12 @@ describe('InterventionService', () => {
       expect(result.id).toBe('int-1');
       expect(prisma.requete.updateMany).toHaveBeenCalledWith({
         where: { id: 'req-1', statut: StatutRequete.OUVERTE },
-        data: { statut: StatutRequete.EN_COURS },
+        data: {
+          statut: StatutRequete.EN_COURS,
+          priseEnChargeParId: 'user-1',
+          priseEnChargeLe: expect.any(Date),
+          technicienId: expect.any(String),
+        },
       });
       expect(notifier).toHaveBeenCalledTimes(1);
       expect(notifier).toHaveBeenCalledWith(

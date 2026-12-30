@@ -2049,9 +2049,16 @@ service informatique et inscription (`POST /cours-support-it/:id/inscriptions`).
 
 - **Limites venant de l'API** : compte sans fiche du personnel refusé à
   l'envoi ; la requête d'un technicien adressée à un autre sous-service
-  n'apparaît pas dans sa liste ; aucune notification au demandeur ; aucune
-  désinscription d'une formation. Les étudiants peuvent s'inscrire par l'API,
+  n'apparaît pas dans sa liste ; aucune désinscription d'une formation. Les étudiants peuvent s'inscrire par l'API,
   mais n'ont pas d'écran : à confirmer avec le service informatique.
+
+- **Suivi d'une requête** : la réponse porte l'auteur et la date de la prise en
+  charge, et le technicien désigné. `RESPONSABLE_IT` et `ADMIN` la confient par
+  `PATCH /requetes/:id/confier`, parmi `GET /requetes/:id/techniciens`
+  (techniciens en activité du sous-service). À défaut, elle revient au premier
+  technicien qui la prend en charge ou intervient. Hypothèse : la désignation
+  n'empêche pas ses collègues du sous-service d'intervenir. **Écrans à livrer.**
+  Les requêtes déjà en cours avant le 30/12/2026 n'ont ni auteur ni date.
 
 ## Points ouverts — messagerie interne
 

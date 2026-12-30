@@ -202,6 +202,109 @@ describe('Intégration — RequeteService (isseg_test)', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  // ── Prise en charge et désignation d'un technicien ────────────────────────
+
+  describe('désignation', () => {
+    /** Technicien en activité : fiche, et rôle sur son compte. */
+    async function technicienActif(sousService: SousServiceIT) {
+      const t = await makeTechnicien(sousService);
+      const role = await prisma.role.upsert({
+        where: { nomRole: 'TECHNICIEN' },
+        create: { nomRole: 'TECHNICIEN' },
+        update: {},
+      });
+      await prisma.utilisateurRole.create({ data: { utilisateurId: t.user.id, roleId: role.id } });
+      return t;
+    }
+    async function situation() {
+      const service = new RequeteService(prisma as never, new AuditService(), notifications());
+      const { user: demandeur } = await makePersonnel();
+      const { user: chef } = await makePersonnel();
+      const { id } = await service.create({ nature: NatureRequete.RESEAU, description: 'Coupure' }, demandeur.id);
+      return { service, id, demandeur, chef, responsable: toAuthUser(chef.id, ['RESPONSABLE_IT']) };
+    }
+    const avis = (destinataireId: string) => prisma.notification.count({ where: { destinataireId } });
+    const NOM = { nom: 'Bah', prenom: 'Mamadou' };
+
+    it('prise en charge par le responsable : son nom et la date, personne de désigné', async () => {
+      const { service, id, responsable } = await situation();
+      const prise = await service.prendreEnCharge(id, responsable);
+      expect(prise).toMatchObject({ priseEnChargePar: NOM, priseEnChargeLe: expect.any(Date), technicien: null });
+    });
+
+    it('prise en charge par un technicien : la requête lui est confiée', async () => {
+      const { service, id } = await situation();
+      const t = await technicienActif(SousServiceIT.MAINTENANCE);
+      const prise = await service.prendreEnCharge(id, toAuthUser(t.user.id, ['TECHNICIEN']));
+      expect(prise.technicien).toEqual({ id: t.technicien.id, ...NOM });
+    });
+
+    it('confier une requête ouverte la prend en charge et prévient les deux personnes', async () => {
+      const { service, id, demandeur, chef, responsable } = await situation();
+      const t = await technicienActif(SousServiceIT.MAINTENANCE);
+
+      const confiee = await service.confier(id, t.technicien.id, responsable);
+      expect(confiee).toMatchObject({
+        statut: 'EN_COURS',
+        priseEnChargePar: NOM,
+        technicien: { id: t.technicien.id },
+      });
+      expect(await prisma.requete.findUniqueOrThrow({ where: { id } })).toMatchObject({ priseEnChargeParId: chef.id });
+      expect([await avis(demandeur.id), await avis(t.user.id)]).toEqual([1, 1]);
+      const recu = await prisma.notification.findFirstOrThrow({ where: { destinataireId: t.user.id } });
+      expect(recu.lien).toBe(`/it/requetes/${id}`);
+
+      // Même désignation : aucun nouvel avis, aucune trace de plus.
+      const traces = await prisma.auditLog.count();
+      await service.confier(id, t.technicien.id, responsable);
+      expect([await avis(t.user.id), await prisma.auditLog.count()]).toEqual([1, traces]);
+    });
+
+    it('changer de technicien garde la prise en charge et ne prévient pas de nouveau le demandeur', async () => {
+      const { service, id, demandeur, responsable } = await situation();
+      const premier = await technicienActif(SousServiceIT.MAINTENANCE);
+      const second = await technicienActif(SousServiceIT.MAINTENANCE);
+      const avant = await service.confier(id, premier.technicien.id, responsable);
+
+      const apres = await service.confier(id, second.technicien.id, responsable);
+      expect(apres.technicien?.id).toBe(second.technicien.id);
+      expect(apres.priseEnChargeLe).toEqual(avant.priseEnChargeLe);
+      expect([await avis(demandeur.id), await avis(second.user.id)]).toEqual([1, 1]);
+    });
+
+    it('refuse un autre sous-service, une personne partie, un compte sans le rôle et une requête clôturée', async () => {
+      const { service, id, responsable } = await situation();
+      const cyber = await technicienActif(SousServiceIT.CYBER);
+      const parti = await technicienActif(SousServiceIT.MAINTENANCE);
+      await prisma.personnel.update({ where: { id: parti.personnel.id }, data: { actif: false } });
+      const sansRole = await makeTechnicien(SousServiceIT.MAINTENANCE);
+      for (const t of [cyber, parti, sansRole]) {
+        await expect(service.confier(id, t.technicien.id, responsable)).rejects.toBeInstanceOf(ConflictException);
+      }
+      expect(await prisma.requete.findUniqueOrThrow({ where: { id } })).toMatchObject({ statut: 'OUVERTE' });
+      await expect(service.confier('inconnue', cyber.technicien.id, responsable)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+
+      const bon = await technicienActif(SousServiceIT.MAINTENANCE);
+      await service.confier(id, bon.technicien.id, responsable);
+      await service.cloturer(id, responsable);
+      await expect(service.confier(id, bon.technicien.id, responsable)).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('liste les seuls techniciens en activité du sous-service, avec leur charge', async () => {
+      const { service, id, responsable } = await situation();
+      const bon = await technicienActif(SousServiceIT.MAINTENANCE);
+      await technicienActif(SousServiceIT.CYBER);
+      await makeTechnicien(SousServiceIT.MAINTENANCE);
+      await service.confier(id, bon.technicien.id, responsable);
+
+      const { data, meta } = await service.techniciens(id, { page: 1, limit: 20 });
+      expect(data).toEqual([{ id: bon.technicien.id, ...NOM, requetesEnCours: 1 }]);
+      expect(meta.total).toBe(1);
+    });
+  });
+
   // ── Audit métier (BACK-01, lot 6) — vérifié en base ───────────────────────
 
   describe('audit métier', () => {

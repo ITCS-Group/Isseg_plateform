@@ -34,6 +34,30 @@ interface RequeteANotifier {
   demandeur: { utilisateur: { id: string; estActif: boolean } };
 }
 
+/** Prévient le technicien à qui une requête est confiée, sauf s'il se la confie lui-même. */
+export async function notifierTechnicien(
+  notifications: NotificationsService,
+  tx: Prisma.TransactionClient,
+  requete: Pick<RequeteANotifier, 'id' | 'nature'>,
+  technicienUserId: string,
+  actorId: string,
+): Promise<void> {
+  if (technicienUserId === actorId) return;
+  await notifications.notifier(
+    tx,
+    {
+      destinataireIds: [technicienUserId],
+      categorie: CategorieNotification.SUPPORT_IT,
+      titre: 'Requête informatique à traiter',
+      message: `La requête « ${NATURE_LIBELLES[requete.nature]} » vous est confiée.`,
+      lien: `/it/requetes/${requete.id}`,
+      entity: 'Requete',
+      entityId: requete.id,
+    },
+    actorId,
+  );
+}
+
 /**
  * Prévient la personne qui a ouvert la requête qu'elle change d'état, dans la
  * transaction de ce changement. Rien pour un compte désactivé, ni quand cette

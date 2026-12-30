@@ -86,6 +86,29 @@ describe('Intégration — InterventionService (isseg_test)', () => {
     expect(requeteApres.statut).toBe(StatutRequete.EN_COURS);
   });
 
+  it('création : la requête est confiée à qui intervient, sauf si un technicien est déjà désigné', async () => {
+    const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
+    const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());
+    const { user: demandeur } = await makePersonnel();
+    const { user: chef } = await makePersonnel();
+    const { user: premier } = await makeTechnicien(SousServiceIT.MAINTENANCE);
+    const { user: second } = await makeTechnicien(SousServiceIT.MAINTENANCE);
+    const { id } = await requeteService.create(
+      { nature: NatureRequete.RESEAU, description: 'Coupure réseau' },
+      demandeur.id,
+    );
+    const responsable = toAuthUser(chef.id, ['RESPONSABLE_IT']);
+    const prise = await requeteService.prendreEnCharge(id, responsable);
+
+    await interventionService.create(id, { compteRendu: 'Câble testé' }, premier.id);
+    await interventionService.create(id, { compteRendu: 'Câble remplacé' }, second.id);
+
+    const designe = await prisma.technicien.findFirstOrThrow({ where: { personnel: { userId: premier.id } } });
+    const suivie = await requeteService.findOne(id, responsable);
+    expect(suivie.technicien?.id).toBe(designe.id);
+    expect(suivie.priseEnChargeLe).toEqual(prise.priseEnChargeLe);
+  });
+
   it('création : technicien d’un autre sous-service → ForbiddenException, rien en base', async () => {
     const requeteService = new RequeteService(prisma as never, new AuditService(), notifications());
     const interventionService = new InterventionService(prisma as never, new AuditService(), notifications());

@@ -70,7 +70,12 @@ export class InterventionService {
       // clôturée entre-temps n'est jamais rouverte.
       const priseEnCharge = await tx.requete.updateMany({
         where: { id: requeteId, statut: StatutRequete.OUVERTE },
-        data: { statut: StatutRequete.EN_COURS },
+        data: {
+          statut: StatutRequete.EN_COURS,
+          priseEnChargeParId: utilisateurId,
+          priseEnChargeLe: new Date(),
+          technicienId: technicien.id,
+        },
       });
       if (priseEnCharge.count === 0) {
         const actuelle = await tx.requete.findUniqueOrThrow({
@@ -80,6 +85,12 @@ export class InterventionService {
         if (actuelle.statut === StatutRequete.CLOTUREE) {
           throw new ConflictException('Impossible d’intervenir sur une requête déjà clôturée.');
         }
+        // Prise en charge sans technicien désigné : le premier qui intervient
+        // la suit. Une désignation du responsable n'est jamais remplacée.
+        await tx.requete.updateMany({
+          where: { id: requeteId, technicienId: null },
+          data: { technicienId: technicien.id },
+        });
       }
 
       const intervention = await tx.intervention.create({
