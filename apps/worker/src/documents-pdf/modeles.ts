@@ -825,6 +825,67 @@ export const MODELE_DIPLOME_V1: ModeleDocument<DonneesDiplome> = {
   },
 };
 
+// ── ATTESTATION_SUPPORT_IT_V1 ────────────────────────────────────────────────
+
+/**
+ * Données de l'attestation d'une formation du support informatique. CONTRAT
+ * avec l'API : `donneesAttestation` dans
+ * apps/api/src/support-it/attestations/attestation.service.ts.
+ */
+export interface DonneesAttestationSupportIT {
+  inscriptionId: string;
+  participant: { nom: string; prenom: string };
+  formation: { titre: string; niveau: string };
+  /** AAAA-MM-JJ. */
+  dateReussite: string;
+}
+
+/**
+ * Mise en page PROVISOIRE : le signataire et la valeur de l'attestation ne sont
+ * pas arrêtés par l'ISSEG. Aucune signature, aucun cachet, aucune note :
+ * l'authenticité repose sur le QR code du pied de page.
+ */
+export const MODELE_ATTESTATION_SUPPORT_IT_V1: ModeleDocument<DonneesAttestationSupportIT> = {
+  code: 'ATTESTATION_SUPPORT_IT_V1',
+  intitule: 'Attestation de formation – Support informatique',
+  valider(donnees) {
+    const problemes: string[] = [];
+    refuserChampsInconnus(donnees, ['inscriptionId', 'participant', 'formation', 'dateReussite'], problemes);
+    const p = objet(donnees, 'participant', ['nom', 'prenom'], problemes);
+    const f = objet(donnees, 'formation', ['titre', 'niveau'], problemes);
+    const resultat: DonneesAttestationSupportIT = {
+      inscriptionId: texte(donnees, 'inscriptionId', 50, problemes),
+      participant: {
+        nom: texteChemin(p, 'participant.', 'nom', 200, problemes),
+        prenom: texteChemin(p, 'participant.', 'prenom', 200, problemes),
+      },
+      formation: {
+        titre: texteChemin(f, 'formation.', 'titre', 300, problemes),
+        niveau: texteChemin(f, 'formation.', 'niveau', 100, problemes),
+      },
+      dateReussite: format(donnees, '', 'dateReussite', DATE_ISO, DATE_ATTENDUE, problemes),
+    };
+    if (problemes.length > 0) throw new DonneesModeleInvalidesError(this.code, problemes);
+    return resultat;
+  },
+  dessiner(doc, d) {
+    const x0 = doc.page.margins.left;
+    doc
+      .font('Helvetica')
+      .fontSize(10)
+      .text('Le support informatique atteste que la personne suivante a réussi la formation :', x0, doc.y, {
+        width: LARGEUR_CORPS,
+      });
+    doc.moveDown(0.8);
+    dessinerChamp(doc, 'Nom', d.participant.nom, x0);
+    dessinerChamp(doc, 'Prénom(s)', d.participant.prenom, x0);
+    doc.moveDown(1);
+    dessinerChamp(doc, 'Formation', d.formation.titre, x0);
+    dessinerChamp(doc, 'Niveau', d.formation.niveau, x0);
+    dessinerChamp(doc, 'Date de réussite', dateFr(d.dateReussite), x0);
+  },
+};
+
 /** Registre des modèles connus du worker, par code versionné. */
 export const MODELES: ReadonlyMap<string, ModeleDocument<unknown>> = new Map<string, ModeleDocument<unknown>>([
   [MODELE_DEMONSTRATION_V1.code, MODELE_DEMONSTRATION_V1 as ModeleDocument<unknown>],
@@ -833,6 +894,7 @@ export const MODELES: ReadonlyMap<string, ModeleDocument<unknown>> = new Map<str
   [MODELE_ATTESTATION_V1.code, MODELE_ATTESTATION_V1 as ModeleDocument<unknown>],
   [MODELE_CERTIFICAT_SCOLARITE_V1.code, MODELE_CERTIFICAT_SCOLARITE_V1 as ModeleDocument<unknown>],
   [MODELE_DIPLOME_V1.code, MODELE_DIPLOME_V1 as ModeleDocument<unknown>],
+  [MODELE_ATTESTATION_SUPPORT_IT_V1.code, MODELE_ATTESTATION_SUPPORT_IT_V1 as ModeleDocument<unknown>],
 ]);
 
 export function trouverModele(code: string): ModeleDocument<unknown> | undefined {
