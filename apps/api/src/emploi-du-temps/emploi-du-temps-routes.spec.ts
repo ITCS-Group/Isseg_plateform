@@ -36,7 +36,13 @@ describe('Routes /emplois-du-temps', () => {
     deplacer: jest.fn(),
     retablir: jest.fn(),
   };
-  const seances = { creneaux: jest.fn(), coursDeClasse: jest.fn(), seances: jest.fn(), mesSeances: jest.fn() };
+  const seances = {
+    classes: jest.fn(),
+    creneaux: jest.fn(),
+    coursDeClasse: jest.fn(),
+    seances: jest.fn(),
+    mesSeances: jest.fn(),
+  };
   const mocks = [semestres, creneaux, seances].flatMap((s) => Object.values(s));
 
   class AuthSimulee implements CanActivate {
@@ -122,6 +128,7 @@ describe('Routes /emplois-du-temps', () => {
   it.each([
     `/creneaux?semestreId=${ID}`,
     `/cours?classeId=${ID}`,
+    '/classes?q=L3',
     `/seances?classeId=${ID}&du=2026-11-02&au=2026-11-08`,
   ])('GET %s : saisie, lecture et rôles à périmètre', async (chemin) => {
     for (const role of ['SCOLARITE', 'ADMIN', 'DGA_ETUDES', 'CHEF_SECTION', 'SECRETAIRE_DEPARTEMENT']) {

@@ -352,6 +352,7 @@ describe('Lecture', () => {
     });
     const filtre = { ...PAGE, semestreId };
     expect((await seances.creneaux(filtre, chef)).data).toEqual([]);
+    expect((await seances.classes(PAGE, chef)).data).toEqual([]);
     expect((await seances.coursDeClasse({ ...PAGE, classeId: classeA }, chef)).data).toEqual([]);
 
     const perimetre = new PerimetreService(prisma as never);
@@ -365,6 +366,21 @@ describe('Lecture', () => {
 
     await prisma.filiere.update({ where: { id: filiereId }, data: { departementId: departement.id } });
     expect((await seances.creneaux(filtre, chef)).data).toHaveLength(1);
+    const { codeClasse, libelle } = await prisma.classe.findUniqueOrThrow({ where: { id: classeA } });
+    const lisibles = await seances.classes({ ...PAGE, q: codeClasse.toLowerCase() }, chef);
+    expect(lisibles).toMatchObject({ data: [{ id: classeA, code: codeClasse, libelle }], meta: { total: 1 } });
+    // Une classe d'une autre filière reste invisible pour le chef, pas pour la Scolarité.
+    const autre = await prisma.classe.create({
+      data: {
+        codeClasse: uid('AUTRE'),
+        libelle: 'Autre filière',
+        niveau: 'L1',
+        filiere: { create: { code: uid('F'), nom: uid('Filière') } },
+      },
+    });
+    const cherche = { ...PAGE, q: 'autre fil' };
+    expect((await seances.classes(cherche, chef)).data).toEqual([]);
+    expect((await seances.classes(cherche, scolarite)).data.map((c) => c.id)).toEqual([autre.id]);
     expect((await seances.coursDeClasse({ ...PAGE, classeId: classeA }, chef)).data).toHaveLength(2);
     await expect(saisieLocale.exigerSaisie(chef, filiereId)).resolves.toBeUndefined();
   });

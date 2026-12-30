@@ -24,9 +24,11 @@ import {
   CreneauDto,
   DatesSemestreDto,
   DeplacerSeanceDto,
+  ListClassesQueryDto,
   ListCreneauxQueryDto,
   ListSemestresQueryDto,
   ModifierCreneauDto,
+  PaginatedClassesDto,
   PaginatedCoursPlacablesDto,
   PaginatedCreneauxDto,
   PaginatedSemestresDto,
@@ -107,6 +109,14 @@ export class EmploiDuTempsController {
   }
 
   // ── Semaine type ──────────────────────────────────────────────────────────
+
+  @Get('classes')
+  @UseGuards(LectureEmploiDuTempsGuard)
+  @ApiOperation({ summary: 'Classes dont l’appelant peut lire l’emploi du temps' })
+  @ApiResponse({ status: 200, type: PaginatedClassesDto })
+  classes(@Query() query: ListClassesQueryDto, @CurrentUser() user: AuthenticatedUser): Promise<PaginatedClassesDto> {
+    return this.lecture.classes(query, user);
+  }
 
   @Get('cours')
   @UseGuards(LectureEmploiDuTempsGuard)

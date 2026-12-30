@@ -1906,6 +1906,8 @@ chefs de département et de section et les secrétaires, déjà ouverte dans l'A
 - **Lecture** : `GET /seances` (classe, enseignant ou salle, six semaines au
   plus) ; `GET /mes-seances` pour l'enseignant (ses cours) et l'étudiant (sa
   classe, année active).
+- **Classes à consulter** : `GET /classes` (sous `/emplois-du-temps`, recherche `q`) ne
+  donne que les classes dont l'appelant peut lire l'emploi du temps.
 - **Rôles** (`EMPLOI_DU_TEMPS_ROLES_*`) : saisie `SCOLARITE` ; lecture de tout
   `ADMIN` et `DGA_ETUDES` ; chefs de département, de section et secrétaires dans
   leur périmètre.
