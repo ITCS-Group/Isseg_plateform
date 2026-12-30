@@ -5,6 +5,7 @@
  * calculent en UTC, comme côté API.
  */
 export const API_EMPLOIS_DU_TEMPS = "/emplois-du-temps";
+export const PAGE_EMPLOIS_PEDAGOGIE = "/pedagogie/emplois-du-temps";
 export const PAGE_EMPLOIS_SCOLARITE = "/scolarite/emplois-du-temps";
 export const PAGE_SEMESTRES = `${PAGE_EMPLOIS_SCOLARITE}/semestres`;
 
@@ -13,6 +14,16 @@ export const PAGE_SEMESTRES = `${PAGE_EMPLOIS_SCOLARITE}/semestres`;
  * l'espace Scolarité (ADMIN) consultent seulement.
  */
 export const ROLES_SAISIE_EMPLOI: readonly string[] = ["SCOLARITE"];
+
+/** Consultation dans l'espace Pédagogie ; l'API limite les chefs et les secrétaires à leur périmètre. */
+export const ROLES_LECTURE_EMPLOI = ["DGA_ETUDES", "CHEF_DEPARTEMENT", "CHEF_SECTION", "SECRETAIRE_DEPARTEMENT"];
+
+/** Classe dont le compte peut lire l'emploi du temps. */
+export interface ClasseEmploi {
+  id: string;
+  code: string;
+  libelle: string;
+}
 
 export interface Semestre {
   id: string;
@@ -44,7 +55,7 @@ interface Placement {
   heureDebut: string;
   heureFin: string;
   cours: CoursPlacable;
-  classe: { id: string; code: string; libelle: string };
+  classe: ClasseEmploi;
   /** Null : salle à attribuer. */
   local: LocalCreneau | null;
 }
