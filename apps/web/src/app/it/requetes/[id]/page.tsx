@@ -5,7 +5,10 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { hasCapability } from "@/lib/support-it-permissions";
+import { formatDateTime } from "@/app/admin/referentiels/_lib/referentiels";
+import { attenteIntervention } from "@/app/assistance/_lib/assistance";
 import { BackLink } from "../../_components/BackLink";
+import { ConfierRequete } from "../_components/ConfierRequete";
 import type {
   InterventionResponseDto,
   NatureRequete,
@@ -213,7 +216,7 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
               </p>
             )}
 
-            <div className="mt-4 grid grid-cols-2 gap-4">
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-sm text-navy/50">Nature</p>
                 <p className="text-navy">{NATURE_LABELS[requete.nature]}</p>
@@ -232,6 +235,24 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
                   {requete.dateCloture ? new Date(requete.dateCloture).toLocaleDateString("fr-FR") : "—"}
                 </p>
               </div>
+              {requete.priseEnChargeLe && (
+                <div>
+                  <p className="text-sm text-navy/50">Prise en charge</p>
+                  <p className="break-words text-navy">
+                    {formatDateTime(requete.priseEnChargeLe)}
+                    {requete.priseEnChargePar &&
+                      `, par ${requete.priseEnChargePar.prenom} ${requete.priseEnChargePar.nom}`}
+                  </p>
+                </div>
+              )}
+              <div>
+                <p className="text-sm text-navy/50">Technicien</p>
+                <p className="break-words text-navy">
+                  {requete.technicien
+                    ? `${requete.technicien.prenom} ${requete.technicien.nom}`
+                    : "Aucun technicien désigné"}
+                </p>
+              </div>
             </div>
 
             <div className="mt-4">
@@ -239,6 +260,19 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
               <p className="mt-1 text-navy">{requete.description}</p>
             </div>
           </div>
+
+          {requete.statut !== "CLOTUREE" && hasCapability(user?.roles ?? [], "techniciens", "confier") && (
+            <ConfierRequete
+              requete={requete}
+              onConfiee={(maj) => {
+                setRequete(maj);
+                setActionStatus("idle");
+                setSucces(
+                  maj.technicien ? `Requête confiée à ${maj.technicien.prenom} ${maj.technicien.nom}.` : "",
+                );
+              }}
+            />
+          )}
 
           <h2 className="mt-6 text-lg font-semibold text-navy">Interventions</h2>
 
@@ -251,7 +285,7 @@ export default function ItRequeteDetailPage({ params }: { params: { id: string }
           {interventions.status === "ready" &&
             interventions.data &&
             interventions.data.length === 0 && (
-              <p className="mt-2 text-sm text-navy/50">Aucune intervention pour le moment.</p>
+              <p className="mt-2 text-sm text-navy/60">{attenteIntervention(requete)}</p>
             )}
 
           {interventions.status === "ready" && interventions.data && interventions.data.length > 0 && (

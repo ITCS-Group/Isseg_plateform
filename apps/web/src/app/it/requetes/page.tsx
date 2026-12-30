@@ -75,6 +75,7 @@ export default function ItRequetesPage() {
                   <th className="px-4 py-3 font-medium">Nature</th>
                   <th className="px-4 py-3 font-medium">Sous-service</th>
                   <th className="px-4 py-3 font-medium">Statut</th>
+                  <th className="px-4 py-3 font-medium">Technicien</th>
                   <th className="px-4 py-3 font-medium">Date d&rsquo;ouverture</th>
                 </tr>
               </thead>
@@ -96,6 +97,9 @@ export default function ItRequetesPage() {
                       >
                         {STATUT_LABELS[r.statut]}
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-navy/60">
+                      {r.technicien ? `${r.technicien.prenom} ${r.technicien.nom}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-navy/60">
                       {new Date(r.dateOuverture).toLocaleDateString("fr-FR")}
