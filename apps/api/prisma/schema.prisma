@@ -205,6 +205,8 @@ model Utilisateur {
   actionsDiplomes         JournalDiplome[]           @relation("JournalDiplomeActeur")
   // Authentification des diplômes (S-08)
   authentificationsCloses DemandeAuthentification[]  @relation("AuthentificationClosePar")
+  piecesCandidatureRecues PieceCandidature[]         @relation("PieceCandidatureRecuePar")
+  journalCandidatures     JournalCandidature[]       @relation("JournalCandidatureActeur")
   actionsAuthentification JournalAuthentification[]  @relation("JournalAuthentificationActeur")
   // Ordres de recettes et subventions trimestrielles (F-05)
   ordresRecettesSaisis    OrdreRecettes[]            @relation("OrdreRecettesCreateur")
@@ -466,6 +468,7 @@ model AnneeUniversitaire {
   memoires                  Memoire[]
   diplomes                  Diplome[]
   semestres                 SemestreAcademique[]
+  campagnesAdmission        CampagneAdmission[]
 }
 
 model Filiere {
@@ -490,6 +493,7 @@ model Filiere {
   /// Pièces requises propres à cette filière (ex. un master, S-03).
   piecesRequises            PieceRequise[]
   memoires                  Memoire[]
+  campagnesAdmission        CampagneAdmission[]
 
   @@index([sectionId])
 }
@@ -2093,6 +2097,8 @@ model FichierStocke {
   pieceRecette     PieceOrdreRecettes?
   /// Pièce jointe à un message interne.
   pieceMessage     PieceMessage?
+  /// Scan d'une pièce de candidature en master.
+  pieceCandidature PieceCandidature?
 
   /// Fichiers déposés par un compte, du plus récent au plus ancien.
   @@index([deposeParId, createdAt])
@@ -4167,6 +4173,139 @@ model JournalMemoire {
 // ----------------------------------------------------
 // Emploi du temps (hypothèses V1, voir STATUT_MODULES.md)
 // ----------------------------------------------------
+
+/// Admission en master (entretien Groupe 5B) : une campagne par programme et par année.
+enum StatutCandidature {
+  /// Reçue ; dossier à compléter ou à vérifier.
+  DEPOSEE
+  /// Dossier complet : autorisée à passer les tests.
+  RECEVABLE
+  IRRECEVABLE
+  ADMISE
+  /// Moyenne suffisante, mais aucune place.
+  LISTE_ATTENTE
+  NON_ADMISE
+  /// Désistement du candidat.
+  RETIREE
+}
+
+enum ActionCandidature {
+  DEPOT
+  MODIFICATION
+  PIECE_RECUE
+  PIECE_RETIREE
+  RECEVABILITE
+  NOTES
+  DECISION
+  RETRAIT
+}
+
+model CampagneAdmission {
+  id           String   @id @default(uuid())
+  /// Programme de master (filière du référentiel).
+  filiereId    String
+  anneeId      String
+  places       Int
+  /// Dernier jour de dépôt, compris.
+  dateLimite   DateTime @db.Date
+  /// Frais de dossier non remboursables, en francs guinéens ; null : aucun.
+  fraisDossier Int?
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  filiere      Filiere             @relation(fields: [filiereId], references: [id], onDelete: Restrict)
+  annee        AnneeUniversitaire  @relation(fields: [anneeId], references: [id], onDelete: Restrict)
+  pieces       PieceAdmission[]
+  candidatures CandidatureMaster[]
+
+  @@unique([filiereId, anneeId])
+  @@index([anneeId])
+}
+
+/// Pièce demandée aux candidats d'une campagne : la liste dépend du programme.
+model PieceAdmission {
+  id          String  @id @default(uuid())
+  campagneId  String
+  libelle     String
+  obligatoire Boolean @default(true)
+  ordre       Int
+
+  campagne CampagneAdmission  @relation(fields: [campagneId], references: [id], onDelete: Cascade)
+  recues   PieceCandidature[]
+
+  @@index([campagneId, ordre])
+}
+
+model CandidatureMaster {
+  id                String            @id @default(uuid())
+  campagneId        String
+  nom               String
+  prenom            String
+  dateNaissance     DateTime          @db.Date
+  telephone         String
+  email             String?
+  /// Dernier diplôme obtenu et établissement qui l'a délivré.
+  diplome           String
+  etablissement     String?
+  /// Identité normalisée et date de naissance : une candidature par personne
+  /// et par campagne. Null une fois retirée.
+  cleCandidat       String?
+  /// Le candidat accepte que les frais de dossier ne soient pas remboursés.
+  fraisAcceptesLe   DateTime?
+  /// Référence du reçu des frais de dossier.
+  referencePaiement String?
+  statut            StatutCandidature @default(DEPOSEE)
+  /// Notes sur 10 et moyenne, arrondie au centième inférieur.
+  noteEcrit         Decimal?          @db.Decimal(4, 2)
+  noteOral          Decimal?          @db.Decimal(4, 2)
+  moyenne           Decimal?          @db.Decimal(4, 2)
+  /// Motif de la dernière décision (irrecevable, non admise, retirée…).
+  motif             String?
+  /// Verrou optimiste.
+  version           Int               @default(1)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  campagne CampagneAdmission    @relation(fields: [campagneId], references: [id], onDelete: Restrict)
+  pieces   PieceCandidature[]
+  journal  JournalCandidature[]
+
+  @@unique([campagneId, cleCandidat])
+  @@index([campagneId, statut])
+}
+
+/// Pièce reçue : constat physique, scan facultatif.
+model PieceCandidature {
+  id            String   @id @default(uuid())
+  candidatureId String
+  pieceId       String
+  fichierId     String?  @unique
+  recueParId    String
+  recueLe       DateTime @default(now())
+
+  candidature CandidatureMaster @relation(fields: [candidatureId], references: [id], onDelete: Restrict)
+  piece       PieceAdmission    @relation(fields: [pieceId], references: [id], onDelete: Restrict)
+  fichier     FichierStocke?    @relation(fields: [fichierId], references: [id], onDelete: Restrict)
+  recuePar    Utilisateur       @relation("PieceCandidatureRecuePar", fields: [recueParId], references: [id], onDelete: Restrict)
+
+  @@unique([candidatureId, pieceId])
+}
+
+model JournalCandidature {
+  id            String            @id @default(uuid())
+  candidatureId String
+  action        ActionCandidature
+  statut        StatutCandidature
+  motif         String?
+  acteurId      String
+  createdAt     DateTime          @default(now())
+
+  candidature CandidatureMaster @relation(fields: [candidatureId], references: [id], onDelete: Restrict)
+  acteur      Utilisateur       @relation("JournalCandidatureActeur", fields: [acteurId], references: [id], onDelete: Restrict)
+
+  @@index([candidatureId, createdAt])
+}
 
 /// Bornes d'un semestre d'enseignement. Deux semestres ne se chevauchent pas :
 /// les conflits se cherchent donc à l'intérieur d'un seul semestre.

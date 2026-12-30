@@ -1766,7 +1766,7 @@ pour un étudiant, et l'encadrant ou membre du jury qui n'a aucun rôle ouvrant
     procès-verbal joint (règles de calcul ouvertes, D-03) ;
   - seuil de ressemblance de 45 % (`MEMOIRES_SEUIL_RESSEMBLANCE`), à ajuster sur
     de vrais sujets.
-- **Hors périmètre** : admission en master (pièces, frais de dossier, tests), envoi
+- **Hors périmètre** : admission en master (voir la section dédiée), envoi
   automatique du mémoire soutenu à la Bibliothèque (`/documents-academiques`
   reste saisi par la numérisation), mémoire exigé pour élaborer un diplôme (S-05).
 
@@ -1879,6 +1879,45 @@ tout compte connecté lit l'API). Recherche, création, modification, local en
 travaux, désactivation et réactivation ; aucune suppression, pour garder
 l'historique des interventions. À confirmer avec l'ISSEG : la liste réelle des
 bâtiments et des locaux, et qui la tient à jour. Pas d'import de fichier.
+
+## Points ouverts — admission en master
+
+API livrée (`/admissions-master`). **Écrans à livrer.**
+
+- **Source** : entretien Groupe 5B (Recherche et Formation) — pièces par
+  programme, frais de dossier non remboursables dont l'accord se trace, test
+  écrit et oral, moyenne d'au moins 5 sur 10, dans la limite des places. Le
+  reste est une **hypothèse de première version**.
+- **Campagne** (`GET/POST /campagnes`, `GET/PUT /campagnes/:id`) : une par
+  programme et par année ; places, dernier jour de dépôt, frais éventuels et
+  pièces demandées. Une pièce déjà reçue d'un candidat ne se retire plus, et les
+  places ne passent pas sous le nombre d'admis.
+- **Candidature** (`GET/POST /campagnes/:id/candidatures`, `GET/PUT
+  /candidatures/:id`, `/pieces`) : saisie par l'ISSEG, une seule par personne et
+  par campagne (nom, prénom, date de naissance). Chaque pièce se constate, avec
+  un scan facultatif.
+- **Recevabilité** (`/recevabilite`) : refusée tant qu'il manque une pièce
+  obligatoire, l'accord sur les frais ou la référence du reçu ; la réponse dit ce
+  qui manque. Un dossier irrecevable (motif) peut être complété puis repris.
+- **Notes** (`/notes`) : sur 10, moitié écrit moitié oral ; moyenne arrondie au
+  centième inférieur. Corrigibles jusqu'à la décision.
+- **Décision** (`/decision`) : admis, liste d'attente ou non admis. Deux
+  décisions simultanées ne dépassent jamais les places. Un motif est exigé pour
+  refuser un candidat qui a la moyenne ou à qui il manque une note.
+- **Désistement** (`/retrait`) : libère la place ; la liste d'attente n'avance
+  pas seule.
+- **Traces** : historique par candidature ; l'audit ne contient ni l'identité du
+  candidat ni les motifs.
+- **Réglages** (`ADMISSION_MASTER_*`) : gestion et décision `DGA_ETUDES`, lecture
+  `DIRECTEUR_GENERAL`, moyenne minimale 5, part de l'écrit 50 %.
+- **À confirmer par l'ISSEG** : liste des programmes et de leurs pièces ; poids
+  de l'écrit et de l'oral ; qui gère et qui décide (le service Recherche et
+  Formation n'a pas de rôle) ; où les frais sont encaissés ; passage d'un admis à
+  l'inscription (aucun étudiant n'est créé) ; durée de conservation des dossiers
+  non admis.
+- **Limites connues** : pas de dépôt en ligne ni de message au candidat ; une
+  décision d'admission ou de refus ne se corrige pas (seul le désistement est
+  possible après une admission).
 
 ## Points ouverts — emploi du temps
 

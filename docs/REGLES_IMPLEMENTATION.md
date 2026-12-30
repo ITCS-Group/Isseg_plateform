@@ -595,7 +595,7 @@ ici : code livré, écrans ou confirmations manquants.
 
 Hors priorités P0/P1 mais déjà réalisés : bibliothèque (P2, API et écrans),
 éditions universitaires (P2, E-01) et mémoires de fin d'études (P2, R-01), sans
-écran, messagerie interne. Admission en master et laboratoires (P2) : non faits. Portail Parent (hors diagnostic) : modèles
+écran, messagerie interne. Admission en master (P2) : API livrée, sans écran. Laboratoires (P2) : non faits. Portail Parent (hors diagnostic) : modèles
 seulement, dossiers de code vides.
 
 ### 10.2 Points de contrôle à préserver (§ 5.1)
@@ -633,5 +633,5 @@ seulement, dossiers de code vides.
    mémoires (encadrant, jury, DGA Études), finance, courrier, maintenance.
 3. **Confirmations de l'ISSEG** (§ 7) : elles remplacent les hypothèses par
    configuration, sans nouveau développement dans la plupart des cas.
-4. **P2** : admission en master, laboratoires, SIAC (grille d'évaluation à clarifier avec
+4. **P2** : écrans de l'admission en master, laboratoires, SIAC (grille d'évaluation à clarifier avec
    le service avant tout code).
