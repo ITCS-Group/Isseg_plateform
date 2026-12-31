@@ -23,7 +23,8 @@ interface EntityPickerProps<T> {
   /** Filtres fixes ajoutés à la requête, ex. `{ actif: "true" }`. */
   filtres?: Record<string, string>;
   value: PickerOption | null;
-  onChange: (value: PickerOption | null) => void;
+  /** `item` : l'élément choisi, tel que l'API l'a renvoyé ; absent quand la sélection est retirée. */
+  onChange: (value: PickerOption | null, item?: T) => void;
   toOption: (item: T) => PickerOption;
   /** Texte affiché quand rien n'est sélectionné. */
   emptyLabel: string;
@@ -36,6 +37,8 @@ interface EntityPickerProps<T> {
   /** Autorise à retirer la sélection (rattachement facultatif, filtre). */
   allowClear?: boolean;
   clearLabel?: string;
+  /** Longueur de recherche exigée par l'API ; rien n'est demandé avant. */
+  minRecherche?: number;
   disabled?: boolean;
 }
 
@@ -62,6 +65,7 @@ export function EntityPicker<T>({
   noItemsLabel,
   allowClear = false,
   clearLabel = "Retirer",
+  minRecherche = 0,
   disabled = false,
 }: EntityPickerProps<T>) {
   const { accessToken } = useAuthStore();
@@ -69,6 +73,7 @@ export function EntityPicker<T>({
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
 
+  const tropCourt = q.length < minRecherche;
   const params: Record<string, string> = { ...filtres };
   if (q) params.q = q;
 
@@ -76,7 +81,7 @@ export function EntityPicker<T>({
     token: accessToken,
     limit: PICKER_PAGE_SIZE,
     params,
-    enabled: open && !!accessToken,
+    enabled: open && !!accessToken && !tropCourt,
   });
 
   // Délai de saisie : une requête par pause de frappe, pas une par caractère.
@@ -91,8 +96,8 @@ export function EntityPicker<T>({
     return () => clearTimeout(handle);
   }, [draft, q, setPage]);
 
-  function select(option: PickerOption) {
-    onChange(option);
+  function select(option: PickerOption, item: T) {
+    onChange(option, item);
     setOpen(false);
   }
 
@@ -161,13 +166,17 @@ export function EntityPicker<T>({
             />
           </div>
 
-          {status === "loading" && (
+          {tropCourt && (
+            <p className="px-1 py-3 text-sm text-navy/60">Tapez au moins {minRecherche} lettres.</p>
+          )}
+
+          {!tropCourt && status === "loading" && (
             <p className="px-1 py-3 text-sm text-navy/50" role="status" aria-live="polite">
               Chargement…
             </p>
           )}
 
-          {status === "error" && (
+          {!tropCourt && status === "error" && (
             <div className="flex flex-col gap-2 px-1 py-3 text-sm text-status-red sm:flex-row sm:items-center sm:justify-between" role="alert">
               <p className="min-w-0 break-words">{error || "Une erreur est survenue."}</p>
               <button
@@ -180,13 +189,13 @@ export function EntityPicker<T>({
             </div>
           )}
 
-          {status === "ready" && data && data.length === 0 && (
+          {!tropCourt && status === "ready" && data && data.length === 0 && (
             <p className="px-1 py-3 text-sm text-navy/60">
               {q ? "Aucun résultat pour cette recherche." : noItemsLabel}
             </p>
           )}
 
-          {status === "ready" && data && data.length > 0 && (
+          {!tropCourt && status === "ready" && data && data.length > 0 && (
             <>
               <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto">
                 {data.map((item) => {
@@ -196,7 +205,7 @@ export function EntityPicker<T>({
                     <li key={option.id}>
                       <button
                         type="button"
-                        onClick={() => select(option)}
+                        onClick={() => select(option, item)}
                         aria-pressed={selected}
                         className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                           selected ? "bg-navy text-white" : "bg-white text-navy hover:bg-navy/5"

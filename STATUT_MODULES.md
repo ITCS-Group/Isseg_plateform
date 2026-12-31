@@ -1914,7 +1914,10 @@ produit par le modèle `CERTIFICAT_CIP_V1` du worker.
 
 ## Points ouverts — laboratoires
 
-API livrée (`/laboratoires`). **Écrans à livrer.**
+API livrée (`/laboratoires`) ; écrans livrés dans l'espace Laboratoires (même
+adresse) : séances, consommables et mouvements, matériel, bilan, fiche. Tout le
+personnel peut ouvrir l'espace, l'API n'y montre que les laboratoires confiés ; le
+menu le propose à la gestion, à la lecture et aux responsables désignés.
 
 - **Source** : entretien Groupe 5B (travaux pratiques, matériel, rapport annuel)
   et REGLES § 6.8 (commencer par les TP, les consommations et les équipements).

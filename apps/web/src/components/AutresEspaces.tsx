@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/lib/auth";
-import { espacesDe } from "@/lib/espaces";
+import { ESPACE_LABORATOIRES, espacesDe } from "@/lib/espaces";
+import { useResponsableLaboratoire } from "@/lib/useAccesLaboratoires";
 
 /**
  * Passage aux autres espaces du compte, au pied du menu latéral. Rien pour un
@@ -12,7 +13,8 @@ import { espacesDe } from "@/lib/espaces";
 export function AutresEspaces({ replie = false }: { replie?: boolean }) {
   const { user } = useAuthStore();
   const pathname = usePathname();
-  const autres = espacesDe(user?.roles ?? []).filter(
+  const responsable = useResponsableLaboratoire();
+  const autres = [...(responsable ? [ESPACE_LABORATOIRES] : []), ...espacesDe(user?.roles ?? [])].filter(
     (e) => pathname !== e.href && !pathname.startsWith(`${e.href}/`),
   );
   if (autres.length === 0) return null;
