@@ -6,12 +6,14 @@ import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
 import { Field, INPUT_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/bibliotheque/_components/ui";
 import { erreurSaisie, lireCode, PAGE_VERIFICATION } from "./_lib/verification";
 import { Formulaire } from "@/components/formulaire/Formulaire";
+import { useSaisieAnticipee } from "@/lib/useSaisieAnticipee";
 
 /** Vérification sans lecteur de QR code : le lien ou le code imprimé est saisi à la main. */
 export default function SaisieVerificationPage() {
   const router = useRouter();
   const [saisie, setSaisie] = useState("");
   const [erreur, setErreur] = useState("");
+  useSaisieAnticipee({ code: setSaisie });
 
   function verifier(e: FormEvent) {
     e.preventDefault();

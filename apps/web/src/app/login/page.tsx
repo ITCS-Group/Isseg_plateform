@@ -9,6 +9,7 @@ import { login, useAuthStore } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { resolveDashboardRoute } from "@/lib/espaces";
 import { MESSAGE_SESSION_EXPIREE } from "@/lib/session";
+import { useSaisieAnticipee } from "@/lib/useSaisieAnticipee";
 import { Field, INPUT_CLASS } from "@/app/bibliotheque/_components/ui";
 import { Formulaire } from "@/components/formulaire/Formulaire";
 
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  useSaisieAnticipee({ email: setEmail, "mot-de-passe": setMotDePasse });
 
   async function handleSubmit() {
     if (loading) return;
