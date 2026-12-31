@@ -1,4 +1,5 @@
 import {
+  Award,
   BookMarked,
   ClipboardList,
   GraduationCap,
@@ -28,6 +29,7 @@ import { ROLES_ESPACE_ENERGIE } from "@/app/energie/_lib/energie";
 import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
+import { ROLES_ESPACE_INNOVATION } from "@/app/innovation/_lib/certifications";
 import { ROLES_ESPACE_MARCHES } from "@/app/marches/_lib/plans";
 import { ROLES_ESPACE_MESSAGES } from "@/app/messages/_lib/messages";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
@@ -60,6 +62,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/rh", label: "Ressources humaines", icon: Contact, roles: ROLES_ESPACE_RH },
   { href: "/enseignant", label: "Enseignant", icon: Presentation, roles: ROLES_ESPACE_ENSEIGNANT },
   { href: "/etudiant", label: "Étudiant", icon: GraduationCap, roles: ROLES_ESPACE_ETUDIANT },
+  { href: "/innovation", label: "Innovation", icon: Award, roles: ROLES_ESPACE_INNOVATION },
   { href: "/publications", label: "Éditions", icon: BookMarked, roles: ROLES_ESPACE_PUBLICATIONS },
   { href: "/courrier", label: "Courrier", icon: Mails, roles: ROLES_ESPACE_COURRIER },
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },

@@ -1876,8 +1876,10 @@ d'accès à l'écran.
 
 ## Points ouverts — certifications du Centre d'innovation pédagogique
 
-API livrée (`/certifications`). **Écrans à livrer.** Le PDF est produit par le
-modèle `CERTIFICAT_CIP_V1` du worker.
+API livrée (`/certifications`) ; écrans livrés dans l'espace Innovation
+(`/innovation`) : sessions, journées et présences, participants, résultats,
+certificats. Le directeur général les consulte sans pouvoir agir. Le PDF est
+produit par le modèle `CERTIFICAT_CIP_V1` du worker.
 
 - **Source** : entretien Groupe 5a — certificats obtenus après deux
   regroupements et du travail à distance ; besoin de suivre l'assiduité et de
