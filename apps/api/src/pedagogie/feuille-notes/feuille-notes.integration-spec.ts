@@ -99,7 +99,8 @@ describe('FeuilleNotesService (intégration)', () => {
     const traces = await prisma.auditLog.findMany({ where: { utilisateurId: titulaire.id } });
     expect(traces).toHaveLength(1);
     // La trace dit qui a consulté quoi, jamais la valeur des notes.
-    expect(JSON.stringify(traces[0])).not.toContain('12.5');
+    // Sans la date d'enregistrement : « 39:12.539Z » contient aussi « 12.5 ».
+    expect(JSON.stringify({ ...traces[0], createdAt: null })).not.toContain('12.5');
   });
 
   it('inscription inactive : visible seulement si une note y est déjà saisie', async () => {
