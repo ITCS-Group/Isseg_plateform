@@ -1511,7 +1511,7 @@ entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
   modifiables avec la version. L'ajout accepte une clé d'idempotence
   facultative (`cleIdempotence`) : renvoyer la même clé rend la ligne déjà
   ajoutée ; 409 si la clé vient d'un autre compte ou d'un autre plan. L'écran
-  ne l'envoie pas encore.
+  l'envoie.
 - **Référentiels (hypothèse V1, configurable)** : aucun type de marché, aucun
   mode de passation ni aucun seuil réglementaire n'est sourcé. `MARCHES_TYPES`
   et `MARCHES_MODES_PASSATION` (codes) ferment la saisie une fois remplis

@@ -16,9 +16,11 @@ import {
   SuccessMessage,
 } from "@/app/bibliotheque/_components/ui";
 import { useResource } from "@/app/bibliotheque/_lib/useResource";
+import { messageEcriture } from "@/app/energie/_lib/energie";
 import { formatMontant } from "@/app/finance/_lib/engagements";
 import { useAuthStore } from "@/lib/auth";
 import type { ContenuLigne, LignePlan, PlanPassation, PlanPassationDetail } from "@/lib/types/marches";
+import { useCleEnvoi } from "@/lib/useCleEnvoi";
 import { usePaginatedFetch } from "@/lib/usePaginatedFetch";
 import { OuvrirMarche } from "../../_components/OuvrirMarche";
 import { LigneForm } from "../../_components/LigneForm";
@@ -39,6 +41,7 @@ export default function PlanPage({ params }: { params: { id: string } }) {
     enabled: !!accessToken,
   });
   const { submitting, error, run, reset } = useSubmit();
+  const envoi = useCleEnvoi();
   /** « plan », « nouvelle », ou l'identifiant de la ligne en cours de modification. */
   const [mode, setMode] = useState<string | null>(null);
   const [succes, setSucces] = useState("");
@@ -82,9 +85,12 @@ export default function PlanPage({ params }: { params: { id: string } }) {
   }
 
   async function ajouter(contenu: ContenuLigne) {
-    const r = await run<LignePlan>(`${chemin}/lignes`, "POST", contenu);
-    if (r) return terminer("Marché ajouté au plan.");
-    // Une réponse perdue peut cacher un ajout réussi : la liste relue permet de le voir avant de renvoyer.
+    const r = await run<LignePlan>(`${chemin}/lignes`, "POST", { ...contenu, cleIdempotence: envoi.clePour(contenu) });
+    if (r) {
+      envoi.oublier();
+      return terminer("Marché ajouté au plan.");
+    }
+    // Une réponse perdue peut cacher un ajout réussi : la liste relue le montre.
     lignes.refetch();
   }
 
@@ -107,7 +113,6 @@ export default function PlanPage({ params }: { params: { id: string } }) {
     if (r) terminer("Marché prévu modifié.");
   }
 
-  const reseau = error.startsWith("Erreur réseau");
   return (
     <div>
       <BackLink href={PAGE_PLANS} label="Retour aux plans" />
@@ -184,11 +189,7 @@ export default function PlanPage({ params }: { params: { id: string } }) {
           <LigneForm
             {...choix}
             submitting={submitting}
-            error={
-              reseau
-                ? "Erreur réseau. Le marché a peut-être été ajouté : regardez la liste ci-dessous avant de renvoyer."
-                : error
-            }
+            error={messageEcriture(error, envoi.protege())}
             onSubmit={ajouter}
             onCancel={() => choisir(null)}
           />
