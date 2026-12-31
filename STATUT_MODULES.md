@@ -1506,7 +1506,10 @@ entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
   objet, type de marché, mode de passation, montant estimé (GNF, > 0), dates
   prévisionnelles de lancement, d'attribution et de fin d'exécution (dans cet
   ordre, 400 sinon) ; rang attribué par le système sous verrou du plan ;
-  modifiables avec la version.
+  modifiables avec la version. L'ajout accepte une clé d'idempotence
+  facultative (`cleIdempotence`) : renvoyer la même clé rend la ligne déjà
+  ajoutée ; 409 si la clé vient d'un autre compte ou d'un autre plan. L'écran
+  ne l'envoie pas encore.
 - **Référentiels (hypothèse V1, configurable)** : aucun type de marché, aucun
   mode de passation ni aucun seuil réglementaire n'est sourcé. `MARCHES_TYPES`
   et `MARCHES_MODES_PASSATION` (codes) ferment la saisie une fois remplis
@@ -2066,7 +2069,7 @@ recommencer.
   `POST /coupures-courant/:id/fin`, `POST /coupures-courant/:id/annulation`.
 - **Réseau coupé pendant l'envoi** : relevés et coupures acceptent une clé
   d'idempotence facultative (`cleIdempotence`) ; renvoyer la même clé rend la
-  première saisie au lieu d'en ajouter une. Les écrans ne l'envoient pas encore.
+  première saisie au lieu d'en ajouter une. Les écrans l'envoient.
 - **Modèles** : `GroupeElectrogene` (code, local B-08 facultatif, capacité,
   seuil propre facultatif, état d'alerte), `ReleveCarburant` (`NIVEAU` ou
   `APPROVISIONNEMENT` : quantité livrée, montant et fournisseur facultatifs),

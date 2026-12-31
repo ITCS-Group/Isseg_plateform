@@ -2691,6 +2691,8 @@ model LignePlanPassation {
   dateFinPrevue         DateTime? @db.Date
   observations          String?
   createurId            String
+  /// Clé fournie par le client : un ajout renvoyé après une coupure n'est pas doublé.
+  cleIdempotence        String?   @unique
   version               Int       @default(1)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt

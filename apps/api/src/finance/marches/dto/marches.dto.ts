@@ -183,6 +183,14 @@ export class CreerLignePlanDto {
   @MinLength(1)
   @MaxLength(2000)
   observations?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Clé d’idempotence : renvoyer la même clé rend la ligne déjà ajoutée, sans doublon',
+  })
+  @IsOptional()
+  @IsUUID()
+  cleIdempotence?: string;
 }
 
 export class ModifierLignePlanDto extends VersionDto {

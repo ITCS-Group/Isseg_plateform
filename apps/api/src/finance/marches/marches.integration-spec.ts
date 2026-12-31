@@ -116,6 +116,40 @@ beforeEach(async () => {
 });
 
 describe('MarchesService — plans de passation et marchés (F-06)', () => {
+  it('ligne renvoyée avec la même clé : une seule ligne, y compris en simultané', async () => {
+    const rm = await compte(['RESPONSABLE_MARCHES']);
+    const autre = await compte(['RESPONSABLE_MARCHES']);
+    const plan = await service.creerPlan({ exercice: 2027, intitule: 'PPM 2027' }, rm);
+    const plan2 = await service.creerPlan({ exercice: 2028, intitule: 'PPM 2028' }, rm);
+    const ligne = {
+      objet: 'Mobilier',
+      typeMarche: 'FOURNITURES',
+      modePassation: 'A confirmer',
+      montantEstime: '1000000',
+      cleIdempotence: '0b5a1f0e-6f0c-4d56-9a6e-2b0f6a1c7d11',
+    };
+    const envois = await Promise.all([1, 2, 3].map(() => service.ajouterLigne(plan.id, ligne, rm)));
+    expect(new Set(envois.map((l) => l.id)).size).toBe(1);
+    expect(envois[0]).not.toHaveProperty('createurId');
+    expect(await prisma.lignePlanPassation.count()).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entity: 'LignePlanPassation', action: 'CREATE' } })).toBe(
+      1,
+    );
+
+    // Rejeu tardif : la ligne est rendue dans son état actuel, avec son marché.
+    const marche = await service.creerMarche({ ligneId: envois[0].id }, rm);
+    expect((await service.ajouterLigne(plan.id, ligne, rm)).marche).toMatchObject({ id: marche.id });
+
+    await expect(service.ajouterLigne(plan.id, ligne, autre)).rejects.toThrow(ConflictException);
+    await expect(service.ajouterLigne(plan2.id, ligne, rm)).rejects.toThrow(ConflictException);
+
+    // Sans clé, deux lignes identiques restent possibles.
+    const sansCle = { ...ligne, cleIdempotence: undefined };
+    await service.ajouterLigne(plan.id, sansCle, rm);
+    await service.ajouterLigne(plan.id, sansCle, rm);
+    expect(await prisma.lignePlanPassation.count({ where: { planId: plan.id } })).toBe(3);
+  });
+
   it('plan unique par exercice, lignes numérotées dans l’ordre même en concurrence', async () => {
     const rm = await compte(['RESPONSABLE_MARCHES']);
     const plan = await service.creerPlan({ exercice: 2027, intitule: 'PPM 2027' }, rm);
