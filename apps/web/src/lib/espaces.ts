@@ -6,6 +6,7 @@ import {
   HardHat,
   Headphones,
   Contact,
+  FlaskConical,
   Fuel,
   Landmark,
   Library,
@@ -30,6 +31,7 @@ import { ROLES_ESPACE_ENSEIGNANT } from "@/app/enseignant/_lib/saisie";
 import { ROLES_ESPACE_ETUDIANT } from "@/app/etudiant/_lib/notes";
 import { ROLES_ESPACE_FINANCE } from "@/app/finance/_lib/engagements";
 import { ROLES_ESPACE_INNOVATION } from "@/app/innovation/_lib/certifications";
+import { PAGE_LABORATOIRES, ROLES_CONSULTATION_LABORATOIRES } from "@/app/laboratoires/_lib/laboratoires";
 import { ROLES_ESPACE_MARCHES } from "@/app/marches/_lib/plans";
 import { ROLES_ESPACE_MESSAGES } from "@/app/messages/_lib/messages";
 import { ROLES_ESPACE_PEDAGOGIE } from "@/app/pedagogie/_lib/diplomes";
@@ -51,6 +53,17 @@ export interface Espace {
 const rolesDeLaRoute = (route: string) =>
   Object.keys(ROLE_DASHBOARD_ROUTES).filter((role) => ROLE_DASHBOARD_ROUTES[role] === route);
 
+/**
+ * Les rôles sont ceux qui voient tous les laboratoires. Un responsable, quel que
+ * soit son rôle, y entre aussi : son menu le propose (`useResponsableLaboratoire`).
+ */
+export const ESPACE_LABORATOIRES: Espace = {
+  href: PAGE_LABORATOIRES,
+  label: "Laboratoires",
+  icon: FlaskConical,
+  roles: ROLES_CONSULTATION_LABORATOIRES,
+};
+
 /** Espaces qui ont une page. Un nouvel espace s'ajoute ici pour figurer dans les menus. */
 export const ESPACES: readonly Espace[] = [
   { href: "/admin", label: "Administration", icon: ShieldCheck, roles: rolesDeLaRoute("/admin") },
@@ -68,6 +81,7 @@ export const ESPACES: readonly Espace[] = [
   { href: "/bibliotheque", label: "Bibliothèque", icon: Library, roles: BIBLIOTHEQUE_SPACE_ROLES },
   { href: "/energie", label: "Énergie", icon: Fuel, roles: ROLES_ESPACE_ENERGIE },
   { href: "/it", label: "Support informatique", icon: LifeBuoy, roles: rolesDeLaRoute("/it") },
+  ESPACE_LABORATOIRES,
   // En derniers : jamais la page d'arrivée d'un compte qui a un autre espace.
   { href: "/annonces", label: "Annonces", icon: Megaphone, roles: ROLES_ESPACE_ANNONCES },
   { href: "/travaux", label: "Travaux", icon: HardHat, roles: ROLES_ESPACE_TRAVAUX },
