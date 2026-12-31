@@ -1011,7 +1011,10 @@ différer, la page le dit.
   <séquence>` complétée par des zéros (`RN-2026-00042`), séquence par registre
   et par année civile, remise à 1 le 1er janvier (heure de Conakry = UTC). Le
   préfixe et le nombre de chiffres (5 par défaut) sont des paramètres de chaque
-  registre, non modifiables après création. À confirmer avec la Scolarité et le
+  registre, non modifiables après création. Un préfixe déjà pris par un autre
+  registre, même inactif, est refusé à la création (409) : deux registres de
+  même préfixe délivreraient les mêmes numéros. Les registres créés avant ce
+  contrôle ne sont pas modifiés. À confirmer avec la Scolarité et le
   Secrétariat central (forme des numéros existants, registre unique ou par
   type de pièce, remise à zéro annuelle ou par année universitaire).
 - **Aucun registre n'est créé par le seed** : chaque module crée le sien (ou

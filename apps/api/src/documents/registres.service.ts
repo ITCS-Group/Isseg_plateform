@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { metaPagination } from '../academic/academic.helpers';
 import { AuditService } from '../common/audit/audit.service';
@@ -50,10 +50,27 @@ export class RegistresService {
     return { data: rows, meta: metaPagination(total, query.page, query.limit) };
   }
 
-  /** Code déjà pris : 409 par le filtre global (contrainte d'unicité). */
+  /**
+   * Code déjà pris : 409 par le filtre global (contrainte d'unicité).
+   * Préfixe déjà pris : 409 ici, même si l'autre registre est inactif, car deux
+   * registres de même préfixe délivreraient les mêmes numéros. Pas de contrainte
+   * en base : des registres créés avant ce contrôle peuvent partager un préfixe.
+   */
   async creer(dto: CreerRegistreDto, actorId: string): Promise<RegistreResponseDto> {
     return this.prisma.$transaction(
       async (tx) => {
+        // Verrou sur le préfixe : deux créations simultanées ne passent pas toutes les deux.
+        await tx.$executeRaw`
+          SELECT pg_advisory_xact_lock(hashtextextended(${`registre-prefixe:${dto.prefixe}`}, 0))`;
+        const existant = await tx.registreNumerotation.findFirst({
+          where: { prefixe: dto.prefixe, code: { not: dto.code } },
+          select: { code: true },
+        });
+        if (existant) {
+          throw new ConflictException(
+            `Préfixe ${dto.prefixe} déjà utilisé par le registre ${existant.code}`,
+          );
+        }
         const cree = await tx.registreNumerotation.create({
           data: {
             code: dto.code,
