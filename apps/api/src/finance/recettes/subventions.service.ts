@@ -117,9 +117,8 @@ export function etatSubvention(
  * - le montant reçu est tenu dans la transaction de chaque réception ou
  *   annulation, sous verrou optimiste (`version`) ;
  * - aucune suppression : une réception erronée est annulée avec motif ;
- * - **alertes** : aucun planificateur n'existe dans l'API (les relances des
- *   circuits C-04 sont aussi déclenchées par une route). `alerter` notifie
- *   les trimestres échus non reçus, au plus une fois par intervalle configuré ;
+ * - **alertes** : `alerter`, déclenché par une route ou par le passage
+ *   automatique (`src/alertes`), notifie les trimestres échus non reçus, au plus une fois par intervalle configuré ;
  *   `GET /subventions-trimestrielles/retards` permet la consultation.
  */
 @Injectable()

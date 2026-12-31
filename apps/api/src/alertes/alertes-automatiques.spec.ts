@@ -1,49 +1,52 @@
 import { Logger } from '@nestjs/common';
-import type { MarchesService } from '../marches/marches.service';
-import type { SubventionsService } from '../recettes/subventions.service';
-import { lireConfigAlertesFinance, listerAnomaliesConfigAlertesFinance } from './alertes-finance.config';
-import { AlertesFinanceService, DELAI_PREMIER_PASSAGE_MS } from './alertes-finance.service';
+import type { CircuitsService } from '../circuits/circuits.service';
+import type { MarchesService } from '../finance/marches/marches.service';
+import type { SubventionsService } from '../finance/recettes/subventions.service';
+import { lireConfigAlertesAutomatiques, listerAnomaliesConfigAlertesAutomatiques } from './alertes-automatiques.config';
+import { AlertesAutomatiquesService, DELAI_PREMIER_PASSAGE_MS } from './alertes-automatiques.service';
 
 const MINUTE = 60_000;
 
-function construire(env: Record<string, unknown> = { ALERTES_FINANCE_AUTOMATIQUES: 'true' }) {
+function construire(env: Record<string, unknown> = { ALERTES_AUTOMATIQUES: 'true' }) {
   const marches = { alerter: jest.fn().mockResolvedValue({ alertes: 1, notifications: 2 }) };
   const subventions = {
     alerter: jest.fn().mockResolvedValue({ trimestresAlertes: 0, notifications: 0 }),
   };
-  const service = new AlertesFinanceService(
-    lireConfigAlertesFinance(env),
+  const circuits = { relancer: jest.fn().mockResolvedValue({ relancees: 0, notifications: 0 }) };
+  const service = new AlertesAutomatiquesService(
+    lireConfigAlertesAutomatiques(env),
     marches as unknown as MarchesService,
     subventions as unknown as SubventionsService,
+    circuits as unknown as CircuitsService,
   );
-  return { service, marches, subventions };
+  return { service, marches, subventions, circuits };
 }
 
 describe('Configuration des alertes automatiques', () => {
   it('inactives par défaut, toutes les heures une fois activées', () => {
-    expect(lireConfigAlertesFinance({})).toEqual({ actives: false, intervalleMs: 60 * MINUTE });
+    expect(lireConfigAlertesAutomatiques({})).toEqual({ actives: false, intervalleMs: 60 * MINUTE });
     expect(
-      lireConfigAlertesFinance({
-        ALERTES_FINANCE_AUTOMATIQUES: ' TRUE ',
-        ALERTES_FINANCE_INTERVALLE_MINUTES: '15',
+      lireConfigAlertesAutomatiques({
+        ALERTES_AUTOMATIQUES: ' TRUE ',
+        ALERTES_INTERVALLE_MINUTES: '15',
       }),
     ).toEqual({ actives: true, intervalleMs: 15 * MINUTE });
-    expect(listerAnomaliesConfigAlertesFinance({})).toEqual([]);
+    expect(listerAnomaliesConfigAlertesAutomatiques({})).toEqual([]);
   });
 
   it.each(['4', '1441', '1e2', '-5'])('intervalle refusé : %s, sans citer la valeur', (valeur) => {
-    const anomalies = listerAnomaliesConfigAlertesFinance({ ALERTES_FINANCE_INTERVALLE_MINUTES: valeur });
-    expect(anomalies).toEqual(['ALERTES_FINANCE_INTERVALLE_MINUTES : entier attendu entre 5 et 1440']);
+    const anomalies = listerAnomaliesConfigAlertesAutomatiques({ ALERTES_INTERVALLE_MINUTES: valeur });
+    expect(anomalies).toEqual(['ALERTES_INTERVALLE_MINUTES : entier attendu entre 5 et 1440']);
   });
 
   it('activation : autre valeur que true ou false refusée', () => {
-    expect(listerAnomaliesConfigAlertesFinance({ ALERTES_FINANCE_AUTOMATIQUES: 'oui' })).toEqual([
-      'ALERTES_FINANCE_AUTOMATIQUES : true ou false attendu',
+    expect(listerAnomaliesConfigAlertesAutomatiques({ ALERTES_AUTOMATIQUES: 'oui' })).toEqual([
+      'ALERTES_AUTOMATIQUES : true ou false attendu',
     ]);
   });
 });
 
-describe('AlertesFinanceService', () => {
+describe('AlertesAutomatiquesService', () => {
   let erreurs: jest.SpyInstance;
 
   beforeEach(() => {
@@ -64,13 +67,14 @@ describe('AlertesFinanceService', () => {
   });
 
   it('premier passage après une minute, puis à chaque intervalle, sans acteur ; plus rien après l’arrêt', async () => {
-    const { service, marches, subventions } = construire();
+    const { service, marches, subventions, circuits } = construire();
     service.onApplicationBootstrap();
     await jest.advanceTimersByTimeAsync(DELAI_PREMIER_PASSAGE_MS - 1);
     expect(marches.alerter).not.toHaveBeenCalled();
     await jest.advanceTimersByTimeAsync(1);
     expect(marches.alerter).toHaveBeenCalledWith(null);
     expect(subventions.alerter).toHaveBeenCalledWith(null);
+    expect(circuits.relancer).toHaveBeenCalledWith(null);
     await jest.advanceTimersByTimeAsync(60 * MINUTE);
     expect(marches.alerter).toHaveBeenCalledTimes(2);
 
@@ -79,12 +83,13 @@ describe('AlertesFinanceService', () => {
     expect(marches.alerter).toHaveBeenCalledTimes(2);
   });
 
-  it('panne des marchés : subventions alertées quand même, passage suivant maintenu, message non recopié', async () => {
-    const { service, marches, subventions } = construire();
+  it('panne des marchés : subventions et circuits traités quand même, passage suivant maintenu, message non recopié', async () => {
+    const { service, marches, subventions, circuits } = construire();
     marches.alerter.mockRejectedValueOnce(new Error('détail interne'));
     service.onApplicationBootstrap();
     await jest.advanceTimersByTimeAsync(DELAI_PREMIER_PASSAGE_MS);
     expect(subventions.alerter).toHaveBeenCalledTimes(1);
+    expect(circuits.relancer).toHaveBeenCalledTimes(1);
     expect(erreurs).toHaveBeenCalledTimes(1);
     expect(erreurs.mock.calls[0][0]).not.toContain('détail interne');
     await jest.advanceTimersByTimeAsync(60 * MINUTE);

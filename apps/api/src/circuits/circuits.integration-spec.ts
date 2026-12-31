@@ -565,6 +565,15 @@ describe('CircuitsService — relances (C-04)', () => {
     ).toBe(2);
   });
 
+  it('relances simultanées (plusieurs instances de l’API) : une seule part', async () => {
+    const s = await scenario();
+    const i = await lancer(s);
+    const maintenant = new Date(Date.now() + 3 * JOUR_MS);
+    const passages = await Promise.all([1, 2, 3].map(() => circuits.relancer(null, maintenant)));
+    expect(passages.reduce((total, p) => total + p.relancees, 0)).toBe(1);
+    expect((await prisma.instanceCircuit.findUniqueOrThrow({ where: { id: i.id } })).relances).toBe(1);
+  });
+
   it('instance close jamais relancée', async () => {
     const s = await scenario();
     const i = await lancer(s);

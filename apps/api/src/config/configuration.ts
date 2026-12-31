@@ -27,7 +27,7 @@ import { lireConfigEngagements } from '../finance/engagements/engagements.config
 import { lireConfigLiquidations } from '../finance/liquidations/liquidations.config';
 import { lireConfigRecettes } from '../finance/recettes/recettes.config';
 import { lireConfigMarches } from '../finance/marches/marches.config';
-import { lireConfigAlertesFinance } from '../finance/alertes/alertes-finance.config';
+import { lireConfigAlertesAutomatiques } from '../alertes/alertes-automatiques.config';
 import { lireConfigCircuits } from '../circuits/circuits.config';
 import { lireConfigCertifications } from '../certifications/certifications.config';
 import { lireConfigEditions } from '../editions/editions.config';
@@ -173,9 +173,9 @@ export default () => ({
   // Marchés publics (chantier F-06, hypothèses) : MARCHES_ROLES_GESTION, MARCHES_ROLES_LECTURE,
   // MARCHES_DELAI_JOURS_<ETAPE>, MARCHES_ALERTE_INTERVALLE_JOURS, MARCHES_TYPES, MARCHES_MODES_PASSATION.
   marches: lireConfigMarches(process.env),
-  // Passage automatique des alertes de marchés et de subventions :
-  // ALERTES_FINANCE_AUTOMATIQUES, ALERTES_FINANCE_INTERVALLE_MINUTES.
-  alertesFinance: lireConfigAlertesFinance(process.env),
+  // Passage automatique des alertes de marchés, de subventions et de circuits :
+  // ALERTES_AUTOMATIQUES, ALERTES_INTERVALLE_MINUTES.
+  alertesAutomatiques: lireConfigAlertesAutomatiques(process.env),
   // Circuits paramétrables (chantier C-04, hypothèses) : CIRCUITS_ROLES_SUIVI,
   // CIRCUITS_RELANCE_INTERVALLE_JOURS, CIRCUIT_<CODE>_ETAPES|ROLES_<ETAPE>|DELAI_JOURS_<ETAPE>.
   circuits: lireConfigCircuits(process.env),
