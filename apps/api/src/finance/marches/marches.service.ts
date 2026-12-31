@@ -97,6 +97,13 @@ const LIGNE_SELECT = {
   updatedAt: true,
 } satisfies Prisma.LignePlanPassationSelect;
 
+/** Marché le plus récent d'une ligne du plan. */
+const DERNIER_MARCHE = {
+  select: { id: true, statut: true },
+  orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+  take: 1,
+} satisfies Prisma.LignePlanPassation$marchesArgs;
+
 const MARCHE_SELECT = {
   id: true,
   ligneId: true,
@@ -308,7 +315,44 @@ export class MarchesService {
 
   // ── Lignes du plan ───────────────────────────────────────────────────────
 
+  /** Avec une clé d'idempotence, un ajout renvoyé (réponse perdue) rend la ligne déjà créée. */
   async ajouterLigne(planId: string, dto: CreerLignePlanDto, user: Appelant): Promise<LignePlanResponseDto> {
+    const cle = dto.cleIdempotence;
+    if (!cle) return this.creerLigne(planId, dto, user);
+    const deja = await this.rejouerLigne(cle, planId, user);
+    if (deja) return deja;
+    try {
+      return await this.creerLigne(planId, dto, user);
+    } catch (erreur) {
+      // Deux envois simultanés de la même clé : le second rend la ligne du premier.
+      const rejouee = this.estDoublon(erreur) ? await this.rejouerLigne(cle, planId, user) : null;
+      if (rejouee) return rejouee;
+      throw erreur;
+    }
+  }
+
+  private async rejouerLigne(
+    cle: string,
+    planId: string,
+    user: Appelant,
+  ): Promise<LignePlanResponseDto | null> {
+    const existante = await this.prisma.lignePlanPassation.findUnique({
+      where: { cleIdempotence: cle },
+      select: { ...LIGNE_SELECT, createurId: true, marches: DERNIER_MARCHE },
+    });
+    if (!existante) return null;
+    const { createurId, marches, ...ligne } = existante;
+    if (createurId !== user.id || ligne.planId !== planId) {
+      throw new ConflictException('Clé d’idempotence déjà utilisée pour une autre ligne');
+    }
+    return this.ligneVersDto(ligne, marches[0] ?? null);
+  }
+
+  private async creerLigne(
+    planId: string,
+    dto: CreerLignePlanDto,
+    user: Appelant,
+  ): Promise<LignePlanResponseDto> {
     this.verifierReferentiels(dto.typeMarche, dto.modePassation);
     const montant = this.montantPositif(dto.montantEstime);
     const dates = {
@@ -337,6 +381,7 @@ export class MarchesService {
           ...dates,
           observations: dto.observations ?? null,
           createurId: user.id,
+          cleIdempotence: dto.cleIdempotence ?? null,
         },
         select: LIGNE_SELECT,
       });
@@ -370,11 +415,7 @@ export class MarchesService {
         where: { planId },
         select: {
           ...LIGNE_SELECT,
-          marches: {
-            select: { id: true, statut: true },
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-            take: 1,
-          },
+          marches: DERNIER_MARCHE,
         },
         orderBy: [{ numeroLigne: 'asc' }],
         skip: (page - 1) * limit,

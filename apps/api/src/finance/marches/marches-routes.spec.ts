@@ -171,6 +171,7 @@ describe('Routes /plans-passation et /marches (F-06)', () => {
     ['date impossible', { ...ligne, dateLancementPrevue: '2027-02-30' }],
     ['type absent', { ...ligne, typeMarche: undefined }],
     ['rang imposé', { ...ligne, numeroLigne: 3 }],
+    ['clé d’idempotence non UUID', { ...ligne, cleIdempotence: 'abc' }],
   ])('POST /plans-passation/:id/lignes : 400 (%s)', async (_cas, body) => {
     expect((await post(`/plans-passation/${ID}/lignes`, 'RESPONSABLE_MARCHES', body)).status).toBe(400);
     expect(marches.ajouterLigne).not.toHaveBeenCalled();
