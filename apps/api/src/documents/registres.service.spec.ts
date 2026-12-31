@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { AuditService } from '../common/audit/audit.service';
 import type { PrismaService } from '../database/prisma/prisma.service';
 import { CHIFFRES_PAR_DEFAUT, RegistresService } from './registres.service';
@@ -15,7 +15,9 @@ function construire() {
     updatedAt: new Date(),
   };
   const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
     registreNumerotation: {
+      findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(registre),
       findUnique: jest.fn().mockResolvedValue({ libelle: 'Ancien', actif: true }),
       update: jest.fn().mockResolvedValue({ ...registre, actif: false }),
@@ -56,6 +58,16 @@ describe('RegistresService', () => {
       tx,
       expect.objectContaining({ action: 'CREATE', entity: 'RegistreNumerotation', actorId: 'admin-1' }),
     );
+  });
+
+  it('creer : préfixe d’un autre registre → 409 qui le nomme, rien créé', async () => {
+    const { service, tx, audit } = construire();
+    tx.registreNumerotation.findFirst.mockResolvedValueOnce({ code: 'RELEVE_NOTES' });
+    const creation = service.creer({ code: 'AUTRE', libelle: 'Autre', prefixe: 'RN' }, 'admin-1');
+    await expect(creation).rejects.toBeInstanceOf(ConflictException);
+    await expect(creation).rejects.toThrow(/RN déjà utilisé par le registre RELEVE_NOTES/);
+    expect(tx.registreNumerotation.create).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
   });
 
   it('modifier : libellé et activité seulement, avant/après audités', async () => {

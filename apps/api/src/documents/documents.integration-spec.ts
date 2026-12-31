@@ -14,6 +14,7 @@ import { StorageService } from '../storage/storage.service';
 import { DocumentsInterneService } from './documents-interne.service';
 import { type DemandeDocument, DocumentsService } from './documents.service';
 import { NumerotationService } from './numerotation.service';
+import { RegistresService } from './registres.service';
 
 /**
  * Numérotation et documents générés (B-06a) sur une vraie base : unicité et
@@ -152,6 +153,27 @@ describe('Intégration — numérotation (B-06a)', () => {
     await expect(demander(demande('INCONNU'))).rejects.toBeInstanceOf(NotFoundException);
     expect(await prisma.documentGenere.count()).toBe(0);
     expect(await prisma.compteurNumerotation.count()).toBe(0);
+  });
+});
+
+describe('Intégration — registres de numérotation', () => {
+  it('même préfixe : un seul registre créé, y compris en simultané ou si le premier est inactif', async () => {
+    const registres = new RegistresService(prisma as never, new AuditService());
+    const creer = (code: string, prefixe = 'RN') =>
+      registres.creer({ code, libelle: `Registre ${code}`, prefixe }, demandeurId);
+
+    const issues = await Promise.allSettled(['REG_A', 'REG_B', 'REG_C'].map((code) => creer(code)));
+    const refus = issues.filter((i): i is PromiseRejectedResult => i.status === 'rejected');
+    expect(refus).toHaveLength(2);
+    for (const r of refus) expect(r.reason).toBeInstanceOf(ConflictException);
+
+    const [premier] = await prisma.registreNumerotation.findMany({ where: { prefixe: 'RN' } });
+    await registres.modifier(premier.id, { actif: false }, demandeurId);
+    await expect(creer('REG_D')).rejects.toThrow(new RegExp(premier.code));
+
+    // Un préfixe qui en prolonge un autre ne donne jamais le même numéro.
+    await expect(creer('REG_E', 'RN-M')).resolves.toMatchObject({ prefixe: 'RN-M' });
+    expect(await prisma.registreNumerotation.count()).toBe(2);
   });
 });
 
