@@ -19,15 +19,21 @@ import {
   voitCellesDesAutres,
 } from "./_lib/assistance";
 
-/** Requêtes informatiques — GET /requetes (paginé) : celles du compte, ou celles qu'il traite. */
+/**
+ * Requêtes informatiques — GET /requetes (paginé) : celles du compte, ou celles qu'il traite.
+ * Qui traite celles des autres choisit entre les deux : une requête qu'il a envoyée à un
+ * autre sous-service n'est pas dans sa liste de travail.
+ */
 export default function AssistancePage() {
   const { accessToken, user } = useAuthStore();
-  const autres = voitCellesDesAutres(user?.roles ?? []);
+  const traite = voitCellesDesAutres(user?.roles ?? []);
+  const [miennes, setMiennes] = useState(false);
+  const autres = traite && !miennes;
   const [statut, setStatut] = useState("");
   const { data, meta, status, error, setPage, refetch } = usePaginatedFetch<RequeteResponseDto>(API_REQUETES, {
     token: accessToken,
     limit: 20,
-    params: statut ? { statut } : {},
+    params: { ...(statut && { statut }), ...(traite && miennes && { mesRequetes: "true" }) },
     enabled: !!accessToken,
   });
 
@@ -44,7 +50,23 @@ export default function AssistancePage() {
       />
 
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-4">
-        <div className="sm:max-w-xs">
+        <div className={traite ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "sm:max-w-xs"}>
+          {traite && (
+            <Field label="Afficher" htmlFor="filtre-origine">
+              <select
+                id="filtre-origine"
+                value={miennes ? "miennes" : "suivies"}
+                onChange={(e) => {
+                  setMiennes(e.target.value === "miennes");
+                  setPage(1);
+                }}
+                className={INPUT_CLASS}
+              >
+                <option value="suivies">Les requêtes à suivre</option>
+                <option value="miennes">Celles que j&rsquo;ai envoyées</option>
+              </select>
+            </Field>
+          )}
           <Field label="Avancement" htmlFor="filtre-statut">
             <select
               id="filtre-statut"
