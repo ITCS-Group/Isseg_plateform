@@ -33,6 +33,7 @@ import { lireConfigEditions } from '../editions/editions.config';
 import { lireConfigMemoires } from '../memoires/memoires.config';
 import { lireConfigTravaux } from '../travaux/travaux.config';
 import { lireConfigEnergie } from '../energie/energie.config';
+import { lireConfigLaboratoires } from '../laboratoires/laboratoires.config';
 import { lireConfigAdmissionMaster } from '../admission-master/admission-master.config';
 import { lireConfigEmploiDuTemps } from '../emploi-du-temps/emploi-du-temps.config';
 import { lireConfigAbandon } from '../scolarite/abandon/abandon.config';
@@ -179,6 +180,8 @@ export default () => ({
   editions: lireConfigEditions(process.env),
   // Certifications du Centre d'innovation pédagogique : CERTIFICATIONS_ROLES_*.
   certifications: lireConfigCertifications(process.env),
+  // Laboratoires (hypothèses) : LABORATOIRES_ROLES_*.
+  laboratoires: lireConfigLaboratoires(process.env),
 
   // Mémoires de fin d'études (chantier R-01, hypothèses) : MEMOIRES_*,
   // validées au démarrage par env.validation.ts.
