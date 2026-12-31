@@ -128,7 +128,7 @@ function dateCourte(date: Date): string {
  *   lancée (séparation des rôles, REGLES).
  * - Une étape dont l'échéance est dépassée est en retard ; `relancer`
  *   notifie de nouveau ses responsables, au plus une fois par intervalle
- *   configuré (déclenché par une route, sans planificateur en V1).
+ *   configuré (`POST /circuits/relances`, ou passage automatique `src/alertes`).
  * - Le module métier reçoit la fin de l'instance (`enregistrerIssue`) dans
  *   la transaction qui la clôt (ex. S-07 : reprise accordée ou refusée).
  */
@@ -478,16 +478,19 @@ export class CircuitsService {
   /**
    * Relance les étapes en retard : nouvelle notification aux responsables,
    * au plus une fois par `CIRCUITS_RELANCE_INTERVALLE_JOURS`. Une transaction
-   * courte par instance ; une instance qui a changé d'étape entre-temps est
-   * ignorée.
+   * courte par instance ; une instance qui a changé d'étape ou a été relancée
+   * entre-temps est ignorée.
    */
   async relancer(acteurId: string | null, maintenant = new Date()): Promise<RelancesCircuitResponseDto> {
     const seuil = new Date(maintenant.getTime() - this.config.relanceIntervalleJours * JOUR_MS);
+    const pasRelanceeRecemment: Prisma.InstanceCircuitWhereInput = {
+      OR: [{ derniereRelanceLe: null }, { derniereRelanceLe: { lt: seuil } }],
+    };
     const candidates = await this.prisma.instanceCircuit.findMany({
       where: {
         statut: StatutInstanceCircuit.EN_COURS,
         echeance: { lt: maintenant },
-        OR: [{ derniereRelanceLe: null }, { derniereRelanceLe: { lt: seuil } }],
+        ...pasRelanceeRecemment,
       },
       orderBy: [{ echeance: 'asc' }, { id: 'asc' }],
       take: LOT_RELANCES,
@@ -501,6 +504,8 @@ export class CircuitsService {
             id: candidate.id,
             etapeIndex: candidate.etapeIndex,
             statut: StatutInstanceCircuit.EN_COURS,
+            // Relu à l'écriture : deux passages simultanés ne relancent pas deux fois.
+            ...pasRelanceeRecemment,
           },
           data: { relances: { increment: 1 }, derniereRelanceLe: maintenant },
         });

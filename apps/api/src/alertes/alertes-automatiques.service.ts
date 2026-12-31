@@ -1,40 +1,43 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { MarchesService } from '../marches/marches.service';
-import { SubventionsService } from '../recettes/subventions.service';
-import { CONFIG_ALERTES_FINANCE, type ConfigAlertesFinance } from './alertes-finance.config';
+import { CircuitsService } from '../circuits/circuits.service';
+import { MarchesService } from '../finance/marches/marches.service';
+import { SubventionsService } from '../finance/recettes/subventions.service';
+import { CONFIG_ALERTES_AUTOMATIQUES, type ConfigAlertesAutomatiques } from './alertes-automatiques.config';
 
 /** Premier passage peu après le démarrage : des redémarrages fréquents ne le repoussent pas sans fin. */
 export const DELAI_PREMIER_PASSAGE_MS = 60_000;
 
 /**
- * Déclenche seul les alertes de la finance : marchés dont l'étape dépasse son
- * délai, trimestres de subvention échus non reçus. Mêmes règles et mêmes
- * destinataires que `POST /marches/alertes` et `POST
- * /subventions-trimestrielles/alertes`, qui restent disponibles.
+ * Déclenche seul les alertes de retard : marchés dont l'étape dépasse son
+ * délai, trimestres de subvention échus non reçus, étapes de circuit en
+ * retard. Mêmes règles et mêmes destinataires que `POST /marches/alertes`,
+ * `POST /subventions-trimestrielles/alertes` et `POST /circuits/relances`,
+ * qui restent disponibles.
  *
  * Plusieurs instances de l'API peuvent l'activer ensemble : chaque alerte
- * n'est prise que par une seule (mise à jour conditionnelle de
- * `derniereAlerteLe`). Les traces d'audit de ce passage n'ont pas d'acteur.
+ * n'est prise que par une seule (mise à jour conditionnelle de la date de
+ * dernière alerte). Les traces d'audit de ce passage n'ont pas d'acteur.
  */
 @Injectable()
-export class AlertesFinanceService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly logger = new Logger(AlertesFinanceService.name);
+export class AlertesAutomatiquesService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(AlertesAutomatiquesService.name);
   private minuterie?: NodeJS.Timeout;
   private passageEnCours?: Promise<void>;
   private arrete = false;
 
   constructor(
-    @Inject(CONFIG_ALERTES_FINANCE) private readonly config: ConfigAlertesFinance,
+    @Inject(CONFIG_ALERTES_AUTOMATIQUES) private readonly config: ConfigAlertesAutomatiques,
     private readonly marches: MarchesService,
     private readonly subventions: SubventionsService,
+    private readonly circuits: CircuitsService,
   ) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.actives) {
-      this.logger.log('Alertes de la finance non automatiques (ALERTES_FINANCE_AUTOMATIQUES=false)');
+      this.logger.log('Alertes de retard non automatiques (ALERTES_AUTOMATIQUES=false)');
       return;
     }
-    this.logger.log(`Alertes de la finance : passage toutes les ${this.config.intervalleMs / 60_000} min`);
+    this.logger.log(`Alertes de retard : passage toutes les ${this.config.intervalleMs / 60_000} min`);
     this.planifier(DELAI_PREMIER_PASSAGE_MS);
   }
 
@@ -44,7 +47,7 @@ export class AlertesFinanceService implements OnApplicationBootstrap, OnModuleDe
     await this.passageEnCours;
   }
 
-  /** Une panne d'un côté n'empêche pas l'autre ; le passage suivant réessaie. */
+  /** Une panne d'un domaine n'empêche pas les autres ; le passage suivant réessaie. */
   async passer(): Promise<void> {
     await this.essayer('marchés', async () => {
       const { alertes, notifications } = await this.marches.alerter(null);
@@ -53,6 +56,10 @@ export class AlertesFinanceService implements OnApplicationBootstrap, OnModuleDe
     await this.essayer('subventions', async () => {
       const { trimestresAlertes, notifications } = await this.subventions.alerter(null);
       return { alertes: trimestresAlertes, notifications };
+    });
+    await this.essayer('circuits', async () => {
+      const { relancees, notifications } = await this.circuits.relancer(null);
+      return { alertes: relancees, notifications };
     });
   }
 

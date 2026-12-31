@@ -1,29 +1,31 @@
 /**
- * Passage automatique des alertes de la finance (marchés F-06, subventions F-05).
+ * Passage automatique des alertes de retard : marchés (F-06), subventions (F-05)
+ * et étapes des circuits (C-04).
  *
- * - `ALERTES_FINANCE_AUTOMATIQUES` (défaut `false`) : active le passage ;
- * - `ALERTES_FINANCE_INTERVALLE_MINUTES` (défaut 60, de 5 à 1440) : délai entre
+ * - `ALERTES_AUTOMATIQUES` (défaut `false`) : active le passage ;
+ * - `ALERTES_INTERVALLE_MINUTES` (défaut 60, de 5 à 1440) : délai entre
  *   deux passages. Il ne règle pas la fréquence des alertes d'un même dossier,
- *   fixée par `MARCHES_ALERTE_INTERVALLE_JOURS` et
- *   `SUBVENTIONS_ALERTE_INTERVALLE_JOURS`.
+ *   fixée par `MARCHES_ALERTE_INTERVALLE_JOURS`,
+ *   `SUBVENTIONS_ALERTE_INTERVALLE_JOURS` et
+ *   `CIRCUITS_RELANCE_INTERVALLE_JOURS`.
  *
  * Une valeur invalide bloque le démarrage (`config/env.validation.ts`), sans
  * jamais être citée.
  */
 
-export interface ConfigAlertesFinance {
+export interface ConfigAlertesAutomatiques {
   actives: boolean;
   intervalleMs: number;
 }
 
-export const CONFIG_ALERTES_FINANCE = Symbol('CONFIG_ALERTES_FINANCE');
+export const CONFIG_ALERTES_AUTOMATIQUES = Symbol('CONFIG_ALERTES_AUTOMATIQUES');
 
 export const INTERVALLE_MINUTES_DEFAUT = 60;
 const INTERVALLE_MINUTES_MIN = 5;
 const INTERVALLE_MINUTES_MAX = 1440;
 
-const VARIABLE_ACTIVES = 'ALERTES_FINANCE_AUTOMATIQUES';
-const VARIABLE_INTERVALLE = 'ALERTES_FINANCE_INTERVALLE_MINUTES';
+const VARIABLE_ACTIVES = 'ALERTES_AUTOMATIQUES';
+const VARIABLE_INTERVALLE = 'ALERTES_INTERVALLE_MINUTES';
 
 function lire(env: Record<string, unknown>, cle: string): string {
   const valeur = env[cle];
@@ -36,7 +38,7 @@ function minutes(valeur: string): number | null {
   return n >= INTERVALLE_MINUTES_MIN && n <= INTERVALLE_MINUTES_MAX ? n : null;
 }
 
-export function lireConfigAlertesFinance(env: Record<string, unknown>): ConfigAlertesFinance {
+export function lireConfigAlertesAutomatiques(env: Record<string, unknown>): ConfigAlertesAutomatiques {
   return {
     actives: lire(env, VARIABLE_ACTIVES).toLowerCase() === 'true',
     intervalleMs: (minutes(lire(env, VARIABLE_INTERVALLE)) ?? INTERVALLE_MINUTES_DEFAUT) * 60_000,
@@ -44,7 +46,7 @@ export function lireConfigAlertesFinance(env: Record<string, unknown>): ConfigAl
 }
 
 /** Anomalies bloquantes, une par variable fautive, sans sa valeur. */
-export function listerAnomaliesConfigAlertesFinance(env: Record<string, unknown>): string[] {
+export function listerAnomaliesConfigAlertesAutomatiques(env: Record<string, unknown>): string[] {
   const anomalies: string[] = [];
   if (!['', 'true', 'false'].includes(lire(env, VARIABLE_ACTIVES).toLowerCase())) {
     anomalies.push(`${VARIABLE_ACTIVES} : true ou false attendu`);

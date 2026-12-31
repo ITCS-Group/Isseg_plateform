@@ -198,7 +198,7 @@ function aujourdhui(maintenant: Date): Date {
  *   d'exécution quand elle existe), historique, verrou `version`, audit dans
  *   la transaction ;
  * - **alertes de dépassement** : consultation paginée des retards et
- *   déclenchement manuel (aucun planificateur dans l'API), au plus une
+ *   déclenchement manuel ou automatique (`src/alertes`), au plus une
  *   alerte par marché et par intervalle configuré.
  */
 @Injectable()
@@ -790,7 +790,7 @@ export class MarchesService {
    * `MARCHES_ALERTE_INTERVALLE_JOURS`. Une transaction courte par marché ; un
    * marché qui a changé d'étape entre-temps est ignoré. Ne modifie pas la
    * version du marché : une alerte ne fait pas échouer une transition.
-   * `acteurId` nul : passage automatique (`finance/alertes`).
+   * `acteurId` nul : passage automatique (`src/alertes`).
    */
   async alerter(acteurId: string | null, maintenant = new Date()): Promise<AlertesMarchesResponseDto> {
     const seuil = new Date(maintenant.getTime() - this.config.alerteIntervalleJours * JOUR_MS);

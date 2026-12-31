@@ -1473,10 +1473,10 @@ minimaux.
   /subventions-trimestrielles/alertes` notifie les rôles d'alerte pour chaque
   trimestre en retard, au plus une fois par
   `SUBVENTIONS_ALERTE_INTERVALLE_JOURS` (défaut 7). Même traitement sans
-  action d'un gestionnaire avec `ALERTES_FINANCE_AUTOMATIQUES=true`
-  (`apps/api/src/finance/alertes/`, désactivé par défaut) : un passage toutes
-  les `ALERTES_FINANCE_INTERVALLE_MINUTES` (défaut 60) pour les subventions et
-  les marchés (F-06) ; traces d'audit sans acteur.
+  action d'un gestionnaire avec `ALERTES_AUTOMATIQUES=true`
+  (`apps/api/src/alertes/`, désactivé par défaut) : un passage toutes les
+  `ALERTES_INTERVALLE_MINUTES` (défaut 60) pour les subventions, les marchés
+  (F-06) et les circuits (C-04) ; traces d'audit sans acteur.
 - **Hypothèses V1 (configurables, à confirmer avec la DAF)** :
   `RECETTES_ROLES_SAISIE` (`DAF`), `RECETTES_ROLES_SIGNATAIRES`
   (`CONTROLEUR_FINANCIER`, `AGENT_COMPTABLE`, `DIRECTEUR_GENERAL` : les trois
@@ -1539,7 +1539,7 @@ entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
 - **Retards et alertes** : `GET /marches/retards` (échéance dépassée, plus
   anciens d'abord, paginé, jours de retard) ; `POST /marches/alertes`
   (déclenchement manuel, ou automatique avec
-  `ALERTES_FINANCE_AUTOMATIQUES=true`, voir F-05) notifie les comptes
+  `ALERTES_AUTOMATIQUES=true`, voir F-05) notifie les comptes
   de `MARCHES_ROLES_GESTION` et l'auteur du marché (catégorie `FINANCE`,
   lien `/marches/<id>`), au plus une fois par marché et par
   `MARCHES_ALERTE_INTERVALLE_JOURS` (défaut 2) ; le compteur repart à zéro à
@@ -1711,8 +1711,8 @@ métier (`entity`, `entityId`), les décisions sont tracées étape par étape
     (`CIRCUITS_ROLES_SUIVI`) ;
   - relance au plus tous les 2 jours par étape en retard
     (`CIRCUITS_RELANCE_INTERVALLE_JOURS`), déclenchée par `POST
-    /circuits/relances` : aucun planificateur en V1 (à brancher sur une tâche
-    du worker si l'usage le demande) ;
+    /circuits/relances`, ou automatique avec `ALERTES_AUTOMATIQUES=true`
+    (voir F-05) ;
   - les étapes sont figées dans chaque instance au lancement : un changement
     de configuration ne s'applique qu'aux instances suivantes ;
   - annulation par le lanceur seul.
