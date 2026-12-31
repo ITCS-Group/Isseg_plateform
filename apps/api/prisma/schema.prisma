@@ -187,6 +187,12 @@ model Utilisateur {
   relevesCarburantAnnules ReleveCarburant[]          @relation("ReleveCarburantAnnulePar")
   coupuresSaisies         CoupureCourant[]           @relation("CoupureCourantSaisiePar")
   coupuresAnnulees        CoupureCourant[]           @relation("CoupureCourantAnnuleePar")
+  // Laboratoires : responsable désigné, mouvements de stock et séances de TP
+  laboratoiresResponsable Laboratoire[]
+  mouvementsLaboSaisis    MouvementConsommable[]     @relation("MouvementLaboSaisiPar")
+  mouvementsLaboAnnules   MouvementConsommable[]     @relation("MouvementLaboAnnulePar")
+  seancesTpSaisies        SeanceTp[]                 @relation("SeanceTpSaisiePar")
+  seancesTpAnnulees       SeanceTp[]                 @relation("SeanceTpAnnuleePar")
   // Congés académiques (S-06)
   congesSaisis            CongeAcademique[]          @relation("CongeSaisiPar")
   congesDecides           CongeAcademique[]          @relation("CongeDecidePar")
@@ -788,6 +794,7 @@ model Classe {
   /// Imports Parcoursup (S-02) : classe par défaut d'un fichier, classe d'une ligne.
   importsParcoursup   ImportParcoursup[]
   lignesParcoursup    LigneImportParcoursup[]
+  seancesTp           SeanceTp[]
 }
 
 model Inscription {
@@ -2022,6 +2029,7 @@ model Local {
   /// Emploi du temps : créneaux et séances déplacées dans ce local.
   creneaux            CreneauCours[]
   seancesDeplacees    ExceptionSeance[]
+  laboratoires        Laboratoire[]
 
   @@index([batiment])
   @@index([type])
@@ -4465,4 +4473,135 @@ model PresenceCertification {
 
   @@id([journeeId, participantId])
   @@index([participantId])
+}
+
+// ── Laboratoires (Groupe 5B, REGLES § 6.8) ──────────────────────────────────
+
+/// Laboratoire et son responsable, qui tient lui-même matériel, stocks et
+/// séances. Désactivé, il ne reçoit plus de saisie ; rien n'est supprimé.
+model Laboratoire {
+  id            String  @id @default(uuid())
+  code          String  @unique
+  libelle       String
+  localId       String?
+  responsableId String?
+  actif         Boolean @default(true)
+  /// Verrou optimiste.
+  version       Int     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  local        Local?                   @relation(fields: [localId], references: [id], onDelete: Restrict)
+  responsable  Utilisateur?             @relation(fields: [responsableId], references: [id], onDelete: Restrict)
+  equipements  EquipementLaboratoire[]
+  consommables ConsommableLaboratoire[]
+  seances      SeanceTp[]
+
+  @@index([responsableId])
+  @@index([localId])
+}
+
+/// Matériel compté par désignation. Quantité 0 : matériel sorti de l'inventaire.
+model EquipementLaboratoire {
+  id            String  @id @default(uuid())
+  laboratoireId String
+  designation   String
+  quantite      Int
+  /// Part de la quantité qui ne fonctionne pas.
+  enPanne       Int     @default(0)
+  observations  String?
+  /// Verrou optimiste.
+  version       Int     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  laboratoire Laboratoire @relation(fields: [laboratoireId], references: [id], onDelete: Restrict)
+
+  @@unique([laboratoireId, designation])
+}
+
+model ConsommableLaboratoire {
+  id            String   @id @default(uuid())
+  laboratoireId String
+  designation   String
+  unite         String
+  /// Le responsable est prévenu quand le stock passe à ce seuil ou dessous.
+  seuilAlerte   Decimal? @db.Decimal(12, 3)
+  /// Somme des mouvements en vigueur, tenue sous verrou de la ligne.
+  stock         Decimal  @default(0) @db.Decimal(12, 3)
+  /// Verrou optimiste de la fiche ; un mouvement ne le change pas.
+  version       Int      @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  laboratoire Laboratoire            @relation(fields: [laboratoireId], references: [id], onDelete: Restrict)
+  mouvements  MouvementConsommable[]
+
+  @@unique([laboratoireId, designation])
+}
+
+enum TypeMouvementConsommable {
+  ENTREE
+  SORTIE
+}
+
+/// Entrée ou sortie de stock. Jamais modifiée : une erreur s'annule avec un motif.
+model MouvementConsommable {
+  id              String                   @id @default(uuid())
+  consommableId   String
+  type            TypeMouvementConsommable
+  date            DateTime                 @db.Date
+  quantite        Decimal                  @db.Decimal(12, 3)
+  /// Obligatoire pour une sortie hors séance (perte, casse, péremption…).
+  motif           String?
+  seanceId        String?
+  saisiParId      String
+  annuleLe        DateTime?
+  annuleParId     String?
+  motifAnnulation String?
+  /// Clé fournie par le client pour rejouer une saisie sans doublon.
+  cleIdempotence  String?                  @unique
+  createdAt       DateTime                 @default(now())
+
+  consommable ConsommableLaboratoire @relation(fields: [consommableId], references: [id], onDelete: Restrict)
+  seance      SeanceTp?              @relation(fields: [seanceId], references: [id], onDelete: Restrict)
+  saisiPar    Utilisateur            @relation("MouvementLaboSaisiPar", fields: [saisiParId], references: [id], onDelete: Restrict)
+  annulePar   Utilisateur?           @relation("MouvementLaboAnnulePar", fields: [annuleParId], references: [id], onDelete: Restrict)
+
+  @@unique([seanceId, consommableId])
+  @@index([consommableId, date])
+}
+
+/// Séance de travaux pratiques tenue, avec ce qu'elle a consommé.
+model SeanceTp {
+  id              String    @id @default(uuid())
+  laboratoireId   String
+  date            DateTime  @db.Date
+  /// Minutes depuis minuit, début avant fin (CHECK en base).
+  debut           Int
+  fin             Int
+  intitule        String
+  /// Nulle pour un groupe extérieur ou un regroupement de classes.
+  classeId        String?
+  effectif        Int
+  observations    String?
+  saisieParId     String
+  annuleeLe       DateTime?
+  annuleeParId    String?
+  motifAnnulation String?
+  /// Clé fournie par le client pour rejouer une saisie sans doublon.
+  cleIdempotence  String?   @unique
+  createdAt       DateTime  @default(now())
+
+  laboratoire   Laboratoire            @relation(fields: [laboratoireId], references: [id], onDelete: Restrict)
+  classe        Classe?                @relation(fields: [classeId], references: [id], onDelete: Restrict)
+  saisiePar     Utilisateur            @relation("SeanceTpSaisiePar", fields: [saisieParId], references: [id], onDelete: Restrict)
+  annuleePar    Utilisateur?           @relation("SeanceTpAnnuleePar", fields: [annuleeParId], references: [id], onDelete: Restrict)
+  consommations MouvementConsommable[]
+
+  @@index([laboratoireId, date])
+  @@index([classeId])
 }

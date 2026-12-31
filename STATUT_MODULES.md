@@ -1912,6 +1912,41 @@ produit par le modèle `CERTIFICAT_CIP_V1` du worker.
   le participant ne consulte ni son assiduité ni son certificat en ligne : le
   centre le lui remet ; pas d'absence justifiée distincte.
 
+## Points ouverts — laboratoires
+
+API livrée (`/laboratoires`). **Écrans à livrer.**
+
+- **Source** : entretien Groupe 5B (travaux pratiques, matériel, rapport annuel)
+  et REGLES § 6.8 (commencer par les TP, les consommations et les équipements).
+  Le reste est une **hypothèse de première version**.
+- **Laboratoire** (`GET/POST /`, `GET/PUT /:id`) : code, libellé, local et
+  responsable, membre actif du personnel. Désactivé, il garde son historique et
+  ne reçoit plus de saisie.
+- **Droits** : le responsable tient son laboratoire quel que soit son rôle ; il
+  n'en voit pas d'autre. `LABORATOIRES_ROLES_GESTION` (`DGA_ETUDES`) crée,
+  désigne et saisit partout ; `LABORATOIRES_ROLES_LECTURE` (`DIRECTEUR_GENERAL`)
+  consulte tout. `GET /acces` dit ce que le menu peut proposer.
+- **Équipements** (`GET/POST /:id/equipements`, `PUT /equipements/:id`) : une
+  ligne par désignation, avec la quantité et le nombre en panne. Quantité 0 :
+  sorti de l'inventaire.
+- **Consommables** (`GET/POST /:id/consommables`, `GET/PUT /consommables/:id`,
+  `GET/POST /consommables/:id/mouvements`, `POST /mouvements/:id/annulation`) :
+  le stock est la somme des mouvements, au millième, jamais négatif. Une sortie
+  hors séance exige un motif. Le responsable est prévenu quand le stock passe au
+  seuil fixé, sauf s'il fait lui-même la saisie.
+- **Séances de TP** (`GET/POST /:id/seances`, `POST /seances/:id/annulation`) :
+  séances tenues, avec classe, effectif et consommations sorties du stock dans la
+  même transaction. Une séance ne se modifie pas : elle s'annule avec un motif et
+  le stock est rendu.
+- **Bilan** (`GET /:id/bilan`) : séances, heures, participations, détail par
+  classe, consommations et état du matériel, sur une année au plus.
+- **À confirmer par l'ISSEG** : liste des laboratoires et de leurs responsables ;
+  qui les supervise ; contenu attendu du rapport annuel ; seuils d'alerte.
+- **Limites connues** : la planification reste dans l'emploi du temps, sans lien
+  avec les séances tenues ; pas de suivi individuel d'un appareil ni de date de
+  péremption ; le bilan donne le stock et le matériel du jour, pas ceux de la fin
+  de période ; pas de présence nominative des étudiants.
+
 ## Points ouverts — référentiel des locaux (B-08)
 
 Backend et écrans livrés : `/admin/referentiels/locaux` (`ADMIN` seul écrit,

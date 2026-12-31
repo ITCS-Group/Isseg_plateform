@@ -152,6 +152,12 @@ export type AuditEntity =
   // Certifications du CIP : ni identité du participant ni motif dans le journal
   | 'SessionCertifiante'
   | 'ParticipantCertification'
+  // Laboratoires : matériel, stocks et séances de travaux pratiques
+  | 'Laboratoire'
+  | 'EquipementLaboratoire'
+  | 'ConsommableLaboratoire'
+  | 'MouvementConsommable'
+  | 'SeanceTp'
   // Mémoires de fin d'études (R-01) : proposition (CREATE), puis UPDATE à
   // chaque étape
   | 'Memoire'
