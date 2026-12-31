@@ -1466,12 +1466,14 @@ minimaux.
   recouvré du même exercice), `POST …/:id/receptions/:receptionId/annulation`
   (motif ; aucune suppression). État déduit à la lecture : `A_VENIR`,
   `PARTIEL`, `EN_RETARD` (échéance passée, reçu < attendu), `RECU`.
-- **Alertes** : l'API n'a aucun planificateur (les relances des circuits C-04
-  sont elles aussi déclenchées par une route). `POST
+- **Alertes** : `POST
   /subventions-trimestrielles/alertes` notifie les rôles d'alerte pour chaque
   trimestre en retard, au plus une fois par
-  `SUBVENTIONS_ALERTE_INTERVALLE_JOURS` (défaut 7) ; à appeler par un
-  gestionnaire ou, plus tard, par une tâche planifiée.
+  `SUBVENTIONS_ALERTE_INTERVALLE_JOURS` (défaut 7). Même traitement sans
+  action d'un gestionnaire avec `ALERTES_FINANCE_AUTOMATIQUES=true`
+  (`apps/api/src/finance/alertes/`, désactivé par défaut) : un passage toutes
+  les `ALERTES_FINANCE_INTERVALLE_MINUTES` (défaut 60) pour les subventions et
+  les marchés (F-06) ; traces d'audit sans acteur.
 - **Hypothèses V1 (configurables, à confirmer avec la DAF)** :
   `RECETTES_ROLES_SAISIE` (`DAF`), `RECETTES_ROLES_SIGNATAIRES`
   (`CONTROLEUR_FINANCIER`, `AGENT_COMPTABLE`, `DIRECTEUR_GENERAL` : les trois
@@ -1530,7 +1532,8 @@ entretien Groupe 1 ; les formulaires de passation des marchés n'ont pas encore
   ligne pour `PLANIFIE` et la fin contractuelle saisie pour `EN_EXECUTION`.
 - **Retards et alertes** : `GET /marches/retards` (échéance dépassée, plus
   anciens d'abord, paginé, jours de retard) ; `POST /marches/alertes`
-  (déclenchement manuel, aucun planificateur dans l'API) notifie les comptes
+  (déclenchement manuel, ou automatique avec
+  `ALERTES_FINANCE_AUTOMATIQUES=true`, voir F-05) notifie les comptes
   de `MARCHES_ROLES_GESTION` et l'auteur du marché (catégorie `FINANCE`,
   lien `/marches/<id>`), au plus une fois par marché et par
   `MARCHES_ALERTE_INTERVALLE_JOURS` (défaut 2) ; le compteur repart à zéro à

@@ -28,6 +28,7 @@ import { listerAnomaliesConfigEngagements } from '../finance/engagements/engagem
 import { listerAnomaliesConfigLiquidations } from '../finance/liquidations/liquidations.config';
 import { listerAnomaliesConfigRecettes } from '../finance/recettes/recettes.config';
 import { listerAnomaliesConfigMarches } from '../finance/marches/marches.config';
+import { listerAnomaliesConfigAlertesFinance } from '../finance/alertes/alertes-finance.config';
 import { listerAnomaliesConfigCircuits } from '../circuits/circuits.config';
 import { listerAnomaliesConfigCertifications } from '../certifications/certifications.config';
 import { listerAnomaliesConfigEditions } from '../editions/editions.config';
@@ -173,6 +174,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigLiquidations(config),
     ...listerAnomaliesConfigRecettes(config),
     ...listerAnomaliesConfigMarches(config),
+    ...listerAnomaliesConfigAlertesFinance(config),
     ...listerAnomaliesConfigCircuits(config),
     ...listerAnomaliesConfigEditions(config),
     ...listerAnomaliesConfigCertifications(config),

@@ -749,8 +749,9 @@ export class MarchesService {
    * `MARCHES_ALERTE_INTERVALLE_JOURS`. Une transaction courte par marché ; un
    * marché qui a changé d'étape entre-temps est ignoré. Ne modifie pas la
    * version du marché : une alerte ne fait pas échouer une transition.
+   * `acteurId` nul : passage automatique (`finance/alertes`).
    */
-  async alerter(acteurId: string, maintenant = new Date()): Promise<AlertesMarchesResponseDto> {
+  async alerter(acteurId: string | null, maintenant = new Date()): Promise<AlertesMarchesResponseDto> {
     const seuil = new Date(maintenant.getTime() - this.config.alerteIntervalleJours * JOUR_MS);
     const pasAlerteRecente: Prisma.MarcheWhereInput = {
       OR: [{ derniereAlerteLe: null }, { derniereAlerteLe: { lte: seuil } }],

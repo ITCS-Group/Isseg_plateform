@@ -25,6 +25,7 @@ import { EngagementsModule } from './finance/engagements/engagements.module';
 import { LiquidationsModule } from './finance/liquidations/liquidations.module';
 import { RecettesModule } from './finance/recettes/recettes.module';
 import { MarchesModule } from './finance/marches/marches.module';
+import { AlertesFinanceModule } from './finance/alertes/alertes-finance.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { CertificationsModule } from './certifications/certifications.module';
 import { EditionsModule } from './editions/editions.module';
@@ -132,6 +133,7 @@ import { SupportItModule } from './support-it/support-it.module';
     LiquidationsModule,
     RecettesModule,
     MarchesModule,
+    AlertesFinanceModule,
     CircuitsModule,
     EditionsModule,
     CertificationsModule,
