@@ -34,5 +34,6 @@ import { SubventionsService } from './subventions.service';
       useFactory: (config: ConfigService): ConfigRecettes => config.getOrThrow<ConfigRecettes>('recettes'),
     },
   ],
+  exports: [SubventionsService],
 })
 export class RecettesModule {}

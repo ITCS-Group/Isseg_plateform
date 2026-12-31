@@ -20,5 +20,6 @@ import { MarchesService } from './marches.service';
       useFactory: (config: ConfigService): ConfigMarches => config.getOrThrow<ConfigMarches>('marches'),
     },
   ],
+  exports: [MarchesService],
 })
 export class MarchesModule {}

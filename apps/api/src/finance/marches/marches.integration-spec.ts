@@ -330,6 +330,14 @@ describe('MarchesService — plans de passation et marchés (F-06)', () => {
     });
     expect((await service.alerter(rm2.id, new Date(dans3Jours.getTime() + 2 * JOUR))).alertes).toBe(1);
     expect((await service.detail(m.id)).alertes).toBe(2);
+    // Passages automatiques simultanés (plusieurs instances) : une seule alerte, sans acteur.
+    const plusTard = new Date(dans3Jours.getTime() + 4 * JOUR);
+    const passages = await Promise.all([1, 2, 3].map(() => service.alerter(null, plusTard)));
+    expect(passages.reduce((total, p) => total + p.alertes, 0)).toBe(1);
+    expect((await service.detail(m.id)).alertes).toBe(3);
+    expect(
+      await prisma.auditLog.count({ where: { entity: 'Marche', entityId: m.id, utilisateurId: null } }),
+    ).toBe(1);
     // L'alerte ne change pas la version : la transition passe, et remet le compteur à zéro.
     const passation = await service.lancerPassation(m.id, { version: 1 }, rm);
     expect(passation).toMatchObject({ statut: 'EN_PASSATION', alertes: 0, derniereAlerteLe: null });
