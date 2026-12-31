@@ -7,6 +7,7 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import {
   assertCanHandleRequete,
   assertCanViewRequete,
+  buildMesRequetesFilter,
   buildRequeteScopeFilter,
 } from '../common/requete-access.helper';
 import { NATURE_SOUS_SERVICE_MAP } from '../common/nature-sous-service.mapping';
@@ -109,7 +110,9 @@ export class RequeteService {
   // ── Lecture ───────────────────────────────────────────────────────────────
 
   async findAll(query: ListRequeteQueryDto, user: AuthenticatedUser): Promise<PaginatedRequeteResponseDto> {
-    const scope = await buildRequeteScopeFilter(this.prisma, user);
+    const scope = query.mesRequetes
+      ? await buildMesRequetesFilter(this.prisma, user)
+      : await buildRequeteScopeFilter(this.prisma, user);
     const meta: PaginationMetaDto = { total: 0, page: query.page, limit: query.limit, totalPages: 1 };
     if (scope === null) return { data: [], meta };
 

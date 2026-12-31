@@ -2226,8 +2226,10 @@ traitement reste dans `/it`. Formations (`/assistance/formations`) : cours du
 service informatique et inscription (`POST /cours-support-it/:id/inscriptions`).
 
 - **Limites venant de l'API** : compte sans fiche du personnel refusé à
-  l'envoi ; la requête d'un technicien adressée à un autre sous-service
-  n'apparaît pas dans sa liste ; aucune désinscription d'une formation. Les étudiants peuvent s'inscrire par l'API,
+  l'envoi ; aucune désinscription d'une formation. `GET
+  /requetes?mesRequetes=true` rend à chacun les requêtes qu'il a déposées, y
+  compris celles d'un technicien adressées à un autre sous-service ; l'écran ne
+  l'utilise pas encore. Les étudiants peuvent s'inscrire par l'API,
   mais n'ont pas d'écran : à confirmer avec le service informatique.
 
 - **Suivi d'une requête** : la réponse porte l'auteur et la date de la prise en

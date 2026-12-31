@@ -118,6 +118,24 @@ describe('Intégration — RequeteService (isseg_test)', () => {
     expect(result.data[0].sousServiceCible).toBe(SousServiceIT.MAINTENANCE);
   });
 
+  it('findAll mesRequetes : un technicien retrouve sa requête adressée à un autre sous-service', async () => {
+    const service = new RequeteService(prisma as never, new AuditService(), notifications());
+    const { user } = await makeTechnicien(SousServiceIT.CYBER);
+    const autre = await makePersonnel();
+    const sienne = await service.create({ nature: NatureRequete.PANNE_MATERIEL, description: 'Écran cassé' }, user.id);
+    const aTraiter = await service.create(
+      { nature: NatureRequete.INCIDENT_SECURITE, description: 'Message suspect' },
+      autre.user.id,
+    );
+
+    const appelant = toAuthUser(user.id, ['TECHNICIEN']);
+    const travail = await service.findAll({ page: 1, limit: 20 }, appelant);
+    expect(travail.data.map((r) => r.id)).toEqual([aTraiter.id]);
+    const miennes = await service.findAll({ page: 1, limit: 20, mesRequetes: true }, appelant);
+    expect(miennes.data.map((r) => r.id)).toEqual([sienne.id]);
+    expect(miennes.meta.total).toBe(1);
+  });
+
   it('findOne : demandeur voit sa requête, mais pas un tiers ENSEIGNANT non lié', async () => {
     const service = new RequeteService(prisma as never, new AuditService(), notifications());
     const { user: demandeur } = await makePersonnel();

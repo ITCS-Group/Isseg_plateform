@@ -1,7 +1,10 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { NatureRequete, StatutRequete, SousServiceIT } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { AuditService } from '../../common/audit/audit.service';
+import { ListRequeteQueryDto } from './dto/list-requete-query.dto';
 import { RequeteService } from './requete.service';
 
 interface PrismaMock {
@@ -140,6 +143,37 @@ describe('RequeteService', () => {
       expect(prisma.requete.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.not.objectContaining({ demandeurId: expect.anything() }) }),
       );
+    });
+
+    it.each(['TECHNICIEN', 'RESPONSABLE_IT', 'ADMIN'])(
+      'mesRequetes → seulement les siennes, même pour %s',
+      async (role) => {
+        prisma.technicien.findFirst.mockResolvedValue({ id: 'tech-1', sousService: SousServiceIT.CYBER });
+        await service.findAll({ ...PAGE_1, mesRequetes: true }, makeUser({ roles: [role] }));
+        expect(prisma.requete.findMany.mock.calls[0][0].where).toEqual({
+          demandeurId: 'pers-1',
+          statut: undefined,
+        });
+      },
+    );
+
+    it('mesRequetes sans fiche du personnel → page vide, même pour RESPONSABLE_IT', async () => {
+      prisma.personnel.findUnique.mockResolvedValue(null);
+      const result = await service.findAll(
+        { ...PAGE_1, mesRequetes: true },
+        makeUser({ roles: ['RESPONSABLE_IT'] }),
+      );
+      expect(result.data).toEqual([]);
+      expect(prisma.requete.findMany).not.toHaveBeenCalled();
+    });
+
+    it('mesRequetes : « false » dans l’adresse reste faux, autre valeur refusée', () => {
+      const lire = (mesRequetes?: string) =>
+        plainToInstance(ListRequeteQueryDto, { mesRequetes }, { enableImplicitConversion: true });
+      expect(lire('true').mesRequetes).toBe(true);
+      expect(lire('false').mesRequetes).toBe(false);
+      expect(validateSync(lire())).toHaveLength(0);
+      expect(validateSync(lire('oui'))).toHaveLength(1);
     });
 
     it('page 2, limite 5 → skip/take calculés correctement, meta reflète le total', async () => {

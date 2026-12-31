@@ -26,6 +26,14 @@ export async function buildRequeteScopeFilter(
     return { sousServiceCible: technicien.sousService };
   }
 
+  return buildMesRequetesFilter(prisma, user);
+}
+
+/** Requêtes déposées par l'appelant ; null sans fiche du personnel. */
+export async function buildMesRequetesFilter(
+  prisma: PrismaService,
+  user: AuthenticatedUser,
+): Promise<Prisma.RequeteWhereInput | null> {
   const personnel = await prisma.personnel.findUnique({ where: { userId: user.id } });
   if (!personnel) return null;
   return { demandeurId: personnel.id };

@@ -47,7 +47,8 @@ export class RequeteController {
     summary: 'Lister les requêtes',
     description:
       'Un demandeur ne voit que ses propres requêtes. Un TECHNICIEN ne voit que celles de son ' +
-      'propre sous-service. RESPONSABLE_IT/ADMIN voient tout.',
+      'propre sous-service. RESPONSABLE_IT/ADMIN voient tout. Avec mesRequetes=true, chacun ne ' +
+      'voit que les requêtes qu’il a déposées.',
   })
   @ApiResponse({ status: 200, type: PaginatedRequeteResponseDto })
   findAll(
