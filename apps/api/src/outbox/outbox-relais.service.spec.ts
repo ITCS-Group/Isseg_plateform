@@ -506,3 +506,58 @@ describe('utilitaires du relais', () => {
     expect(delaiAvantNouvelleTentative(40)).toBe(DELAI_REPORT_MAX_MS);
   });
 });
+
+describe('OutboxRelaisService — réveil du worker', () => {
+  const reveilWorkerUrl = 'https://worker.isseg.test/health';
+  let appel: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    appel = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    appel.mockRestore();
+  });
+
+  it('appelle le worker au démarrage, puis seulement après un cycle qui a publié', async () => {
+    const { relais, prisma } = construire({ config: { reveilWorkerUrl } });
+    relais.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(appel).toHaveBeenCalledTimes(1);
+    expect(appel).toHaveBeenCalledWith(reveilWorkerUrl, expect.objectContaining({ redirect: 'manual' }));
+
+    prisma.$queryRaw.mockResolvedValueOnce([evenement()]);
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(appel).toHaveBeenCalledTimes(2);
+    await relais.onModuleDestroy();
+  });
+
+  it("n'appelle rien sans adresse configurée", async () => {
+    const { relais, prisma } = construire();
+    prisma.$queryRaw.mockResolvedValue([evenement()]);
+    relais.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(appel).not.toHaveBeenCalled();
+    await relais.onModuleDestroy();
+  });
+
+  it("un réveil lent ou en échec n'arrête pas les publications et n'est pas doublé", async () => {
+    const avertir = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    let echouer: (erreur: Error) => void = () => undefined;
+    appel.mockImplementation(() => new Promise((_, rejeter) => (echouer = rejeter)));
+    const { relais, prisma, publicateur } = construire({ config: { reveilWorkerUrl } });
+    prisma.$queryRaw.mockResolvedValue([evenement()]);
+    relais.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(3_000);
+    expect(publicateur.publier).toHaveBeenCalledTimes(3);
+    expect(appel).toHaveBeenCalledTimes(1);
+
+    echouer(new Error('hôte injoignable'));
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(avertir).toHaveBeenCalledWith(expect.stringContaining('Réveil du worker impossible'));
+    expect(appel).toHaveBeenCalledTimes(2);
+    await relais.onModuleDestroy();
+    avertir.mockRestore();
+  });
+});

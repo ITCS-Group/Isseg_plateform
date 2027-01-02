@@ -29,6 +29,7 @@ describe("Configuration du relais d'outbox", () => {
       OUTBOX_TAILLE_LOT: '20',
       OUTBOX_TENTATIVES_MAX: '4',
       OUTBOX_DELAI_REPRISE_MS: '600000',
+      OUTBOX_REVEIL_WORKER_URL: 'https://worker.isseg.test/health',
       REDIS_HOST: 'redis',
       REDIS_PORT: '6380',
       REDIS_PASSWORD: 'mdp',
@@ -41,6 +42,7 @@ describe("Configuration du relais d'outbox", () => {
       tailleLot: 20,
       tentativesMax: 4,
       delaiRepriseMs: 600_000,
+      reveilWorkerUrl: 'https://worker.isseg.test/health',
     });
     expect(lireConfigRedis(env)).toEqual({ host: 'redis', port: 6380, password: 'mdp', tls: true });
   });
@@ -53,6 +55,7 @@ describe("Configuration du relais d'outbox", () => {
       OUTBOX_TAILLE_LOT: '1e3',
       OUTBOX_TENTATIVES_MAX: '0',
       OUTBOX_DELAI_REPRISE_MS: '1000',
+      OUTBOX_REVEIL_WORKER_URL: 'https://u:p@worker.isseg.test',
       REDIS_PORT: '70000',
       REDIS_TLS: 'oui',
     };
@@ -62,6 +65,7 @@ describe("Configuration du relais d'outbox", () => {
       'OUTBOX_TAILLE_LOT : entier attendu entre 1 et 500',
       'OUTBOX_TENTATIVES_MAX : entier attendu entre 1 et 50',
       'OUTBOX_DELAI_REPRISE_MS : entier attendu entre 30000 et 86400000',
+      'OUTBOX_REVEIL_WORKER_URL : URL http(s) sans identifiants attendue',
       'REDIS_PORT : entier attendu entre 1 et 65535',
       'REDIS_TLS : true ou false attendu',
     ]);

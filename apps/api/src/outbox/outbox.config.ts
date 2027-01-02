@@ -77,6 +77,11 @@ export interface ConfigOutbox {
   tailleLot: number;
   tentativesMax: number;
   delaiRepriseMs: number;
+  /**
+   * Adresse de santé du worker, appelée après une publication pour le réveiller
+   * quand son hébergeur l'endort faute de visites. Absente : aucun appel.
+   */
+  reveilWorkerUrl?: string;
 }
 
 function lire(env: Record<string, unknown>, cle: string): string {
@@ -96,7 +101,15 @@ function borne(valeur: number | null, min: number, max: number, defaut: number):
   return valeur !== null && valeur >= min && valeur <= max ? valeur : defaut;
 }
 
+/** URL http(s) sans identifiants, sinon `null`. */
+function lireUrl(env: Record<string, unknown>, cle: string): string | null {
+  const url = URL.parse(lire(env, cle));
+  if (!url || !['http:', 'https:'].includes(url.protocol)) return null;
+  return url.username || url.password ? null : url.href;
+}
+
 export function lireConfigOutbox(env: Record<string, unknown>): ConfigOutbox {
+  const reveilWorkerUrl = lireUrl(env, 'OUTBOX_REVEIL_WORKER_URL');
   return {
     relaisActif: lire(env, 'OUTBOX_RELAIS_ACTIF').toLowerCase() === 'true',
     intervalleMs: borne(
@@ -123,6 +136,7 @@ export function lireConfigOutbox(env: Record<string, unknown>): ConfigOutbox {
       DELAI_REPRISE_MS_MAX,
       OUTBOX_DELAI_REPRISE_MS_DEFAUT,
     ),
+    ...(reveilWorkerUrl !== null && { reveilWorkerUrl }),
   };
 }
 
@@ -175,6 +189,9 @@ export function listerAnomaliesConfigOutbox(env: Record<string, unknown>): strin
     DELAI_REPRISE_MS_MAX,
     anomalies,
   );
+  if (lire(env, 'OUTBOX_REVEIL_WORKER_URL') !== '' && lireUrl(env, 'OUTBOX_REVEIL_WORKER_URL') === null) {
+    anomalies.push('OUTBOX_REVEIL_WORKER_URL : URL http(s) sans identifiants attendue');
+  }
   controlerEntier(env, 'REDIS_PORT', 1, 65_535, anomalies);
   controlerBooleen(env, 'REDIS_TLS', anomalies);
 
