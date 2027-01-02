@@ -33,7 +33,10 @@ FROM dev AS builder
 # NEXT_PUBLIC_* est figé dans le code client au moment du build : l'URL
 # publique de l'API doit donc être passée ici (--build-arg), pas au runtime.
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
-ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+# Facultatif : origine de l'API relayée par le portail, avec
+# NEXT_PUBLIC_API_URL=/api/v1 (voir apps/web/next.config.mjs). Figée au build.
+ARG API_RELAIS_URL=
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} API_RELAIS_URL=${API_RELAIS_URL}
 RUN pnpm run build
 
 # --- Runner (production) ---
