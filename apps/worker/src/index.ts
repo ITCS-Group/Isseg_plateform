@@ -21,6 +21,11 @@ import {
 import { createDocumentsPdfWorker } from './documents-pdf/documents-pdf.worker';
 import { createMoodleSyncWorker } from './moodle-sync/moodle-sync.worker';
 import { createNotificationsEmailWorker } from './notifications-email/notifications-email.worker';
+import {
+  ConfigSondeHttpInvalideError,
+  chargerPortSondeHttp,
+  creerSondeHttp,
+} from './sonde-http';
 
 // Configuration contrôlée avant de démarrer quoi que ce soit : une erreur
 // arrête le worker immédiatement, avec la liste des variables fautives (sans
@@ -29,6 +34,7 @@ import { createNotificationsEmailWorker } from './notifications-email/notificati
 let configEmail: ConfigEmail | undefined;
 let configMoodleSync: ConfigMoodleSync | undefined;
 let configDocumentsPdf: ConfigDocumentsPdf | undefined;
+let portSondeHttp: number | undefined;
 const erreursConfig: string[] = [];
 try {
   verifierConfigRedis();
@@ -66,6 +72,15 @@ try {
       : 'Configuration documents-pdf illisible',
   );
 }
+try {
+  portSondeHttp = chargerPortSondeHttp();
+} catch (erreur) {
+  erreursConfig.push(
+    erreur instanceof ConfigSondeHttpInvalideError
+      ? erreur.message
+      : 'Configuration HTTP du worker illisible',
+  );
+}
 if (
   erreursConfig.length > 0 ||
   !configEmail ||
@@ -95,6 +110,17 @@ if (veille) {
   );
 }
 
+const sondeHttp = portSondeHttp !== undefined ? creerSondeHttp() : undefined;
+if (sondeHttp) {
+  // Un port déjà pris n'empêche pas de traiter les files.
+  sondeHttp.on('error', (erreur: Error) =>
+    console.error(`Adresse HTTP du worker : ${erreur.message}`),
+  );
+  sondeHttp.listen(portSondeHttp, () =>
+    console.log(`Worker joignable sur le port ${portSondeHttp} (/health)`),
+  );
+}
+
 let arretEnCours = false;
 
 const shutdown = async (signal: NodeJS.Signals) => {
@@ -102,6 +128,7 @@ const shutdown = async (signal: NodeJS.Signals) => {
   arretEnCours = true;
   console.log(`Arrêt du worker (${signal})...`);
   if (veille) clearInterval(veille);
+  sondeHttp?.close();
 
   // Chaque consommateur termine son job en cours puis se ferme ; l'échec de
   // l'un n'empêche pas la fermeture des autres.
