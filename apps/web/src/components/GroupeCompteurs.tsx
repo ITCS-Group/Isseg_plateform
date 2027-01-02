@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import { StatCard } from "@isseg/ui";
@@ -46,6 +47,30 @@ function CompteurStatut({
   );
 }
 
+/**
+ * Place qu'occupe un groupe sur une ligne de quatre cartes, selon son nombre de
+ * cartes (un peu moins que le compte exact : l'étirement fait le reste).
+ */
+const LARGEURS: Record<number, string> = {
+  1: "sm:basis-[calc(50%-0.6rem)] xl:basis-[calc(25%-0.85rem)]",
+  2: "sm:basis-full xl:basis-[calc(50%-0.6rem)]",
+  3: "sm:basis-full xl:basis-[calc(75%-0.35rem)]",
+};
+
+/** Colonnes d'un groupe : jamais plus que de cartes, et pas de case vide en bout de ligne. */
+const COLONNES: Record<number, string> = {
+  1: "",
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-2 sm:[&>:last-child]:col-span-2 xl:grid-cols-3 xl:[&>:last-child]:col-span-1",
+  4: "sm:grid-cols-2 xl:grid-cols-4",
+  5: "sm:grid-cols-2 sm:[&>:last-child]:col-span-2 xl:grid-cols-5 xl:[&>:last-child]:col-span-1",
+};
+
+/** Groupes d'un tableau de bord : côte à côte dès qu'ils tiennent, étirés sur toute la largeur. */
+export function GroupesCompteurs({ children }: { children: ReactNode }) {
+  return <div className="sm:flex sm:flex-wrap sm:gap-x-4">{children}</div>;
+}
+
 /** Compteurs d'une même démarche ; `api` et `page` filtrent toutes deux par `?statut=`. */
 export function GroupeCompteurs({
   id,
@@ -61,11 +86,14 @@ export function GroupeCompteurs({
   compteurs: Compteur[];
 }) {
   return (
-    <section className="mt-6" aria-labelledby={id}>
+    <section
+      className={`mt-6 min-w-0 sm:flex sm:grow sm:flex-col ${LARGEURS[compteurs.length] ?? "sm:basis-full"}`}
+      aria-labelledby={id}
+    >
       <h2 id={id} className="text-base font-semibold text-navy">
         {titre}
       </h2>
-      <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`mt-auto grid grid-cols-1 gap-4 pt-3 ${COLONNES[compteurs.length] ?? COLONNES[4]}`}>
         {compteurs.map((c) => (
           <CompteurStatut key={c.statut} api={api} page={page} {...c} />
         ))}
