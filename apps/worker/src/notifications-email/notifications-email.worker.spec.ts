@@ -414,7 +414,13 @@ describe('createNotificationsEmailWorker', () => {
   it('démarre le consommateur de la file notifications-email et le ferme proprement', async () => {
     const { journal } = journalCapture();
     const consommateur = createNotificationsEmailWorker(
-      { actif: true, mode: 'journal', concurrence: 4, parMinute: 0 },
+      {
+        actif: true,
+        mode: 'journal',
+        concurrence: 4,
+        parMinute: 0,
+        domainesExclus: ['invalid'],
+      },
       journal,
     );
     expect(WorkerSimule).toHaveBeenCalledTimes(1);
@@ -427,11 +433,66 @@ describe('createNotificationsEmailWorker', () => {
 
   it('applique le plafond de messages par minute', () => {
     createNotificationsEmailWorker(
-      { actif: true, mode: 'journal', concurrence: 1, parMinute: 60 },
+      {
+        actif: true,
+        mode: 'journal',
+        concurrence: 1,
+        parMinute: 60,
+        domainesExclus: ['invalid'],
+      },
       journalCapture().journal,
     );
     expect(WorkerSimule.mock.calls[0][2]).toMatchObject({
       limiter: { max: 60, duration: 60_000 },
     });
+  });
+});
+
+describe('domaines exclus', () => {
+  const avec = (destinataires: string[]) => ({
+    ...donneesValides(),
+    payload: { ...SENSIBLES, destinataires },
+  });
+
+  it("retire les destinataires d'un domaine exclu et de ses sous-domaines", async () => {
+    const { envoyeur, envoyer } = envoyeurSimule();
+    const { journal, lignes } = journalCapture();
+    const traiter = creerProcesseurNotificationsEmail({
+      envoyeur,
+      journal,
+      domainesExclus: ['invalid', 'exclu.test'],
+    });
+    await expect(
+      traiter(
+        job(
+          avec([
+            'a@demo.isseg.INVALID',
+            'b@exclu.test',
+            'c@nonexclu.test',
+            'd@exclu.test.org',
+          ]),
+        ),
+      ),
+    ).resolves.toEqual({ acceptes: 2, rejetes: 0 });
+    expect(envoyer.mock.calls[0][0].destinataires).toEqual([
+      'c@nonexclu.test',
+      'd@exclu.test.org',
+    ]);
+    expect(lignes.join()).toContain('domaines_exclus=2');
+    expect(lignes.join()).not.toContain('@');
+  });
+
+  it("termine le job sans contacter le serveur s'il ne reste personne", async () => {
+    const { envoyeur, envoyer } = envoyeurSimule();
+    const { journal } = journalCapture();
+    const traiter = creerProcesseurNotificationsEmail({
+      envoyeur,
+      journal,
+      domainesExclus: ['invalid'],
+    });
+    await expect(
+      traiter(job(avec(['a@demo.isseg.invalid']))),
+    ).resolves.toEqual({ acceptes: 0, rejetes: 0 });
+    expect(envoyer).not.toHaveBeenCalled();
   });
 });

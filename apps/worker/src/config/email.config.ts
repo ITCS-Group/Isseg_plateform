@@ -19,6 +19,10 @@
  * - EMAILS_PAR_MINUTE : plafond de messages par minute, tous workers
  *                     confondus, 0 à 10000 (défaut 0 : aucun plafond). À
  *                     régler sur la limite du fournisseur SMTP.
+ * - EMAILS_DOMAINES_EXCLUS : domaines auxquels rien n'est jamais envoyé, avec
+ *                     leurs sous-domaines, séparés par des virgules (comptes
+ *                     de test). `invalid`, réservé aux adresses fictives
+ *                     (RFC 2606), est toujours exclu.
  * - SMTP_HOST       : obligatoire en mode smtp.
  * - SMTP_PORT       : 1 à 65535 (défaut 587).
  * - SMTP_SECURE     : true (TLS dès la connexion, port 465 en général) ou
@@ -55,11 +59,13 @@ export interface ConfigSmtp {
   delaiExpirationMs: number;
 }
 
-/** Débit du consommateur, commun aux deux modes. */
+/** Réglages du consommateur, communs aux deux modes. */
 export interface DebitEmail {
   concurrence: number;
   /** 0 : aucun plafond. */
   parMinute: number;
+  /** Domaines auxquels rien n'est envoyé, en minuscules. */
+  domainesExclus: string[];
 }
 
 export type ConfigEmail =
@@ -75,6 +81,26 @@ export class ConfigEmailInvalideError extends Error {
     );
     this.name = 'ConfigEmailInvalideError';
   }
+}
+
+/** Domaine réservé qui n'existera jamais (RFC 2606) : données fictives. */
+const DOMAINE_TOUJOURS_EXCLU = 'invalid';
+const MOTIF_DOMAINE = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
+
+function lireDomainesExclus(
+  env: NodeJS.ProcessEnv,
+  problemes: string[],
+): string[] {
+  const domaines = (lire(env, 'EMAILS_DOMAINES_EXCLUS') ?? '')
+    .split(',')
+    .map((domaine) => domaine.trim().toLowerCase())
+    .filter((domaine) => domaine !== '');
+  if (!domaines.every((domaine) => MOTIF_DOMAINE.test(domaine))) {
+    problemes.push(
+      'EMAILS_DOMAINES_EXCLUS doit être une liste de domaines séparés par des virgules',
+    );
+  }
+  return [...new Set([DOMAINE_TOUJOURS_EXCLU, ...domaines])];
 }
 
 /** Forme « Nom affiché <adresse> ». */
@@ -121,6 +147,7 @@ export function chargerConfigEmail(
     EMAILS_PAR_MINUTE_MAX,
     problemes,
   );
+  const domainesExclus = lireDomainesExclus(env, problemes);
 
   const mode = (lire(env, 'EMAILS_MODE') ?? 'smtp').toLowerCase();
   if (mode === 'journal') {
@@ -130,7 +157,13 @@ export function chargerConfigEmail(
       ]);
     }
     if (problemes.length > 0) throw new ConfigEmailInvalideError(problemes);
-    return { actif: true, mode: 'journal', concurrence, parMinute };
+    return {
+      actif: true,
+      mode: 'journal',
+      concurrence,
+      parMinute,
+      domainesExclus,
+    };
   }
   if (mode !== 'smtp') {
     throw new ConfigEmailInvalideError([
@@ -191,6 +224,7 @@ export function chargerConfigEmail(
     mode: 'smtp',
     concurrence,
     parMinute,
+    domainesExclus,
     smtp: {
       host: host as string,
       port,
