@@ -3,7 +3,9 @@ import { PrismaClient } from '@prisma/client';
 import { createTestPrisma, truncateAll } from '../../test/prisma-test-client';
 import { AuditService } from '../common/audit/audit.service';
 import type { AuthenticatedUser } from '../auth/interfaces/auth.interfaces';
+import { CopiesEmailService } from '../notifications/copies-email/copies-email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { OutboxService } from '../outbox/outbox.service';
 import { StorageService } from '../storage/storage.service';
 import { MessageService } from './message.service';
 
@@ -15,12 +17,12 @@ let prisma: PrismaClient;
 const creerStockage = () =>
   new StorageService(prisma as never, new AuditService(), new Map() as never, {} as never);
 
-const creerService = (destinatairesParHeure = 200, storage = creerStockage()) => {
+const creerService = (destinatairesParHeure = 200, storage = creerStockage(), copies?: CopiesEmailService) => {
   const audit = new AuditService();
   const service = new MessageService(
     prisma as never,
     audit,
-    new NotificationsService(prisma as never, audit),
+    new NotificationsService(prisma as never, audit, copies),
     { destinatairesMax: 50, destinatairesParHeure, contenuMax: 5_000, piecesMax: 5 },
     storage,
   );
@@ -71,6 +73,21 @@ beforeEach(async () => {
 });
 
 describe('Intégration — MessageService (isseg_test)', () => {
+  it('copie par e-mail activée : une demande d’envoi par destinataire actif, sans le texte du message', async () => {
+    const copies = new CopiesEmailService(new OutboxService(), {
+      getOrThrow: () => ({ categories: new Set(['SYSTEME']), urlPortail: 'https://portail.example' }),
+    } as never);
+    const service = creerService(undefined, undefined, copies);
+    const [expediteur, d1, d2] = [await makeUtilisateur(), await makeUtilisateur(), await makeUtilisateur()];
+
+    await service.create({ destinataireIds: [d1.id, d2.id], contenu: 'Texte confidentiel' }, expediteur.id);
+
+    const envois = await prisma.outboxEvent.findMany({ where: { eventType: 'EmailNotificationRequested' } });
+    const contenus = envois.map((e) => e.payload as { destinataires: string[]; texte: string });
+    expect(contenus.map((c) => c.destinataires).sort()).toEqual([[d1.email], [d2.email]].sort());
+    expect(JSON.stringify(contenus)).not.toContain('Texte confidentiel');
+  });
+
   it('create : message à deux destinataires, visible dans leurs boîtes de réception', async () => {
     const service = creerService();
     const expediteur = await makeUtilisateur('Bah', 'Mamadou');

@@ -20,6 +20,7 @@ import {
 } from '../scolarite/documents-officiels/documents-officiels.config';
 import { listerAnomaliesConfigImportParcoursup } from '../scolarite/import-parcoursup/import-parcoursup.config';
 import { listerAnomaliesConfigInstallation } from '../scolarite/installation/installation.config';
+import { listerAnomaliesConfigCopiesEmail } from '../notifications/copies-email/copies-email.config';
 import { listerAnomaliesConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { listerAnomaliesConfigMessagerie } from '../messagerie/messagerie.config';
 import { listerAnomaliesConfigCourrier } from '../courrier/courrier.config';
@@ -168,6 +169,7 @@ export function listConfigIssues(config: Record<string, unknown>): string[] {
     ...listerAnomaliesConfigImportParcoursup(config),
     ...listerAnomaliesConfigInstallation(config),
     ...listerAnomaliesConfigDiffusions(config),
+    ...listerAnomaliesConfigCopiesEmail(config),
     ...listerAnomaliesConfigMessagerie(config),
     ...listerAnomaliesConfigCourrier(config),
     ...listerAnomaliesConfigEngagements(config),
