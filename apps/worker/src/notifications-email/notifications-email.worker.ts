@@ -1,6 +1,7 @@
 import { Job, UnrecoverableError, Worker } from 'bullmq';
 import { optionsRedisConsommateur } from '../config/redis-connection';
 import type { ConfigEmail } from '../config/email.config';
+import { releveDunDomaine } from './adresse-email';
 import {
   EnvoyeurEmail,
   ResultatEnvoi,
@@ -45,6 +46,8 @@ function identifiantSur(valeur: unknown): string {
 
 export interface DependancesProcesseur {
   envoyeur: EnvoyeurEmail;
+  /** Domaines auxquels rien n'est envoyé (EMAILS_DOMAINES_EXCLUS). */
+  domainesExclus?: readonly string[];
   journal?: JournalEmail;
 }
 
@@ -74,6 +77,8 @@ function lireTraceEnvoi(progress: unknown): TraceEnvoi | undefined {
 
 /**
  * Traitement d'un job `notifications-email` :
+ * - destinataires d'un domaine exclu → retirés ; s'il n'en reste aucun, le job
+ *   est terminé sans envoi ;
  * - données invalides → `UnrecoverableError` (aucun réessai) ;
  * - erreur SMTP définitive → `UnrecoverableError` ;
  * - erreur transitoire → erreur ordinaire, que BullMQ réessaie selon les
@@ -133,9 +138,25 @@ export function creerProcesseurNotificationsEmail(
       return { acceptes, rejetes };
     }
 
+    const destinataires = payload.destinataires.filter(
+      (adresse) => !releveDunDomaine(adresse, deps.domainesExclus ?? []),
+    );
+    const exclus = payload.destinataires.length - destinataires.length;
+    if (exclus > 0) {
+      journal.info(`${contexte} domaines_exclus=${exclus}`);
+    }
+    if (destinataires.length === 0) {
+      journal.info(`${contexte} resultat=aucun_destinataire`);
+      return { acceptes: 0, rejetes: 0 };
+    }
+
     let resultat: ResultatEnvoi;
     try {
-      resultat = await deps.envoyeur.envoyer({ eventId, ...payload });
+      resultat = await deps.envoyeur.envoyer({
+        eventId,
+        ...payload,
+        destinataires,
+      });
     } catch (erreur) {
       const classee = classerErreurSmtp(erreur);
       const detail = decrireErreurSmtp(classee);
@@ -211,7 +232,11 @@ export function createNotificationsEmailWorker(
       : creerEnvoyeurSmtp(config.smtp);
   const worker = new Worker(
     NOTIFICATIONS_EMAIL_QUEUE_NAME,
-    creerProcesseurNotificationsEmail({ envoyeur, journal }),
+    creerProcesseurNotificationsEmail({
+      envoyeur,
+      domainesExclus: config.domainesExclus,
+      journal,
+    }),
     {
       ...optionsRedisConsommateur,
       concurrency: config.concurrence,

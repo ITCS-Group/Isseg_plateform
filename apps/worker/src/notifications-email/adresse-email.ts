@@ -7,6 +7,15 @@
 const MOTIF_ADRESSE =
   /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/;
 
+/** L'adresse relève d'un des domaines, ou d'un de leurs sous-domaines. */
+export function releveDunDomaine(
+  adresse: string,
+  domaines: readonly string[],
+): boolean {
+  const domaine = adresse.slice(adresse.lastIndexOf('@') + 1).toLowerCase();
+  return domaines.some((d) => domaine === d || domaine.endsWith(`.${d}`));
+}
+
 export function estAdresseEmailValide(valeur: unknown): valeur is string {
   return (
     typeof valeur === 'string' &&

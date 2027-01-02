@@ -43,6 +43,7 @@ describe('chargerConfigEmail', () => {
       mode: 'smtp',
       concurrence: 3,
       parMinute: 0,
+      domainesExclus: ['invalid'],
       smtp: {
         host: 'smtp.exemple.test',
         port: 587,
@@ -137,6 +138,7 @@ describe('chargerConfigEmail', () => {
       mode: 'journal',
       concurrence: 3,
       parMinute: 0,
+      domainesExclus: ['invalid'],
     });
   });
 
@@ -194,5 +196,22 @@ describe('extraireAdresseExpediteur', () => {
     '<a@b.test> <c@d.test>',
   ])('refuse %j', (from) => {
     expect(extraireAdresseExpediteur(from)).toBeUndefined();
+  });
+
+  it('exclut toujours « invalid », plus les domaines demandés', () => {
+    expect(
+      chargerConfigEmail({
+        ...SMTP_VALIDE,
+        EMAILS_DOMAINES_EXCLUS: ' Exemple.test , isseg.local,,invalid',
+      }),
+    ).toMatchObject({
+      domainesExclus: ['invalid', 'exemple.test', 'isseg.local'],
+    });
+    expect(
+      erreurDe({ ...SMTP_VALIDE, EMAILS_DOMAINES_EXCLUS: 'a@exemple.test' })
+        .problemes,
+    ).toEqual([
+      'EMAILS_DOMAINES_EXCLUS doit être une liste de domaines séparés par des virgules',
+    ]);
   });
 });
