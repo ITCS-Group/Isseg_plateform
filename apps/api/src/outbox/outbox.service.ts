@@ -38,4 +38,19 @@ export class OutboxService {
       select: { id: true },
     });
   }
+
+  /** Plusieurs événements en une seule requête, pour un envoi à de nombreux destinataires. */
+  async publierPlusieurs<T extends TypeEvenementOutbox>(
+    tx: Prisma.TransactionClient,
+    evenements: readonly EvenementOutbox<T>[],
+  ): Promise<void> {
+    if (evenements.length === 0) return;
+    await tx.outboxEvent.createMany({
+      data: evenements.map(({ aggregateId, eventType, payload }) => ({
+        aggregateId,
+        eventType,
+        payload: payload as unknown as Prisma.InputJsonValue,
+      })),
+    });
+  }
 }

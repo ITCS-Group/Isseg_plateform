@@ -418,6 +418,10 @@ reste applicable.
   des accusés par diffusion. Rôles émetteurs et plafond de destinataires en
   configuration ; les rôles à périmètre (B-03) ne diffusent qu'à leur
   département ou leur section. Hypothèses détaillées dans `STATUT_MODULES.md`.
+- **02/01/2027** : copie par e-mail des notifications de certaines catégories
+  (`apps/api/src/notifications/copies-email`), aucune par défaut : aucune source
+  ne dit lesquelles, à décider par l'ISSEG (`NOTIFICATIONS_EMAIL_CATEGORIES`).
+  L'e-mail ne contient que le titre et un lien vers le portail.
 
 ### 6.6 Poste médical — P2 sous condition (§ 4.7.3, § 8.3)
 - **Aucun développement** avant une étude dédiée de confidentialité validée

@@ -19,6 +19,7 @@ import { lireConfigSignalements } from '../scolarite/signalements/signalements.c
 import { lireConfigDocumentsOfficiels } from '../scolarite/documents-officiels/documents-officiels.config';
 import { lireConfigImportParcoursup } from '../scolarite/import-parcoursup/import-parcoursup.config';
 import { lireConfigInstallation } from '../scolarite/installation/installation.config';
+import { lireConfigCopiesEmail } from '../notifications/copies-email/copies-email.config';
 import { lireConfigDiffusions } from '../notifications/diffusions/diffusions.config';
 import { lireConfigMessagerie } from '../messagerie/messagerie.config';
 import { lireConfigCourrier } from '../courrier/courrier.config';
@@ -155,6 +156,10 @@ export default () => ({
   // Diffusions ciblées (chantier B-07, hypothèses) : DIFFUSION_ROLES_EMETTEURS,
   // DIFFUSION_DESTINATAIRES_MAX ; contrôlées par env.validation.ts.
   diffusions: lireConfigDiffusions(process.env),
+
+  // Copie des notifications par e-mail : NOTIFICATIONS_EMAIL_CATEGORIES (aucune
+  // par défaut), NOTIFICATIONS_EMAIL_URL_PORTAIL.
+  copiesEmail: lireConfigCopiesEmail(process.env),
   // Messagerie interne (P1.4, hypothèses) : MESSAGERIE_DESTINATAIRES_MAX,
   // MESSAGERIE_DESTINATAIRES_PAR_HEURE, MESSAGERIE_CONTENU_MAX.
   messagerie: lireConfigMessagerie(process.env),

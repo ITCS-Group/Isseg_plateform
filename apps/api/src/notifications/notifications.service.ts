@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import type { AuditEntity } from '../common/audit/audit.types';
 import type { PaginationMetaDto } from '../common/dto/pagination.dto';
 import { PrismaService } from '../database/prisma/prisma.service';
+import { CopiesEmailService } from './copies-email/copies-email.service';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
 import {
   NotificationResponseDto,
@@ -59,6 +60,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly copiesEmail?: CopiesEmailService,
   ) {}
 
   // ── Création (API interne, aucune route HTTP) ─────────────────────────────
@@ -142,6 +144,8 @@ export class NotificationsService {
         },
       })),
     );
+
+    await this.copiesEmail?.demander(client, input, lignes);
 
     return lignes.map((ligne) => ligne.id);
   }
