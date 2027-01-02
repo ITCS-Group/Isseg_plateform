@@ -2,7 +2,7 @@
 
 import { FileCheck2, GraduationCap, Hourglass } from "lucide-react";
 import { useAuthStore } from "@/lib/auth";
-import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
+import { GroupeCompteurs, GroupesCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { COMPTEURS_COURS, PAGE_COURS, ROLES_COURS } from "@/components/cours/cours";
 import {
   COMPTEURS_REPRISES,
@@ -55,78 +55,80 @@ export default function PedagogieDashboardPage() {
           valide ? "Ce qui attend votre décision ou votre signature." : "Notes définitives de votre département."
         }
       />
-      {valide && (
-        <GroupeCompteurs
-          id="titre-lots"
-          titre="Validation des notes"
-          api="/lots-notes"
-          page={PAGE_LOTS}
-          compteurs={COMPTEURS_LOTS}
-        />
-      )}
-      {a(ROLES_DEPOT_DEPARTEMENT) && (
-        <GroupeCompteurs
-          id="titre-depots"
-          titre="Notes de votre département"
-          api="/lots-notes/depots"
-          page={PAGE_DEPOTS_DEPARTEMENT}
-          compteurs={DEPOTS}
-        />
-      )}
-      {a(ROLES_RECLAMATIONS) && (
-        <GroupeCompteurs
-          id="titre-reclamations"
-          titre="Réclamations sur les notes publiées"
-          api="/reclamations-notes"
-          page={PAGE_RECLAMATIONS}
-          compteurs={COMPTEURS_RECLAMATIONS}
-        />
-      )}
-      {a(ROLES_DECISION_CORRECTION) && (
-        <GroupeCompteurs
-          id="titre-corrections"
-          titre="Corrections de notes publiées"
-          api="/corrections-notes"
-          page={PAGE_CORRECTIONS}
-          compteurs={COMPTEURS_CORRECTIONS}
-        />
-      )}
-      {a(ROLES_COURS) && (
-        <GroupeCompteurs
-          id="titre-cours"
-          titre="Cours"
-          api="/cours-scenarises"
-          page={PAGE_COURS}
-          compteurs={COMPTEURS_COURS}
-        />
-      )}
-      {a(ROLES_GESTION_MEMOIRES) && (
-        <GroupeCompteurs
-          id="titre-memoires"
-          titre="Mémoires de fin d'études"
-          api="/memoires"
-          page={PAGE_MEMOIRES}
-          compteurs={COMPTEURS_MEMOIRES}
-        />
-      )}
-      {a(ROLES_REPRISES_PEDAGOGIE) && (
-        <GroupeCompteurs
-          id="titre-reprises"
-          titre="Reprises de cours après abandon"
-          api="/circuits/a-traiter"
-          page={PAGE_REPRISES_PEDAGOGIE}
-          compteurs={COMPTEURS_REPRISES}
-        />
-      )}
-      {a(ROLES_SIGNATURE_DEPARTEMENT) && (
-        <GroupeCompteurs
-          id="titre-diplomes"
-          titre="Diplômes de votre département"
-          api="/diplomes"
-          page={SIGNATAIRE_DEPARTEMENT.base}
-          compteurs={DIPLOMES}
-        />
-      )}
+      <GroupesCompteurs>
+        {valide && (
+          <GroupeCompteurs
+            id="titre-lots"
+            titre="Validation des notes"
+            api="/lots-notes"
+            page={PAGE_LOTS}
+            compteurs={COMPTEURS_LOTS}
+          />
+        )}
+        {a(ROLES_DEPOT_DEPARTEMENT) && (
+          <GroupeCompteurs
+            id="titre-depots"
+            titre="Notes de votre département"
+            api="/lots-notes/depots"
+            page={PAGE_DEPOTS_DEPARTEMENT}
+            compteurs={DEPOTS}
+          />
+        )}
+        {a(ROLES_RECLAMATIONS) && (
+          <GroupeCompteurs
+            id="titre-reclamations"
+            titre="Réclamations sur les notes publiées"
+            api="/reclamations-notes"
+            page={PAGE_RECLAMATIONS}
+            compteurs={COMPTEURS_RECLAMATIONS}
+          />
+        )}
+        {a(ROLES_DECISION_CORRECTION) && (
+          <GroupeCompteurs
+            id="titre-corrections"
+            titre="Corrections de notes publiées"
+            api="/corrections-notes"
+            page={PAGE_CORRECTIONS}
+            compteurs={COMPTEURS_CORRECTIONS}
+          />
+        )}
+        {a(ROLES_COURS) && (
+          <GroupeCompteurs
+            id="titre-cours"
+            titre="Cours"
+            api="/cours-scenarises"
+            page={PAGE_COURS}
+            compteurs={COMPTEURS_COURS}
+          />
+        )}
+        {a(ROLES_REPRISES_PEDAGOGIE) && (
+          <GroupeCompteurs
+            id="titre-reprises"
+            titre="Reprises de cours après abandon"
+            api="/circuits/a-traiter"
+            page={PAGE_REPRISES_PEDAGOGIE}
+            compteurs={COMPTEURS_REPRISES}
+          />
+        )}
+        {a(ROLES_GESTION_MEMOIRES) && (
+          <GroupeCompteurs
+            id="titre-memoires"
+            titre="Mémoires de fin d'études"
+            api="/memoires"
+            page={PAGE_MEMOIRES}
+            compteurs={COMPTEURS_MEMOIRES}
+          />
+        )}
+        {a(ROLES_SIGNATURE_DEPARTEMENT) && (
+          <GroupeCompteurs
+            id="titre-diplomes"
+            titre="Diplômes de votre département"
+            api="/diplomes"
+            page={SIGNATAIRE_DEPARTEMENT.base}
+            compteurs={DIPLOMES}
+          />
+        )}
+      </GroupesCompteurs>
     </div>
   );
 }

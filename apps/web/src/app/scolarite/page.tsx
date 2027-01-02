@@ -15,7 +15,7 @@ import {
   Receipt,
   Send,
 } from "lucide-react";
-import { GroupeCompteurs, type Compteur } from "@/components/GroupeCompteurs";
+import { GroupeCompteurs, GroupesCompteurs, type Compteur } from "@/components/GroupeCompteurs";
 import { COMPTEURS_REPRISES, PAGE_ABANDONS_SCOLARITE } from "@/components/reprises/reprises";
 import { useAuthStore } from "@/lib/auth";
 import { PageHeader } from "@/app/bibliotheque/_components/PageHeader";
@@ -64,52 +64,54 @@ export default function ScolariteDashboardPage() {
         description="Dossiers et demandes, par étape de traitement."
         action={<LinkButton href="/scolarite/dossiers/nouveau">Nouveau dossier</LinkButton>}
       />
-      <GroupeCompteurs
-        id="titre-dossiers"
-        titre="Inscriptions de l'année active"
-        api="/dossiers-inscription"
-        page="/scolarite/dossiers"
-        compteurs={DOSSIERS}
-      />
-      {voitDemandes && (
+      <GroupesCompteurs>
         <GroupeCompteurs
-          id="titre-demandes"
-          titre="Demandes de documents officiels"
-          api="/demandes-documents"
-          page="/scolarite/documents"
-          compteurs={DEMANDES}
+          id="titre-dossiers"
+          titre="Inscriptions de l'année active"
+          api="/dossiers-inscription"
+          page="/scolarite/dossiers"
+          compteurs={DOSSIERS}
         />
-      )}
-      {voitDiplomes && (
+        {voitDemandes && (
+          <GroupeCompteurs
+            id="titre-demandes"
+            titre="Demandes de documents officiels"
+            api="/demandes-documents"
+            page="/scolarite/documents"
+            compteurs={DEMANDES}
+          />
+        )}
         <GroupeCompteurs
-          id="titre-diplomes"
-          titre="Diplômes"
-          api="/diplomes"
-          page="/scolarite/diplomes"
-          compteurs={DIPLOMES}
+          id="titre-reprises"
+          titre="Abandons et reprises"
+          api="/abandons"
+          page={PAGE_ABANDONS_SCOLARITE}
+          compteurs={COMPTEURS_REPRISES}
         />
-      )}
-      <GroupeCompteurs
-        id="titre-signalements"
-        titre="Signalements d'état civil et de bourse"
-        api="/signalements-scolarite"
-        page="/scolarite/signalements"
-        compteurs={SIGNALEMENTS}
-      />
-      <GroupeCompteurs
-        id="titre-conges"
-        titre="Congés académiques"
-        api="/conges-academiques"
-        page="/scolarite/conges"
-        compteurs={CONGES}
-      />
-      <GroupeCompteurs
-        id="titre-reprises"
-        titre="Abandons et reprises"
-        api="/abandons"
-        page={PAGE_ABANDONS_SCOLARITE}
-        compteurs={COMPTEURS_REPRISES}
-      />
+        {voitDiplomes && (
+          <GroupeCompteurs
+            id="titre-diplomes"
+            titre="Diplômes"
+            api="/diplomes"
+            page="/scolarite/diplomes"
+            compteurs={DIPLOMES}
+          />
+        )}
+        <GroupeCompteurs
+          id="titre-signalements"
+          titre="Signalements d'état civil et de bourse"
+          api="/signalements-scolarite"
+          page="/scolarite/signalements"
+          compteurs={SIGNALEMENTS}
+        />
+        <GroupeCompteurs
+          id="titre-conges"
+          titre="Congés académiques"
+          api="/conges-academiques"
+          page="/scolarite/conges"
+          compteurs={CONGES}
+        />
+      </GroupesCompteurs>
     </div>
   );
 }
