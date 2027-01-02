@@ -32,6 +32,7 @@ describe("Configuration du relais d'outbox", () => {
       REDIS_HOST: 'redis',
       REDIS_PORT: '6380',
       REDIS_PASSWORD: 'mdp',
+      REDIS_TLS: 'True',
     };
     expect(listerAnomaliesConfigOutbox(env)).toEqual([]);
     expect(lireConfigOutbox(env)).toEqual({
@@ -41,7 +42,7 @@ describe("Configuration du relais d'outbox", () => {
       tentativesMax: 4,
       delaiRepriseMs: 600_000,
     });
-    expect(lireConfigRedis(env)).toEqual({ host: 'redis', port: 6380, password: 'mdp' });
+    expect(lireConfigRedis(env)).toEqual({ host: 'redis', port: 6380, password: 'mdp', tls: true });
   });
 
   it('refuse les valeurs invalides, dans tous les environnements, sans afficher la valeur', () => {
@@ -53,6 +54,7 @@ describe("Configuration du relais d'outbox", () => {
       OUTBOX_TENTATIVES_MAX: '0',
       OUTBOX_DELAI_REPRISE_MS: '1000',
       REDIS_PORT: '70000',
+      REDIS_TLS: 'oui',
     };
     expect(listerAnomaliesConfigOutbox(env)).toEqual([
       'OUTBOX_RELAIS_ACTIF : true ou false attendu',
@@ -61,6 +63,7 @@ describe("Configuration du relais d'outbox", () => {
       'OUTBOX_TENTATIVES_MAX : entier attendu entre 1 et 50',
       'OUTBOX_DELAI_REPRISE_MS : entier attendu entre 30000 et 86400000',
       'REDIS_PORT : entier attendu entre 1 et 65535',
+      'REDIS_TLS : true ou false attendu',
     ]);
   });
 

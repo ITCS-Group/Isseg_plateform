@@ -67,6 +67,11 @@ describe('PublicateurBullMQ', () => {
   it("n'envoie pas de mot de passe vide", () => {
     expect(optionsConnexionRedis({ host: 'h', port: 1 })).not.toHaveProperty('password');
   });
+
+  it('ne chiffre la connexion que sur demande, sans désactiver la vérification du certificat', () => {
+    expect(optionsConnexionRedis({ host: 'h', port: 1, tls: true })).toHaveProperty('tls', {});
+    expect(optionsConnexionRedis({ host: 'h', port: 1, tls: false })).not.toHaveProperty('tls');
+  });
 });
 
 describe('PublicateurBullMQ — suivi des jobs', () => {

@@ -109,6 +109,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-isseg}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_TLS: "false"
       STORAGE_LOCAL_DIR: /app/apps/api/storage
       # Surveillance par scrutation : les événements de fichiers d'un dossier
       # Windows monté n'atteignent pas toujours le conteneur.
@@ -176,6 +177,7 @@ services:
     environment:
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_TLS: "false"
       # moodle-service partage l'espace réseau du conteneur moodle (voir plus
       # bas) : il se joint donc par le nom « moodle ». Utilisé seulement si
       # MOODLE_SYNC_ACTIF=true.

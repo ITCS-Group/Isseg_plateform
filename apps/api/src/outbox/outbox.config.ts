@@ -67,6 +67,8 @@ export interface ConfigRedis {
   port: number;
   /** Secret : jamais journalisé, jamais écrit dans `lastError`. */
   password?: string;
+  /** Connexion chiffrée, certificat vérifié (Redis géré joint par Internet). */
+  tls?: boolean;
 }
 
 export interface ConfigOutbox {
@@ -130,7 +132,14 @@ export function lireConfigRedis(env: Record<string, unknown>): ConfigRedis {
     host: lire(env, 'REDIS_HOST') || REDIS_HOST_DEFAUT,
     port: borne(lireEntier(env, 'REDIS_PORT'), 1, 65_535, REDIS_PORT_DEFAUT),
     ...(password !== '' && { password }),
+    ...(lire(env, 'REDIS_TLS').toLowerCase() === 'true' && { tls: true }),
   };
+}
+
+function controlerBooleen(env: Record<string, unknown>, cle: string, anomalies: string[]): void {
+  if (!['', 'true', 'false'].includes(lire(env, cle).toLowerCase())) {
+    anomalies.push(`${cle} : true ou false attendu`);
+  }
 }
 
 function controlerEntier(
@@ -154,10 +163,7 @@ function controlerEntier(
 export function listerAnomaliesConfigOutbox(env: Record<string, unknown>): string[] {
   const anomalies: string[] = [];
 
-  const actif = lire(env, 'OUTBOX_RELAIS_ACTIF').toLowerCase();
-  if (actif !== '' && actif !== 'true' && actif !== 'false') {
-    anomalies.push('OUTBOX_RELAIS_ACTIF : true ou false attendu');
-  }
+  controlerBooleen(env, 'OUTBOX_RELAIS_ACTIF', anomalies);
 
   controlerEntier(env, 'OUTBOX_INTERVALLE_MS', INTERVALLE_MS_MIN, INTERVALLE_MS_MAX, anomalies);
   controlerEntier(env, 'OUTBOX_TAILLE_LOT', TAILLE_LOT_MIN, TAILLE_LOT_MAX, anomalies);
@@ -170,6 +176,7 @@ export function listerAnomaliesConfigOutbox(env: Record<string, unknown>): strin
     anomalies,
   );
   controlerEntier(env, 'REDIS_PORT', 1, 65_535, anomalies);
+  controlerBooleen(env, 'REDIS_TLS', anomalies);
 
   if (
     env.NODE_ENV === 'production' &&
