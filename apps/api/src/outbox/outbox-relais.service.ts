@@ -50,6 +50,9 @@ export const DELAI_REPORT_INITIAL_MS = 30_000;
 /** Plafond du délai entre deux tentatives de publication. */
 export const DELAI_REPORT_MAX_MS = 30 * 60_000;
 
+/** Attente maximale du réveil du worker : un démarrage à froid prend près d'une minute. */
+export const DELAI_REVEIL_WORKER_MS = 90_000;
+
 /** Délai entre deux relevés des échecs du worker. */
 export const INTERVALLE_RELEVE_ECHECS_MS = 60_000;
 /** Échecs relevés au plus par file et par relevé ; le reste attend le suivant. */
@@ -127,6 +130,11 @@ export function delaiAvantNouvelleTentative(tentatives: number): number {
  * PROCESSING` et `lockedAt` : si l'événement a été repris entre-temps par une
  * autre instance, la mise à jour est sans effet.
  *
+ * Avec `OUTBOX_REVEIL_WORKER_URL`, l'adresse de santé du worker est appelée au
+ * démarrage puis après chaque cycle ayant publié : un hébergement qui endort le
+ * worker faute de visites le relance ainsi. L'appel n'est jamais attendu et son
+ * échec est sans effet, les jobs restant dans Redis.
+ *
  * Désactivé par défaut (`OUTBOX_RELAIS_ACTIF=false`) : aucun cycle, aucune
  * connexion Redis.
  */
@@ -137,6 +145,8 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
   private cycleEnCours?: Promise<void>;
   private arrete = false;
   private dernierReleveMs = 0;
+  private reveilEnCours = false;
+  private readonly arret = new AbortController();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -162,10 +172,13 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
         `lots de ${this.config.tailleLot}, ${this.config.tentativesMax} tentatives au plus`,
     );
     this.planifier();
+    // Nouvelles tentatives laissées en attente dans Redis par un worker endormi.
+    void this.reveillerWorker();
   }
 
   async onModuleDestroy(): Promise<void> {
     this.arrete = true;
+    this.arret.abort();
     clearTimeout(this.minuterie);
     await this.cycleEnCours;
     await this.publicateur.fermer();
@@ -183,6 +196,7 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
       .then(() => this.executerCycle())
       .then((bilan) => {
         this.journaliser(bilan);
+        if (bilan.publies > 0) void this.reveillerWorker();
         // Lot plein et publié : d'autres événements attendent sans doute.
         // Après un échec, on garde l'intervalle normal.
         resteAPublier =
@@ -195,6 +209,27 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
     await this.cycleEnCours;
     this.cycleEnCours = undefined;
     this.planifier(resteAPublier ? 0 : undefined);
+  }
+
+  // ── Réveil du worker ──────────────────────────────────────────────────────
+
+  /** Ne rejette jamais ; un seul appel à la fois. */
+  private async reveillerWorker(): Promise<void> {
+    const url = this.config.reveilWorkerUrl;
+    if (!url || this.reveilEnCours || this.arrete) return;
+    this.reveilEnCours = true;
+    try {
+      const reponse = await fetch(url, {
+        redirect: 'manual',
+        signal: AbortSignal.any([this.arret.signal, AbortSignal.timeout(DELAI_REVEIL_WORKER_MS)]),
+      });
+      await reponse.body?.cancel();
+      if (!reponse.ok) this.logger.warn(`Réveil du worker : réponse HTTP ${reponse.status}`);
+    } catch (erreur) {
+      if (!this.arrete) this.logger.warn(`Réveil du worker impossible : ${this.messageSur(erreur)}`);
+    } finally {
+      this.reveilEnCours = false;
+    }
   }
 
   // ── Échecs du worker ──────────────────────────────────────────────────────
