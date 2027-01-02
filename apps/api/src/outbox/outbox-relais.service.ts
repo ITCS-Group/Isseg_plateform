@@ -57,12 +57,12 @@ export const DELAI_REVEIL_WORKER_MS = 90_000;
 export const INTERVALLE_RELEVE_ECHECS_MS = 60_000;
 /** Échecs relevés au plus par file et par relevé ; le reste attend le suivant. */
 export const MAX_ECHECS_RELEVES = 100;
-/**
- * Files dont les échecs de traitement sont relevés. `documents-pdf` n'en fait
- * pas partie : son worker signale lui-même l'échec à l'API, et le document se
- * relance depuis sa fiche.
- */
-const FILES_RELEVEES = [FILES_OUTBOX.MOODLE_SYNC, FILES_OUTBOX.NOTIFICATIONS_EMAIL] as const;
+/** Files dont les échecs de traitement sont relevés. */
+const FILES_RELEVEES = [
+  FILES_OUTBOX.MOODLE_SYNC,
+  FILES_OUTBOX.NOTIFICATIONS_EMAIL,
+  FILES_OUTBOX.DOCUMENTS_PDF,
+] as const;
 
 const MESSAGE_BLOCAGE_REPRIS = 'Reprise : événement resté en PROCESSING au-delà du délai de reprise';
 const MESSAGE_BLOCAGE_NON_REESSAYABLE =
@@ -255,24 +255,46 @@ export class OutboxRelaisService implements OnApplicationBootstrap, OnModuleDest
    *
    * Un job sans événement dans cette base (Redis partagé avec une autre base)
    * est laissé en place.
+   *
+   * Le worker des documents signale lui-même ses échecs à l'API, et le document
+   * se relance alors depuis sa fiche : seul un document que ce signalement n'a
+   * pas atteint (API injoignable, secret refusé) passe ici en `FAILED`.
    */
   async releverEchecs(): Promise<number> {
     let releves = 0;
     for (const file of FILES_RELEVEES) {
       for (const { id, motif } of await this.publicateur.echecs(file, MAX_ECHECS_RELEVES)) {
-        const { count } = await this.prisma.outboxEvent.updateMany({
-          where: { id, status: OutboxEventStatus.PROCESSED },
-          data: {
-            status: OutboxEventStatus.FAILED,
-            lastError: this.messageSur(`Abandonné par le worker, à relancer. Dernier motif : ${motif || 'inconnu'}`),
-          },
-        });
+        const aReporter = file !== FILES_OUTBOX.DOCUMENTS_PDF || (await this.documentEnSuspens(id));
+        const { count } = aReporter
+          ? await this.prisma.outboxEvent.updateMany({
+              where: { id, status: OutboxEventStatus.PROCESSED },
+              data: {
+                status: OutboxEventStatus.FAILED,
+                lastError: this.messageSur(
+                  `Abandonné par le worker, à relancer. Dernier motif : ${motif || 'inconnu'}`,
+                ),
+              },
+            })
+          : { count: 0 };
         const connu = count > 0 || (await this.prisma.outboxEvent.count({ where: { id } })) > 0;
         if (connu) await this.publicateur.retirer(file, id);
         releves += count;
       }
     }
     return releves;
+  }
+
+  /** Le document attend toujours son PDF, et cet événement est sa dernière demande. */
+  private async documentEnSuspens(evenementId: string): Promise<boolean> {
+    const lignes = await this.prisma.$queryRaw<unknown[]>`
+      SELECT 1 FROM "OutboxEvent" e
+      JOIN "DocumentGenere" d ON d."id" = e."aggregateId"
+      WHERE e."id" = ${evenementId} AND d."statut" = 'DEMANDE' AND d."revoqueLe" IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "OutboxEvent" s
+          WHERE s."aggregateId" = e."aggregateId" AND s."eventType" = e."eventType" AND s."ordre" > e."ordre"
+        )`;
+    return lignes.length > 0;
   }
 
   // ── Cycle ─────────────────────────────────────────────────────────────────
