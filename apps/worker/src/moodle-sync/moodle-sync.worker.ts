@@ -1,5 +1,5 @@
 import { Job, UnrecoverableError, Worker } from 'bullmq';
-import { redisConnection } from '../config/redis-connection';
+import { optionsRedisConsommateur } from '../config/redis-connection';
 import type {
   ConfigMoodleSync,
   ConfigMoodleSyncActive,
@@ -181,7 +181,7 @@ export function createMoodleSyncWorker(
   const worker = new Worker(
     MOODLE_SYNC_QUEUE_NAME,
     creerProcesseurMoodleSync({ config, journal }),
-    { connection: redisConnection, concurrency: config.concurrence },
+    { ...optionsRedisConsommateur, concurrency: config.concurrence },
   );
   // Sans écouteur, une erreur de connexion à Redis émise par le worker
   // arrêterait le processus. Le message d'ioredis ne contient pas de secret.
