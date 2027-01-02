@@ -49,8 +49,14 @@ export function optionsTransportSmtp(config: ConfigSmtp): SMTPTransportOptions {
     host: config.host,
     port: config.port,
     secure: config.secure,
+    // Avec un compte, STARTTLS devient obligatoire : sans cela, nodemailer
+    // enverrait le mot de passe en clair à un serveur (ou un intermédiaire) qui
+    // ne le propose pas.
     ...(config.auth
-      ? { auth: { user: config.auth.user, pass: config.auth.pass } }
+      ? {
+          auth: { user: config.auth.user, pass: config.auth.pass },
+          requireTLS: !config.secure,
+        }
       : {}),
     connectionTimeout: delai,
     greetingTimeout: delai,

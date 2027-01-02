@@ -22,7 +22,8 @@
  * - SMTP_HOST       : obligatoire en mode smtp.
  * - SMTP_PORT       : 1 à 65535 (défaut 587).
  * - SMTP_SECURE     : true (TLS dès la connexion, port 465 en général) ou
- *                     false (STARTTLS si le serveur le propose), défaut false.
+ *                     false (STARTTLS), défaut false. STARTTLS est exigé dès que
+ *                     SMTP_USER est défini, facultatif sinon.
  * - SMTP_USER, SMTP_PASSWORD : tous deux ou aucun (relais sans
  *                     authentification) ; obligatoires en production, où le
  *                     mot de passe ne peut pas garder une valeur CHANGE_ME….
