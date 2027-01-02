@@ -83,6 +83,7 @@ export function optionsConnexionRedis(config: ConfigRedis): RedisOptions {
     host: config.host,
     port: config.port,
     ...(config.password && { password: config.password }),
+    ...(config.tls && { tls: {} }),
     connectTimeout: REDIS_DELAI_EXPIRATION_MS,
     commandTimeout: REDIS_DELAI_EXPIRATION_MS,
     // Producteur uniquement : une commande émise pendant une coupure échoue

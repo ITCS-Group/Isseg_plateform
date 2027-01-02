@@ -49,7 +49,7 @@ export default () => ({
   // contrôlés par env.validation.ts.
   prisma: lireConfigPrisma(process.env),
   // Connexion Redis du relais d'outbox (chantier B-05a) : hôte, port, mot de
-  // passe facultatif. Contrôlée au démarrage par env.validation.ts.
+  // passe et chiffrement facultatifs. Contrôlée au démarrage par env.validation.ts.
   redis: lireConfigRedis(process.env),
   // Limitation des requêtes (P0.2) : LIMITATION_STOCKAGE, LIMITE_*,
   // PROXYS_DE_CONFIANCE ; contrôlés par env.validation.ts.
