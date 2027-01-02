@@ -1,5 +1,5 @@
 import { Job, UnrecoverableError, Worker } from 'bullmq';
-import { redisConnection } from '../config/redis-connection';
+import { optionsRedisConsommateur } from '../config/redis-connection';
 import type { ConfigEmail } from '../config/email.config';
 import {
   EnvoyeurEmail,
@@ -213,7 +213,7 @@ export function createNotificationsEmailWorker(
     NOTIFICATIONS_EMAIL_QUEUE_NAME,
     creerProcesseurNotificationsEmail({ envoyeur, journal }),
     {
-      connection: redisConnection,
+      ...optionsRedisConsommateur,
       concurrency: config.concurrence,
       ...(config.parMinute > 0
         ? { limiter: { max: config.parMinute, duration: 60_000 } }

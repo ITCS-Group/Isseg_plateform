@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import type { ConnectionOptions } from 'bullmq';
-import { lire, lireEntier } from './lecture-env';
+import { lire, lireBooleen, lireEntier } from './lecture-env';
 
 /**
  * Connexion du worker à Redis, commune à tous ses consommateurs.
@@ -13,12 +13,24 @@ import { lire, lireEntier } from './lecture-env';
  * - REDIS_PORT     : 1 à 65535 (défaut 6379).
  * - REDIS_PASSWORD : facultatif ; une valeur d'exemple (CHANGE_ME…) est
  *                    refusée en production.
+ * - REDIS_TLS      : true pour une connexion chiffrée, certificat vérifié
+ *                    (Redis géré joint par Internet) ; défaut false.
+ *
+ * Propre au worker :
+ * - REDIS_ATTENTE_REPOS_S : durée de l'attente bloquante d'une file vide.
  */
 
 export const REDIS_HOST_DEFAUT = 'localhost';
 export const REDIS_PORT_DEFAUT = 6379;
 /** Délai d'établissement de la connexion ; ioredis réessaie ensuite seul. */
 export const REDIS_DELAI_CONNEXION_MS = 10_000;
+
+/**
+ * Attente bloquante par défaut d'une file vide, en secondes (valeur de BullMQ).
+ * L'allonger réduit les commandes envoyées au repos, facturées par certains
+ * Redis gérés ; un nouveau job réveille toujours la file immédiatement.
+ */
+export const REDIS_ATTENTE_REPOS_S_DEFAUT = 5;
 
 export class ConfigRedisInvalideError extends Error {
   constructor(public readonly problemes: string[]) {
@@ -42,6 +54,7 @@ export function lireConnexionRedis(
   ) {
     problemes.push("REDIS_PASSWORD garde sa valeur d'exemple (CHANGE_ME…)");
   }
+  const tls = lireBooleen(env, 'REDIS_TLS', false, problemes);
   // Pas de `commandTimeout` : un consommateur BullMQ attend ses jobs par une
   // commande bloquante, qu'un tel délai interromprait en permanence.
   return {
@@ -55,8 +68,23 @@ export function lireConnexionRedis(
       problemes,
     ),
     ...(password !== undefined ? { password } : {}),
+    ...(tls ? { tls: {} } : {}),
     connectTimeout: REDIS_DELAI_CONNEXION_MS,
   } satisfies ConnectionOptions;
+}
+
+export function lireAttenteRepos(
+  env: NodeJS.ProcessEnv,
+  problemes: string[],
+): number {
+  return lireEntier(
+    env,
+    'REDIS_ATTENTE_REPOS_S',
+    REDIS_ATTENTE_REPOS_S_DEFAUT,
+    1,
+    300,
+    problemes,
+  );
 }
 
 /** Lève `ConfigRedisInvalideError` : appelée au démarrage par `index.ts`. */
@@ -65,10 +93,15 @@ export function verifierConfigRedis(
 ): void {
   const problemes: string[] = [];
   lireConnexionRedis(env, problemes);
+  lireAttenteRepos(env, problemes);
   if (problemes.length > 0) throw new ConfigRedisInvalideError(problemes);
 }
 
-export const redisConnection: ConnectionOptions = lireConnexionRedis(
-  process.env,
-  [],
-);
+/** Options Redis communes à tous les consommateurs BullMQ. */
+export const optionsRedisConsommateur: {
+  connection: ConnectionOptions;
+  drainDelay: number;
+} = {
+  connection: lireConnexionRedis(process.env, []),
+  drainDelay: lireAttenteRepos(process.env, []),
+};

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Job, UnrecoverableError, Worker } from 'bullmq';
 import type { ConfigDocumentsPdf, ConfigDocumentsPdfActive } from '../config/documents-pdf.config';
-import { redisConnection } from '../config/redis-connection';
+import { optionsRedisConsommateur } from '../config/redis-connection';
 import {
   type ContenuDocument,
   type EchecAppel,
@@ -251,7 +251,7 @@ export function createDocumentsPdfWorker(
   }
 
   const worker = new Worker(DOCUMENTS_PDF_QUEUE_NAME, creerProcesseurDocumentsPdf({ config, journal }), {
-    connection: redisConnection,
+    ...optionsRedisConsommateur,
     concurrency: config.concurrence,
   });
   // Sans écouteur, une erreur de connexion à Redis arrêterait le processus.
