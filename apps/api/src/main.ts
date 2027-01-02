@@ -8,6 +8,8 @@ import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { type ConfigServeurHttp, reglerServeurHttp } from './config/serveur-http.config';
+import { migrationsEnAttente } from './database/prisma/migrations-en-attente';
+import { PrismaService } from './database/prisma/prisma.service';
 import type { ConfigLimitation } from './limitation/limitation.config';
 import { ENTETE_REQUETE } from './observabilite/contexte-requete';
 import { JournalApi } from './observabilite/journal-api';
@@ -28,6 +30,23 @@ async function bootstrap() {
   const observabilite = app.get(ConfigService).getOrThrow<ConfigObservabilite>('observabilite');
   app.useLogger(new JournalApi(observabilite.format));
   app.use(suivreRequetes(observabilite, app.get(MesuresHttp, { strict: false })));
+
+  // ── Migrations ──────────────────────────────────────────────────────────────
+  // Appliquées à la main en production : avec un déploiement automatique, le
+  // code pourrait précéder le schéma. L'API refuse alors de démarrer et
+  // l'hébergeur garde la version précédente en ligne.
+  if (process.env.NODE_ENV === 'production') {
+    const enAttente = await migrationsEnAttente(app.get(PrismaService));
+    if (enAttente.length > 0) {
+      logger.error(
+        `Démarrage refusé : ${enAttente.length} migration(s) à appliquer avant ce déploiement ` +
+          `(prisma migrate deploy) : ${enAttente.join(', ')}`,
+      );
+      // Journaux gardés en mémoire (bufferLogs) : perdus sans cet appel.
+      app.flushLogs();
+      process.exit(1);
+    }
+  }
 
   // ── Proxys de confiance ─────────────────────────────────────────────────────
   // `X-Forwarded-For` n'est lu que s'il vient d'une adresse déclarée
