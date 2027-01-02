@@ -198,8 +198,14 @@ Trois workflows dans `.github/workflows/` :
   `isseg`). Jamais `migrate dev` ni `migrate reset`. Relecteurs obligatoires à
   configurer sur l'environnement `production`.
 
-Le déploiement des conteneurs sur un serveur n'est pas automatisé :
-l'hébergement de production n'est pas arrêté (décision D-01).
+**Déploiement d'essai sur Render** (gratuit, base Supabase) : `isseg-api`,
+`isseg-portail` et `isseg-worker` se déploient seuls à chaque commit de `main`,
+une fois tous les contrôles GitHub verts. Les migrations restent manuelles : en
+production, l'API **refuse de démarrer** si une migration livrée avec le code
+manque dans la base, et Render garde la version précédente. Il faut alors
+appliquer les migrations, puis relancer « Manual Deploy » sur `isseg-api`.
+
+L'hébergement de production définitif n'est pas arrêté (décision D-01).
 
 ### Environnement Docker
 
