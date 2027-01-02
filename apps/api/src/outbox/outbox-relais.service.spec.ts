@@ -161,10 +161,20 @@ describe('OutboxRelaisService — échecs du worker', () => {
     expect(publicateur.retirer).not.toHaveBeenCalled();
   });
 
-  it('ne relève pas les documents, dont le worker signale lui-même les échecs', async () => {
-    const { relais, publicateur } = construire();
-    await relais.releverEchecs();
-    expect(publicateur.echecs.mock.calls.map(([file]) => file)).toEqual(['moodle-sync', 'notifications-email']);
+  it.each([
+    ['échec déjà signalé par le worker : événement inchangé', [], 0],
+    ['échec jamais signalé : passé en FAILED', [{}], 1],
+  ])('document PDF, %s, job retiré', async (_cas, enSuspens, attendu) => {
+    const { relais, prisma, publicateur } = construire();
+    publicateur.echecs.mockImplementation((file) =>
+      Promise.resolve(file === 'documents-pdf' ? [{ id: 'evt-9', motif: 'secret_refuse' }] : []),
+    );
+    prisma.$queryRaw.mockResolvedValue(enSuspens);
+    prisma.outboxEvent.count.mockResolvedValue(1);
+
+    await expect(relais.releverEchecs()).resolves.toBe(attendu);
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledTimes(attendu);
+    expect(publicateur.retirer).toHaveBeenCalledWith('documents-pdf', 'evt-9');
   });
 
   it('un relevé impossible n’empêche pas la publication, et n’est retenté qu’une minute après', async () => {

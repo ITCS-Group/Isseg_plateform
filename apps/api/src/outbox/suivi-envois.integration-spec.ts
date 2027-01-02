@@ -9,12 +9,16 @@ import { SuiviEnvoisService } from './suivi-envois.service';
 /** File en mémoire : comme BullMQ, elle ignore un ajout dont l'identifiant est encore connu. */
 class FileEnMemoire implements PublicateurFiles {
   readonly jobs = new Map<string, AvancementJob>();
-  async publier(_file: string, _nom: string, _donnees: unknown, { jobId }: { jobId: string }) {
-    if (!this.jobs.has(jobId)) this.jobs.set(jobId, 'EN_COURS');
+  private readonly fileDuJob = new Map<string, string>();
+  async publier(file: string, _nom: string, _donnees: unknown, { jobId }: { jobId: string }) {
+    if (this.jobs.has(jobId)) return;
+    this.jobs.set(jobId, 'EN_COURS');
+    this.fileDuJob.set(jobId, file);
   }
   async echecs(file: string): Promise<EchecTraitement[]> {
-    if (file !== 'moodle-sync') return [];
-    return [...this.jobs].filter(([, e]) => e === 'ECHEC').map(([id]) => ({ id, motif: 'moodle_indisponible' }));
+    return [...this.jobs]
+      .filter(([id, e]) => e === 'ECHEC' && (this.fileDuJob.get(id) ?? 'moodle-sync') === file)
+      .map(([id]) => ({ id, motif: 'moodle_indisponible' }));
   }
   async retirer(_file: string, jobId: string) {
     this.jobs.delete(jobId);
@@ -102,4 +106,68 @@ it('laisse en place l’échec d’un job inconnu de cette base', async () => {
   file.jobs.set('job-d-une-autre-base', 'ECHEC');
   await expect(relais.releverEchecs()).resolves.toBe(0);
   expect(file.jobs.has('job-d-une-autre-base')).toBe(true);
+});
+
+describe('PDF abandonné par le worker', () => {
+  /** Document en attente, avec une demande publiée puis abandonnée. */
+  async function documentAbandonne() {
+    const demandeur = await prisma.utilisateur.create({
+      data: { nom: 'Demandeur', prenom: 'D', email: `dem-${Date.now()}@t.local`, motDePasseHash: 'x' },
+    });
+    const registre = await prisma.registreNumerotation.create({
+      data: { code: 'RELEVE_TEST', libelle: 'Relevés', prefixe: 'RT', chiffres: 5 },
+    });
+    const document = await prisma.documentGenere.create({
+      data: {
+        registreId: registre.id,
+        annee: 2027,
+        sequence: 1,
+        numero: 'RT-2027-00001',
+        modele: 'DEMONSTRATION_V1',
+        donnees: { titre: 'Titre', texte: 'Texte' },
+        jetonVerification: 'a'.repeat(32),
+        demandeurId: demandeur.id,
+      },
+    });
+    const evenement = await demander(document.id);
+    await relais.executerCycle();
+    file.jobs.set(evenement.id, 'ECHEC');
+    return { document, evenement, demandeur };
+  }
+  const demander = (documentId: string) =>
+    prisma.outboxEvent.create({
+      data: { aggregateId: documentId, eventType: 'DocumentGenerationDemandee', payload: { documentId } },
+    });
+  const statut = async (id: string) => (await prisma.outboxEvent.findUniqueOrThrow({ where: { id } })).status;
+
+  it('échec jamais signalé à l’API : visible et relançable', async () => {
+    const { evenement, demandeur } = await documentAbandonne();
+
+    await expect(relais.releverEchecs()).resolves.toBe(1);
+    await expect(statut(evenement.id)).resolves.toBe('FAILED');
+
+    await new OutboxAdminService(prisma as never, { record: jest.fn() } as never).relancer(evenement.id, demandeur.id);
+    await relais.executerCycle();
+    expect(file.jobs.get(evenement.id)).toBe('EN_COURS');
+  });
+
+  it('échec signalé : le document se relance depuis sa fiche, l’événement ne change pas', async () => {
+    const { document, evenement } = await documentAbandonne();
+    await prisma.documentGenere.update({
+      where: { id: document.id },
+      data: { statut: 'ECHEC', motifEchec: 'Rendu PDF impossible' },
+    });
+
+    await expect(relais.releverEchecs()).resolves.toBe(0);
+    await expect(statut(evenement.id)).resolves.toBe('PROCESSED');
+    expect(file.jobs.has(evenement.id)).toBe(false);
+  });
+
+  it('document déjà relancé depuis sa fiche : l’ancienne demande ne repart pas en échec', async () => {
+    const { document, evenement } = await documentAbandonne();
+    await demander(document.id);
+
+    await expect(relais.releverEchecs()).resolves.toBe(0);
+    await expect(statut(evenement.id)).resolves.toBe('PROCESSED');
+  });
 });
