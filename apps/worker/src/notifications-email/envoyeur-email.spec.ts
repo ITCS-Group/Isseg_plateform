@@ -43,6 +43,7 @@ describe('optionsTransportSmtp', () => {
       port: 587,
       secure: false,
       auth: { user: 'compte', pass: 'secret' },
+      requireTLS: true,
       connectionTimeout: 12_345,
       greetingTimeout: 12_345,
       socketTimeout: 12_345,
@@ -56,6 +57,15 @@ describe('optionsTransportSmtp', () => {
     expect(
       optionsTransportSmtp({ ...CONFIG, auth: undefined }),
     ).not.toHaveProperty('auth');
+  });
+
+  it("n'exige STARTTLS qu'avec un compte et sans TLS dès la connexion", () => {
+    expect(
+      optionsTransportSmtp({ ...CONFIG, secure: true }).requireTLS,
+    ).toBe(false);
+    expect(
+      optionsTransportSmtp({ ...CONFIG, auth: undefined }),
+    ).not.toHaveProperty('requireTLS');
   });
 
   it('est accepté tel quel par nodemailer (création sans connexion)', () => {
