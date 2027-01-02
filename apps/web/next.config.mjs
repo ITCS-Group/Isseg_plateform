@@ -27,6 +27,10 @@ const nextConfig = {
     return apiRelaisUrl ? [{ source: "/api/v1/:path*", destination: `${apiRelaisUrl}/api/v1/:path*` }] : [];
   },
   transpilePackages: ["@isseg/ui"],
+  // Le portail n'utilise pas next/image. Sans ce réglage, /_next/image resterait
+  // ouvert à tous alors que Next 14 ne reçoit plus les correctifs de sécurité de
+  // l'optimisation d'images.
+  images: { unoptimized: true },
   async redirects() {
     return [
       // Ancienne route du dashboard enseignant, renommée lors de
