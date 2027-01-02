@@ -140,12 +140,12 @@ describe('OrdresRecettesService (F-05)', () => {
 
     const recouvre = await ordres.recouvrer(
       o.id,
-      { version: 2, dateRecouvrement: `${ANNEE}-01-02`, reference: 'AVIS-1' },
+      { version: 2, dateRecouvrement: `${ANNEE}-01-01`, reference: 'AVIS-1' },
       s.ac,
     );
     expect(recouvre).toMatchObject({
       statut: 'RECOUVRE',
-      dateRecouvrement: `${ANNEE}-01-02`,
+      dateRecouvrement: `${ANNEE}-01-01`,
       referenceRecouvrement: 'AVIS-1',
       version: 3,
     });
@@ -213,10 +213,10 @@ describe('OrdresRecettesService (F-05)', () => {
     const o = await ordres.creer(saisie, cumul);
     await ordres.emettre(o.id, { version: 1 }, cumul);
     await expect(
-      ordres.recouvrer(o.id, { version: 2, dateRecouvrement: `${ANNEE}-01-02` }, cumul),
+      ordres.recouvrer(o.id, { version: 2, dateRecouvrement: `${ANNEE}-01-01` }, cumul),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
-      ordres.recouvrer(o.id, { version: 2, dateRecouvrement: `${ANNEE}-01-02` }, s.ac),
+      ordres.recouvrer(o.id, { version: 2, dateRecouvrement: `${ANNEE}-01-01` }, s.ac),
     ).resolves.toMatchObject({ statut: 'RECOUVRE' });
   });
 
@@ -232,7 +232,7 @@ describe('OrdresRecettesService (F-05)', () => {
     });
     expect(await destinataires('OrdreRecettes', o.id, 'annulé')).toEqual(tries(s.cf, s.ac, s.ac2, s.dg));
     await expect(
-      ordres.recouvrer(o.id, { version: 3, dateRecouvrement: `${ANNEE}-01-02` }, s.ac),
+      ordres.recouvrer(o.id, { version: 3, dateRecouvrement: `${ANNEE}-01-01` }, s.ac),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -274,7 +274,7 @@ describe('OrdresRecettesService (F-05)', () => {
     );
     await ordres.emettre(o.id, { version: 1 }, s.daf);
     await ordres.ajouterPiece(o.id, { fichierId: autre.id }, s.ac);
-    await ordres.recouvrer(o.id, { version: 2, dateRecouvrement: `${ANNEE}-01-02` }, s.ac2);
+    await ordres.recouvrer(o.id, { version: 2, dateRecouvrement: `${ANNEE}-01-01` }, s.ac2);
     const tard = await fichier(o.id, s.ac2.id);
     await expect(ordres.ajouterPiece(o.id, { fichierId: tard.id }, s.ac2)).rejects.toBeInstanceOf(
       ConflictException,
@@ -336,20 +336,20 @@ describe('SubventionsService (F-05)', () => {
     await expect(
       subventions.ajouterReception(
         t1.id,
-        { version: 1, dateReception: `${ANNEE}-01-02`, montant: '400000', ordreRecettesId: o.id },
+        { version: 1, dateReception: `${ANNEE}-01-01`, montant: '400000', ordreRecettesId: o.id },
         s.ac,
       ),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
     await ordres.emettre(o.id, { version: 1 }, s.daf);
     const apres1 = await subventions.ajouterReception(
       t1.id,
-      { version: 1, dateReception: `${ANNEE}-01-02`, montant: '400000', ordreRecettesId: o.id },
+      { version: 1, dateReception: `${ANNEE}-01-01`, montant: '400000', ordreRecettesId: o.id },
       s.ac,
     );
     expect(apres1).toMatchObject({ montantRecu: '400000.00', ecart: '600000.00', version: 2 });
     const apres2 = await subventions.ajouterReception(
       t1.id,
-      { version: 2, dateReception: `${ANNEE}-01-03`, montant: '600000', reference: 'VIR-2' },
+      { version: 2, dateReception: `${ANNEE}-01-01`, montant: '600000', reference: 'VIR-2' },
       s.ac,
     );
     expect(apres2).toMatchObject({ montantRecu: '1000000.00', ecart: '0.00', etat: 'RECU' });
